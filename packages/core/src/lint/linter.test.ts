@@ -1,0 +1,195 @@
+import { describe, expect, test } from 'bun:test';
+import fc from 'fast-check';
+import { LIMITS } from '../model/limits';
+import { templates } from '../model/testing/arbitraries';
+import { fullTemplate, invoice, withBlocks } from '../model/testing/fixtures';
+import type { Block, TemplateDocument } from '../model/types';
+import { validateTemplate } from '../model/validate';
+import { lintTemplate } from './linter';
+
+function lint(input: unknown) {
+  const result = validateTemplate(input);
+  if (!result.ok) throw new Error(JSON.stringify(result.errors));
+  return lintTemplate(result.template);
+}
+
+const found = (input: unknown) => lint(input).map(({ code, path }) => ({ code, path }));
+
+const text = (id: string, more: object = {}) =>
+  ({ id, t: 'paragraph', runs: [], ...more }) as Block;
+const use = (id: string, ref: string): Block => ({ id, t: 'component', ref });
+const stack = (id: string, children: Block[]): Block => ({ id, t: 'stack', children });
+
+function template(body: Block[], more: Partial<TemplateDocument> = {}) {
+  return { ...(withBlocks(body) as unknown as TemplateDocument), ...more };
+}
+
+describe('clean templates', () => {
+  test('the design example has no issues', () => {
+    expect(lint(invoice)).toEqual([]);
+  });
+
+  test('a template with resolved references has no issues', () => {
+    expect(lint(fullTemplate)).toEqual([]);
+  });
+
+  test('never fails on a generated template', () => {
+    fc.assert(
+      fc.property(templates, (generated) => {
+        for (const issue of lintTemplate(generated)) expect(issue.severity).toBe('error');
+      }),
+      { numRuns: 300 },
+    );
+  });
+});
+
+describe('unique IDs', () => {
+  const duplicate = (path: string) => ({ code: 'lint.duplicate_id' as const, path });
+
+  test('across blocks and sections', () => {
+    expect(found(template([text('a'), text('a'), text('s1')]))).toEqual([
+      duplicate('sections[0].body[1].id'),
+      duplicate('sections[0].body[2].id'),
+    ]);
+  });
+
+  test('inside tables, canvases, headers, components and paints', () => {
+    const body: Block[] = [
+      text('a'),
+      { id: 't', t: 'table', columns: [{}], rows: [[{ blocks: [text('a')] }]] },
+      {
+        id: 'c',
+        t: 'canvas',
+        height: 10,
+        children: [{ frame: { x: 0, y: 0, w: 1, h: 1 }, block: text('a') }],
+      },
+      {
+        id: 'r',
+        t: 'shape',
+        kind: 'rect',
+        fill: { kind: 'pattern', tile: { w: 1, h: 1 }, content: [text('a')] },
+      },
+    ];
+    const input = template(body, { components: { part: [text('a')] } });
+    Object.assign(input.sections[0] as object, { header: { default: [text('a')] } });
+    expect(new Set(found(input).map((issue) => issue.path))).toEqual(
+      new Set([
+        'sections[0].body[1].rows[0][0].blocks[0].id',
+        'sections[0].body[2].children[0].block.id',
+        'sections[0].body[3].fill.content[0].id',
+        'sections[0].header.default[0].id',
+        'components.part[0].id',
+      ]),
+    );
+    expect(found(input)).toHaveLength(5);
+  });
+
+  test('among fonts', () => {
+    const font = { id: 'f1', family: 'Inter', source: 'google' } as const;
+    expect(found(template([], { fonts: [font, font] }))).toEqual([duplicate('fonts[1].id')]);
+  });
+
+  test('says where the ID was first used', () => {
+    expect(lint(template([text('a'), text('a')]))[0]?.details).toEqual({
+      id: 'a',
+      first: 'sections[0].body[0].id',
+    });
+  });
+});
+
+describe('references', () => {
+  test.each(['Missing', 'constructor', 'toString'])('unknown style %s', (style) => {
+    expect(found(template([text('a', { style })]))).toEqual([
+      { code: 'lint.unknown_style', path: 'sections[0].body[0].style' },
+    ]);
+  });
+
+  test('unknown font in marks and styles', () => {
+    const runs = [{ r: 'text', text: 'a', marks: { font: 'f9' } }];
+    const input = template([text('a', { runs })], { styles: { Body: { font: 'f8' } } });
+    expect(found(input)).toEqual([
+      { code: 'lint.unknown_font', path: 'sections[0].body[0].runs[0].marks.font' },
+      { code: 'lint.unknown_font', path: 'styles.Body.font' },
+    ]);
+  });
+
+  test('unknown component, also inside a component', () => {
+    const input = template([use('a', 'constructor')], { components: { part: [use('b', 'no')] } });
+    expect(found(input)).toEqual([
+      { code: 'lint.unknown_component', path: 'sections[0].body[0].ref' },
+      { code: 'lint.unknown_component', path: 'components.part[0].ref' },
+    ]);
+  });
+
+  test('cross-references and internal links', () => {
+    const runs = [
+      { r: 'ref', target: 'a', show: 'page' },
+      { r: 'ref', target: 's1', show: 'page' },
+      { r: 'text', text: 'x', marks: { link: '#gone' } },
+      { r: 'text', text: 'y', marks: { link: '#a' } },
+      { r: 'text', text: 'z', marks: { link: 'https://example.com/#top' } },
+    ];
+    expect(found(template([text('a', { runs })]))).toEqual([
+      { code: 'lint.unknown_target', path: 'sections[0].body[0].runs[1].target' },
+      { code: 'lint.unknown_target', path: 'sections[0].body[0].runs[2].marks.link' },
+    ]);
+  });
+
+  test('ignores free JSON', () => {
+    const meta = { style: 'no', t: 'component', ref: 'no', id: 's1' };
+    expect(lint(template([text('a', { meta, 'x-data': meta })], { sampleData: meta }))).toEqual([]);
+  });
+});
+
+describe('component cycles', () => {
+  test('a component using itself', () => {
+    const input = template([], { components: { a: [use('b1', 'a')] } });
+    expect(lint(input)).toMatchObject([
+      { code: 'lint.component_cycle', details: { components: ['a', 'a'] } },
+    ]);
+  });
+
+  test('a longer cycle through nested blocks, reported once', () => {
+    const components = {
+      a: [stack('b1', [use('b2', 'b')])],
+      b: [use('b3', 'c')],
+      c: [use('b4', 'a')],
+    };
+    expect(lint(template([use('b5', 'a')], { components }))).toMatchObject([
+      { code: 'lint.component_cycle', details: { components: ['a', 'b', 'c', 'a'] } },
+    ]);
+  });
+
+  test('using one component twice is not a cycle', () => {
+    const components = { a: [use('b1', 'b'), use('b2', 'b')], b: [text('b3')] };
+    expect(lint(template([use('b4', 'a')], { components }))).toEqual([]);
+  });
+
+  /** Components c0 to c(n-1), each using the next one `times` times. */
+  function chain(n: number, times: number) {
+    const components: Record<string, Block[]> = {};
+    for (let i = 0; i < n; i++) {
+      components[`c${i}`] =
+        i === n - 1
+          ? [text('leaf')]
+          : Array.from({ length: times }, (_, j) => use(`u${i}-${j}`, `c${i + 1}`));
+    }
+    return template([use('start', 'c0')], { components });
+  }
+
+  test('expanded depth', () => {
+    // Each component adds one level below the block that uses it.
+    expect(lint(chain(LIMITS.blockDepth - 1, 1))).toEqual([]);
+    expect(found(chain(LIMITS.blockDepth, 1))).toEqual([
+      { code: 'lint.expanded_depth', path: 'sections' },
+    ]);
+  });
+
+  test('expanded block count', () => {
+    expect(lint(chain(40, 2))).toMatchObject([{ code: 'lint.expanded_blocks' }]);
+  });
+
+  test('a very long chain does not overflow the stack', () => {
+    expect(found(chain(20_000, 1))).toEqual([{ code: 'lint.expanded_depth', path: 'sections' }]);
+  });
+});

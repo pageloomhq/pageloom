@@ -11,6 +11,14 @@ export const ERROR_CODES = {
   'template.blocks': 'The template has too many blocks.',
   'template.string_length': 'A string is too long.',
   'template.sample_data_size': 'The sample data is too large.',
+  'lint.duplicate_id': 'An ID is used more than once.',
+  'lint.unknown_style': 'The named style does not exist.',
+  'lint.unknown_font': 'The font is not listed in the template.',
+  'lint.unknown_component': 'The component does not exist.',
+  'lint.unknown_target': 'No block has the referenced ID.',
+  'lint.component_cycle': 'Components include each other in a cycle.',
+  'lint.expanded_depth': 'Blocks are nested too deeply once components are expanded.',
+  'lint.expanded_blocks': 'There are too many blocks once components are expanded.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

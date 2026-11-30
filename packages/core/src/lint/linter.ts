@@ -1,0 +1,19 @@
+// The template linter (docs/design/model.md, "Template JSON quality"). Rules for bindings,
+// expressions, page geometry and accessibility are added with the features they check.
+import type { TemplateDocument } from '../model/types';
+import { indexTemplate } from './index-template';
+import type { LintIssue, Rule } from './issue';
+import { componentCycles } from './rules/component-cycles';
+import { expandedLimits } from './rules/expanded-limits';
+import { references } from './rules/references';
+import { uniqueIds } from './rules/unique-ids';
+
+export type { LintIssue, LintSeverity } from './issue';
+
+const RULES: Rule[] = [uniqueIds, references, componentCycles, expandedLimits];
+
+/** The template must already have passed `validateTemplate`. */
+export function lintTemplate(template: TemplateDocument): LintIssue[] {
+  const index = indexTemplate(template);
+  return RULES.flatMap((rule) => rule(index));
+}

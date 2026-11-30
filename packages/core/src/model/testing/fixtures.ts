@@ -38,6 +38,7 @@ export const invoice: TemplateDocument = {
     },
   ],
   styles: { Body: { font: 'f1', size: 10 } },
+  fonts: [{ id: 'f1', family: 'Inter', source: 'google' }],
 };
 
 /** A template with one section holding the given blocks, valid or not. */

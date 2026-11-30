@@ -4,6 +4,7 @@ export {
   type PageloomError,
   type ValidationStage,
 } from './errors/catalog';
+export { type LintIssue, type LintSeverity, lintTemplate } from './lint/linter';
 export { LIMITS } from './model/limits';
 export { PAGE_PRESETS, SCHEMA_ID, templateSchema } from './model/schema/document';
 export type * from './model/types';

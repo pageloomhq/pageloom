@@ -137,7 +137,8 @@ Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, spa
         "columns": [{ "header": [{ "r": "text", "text": "Item" }], "path": "description" }, { "header": [{ "r": "text", "text": "Amount" }], "path": "amount", "format": "currency", "align": "end" }] }
     ]
   }],
-  "styles": { "Body": { "font": "f1", "size": 10 } }
+  "styles": { "Body": { "font": "f1", "size": 10 } },
+  "fonts": [{ "id": "f1", "family": "Inter", "source": "google" }]
 }
 ```
 
