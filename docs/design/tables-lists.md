@@ -22,16 +22,19 @@ Working in the rich text editor prototype: `docs/prototypes/rich-text-editor-pro
 ```ts
 type TableBlock = {
   t: 'table';
-  columns: { width: number | `${number}%` | 'auto' | 'fill'; min?: number }[];
-  headerRows: number;                 // default 1
-  repeatHeaderRows: boolean;          // default true
+  binding?: string;                    // bound rows; static tables use rows
+  columns: { width?: number | `${number}%` | 'auto' | 'fill'; min?: number; header?: Run[]; path?: string;
+             cell?: Run[]; footer?: Run[]; format?: Format; align?: Align }[];
+  rows?: ({ blocks: Block[]; colspan?: number; rowspan?: number; align?: Align;
+            valign?: 'top' | 'middle' | 'bottom'; background?: Paint;
+            borders?: Partial<Record<'top' | 'right' | 'bottom' | 'left', Stroke>> } | null)[][];
+  headerRows?: number;                 // default 1
+  repeatHeaderRows?: boolean;          // default true
   headerColumn?: boolean;
-  footer: 'lastPage' | 'everyPage' | 'none';
-  style?: string;
-  rows: ({ runs: Run[]; colspan?: number; rowspan?: number; align?: Align; valign?: 'top' | 'middle' | 'bottom';
-           background?: Paint; borders?: Partial<Record<'top' | 'right' | 'bottom' | 'left', Stroke>> } | null)[][];
   rowHeights?: { mode: 'auto' | 'min' | 'exact'; value?: number }[];
-} & TableFlow;
+  columnsFrom?: { binding: string; header: Run[]; cell: Run[]; insertAfter?: string };  // dynamic columns
+  rowStyleWhen?: { when: string; style: Style }[];
+} & TableFlow;                         // see pagination.md
 ```
 
 ## Tables: editing

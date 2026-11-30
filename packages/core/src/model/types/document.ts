@@ -1,0 +1,93 @@
+import type { Block, CanvasItem } from './block';
+import type { Box, ImageSource, JsonObject, PdfPageRef } from './common';
+import type { NumberScope, Style } from './text';
+
+export type PagePreset =
+  | `A${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10}`
+  | `B${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10}`
+  | 'C4'
+  | 'C5'
+  | 'C6'
+  | 'DL'
+  | 'Letter'
+  | 'Legal'
+  | 'Tabloid'
+  | 'Ledger'
+  | 'Executive'
+  | 'Statement'
+  | 'JIS-B4'
+  | 'JIS-B5'
+  | 'Receipt58'
+  | 'Receipt80';
+
+export type PageSetup = {
+  size: PagePreset | { width: number; height: number };
+  /** Default `portrait`. */
+  orientation?: 'portrait' | 'landscape';
+  continuous?: boolean;
+  margins: Box;
+  firstPageMargins?: Partial<Box>;
+  mirrored?: boolean;
+  gutter?: { size: number; edge: 'left' | 'top' };
+  headerDistance?: number;
+  footerDistance?: number;
+  background?: {
+    color?: string;
+    image?: ImageSource;
+    pdf?: PdfPageRef;
+    perPage?: 'all' | 'first' | 'rest';
+  };
+  bleed?: number;
+  cropMarks?: boolean;
+};
+
+/** `first: null` shows nothing on the first page. */
+export type HeaderFooterSet = {
+  default?: Block[];
+  first?: Block[] | null;
+  even?: Block[];
+  last?: Block[];
+};
+
+export type Section = {
+  id: string;
+  page: PageSetup;
+  header?: HeaderFooterSet;
+  footer?: HeaderFooterSet;
+  underlay?: CanvasItem[];
+  overlay?: CanvasItem[];
+  body: Block[];
+  orderBinding?: string;
+  /** Default true. */
+  linkToPrevious?: boolean;
+  fitToPages?: number;
+  when?: string;
+  forEach?: string;
+  /** Default `document`. */
+  numbering?: NumberScope;
+  meta?: JsonObject;
+};
+
+export type FontRef = {
+  id: string;
+  family: string;
+  source: 'builtin' | 'google' | 'upload' | 'workspace';
+  assetId?: string;
+  weights?: number[];
+  styles?: ('normal' | 'italic')[];
+};
+
+/** Free JSON until the validator (build item 2.9) defines it. */
+export type DataSchema = JsonObject;
+
+export type TemplateDocument = {
+  formatVersion: 2;
+  sections: Section[];
+  styles?: Record<string, Style>;
+  components?: Record<string, Block[]>;
+  fonts?: FontRef[];
+  computed?: Record<string, string>;
+  dataSchema?: DataSchema;
+  sampleData?: JsonObject;
+  meta?: JsonObject;
+};

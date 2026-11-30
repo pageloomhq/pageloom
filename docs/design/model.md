@@ -31,9 +31,10 @@ export type Section = {
 };
 
 export type Block = { id: string; name?: string; style?: string } & BlockCommon & (
-  | { t: 'paragraph' | 'heading'; level?: 1 | 2 | 3 | 4 | 5 | 6; runs: Run[] }
+  | { t: 'paragraph' | 'heading'; level?: 1 | 2 | 3 | 4 | 5 | 6; runs: Run[];
+      paragraph?: ParagraphFormat }                          // direct formatting over the named style
   | { t: 'list'; ordered: boolean; items: Block[][]; binding?: string }
-  | { t: 'table'; binding?: string; columns: Column[]; rows?: Block[][][] } & TableFlow & TableExtras
+  | { t: 'table' } & TableBlock                              // see tables-lists.md
   | { t: 'stack' | 'row' | 'grid'; children: Block[]; gap: number; align?: Align; padding?: Box;
       background?: Fill; border?: Border; columns?: number }
   | { t: 'columns'; count: number; widths?: number[]; gap: number; children: Block[] }   // flows across pages
@@ -42,7 +43,7 @@ export type Block = { id: string; name?: string; style?: string } & BlockCommon 
   | { t: 'formula'; mode: 'math' | 'chem'; latex: string; display: 'block'; numbered?: boolean }
   | { t: 'qr' | 'barcode'; value: Value; symbology?: string }      // incl. Data Matrix, PDF417, Aztec
   | { t: 'shape'; kind: 'line' | 'rect' | 'ellipse' | 'path'; d?: string; stroke?: Stroke; fill?: Paint }   // Paint, Stroke: extensions.md
-  | { t: 'signature' | 'formField'; kind?: string; name: string }
+  | { t: 'signature' | 'formField'; kind?: string; field: string }
   | { t: 'chart'; kind: 'bar' | 'line' | 'pie'; binding: string; props: ChartProps }
   | { t: 'keyValue'; layout: 'columns' | 'inline'; labelWidth?: number; binding?: string;
       items?: { label: Run[]; value: Run[] }[] }
@@ -62,11 +63,6 @@ type BlockCommon = {
   effects?: Effect[];                                              // see extensions.md (rendered later, with policy)
 } & FlowOptions;                                                   // see pagination.md
 
-type TableExtras = {
-  columnsFrom?: { binding: string; header: Run[]; cell: Run[]; insertAfter?: string };  // dynamic columns
-  rowStyleWhen?: { when: string; style: Partial<Style> }[];
-};
-
 export type CanvasItem = { frame: { x: number; y: number; w: number; h: number; rotation: number };
   block: Block; pushDown?: boolean };
 
@@ -82,7 +78,10 @@ export type Run =
   | { r: 'break' };
 ```
 
-Paragraph styles and marks: see `editor.md`. Page setup, header/footer sets, flow options and table flow: see `pagination.md`.
+The stored shape, with every optional property, is `packages/core/src/model/types` (ADR 0006); the published
+JSON Schema is `packages/core/schema/template-v2.schema.json`.
+
+Paragraph styles and marks: see `editor.md` (`ParagraphFormat` is `ParagraphStyle` without the flow options). Page setup, header/footer sets, flow options and table flow: see `pagination.md`.
 
 ## Modes in the model
 
@@ -122,7 +121,8 @@ Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, spa
 | Safe | No executable content; depth 64, 50,000 blocks, string length limits |
 | Hash | Content hash for caching, determinism and change detection |
 
-**Linter** (editor, publish, API, CI): unique IDs and resolvable references, no component cycles; bindings exist with compatible types, expressions parse; nothing off-page, keep-together taller than a page flagged; alt text, heading order, contrast; oversized images, too many fonts, deep nesting. Errors block publish; warnings show.
+**Linter** (editor, publish, API, CI): unique IDs and resolvable references, no component cycles, links only to
+`#blockId`, `https:`, `http:`, `mailto:` or `tel:`; bindings exist with compatible types, expressions parse; nothing off-page, keep-together taller than a page flagged; alt text, heading order, contrast; oversized images, too many fonts, deep nesting. Errors block publish; warnings show.
 
 **Round trips:** `load(save(t))` equals `t`; saving twice is identical; migrations produce valid documents; pdfme and HTML imports pass schema and linter.
 
@@ -134,11 +134,12 @@ Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, spa
     "page": { "size": "A4", "orientation": "portrait", "margins": { "top": 56.69, "right": 56.69, "bottom": 56.69, "left": 56.69 } },
     "body": [
       { "id": "b1", "t": "heading", "level": 1, "runs": [{ "r": "text", "text": "Invoice " }, { "r": "field", "path": "invoice.number" }] },
-      { "id": "b2", "t": "table", "binding": "items", "repeatHeaderRows": 1,
-        "columns": [{ "header": "Item", "path": "description" }, { "header": "Amount", "path": "amount", "format": "currency", "align": "end" }] }
+      { "id": "b2", "t": "table", "binding": "items", "headerRows": 1,
+        "columns": [{ "header": [{ "r": "text", "text": "Item" }], "path": "description" }, { "header": [{ "r": "text", "text": "Amount" }], "path": "amount", "format": "currency", "align": "end" }] }
     ]
   }],
-  "styles": { "Body": { "font": "f1", "size": 10 } }
+  "styles": { "Body": { "font": "f1", "size": 10 } },
+  "fonts": [{ "id": "f1", "family": "Inter", "source": "google" }]
 }
 ```
 

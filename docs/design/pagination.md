@@ -81,7 +81,7 @@ if it exists, even pages the even variant, the last page the last-page variant, 
 | Case | Behaviour | Setting |
 |---|---|---|
 | Longer than page | Splits between rows | always |
-| Header rows | Repeat on every part | `repeatHeaderRows` (default 1) |
+| Header rows | Repeat on every part | `headerRows` (default 1), `repeatHeaderRows` (default on) |
 | Footer row | Last page or every part | `footer` |
 | Running subtotals | Carried forward / brought forward | `carryForward` |
 | Continuation notes | "Continued on/from…" rows | `continuationRows` |
@@ -150,9 +150,11 @@ type FlowOptions = {
   breakBeforeIfLessThan?: number | 'content';     // conditional page break, in points
 };
 type TableFlow = {
-  repeatHeaderRows: number; footer: 'lastPage' | 'everyPage' | 'none';
+  footer?: 'lastPage' | 'everyPage' | 'none';                     // default lastPage
   carryForward?: string; continuationRows?: { top?: Run[]; bottom?: Run[] };
-  allowRowSplit: boolean; minRowsTop: number; minRowsBottom: number; whenEmpty: 'row' | 'hide';
+  allowRowSplit?: boolean;                                        // default true
+  minRowsTop?: number; minRowsBottom?: number;                    // default 2
+  whenEmpty?: 'row' | 'hide';                                     // default row
 };
 ```
 
