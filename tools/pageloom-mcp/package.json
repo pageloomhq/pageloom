@@ -1,0 +1,11 @@
+{
+  "name": "@pageloom/dev-mcp",
+  "private": true,
+  "type": "module",
+  "description": "Development-only MCP server giving Claude Code small, structured answers about the Pageloom repo",
+  "scripts": { "start": "bun run src/index.ts", "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "<pin an exact version at least 14 days old>",
+    "zod": "<pin the version the SDK expects>"
+  }
+}

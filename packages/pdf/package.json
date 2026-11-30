@@ -1,0 +1,15 @@
+{
+  "name": "@pageloom/pdf",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@pageloom/display-list": "workspace:*"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bun install)",
+      "Bash(bun run lint:*)",
+      "Bash(bun run typecheck:*)",
+      "Bash(bun run test:*)",
+      "Bash(bun test:*)",
+      "Bash(bun run generate:*)",
+      "Bash(bun run golden:*)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(docker compose:*)",
+      "mcp__pageloom-dev"
+    ],
+    "deny": [
+      "Bash(git push:*)",
+      "Bash(rm -rf:*)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./bun.lock)",
+      "Read(./coverage/**)",
+      "Read(./dist/**)",
+      "Read(./node_modules/**)",
+      "Read(./out/**)",
+      "Read(./tests/golden/**/snapshots/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cat docs/STATUS.md"
+          }
+        ]
+      }
+    ]
+  }
+}

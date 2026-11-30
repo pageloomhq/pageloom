@@ -1,0 +1,27 @@
+{
+  "name": "@pageloom/engine",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests",
+    "build": "bun build src/index.ts --outdir dist --format esm --target browser --packages external && tsc -p tsconfig.build.json",
+    "bench": "bun run bench/run.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "dependencies": {
+    "@pageloom/core": "workspace:*",
+    "@pageloom/display-list": "workspace:*",
+    "@pageloom/pdf": "workspace:*"
+  }
+}

@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Formula editor prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --paper: #F7F9FB;
+  --surface: #FFFFFF;
+  --grid: #E3EAF1;
+  --grid-strong: #D3DDE7;
+  --ink: #18222D;
+  --muted: #5B6B7B;
+  --line: #CBD5DF;
+  --slot: #2B63D9;
+  --slot-soft: rgba(43, 99, 217, 0.08);
+  --chem: #0B7A5A;
+  --chem-soft: rgba(11, 122, 90, 0.09);
+  --danger: #B42318;
+  --ui: "IBM Plex Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --math: "STIX Two Text", "STIX Two Math", "Cambria Math", "Times New Roman", serif;
+  --code: "IBM Plex Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0F141A;
+    --surface: #161D25;
+    --grid: #1C2630;
+    --grid-strong: #243140;
+    --ink: #E4EAF0;
+    --muted: #93A3B3;
+    --line: #2A3642;
+    --slot: #7AA5FF;
+    --slot-soft: rgba(122, 165, 255, 0.12);
+    --chem: #4CC79B;
+    --chem-soft: rgba(76, 199, 155, 0.12);
+    --danger: #FF8A80;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0F141A;
+  --surface: #161D25;
+  --grid: #1C2630;
+  --grid-strong: #243140;
+  --ink: #E4EAF0;
+  --muted: #93A3B3;
+  --line: #2A3642;
+  --slot: #7AA5FF;
+  --slot-soft: rgba(122, 165, 255, 0.12);
+  --chem: #4CC79B;
+  --chem-soft: rgba(76, 199, 155, 0.12);
+  --danger: #FF8A80;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: 15px;
+  line-height: 1.5;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--slot); outline-offset: 2px; }
+
+.app { max-width: 1120px; margin: 0 auto; padding: 24px 20px 48px; }
+
+header.top {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px;
+  justify-content: space-between; margin-bottom: 20px;
+}
+header.top h1 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+header.top p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.top-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+.segmented {
+  display: inline-flex; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); padding: 3px;
+}
+.segmented button {
+  border: 0; background: none; padding: 6px 14px; border-radius: 7px; font-weight: 500; color: var(--muted);
+}
+.segmented button[aria-pressed="true"] { background: var(--slot-soft); color: var(--slot); }
+body.chem .segmented button[aria-pressed="true"] { background: var(--chem-soft); color: var(--chem); }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 12px;
+}
+.btn:hover { border-color: var(--muted); }
+.btn:disabled { opacity: 0.45; cursor: default; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+/* Palette */
+.palette { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); padding: 6px 8px 0; overflow-x: auto; }
+.tabs button {
+  border: 0; background: none; padding: 7px 12px 9px; color: var(--muted); font-size: 14px;
+  border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--slot); }
+body.chem .tabs button[aria-selected="true"] { border-bottom-color: var(--chem); }
+.keys { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; }
+.key {
+  min-width: 44px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--paper); font-family: var(--math); font-size: 19px; display: inline-flex;
+  align-items: center; justify-content: center; gap: 2px;
+}
+.key:hover { border-color: var(--slot); }
+body.chem .key:hover { border-color: var(--chem); }
+.key small { font-family: var(--ui); font-size: 12px; color: var(--muted); }
+.key .box { display: inline-block; width: 0.55em; height: 0.7em; border: 1.2px dashed currentColor; opacity: 0.6; border-radius: 2px; }
+.key .kfrac { display: inline-flex; flex-direction: column; align-items: center; font-size: 12px; line-height: 1; gap: 2px; }
+.key .kfrac i { display: block; width: 14px; border-top: 1.4px solid currentColor; }
+
+/* Sheet */
+.sheet {
+  position: relative; border: 1px solid var(--line); border-radius: 12px; min-height: 240px;
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px;
+  background-position: -1px -1px;
+  display: flex; align-items: center; justify-content: center; padding: 44px 24px 40px;
+  overflow-x: auto; cursor: text;
+}
+.sheet:focus-visible { outline: 2px solid var(--slot); outline-offset: 3px; }
+body.chem .sheet:focus-visible { outline-color: var(--chem); }
+.sheet .where {
+  position: absolute; left: 14px; top: 10px; font-size: 12.5px; color: var(--muted);
+  background: var(--surface); padding: 1px 6px; border-radius: 5px;
+}
+.sheet .hint-empty { position: absolute; bottom: 12px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* Math rendering */
+.formula { font-family: var(--math); font-size: 34px; line-height: 1.2; white-space: nowrap; color: var(--ink); }
+.preview .formula { font-size: 21px; }
+.row { display: inline; position: relative; }
+.row.empty { display: inline-block; min-width: 0.6em; }
+.ph {
+  display: inline-block; width: 0.55em; height: 0.78em; border: 1.5px dashed var(--line);
+  border-radius: 3px; vertical-align: -0.1em; margin: 0 0.04em;
+}
+.row.active > .ph { border-color: var(--slot); background: var(--slot-soft); }
+.mi { font-style: italic; padding: 0 0.02em; }
+.mn { font-style: normal; }
+.mt { font-style: normal; }
+.mo { font-style: normal; padding: 0 0.2em; }
+.mo.tight { padding: 0 0.04em; }
+.fn { font-style: normal; padding: 0 0.16em 0 0.1em; }
+.frac {
+  display: inline-flex; flex-direction: column; align-items: stretch; vertical-align: middle;
+  margin: 0 0.12em; font-size: 0.86em; line-height: 1.15;
+}
+.frac > .num, .frac > .den { display: block; text-align: center; padding: 0 0.15em; }
+.frac > .num { padding-bottom: 0.08em; }
+.frac > .den { padding-top: 0.1em; border-top: 0.06em solid currentColor; }
+.sup { display: inline-block; font-size: 0.66em; vertical-align: 0.75em; margin-left: 0.04em; line-height: 1; }
+.sub { display: inline-block; font-size: 0.66em; vertical-align: -0.4em; margin-left: 0.02em; line-height: 1; }
+.sqrt, .root { display: inline-flex; align-items: flex-end; margin: 0 0.06em; vertical-align: bottom; }
+.radical { font-size: 1.1em; line-height: 1; margin-right: -0.04em; transform-origin: bottom; font-style: normal; }
+.radicand { display: inline-block; border-top: 0.06em solid currentColor; padding: 0.1em 0.08em 0 0.06em; line-height: 1.15; }
+.root > .index { display: inline-block; font-size: 0.55em; align-self: flex-start; margin-right: -0.3em; margin-top: 0.15em; }
+.paren { display: inline-flex; align-items: center; margin: 0 0.04em; vertical-align: middle; }
+.paren > .br { display: inline-block; line-height: 1; transform-origin: center; font-style: normal; }
+.paren > .row { display: inline-block; line-height: 1.15; }
+.op { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 0.12em; line-height: 1.1; }
+.op > .opsym { font-size: 1.45em; line-height: 1; font-style: normal; }
+.op > .lim { font-size: 0.6em; display: block; text-align: center; }
+.op.word > .opsym { font-size: 1em; padding: 0 0.1em; }
+.op.int { flex-direction: row; align-items: center; }
+.op.int > .opsym { font-size: 1.6em; }
+.op.int > .limits { display: inline-flex; flex-direction: column; justify-content: space-between; align-self: stretch; font-size: 0.6em; margin-left: 0.05em; padding: 0 0 0.05em; margin-top: -0.35em; margin-bottom: -0.15em; }
+.matrix { display: inline-grid; gap: 0.15em 0.8em; padding: 0 0.15em; align-items: baseline; justify-items: center; line-height: 1.2; }
+.matrix > .row { display: inline-block; }
+.matrix.cases { justify-items: start; gap: 0.15em 1.2em; padding-left: 0.25em; }
+.matrix.aligned { gap: 0.3em 0; }
+.matrix.aligned > .row:nth-child(2n+1) { justify-self: end; }
+.matrix.aligned > .row:nth-child(2n) { justify-self: start; }
+.accent { position: relative; display: inline-block; padding-top: 0.15em; }
+.accent > .acc-mark { position: absolute; left: 0; right: 0; top: -0.2em; text-align: center; font-size: 0.7em; line-height: 1; font-style: normal; pointer-events: none; }
+.accent.bar > .acc-mark { display: none; }
+.accent.bar > .row { border-top: 0.06em solid currentColor; padding-top: 0.05em; }
+.sel { background: var(--slot-soft); outline: 1.5px solid var(--slot); border-radius: 3px; }
+.periodic { display: grid; grid-template-columns: repeat(18, minmax(26px, 1fr)); gap: 3px; padding: 10px; overflow-x: auto; }
+.periodic button { height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); font-family: var(--math); font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.periodic button small { font-family: var(--ui); font-size: 8px; color: var(--muted); }
+.periodic button:hover { border-color: var(--chem); }
+.periodic .gap { height: 8px; }
+.periodic .series { font-size: 9.5px; color: var(--muted); display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+.ce .c-arrowx { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; padding: 0 0.25em; color: var(--chem); line-height: 1; }
+.ce .c-arrowx > .cond { font-size: 0.5em; color: var(--ink); min-height: 1em; }
+.ce .c-arrowx > .ar { font-size: 1em; letter-spacing: -0.05em; }
+.mx-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line);
+  background: var(--slot-soft); border-radius: 0 0 12px 12px; font-size: 13.5px;
+}
+.mx-tools[hidden] { display: none; }
+.mx-tools .mx-title { font-weight: 600; margin-right: 4px; }
+.mx-tools button { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 4px 9px; font-size: 13px; }
+.mx-tools button:hover { border-color: var(--slot); }
+.mx-tools button[aria-pressed="true"] { border-color: var(--slot); color: var(--slot); font-weight: 600; }
+.mx-tools .sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.mx-tools .danger { color: var(--danger); }
+.picker {
+  position: absolute; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px; box-shadow: 0 12px 32px rgba(15, 23, 32, 0.18); width: 280px;
+}
+.picker[hidden] { display: none; }
+.picker h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+.pk-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.pk-grid button { aspect-ratio: 1; border: 1px solid var(--line); background: var(--paper); border-radius: 4px; padding: 0; }
+.pk-grid button.on { background: var(--slot-soft); border-color: var(--slot); }
+.pk-size { font-size: 13px; color: var(--muted); margin: 8px 0 10px; min-height: 1.2em; }
+.pk-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; flex-wrap: wrap; }
+.pk-row label { display: flex; align-items: center; gap: 6px; }
+.pk-row input { width: 56px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.pk-kinds { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.pk-kinds button { border: 1px solid var(--line); background: var(--paper); border-radius: 6px; padding: 3px 8px; font-family: var(--math); font-size: 15px; }
+.pk-kinds button[aria-pressed="true"] { border-color: var(--slot); color: var(--slot); background: var(--slot-soft); }
+.pk-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.palette { position: relative; }
+.caret {
+  display: inline-block; width: 0; border-left: 2px solid var(--slot); height: 1.05em;
+  margin: 0 -1px; vertical-align: -0.2em; animation: blink 1.05s steps(1) infinite;
+}
+body.chem .caret { border-left-color: var(--chem); }
+.sheet:not(:focus-within) .caret { animation: none; opacity: 0.35; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+.cmd { font-family: var(--code); font-size: 0.55em; color: var(--slot); background: var(--slot-soft); padding: 0.1em 0.3em; border-radius: 4px; align-self: center; }
+
+/* Chemistry rendering */
+.ce { font-family: var(--math); font-style: normal; }
+.ce .c-sub { font-size: 0.66em; vertical-align: -0.3em; }
+.ce .c-sup { font-size: 0.66em; vertical-align: 0.7em; }
+.ce .c-arrow { padding: 0 0.3em; color: var(--chem); }
+.ce .c-op { padding: 0 0.2em; }
+.ce .c-sp { display: inline-block; width: 0.25em; }
+.ce .c-state { font-size: 0.8em; }
+
+/* Output panel */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
+.panel h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.out-row { display: flex; gap: 8px; align-items: flex-start; }
+.latex {
+  flex: 1; min-width: 0; font-family: var(--code); font-size: 14px; background: var(--paper); border: 1px solid var(--line);
+  border-radius: 8px; padding: 10px 12px; overflow-x: auto; white-space: pre; min-height: 42px;
+}
+.spoken { color: var(--muted); font-size: 14px; margin: 10px 0 0; }
+.spoken strong { color: var(--ink); font-weight: 500; }
+.load { display: flex; gap: 8px; margin-top: 12px; }
+.load input {
+  flex: 1; min-width: 0; font-family: var(--code); font-size: 14px; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--paper);
+}
+.load-msg { font-size: 13px; margin: 6px 0 0; min-height: 1.2em; }
+.load-msg.err { color: var(--danger); }
+.samples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.samples button {
+  border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 4px 12px; font-size: 13px;
+}
+.samples button:hover { border-color: var(--muted); }
+
+/* Side column */
+aside .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+aside h2 { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+.shortcuts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13.5px; margin: 0; }
+.shortcuts dt { white-space: nowrap; }
+.shortcuts dd { margin: 0; color: var(--muted); }
+kbd {
+  font-family: var(--code); font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 5px; padding: 0 5px; background: var(--paper);
+}
+.preview {
+  background: #FFFFFF; color: #18222D; border-radius: 6px; padding: 18px 18px 22px;
+  border: 1px solid var(--line); font-family: var(--math); font-size: 15px; line-height: 1.5;
+}
+.preview .formula { color: #18222D; }
+.preview .q-head { display: flex; justify-content: space-between; font-family: var(--ui); font-size: 12px; color: #5B6B7B; margin-bottom: 8px; }
+.preview .q-body { margin: 0 0 10px; }
+.preview .q-formula { display: flex; justify-content: safe center; overflow: hidden; padding: 4px 0; }
+.preview .ce .c-arrow { color: #0B7A5A; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 8px; font-size: 14px;
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+}
+.toast.show { opacity: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Formula editor prototype</h1>
+      <p>Type math or chemistry; the formula is built as a tree and exported as LaTeX.</p>
+    </div>
+    <div class="top-actions">
+      <div class="segmented" role="group" aria-label="Editor mode">
+        <button id="modeMath" aria-pressed="true">Math</button>
+        <button id="modeChem" aria-pressed="false">Chemistry</button>
+      </div>
+      <button class="btn" id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+      <button class="btn" id="redoBtn" title="Redo (Ctrl+Y)">Redo</button>
+      <button class="btn" id="clearBtn">Clear</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <main>
+      <section class="palette" aria-label="Symbol palette">
+        <div class="tabs" role="tablist" id="tabs"></div>
+        <div class="keys" id="keys"></div>
+        <div class="mx-tools" id="mxTools" hidden></div>
+        <div class="picker" id="picker" hidden role="dialog" aria-label="Insert matrix">
+          <h3>Insert matrix</h3>
+          <div class="pk-grid" id="pkGrid"></div>
+          <div class="pk-size" id="pkSize">Choose a size</div>
+          <div class="pk-row">
+            <label>Rows <input type="number" id="pkRows" min="1" max="10" value="3"></label>
+            <label>Columns <input type="number" id="pkCols" min="1" max="10" value="3"></label>
+          </div>
+          <div class="pk-kinds" id="pkKinds"></div>
+          <div class="pk-actions">
+            <button class="btn" id="pkCancel">Cancel</button>
+            <button class="btn" id="pkInsert">Insert 3 × 3</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="sheet" id="sheet" tabindex="0" role="textbox" aria-multiline="false" aria-label="Formula editor">
+        <span class="where" id="where">Formula</span>
+        <div class="formula" id="formula"></div>
+        <span class="hint-empty" id="hintEmpty">Click here and start typing, for example x^2/4</span>
+      </div>
+
+      <section class="panel" aria-labelledby="outHead">
+        <h2 id="outHead">LaTeX output</h2>
+        <div class="out-row">
+          <div class="latex" id="latex" aria-live="polite"></div>
+          <button class="btn" id="copyBtn">Copy</button>
+        </div>
+        <p class="spoken"><strong>Read aloud as:</strong> <span id="spoken"></span></p>
+        <div class="load">
+          <label class="sr-only" for="loadInput">LaTeX to load</label>
+          <input id="loadInput" placeholder="Paste LaTeX, e.g. \frac{a}{b} or \ce{H2O}" spellcheck="false">
+          <button class="btn" id="loadBtn">Load</button>
+        </div>
+        <p class="load-msg" id="loadMsg"></p>
+        <div class="samples" id="samples"></div>
+      </section>
+    </main>
+
+    <aside>
+      <section class="card">
+        <h2>On the page</h2>
+        <div class="preview">
+          <div class="q-head"><span id="qNum">Question 4</span><span id="qMarks">3 marks</span></div>
+          <p class="q-body" id="qText">Simplify the following expression.</p>
+          <div class="q-formula"><div class="formula" id="previewFormula"></div></div>
+        </div>
+      </section>
+      <section class="card" id="mathKeys">
+        <h2>Typing shortcuts</h2>
+        <dl class="shortcuts">
+          <dt><kbd>/</kbd></dt><dd>Fraction (uses what’s before it)</dd>
+          <dt><kbd>^</kbd> <kbd>_</kbd></dt><dd>Superscript, subscript</dd>
+          <dt><kbd>(</kbd></dt><dd>Brackets that grow</dd>
+          <dt><kbd>\</kbd>name <kbd>Space</kbd></dt><dd>Command, e.g. \alpha, \sqrt, \sum, \int, \pm</dd>
+          <dt><kbd>*</kbd></dt><dd>Multiplication dot</dd>
+          <dt><kbd>Tab</kbd></dt><dd>Next box</dd>
+          <dt><kbd>Enter</kbd> <kbd>&amp;</kbd></dt><dd>In a matrix or aligned equations: new row, new column</dd>
+          <dt><kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd></dt><dd>Select part of a formula, then type <kbd>(</kbd> <kbd>/</kbd> <kbd>|</kbd> or pick √ or an accent to wrap it</dd>
+          <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Move between boxes</dd>
+          <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>Undo</dd>
+        </dl>
+      </section>
+      <section class="card" id="chemKeys" hidden>
+        <h2>Typing chemistry</h2>
+        <dl class="shortcuts">
+          <dt>H2O</dt><dd>Numbers after an element become subscripts</dd>
+          <dt>2H2</dt><dd>A number at the start stays a coefficient</dd>
+          <dt>SO4^2-</dt><dd><kbd>^</kbd> starts a charge</dd>
+          <dt>OH-</dt><dd>A trailing + or − is a charge</dd>
+          <dt>-&gt;</dt><dd>Reaction arrow</dd>
+          <dt>-&gt;[Δ][Pt]</dt><dd>Arrow with conditions above and below</dd>
+          <dt>1s^2</dt><dd>Electron configuration</dd>
+          <dt>&lt;=&gt;</dt><dd>Equilibrium arrow</dd>
+        </dl>
+      </section>
+      <p class="note">Prototype for Pageloom: the browser draws this mock, while the real editor is drawn by the engine with proper math-font layout.</p>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Tables ---------- */
+  const GREEK = { alpha:'α', beta:'β', gamma:'γ', delta:'δ', epsilon:'ε', zeta:'ζ', eta:'η', theta:'θ', kappa:'κ',
+    lambda:'λ', mu:'μ', nu:'ν', xi:'ξ', pi:'π', rho:'ρ', sigma:'σ', tau:'τ', phi:'φ', chi:'χ', psi:'ψ', omega:'ω',
+    Gamma:'Γ', Delta:'Δ', Theta:'Θ', Lambda:'Λ', Pi:'Π', Sigma:'Σ', Phi:'Φ', Psi:'Ψ', Omega:'Ω' };
+  const SYMS = { pm:'±', mp:'∓', times:'×', cdot:'·', div:'÷', leq:'≤', le:'≤', geq:'≥', ge:'≥', neq:'≠', ne:'≠',
+    approx:'≈', infty:'∞', to:'→', rightarrow:'→', leftarrow:'←', Rightarrow:'⇒', partial:'∂', nabla:'∇',
+    in:'∈', notin:'∉', subset:'⊂', cup:'∪', cap:'∩', forall:'∀', exists:'∃', equiv:'≡', propto:'∝', ldots:'…', cdots:'⋯', circ:'∘', angle:'∠', perp:'⊥', parallel:'∥' };
+  const OPS = { sum:'∑', prod:'∏', int:'∫', oint:'∮', iint:'∬', lim:'lim' };
+  const FNS = { sin:'sine', cos:'cosine', tan:'tangent', sec:'secant', csc:'cosecant', cot:'cotangent', arcsin:'arc sine', arccos:'arc cosine',
+    arctan:'arc tangent', sinh:'hyperbolic sine', cosh:'hyperbolic cosine', tanh:'hyperbolic tangent', log:'log', ln:'natural log', exp:'exp', max:'max', min:'min', det:'determinant', gcd:'g c d' };
+  const SPEAK_SYM = { pm:'plus or minus', mp:'minus or plus', times:'times', cdot:'times', div:'divided by', leq:'is less than or equal to',
+    le:'is less than or equal to', geq:'is greater than or equal to', ge:'is greater than or equal to', neq:'is not equal to', ne:'is not equal to',
+    approx:'is approximately', infty:'infinity', to:'tends to', rightarrow:'right arrow', leftarrow:'left arrow', Rightarrow:'implies', partial:'partial',
+    nabla:'del', in:'is in', notin:'is not in', subset:'is a subset of', cup:'union', cap:'intersection', forall:'for all', exists:'there exists',
+    equiv:'is equivalent to', propto:'is proportional to', ldots:'dot dot dot', cdots:'dot dot dot', circ:'composed with', angle:'angle', perp:'is perpendicular to', parallel:'is parallel to' };
+  const SLOT_NAMES = { frac:['numerator','denominator'], sup:['superscript'], sub:['subscript'], sqrt:['square root'],
+    root:['root index','radicand'], paren:['brackets'], op:['lower limit','upper limit'] };
+  const NODE_NAMES = { frac:'Fraction', sup:'Superscript', sub:'Subscript', sqrt:'Square root', root:'Root', paren:'Brackets', op:'Operator', matrix:'Matrix' };
+  const OPERATOR_CHARS = '+-=<>,!|:;';
+  const MATRIX_KINDS = {
+    pmatrix: { l: '(', r: ')', label: '( )' },
+    bmatrix: { l: '[', r: ']', label: '[ ]' },
+    vmatrix: { l: '|', r: '|', label: '| |' },
+    Bmatrix: { l: '{', r: '}', label: '{ }' },
+    matrix:  { l: '',  r: '',  label: 'None' },
+    cases:   { l: '{', r: '',  label: 'Cases' },
+    aligned: { l: '',  r: '',  label: 'Aligned' }
+  };
+  const ACCENTS = { hat: 'ˆ', bar: '', vec: '→', dot: '˙', ddot: '¨', tilde: '˜' };
+  const ACCENT_SAY = { hat: ' hat', bar: ' bar', vec: '', dot: ' dot', ddot: ' double dot', tilde: ' tilde' };
+
+  /* ---------- Model ---------- */
+  const newRow = () => ({ items: [], parent: null });
+  function slots(n) {
+    switch (n.t) {
+      case 'frac': return [n.num, n.den];
+      case 'sup': case 'sub': case 'sqrt': case 'paren': case 'accent': return [n.body];
+      case 'root': return [n.idx, n.body];
+      case 'op': return [n.lower, n.upper];
+      case 'matrix': return n.cells;
+      default: return [];
+    }
+  }
+  function make(t, extra = {}) {
+    const n = { t, ...extra };
+    if (t === 'frac') { n.num = n.num || newRow(); n.den = n.den || newRow(); }
+    if (t === 'sup' || t === 'sub' || t === 'sqrt' || t === 'paren' || t === 'accent') n.body = n.body || newRow();
+    if (t === 'paren') { n.l = n.l || '('; n.r = n.r || ')'; }
+    if (t === 'root') { n.idx = n.idx || newRow(); n.body = n.body || newRow(); }
+    if (t === 'op') { n.lower = n.lower || newRow(); n.upper = n.upper || newRow(); }
+    if (t === 'matrix') { n.kind = n.kind || 'pmatrix'; n.rows = n.rows || 2; n.cols = n.cols || 2; n.cells = n.cells || Array.from({ length: n.rows * n.cols }, newRow); }
+    return n;
+  }
+  function fixParents(r) {
+    r.items.forEach(n => { n.prow = r; slots(n).forEach(s => { s.parent = n; fixParents(s); }); });
+  }
+
+  /* ---------- State ---------- */
+  const state = {
+    mode: 'math',
+    root: newRow(),
+    cur: null,
+    cmd: null,
+    chem: '',
+    ccur: 0,
+    undo: [], redo: [],
+    mathTab: 0, chemTab: 0
+  };
+  state.cur = { row: state.root, idx: 0 };
+
+  /* ---------- Serialisation for undo ---------- */
+  function plain(r) {
+    return r.items.map(n => {
+      const o = { ...n }; delete o.prow;
+      ['num','den','body','idx','lower','upper'].forEach(k => { if (n[k]) o[k] = plain(n[k]); });
+      if (n.cells) o.cells = n.cells.map(plain);
+      return o;
+    });
+  }
+  function unplain(items) {
+    const r = newRow();
+    r.items = items.map(o => {
+      const n = { ...o };
+      ['num','den','body','idx','lower','upper'].forEach(k => { if (o[k]) n[k] = unplain(o[k]); });
+      if (o.cells) n.cells = o.cells.map(unplain);
+      return n;
+    });
+    return r;
+  }
+  function pathOf(r) {
+    const p = [];
+    while (r.parent) { const n = r.parent; p.unshift([n.prow.items.indexOf(n), slots(n).indexOf(r)]); r = n.prow; }
+    return p;
+  }
+  function rowAt(path) {
+    let r = state.root;
+    for (const [i, s] of path) { const n = r.items[i]; if (!n) break; const sl = slots(n)[s]; if (!sl) break; r = sl; }
+    return r;
+  }
+  function snapshot() {
+    return JSON.stringify({ mode: state.mode, m: plain(state.root), path: pathOf(state.cur.row), idx: state.cur.idx, chem: state.chem, ccur: state.ccur });
+  }
+  function restore(s) {
+    const o = JSON.parse(s);
+    state.mode = o.mode; state.root = unplain(o.m); fixParents(state.root);
+    const r = rowAt(o.path); state.cur = { row: r, idx: Math.min(o.idx, r.items.length) };
+    state.chem = o.chem; state.ccur = o.ccur; state.cmd = null;
+  }
+  function record() {
+    state.undo.push(snapshot());
+    if (state.undo.length > 200) state.undo.shift();
+    state.redo = [];
+  }
+  function undo() { if (!state.undo.length) return; state.redo.push(snapshot()); restore(state.undo.pop()); syncMode(); render(); }
+  function redo() { if (!state.redo.length) return; state.undo.push(snapshot()); restore(state.redo.pop()); syncMode(); render(); }
+
+  /* ---------- Math editing ---------- */
+  function insertNode(n, enterSlot = 0) {
+    const { row, idx } = state.cur;
+    row.items.splice(idx, 0, n);
+    fixParents(state.root);
+    const s = slots(n);
+    if (s.length && enterSlot !== null) state.cur = { row: s[enterSlot], idx: 0 };
+    else state.cur = { row, idx: idx + 1 };
+  }
+  function insertChar(ch) {
+    if (ch === '*') return insertNode({ t: 'sym', v: '·', name: 'cdot' });
+    insertNode({ t: 'c', v: ch });
+  }
+  function isAtom(n) {
+    return (n.t === 'c' && /[A-Za-z0-9.]/.test(n.v)) || (n.t === 'sym' && GREEK[n.name]);
+  }
+  function makeFraction() {
+    const { row, idx } = state.cur;
+    let j = idx;
+    while (j > 0) {
+      const n = row.items[j - 1];
+      if (isAtom(n) || n.t === 'sup' || n.t === 'sub') { j--; continue; }
+      if (j === idx && ['frac','sqrt','root','paren','matrix','accent'].includes(n.t)) { j--; }
+      break;
+    }
+    const taken = row.items.splice(j, idx - j);
+    const f = make('frac');
+    f.num.items = taken;
+    row.items.splice(j, 0, f);
+    fixParents(state.root);
+    state.cur = taken.length ? { row: f.den, idx: 0 } : { row: f.num, idx: 0 };
+  }
+  function selRange() {
+    if (state.selAnchor === null || state.selAnchor === undefined || state.selRow !== state.cur.row) return null;
+    const a = Math.min(state.selAnchor, state.cur.idx), b = Math.max(state.selAnchor, state.cur.idx);
+    return a === b ? null : [a, b];
+  }
+  function clearSel() { state.selAnchor = null; state.selRow = null; }
+  function takeSelection() {
+    const r = selRange(); clearSel(); if (!r) return null;
+    const items = state.cur.row.items.splice(r[0], r[1] - r[0]); state.cur.idx = r[0]; fixParents(state.root); return items;
+  }
+  function wrapOrInsert(node) {
+    const taken = takeSelection();
+    if (taken && taken.length) { node.body.items = taken; insertNode(node, null); return; }
+    insertNode(node);
+  }
+  function insertTemplate(kind) {
+    if (kind.startsWith('accent:')) return wrapOrInsert(make('accent', { kind: kind.slice(7) }));
+    if (kind === 'frac' && selRange()) {
+      const taken = takeSelection(); const f = make('frac'); f.num.items = taken; insertNode(f, 1); return;
+    }
+    switch (kind) {
+      case 'frac': return makeFraction();
+      case 'sup': return insertNode(make('sup'));
+      case 'sub': return insertNode(make('sub'));
+      case 'sqrt': return wrapOrInsert(make('sqrt'));
+      case 'root': return insertNode(make('root'));
+      case 'paren': return wrapOrInsert(make('paren'));
+      case 'bracket': return wrapOrInsert(make('paren', { l: '[', r: ']' }));
+      case 'abs': return wrapOrInsert(make('paren', { l: '|', r: '|' }));
+      case 'matrix': return insertNode(make('matrix'));
+      case 'cases': return insertNode(make('matrix', { kind: 'cases', rows: 2, cols: 2 }));
+      case 'aligned': return insertNode(make('matrix', { kind: 'aligned', rows: 1, cols: 2 }));
+      case 'sum': case 'prod': case 'int': case 'oint': case 'lim':
+        return insertNode(make('op', { name: kind }), 0);
+      case 'square': { insertNode(make('sup')); insertNode({ t: 'c', v: '2' }); return exitSlot(); }
+    }
+  }
+  function insertCommand(name) {
+    if (GREEK[name]) return insertNode({ t: 'sym', v: GREEK[name], name });
+    if (SYMS[name]) return insertNode({ t: 'sym', v: SYMS[name], name });
+    if (OPS[name]) return insertTemplate(name);
+    if (FNS[name]) return insertNode({ t: 'fn', name });
+    if (name === 'frac') return insertNode(make('frac'));
+    if (name === 'sqrt') return insertTemplate('sqrt');
+    if (name === 'root' || name === 'nthroot') return insertTemplate('root');
+    if (MATRIX_KINDS[name]) return insertNode(make('matrix', { kind: name, rows: 2, cols: 2 }));
+    if (ACCENTS[name] !== undefined || name === 'overline') return insertTemplate('accent:' + (name === 'overline' ? 'bar' : name));
+    for (const ch of name) insertNode({ t: 'c', v: ch });
+  }
+  function exitSlot() {
+    const p = state.cur.row.parent; if (!p) return;
+    state.cur = { row: p.prow, idx: p.prow.items.indexOf(p) + 1 };
+  }
+  function moveLeft() {
+    const { row, idx } = state.cur;
+    if (idx > 0) {
+      const n = row.items[idx - 1]; const s = slots(n);
+      if (s.length) { const last = s[s.length - 1]; state.cur = { row: last, idx: last.items.length }; }
+      else state.cur.idx--;
+      return;
+    }
+    const p = row.parent; if (!p) return;
+    const s = slots(p); const k = s.indexOf(row);
+    if (k > 0) state.cur = { row: s[k - 1], idx: s[k - 1].items.length };
+    else state.cur = { row: p.prow, idx: p.prow.items.indexOf(p) };
+  }
+  function moveRight() {
+    const { row, idx } = state.cur;
+    if (idx < row.items.length) {
+      const n = row.items[idx]; const s = slots(n);
+      if (s.length) state.cur = { row: s[0], idx: 0 };
+      else state.cur.idx++;
+      return;
+    }
+    const p = row.parent; if (!p) return;
+    const s = slots(p); const k = s.indexOf(row);
+    if (k < s.length - 1) state.cur = { row: s[k + 1], idx: 0 };
+    else state.cur = { row: p.prow, idx: p.prow.items.indexOf(p) + 1 };
+  }
+  function moveVertical(dir) {
+    let r = state.cur.row;
+    while (r.parent) {
+      const p = r.parent; const s = slots(p); const k = s.indexOf(r);
+      let target = null;
+      if (p.t === 'frac') target = dir < 0 ? (k === 1 ? s[0] : null) : (k === 0 ? s[1] : null);
+      if (p.t === 'op') target = dir < 0 ? (k === 0 ? s[1] : null) : (k === 1 ? s[0] : null);
+      if (p.t === 'root') target = dir < 0 ? (k === 1 ? s[0] : null) : (k === 0 ? s[1] : null);
+      if (p.t === 'matrix') { const nk = k + dir * p.cols; if (nk >= 0 && nk < s.length) target = s[nk]; }
+      if (target) { state.cur = { row: target, idx: Math.min(state.cur.idx, target.items.length) }; if (target !== state.cur.row) state.cur.idx = target.items.length; return; }
+      r = p.prow;
+    }
+  }
+  function tabNext(back) {
+    const p = state.cur.row.parent;
+    if (!p) { if (!back) state.cur.idx = state.cur.row.items.length; return; }
+    const s = slots(p); const k = s.indexOf(state.cur.row);
+    const nk = k + (back ? -1 : 1);
+    if (nk >= 0 && nk < s.length) state.cur = { row: s[nk], idx: back ? s[nk].items.length : 0 };
+    else if (back) state.cur = { row: p.prow, idx: p.prow.items.indexOf(p) };
+    else exitSlot();
+  }
+  function backspace() {
+    const { row, idx } = state.cur;
+    if (idx > 0) {
+      const n = row.items[idx - 1]; const s = slots(n);
+      if (s.length && s.some(x => x.items.length)) { const last = s[s.length - 1]; state.cur = { row: last, idx: last.items.length }; }
+      else { row.items.splice(idx - 1, 1); state.cur.idx--; }
+      return;
+    }
+    const p = row.parent; if (!p) return;
+    const s = slots(p);
+    if (s.every(x => !x.items.length)) {
+      const pr = p.prow; const i = pr.items.indexOf(p); pr.items.splice(i, 1); state.cur = { row: pr, idx: i };
+    } else {
+      const k = s.indexOf(row);
+      if (k > 0) state.cur = { row: s[k - 1], idx: s[k - 1].items.length };
+      else state.cur = { row: p.prow, idx: p.prow.items.indexOf(p) };
+    }
+  }
+
+  /* ---------- Matrix operations ---------- */
+  function currentMatrix() {
+    let r = state.cur.row;
+    while (r.parent) {
+      const p = r.parent;
+      if (p.t === 'matrix') { const k = p.cells.indexOf(r); return { m: p, k, row: Math.floor(k / p.cols), col: k % p.cols }; }
+      r = p.prow;
+    }
+    return null;
+  }
+  function setCell(m, row, col) {
+    const cell = m.cells[row * m.cols + col];
+    state.cur = { row: cell, idx: cell.items.length };
+  }
+  function addRow(m, at) {
+    const fresh = Array.from({ length: m.cols }, newRow);
+    m.cells.splice(at * m.cols, 0, ...fresh); m.rows++;
+    fixParents(state.root);
+  }
+  function addCol(m, at) {
+    const cells = [];
+    for (let r = 0; r < m.rows; r++) {
+      const row = m.cells.slice(r * m.cols, (r + 1) * m.cols);
+      row.splice(at, 0, newRow());
+      cells.push(...row);
+    }
+    m.cells = cells; m.cols++;
+    fixParents(state.root);
+  }
+  function deleteMatrix(m) {
+    const pr = m.prow; const i = pr.items.indexOf(m); pr.items.splice(i, 1);
+    state.cur = { row: pr, idx: i }; fixParents(state.root);
+  }
+  function delRow(m, at) {
+    if (m.rows === 1) return deleteMatrix(m);
+    m.cells.splice(at * m.cols, m.cols); m.rows--;
+    fixParents(state.root); setCell(m, Math.min(at, m.rows - 1), 0);
+  }
+  function delCol(m, at) {
+    if (m.cols === 1) return deleteMatrix(m);
+    const cells = [];
+    for (let r = 0; r < m.rows; r++) { const row = m.cells.slice(r * m.cols, (r + 1) * m.cols); row.splice(at, 1); cells.push(...row); }
+    m.cells = cells; m.cols--;
+    fixParents(state.root); setCell(m, 0, Math.min(at, m.cols - 1));
+  }
+  function matrixAction(action) {
+    const cm = currentMatrix(); if (!cm) return;
+    const { m, row, col } = cm;
+    record();
+    switch (action) {
+      case 'rowAbove': addRow(m, row); setCell(m, row, col); break;
+      case 'rowBelow': addRow(m, row + 1); setCell(m, row + 1, m.kind === 'aligned' ? 0 : col); break;
+      case 'colLeft': addCol(m, col); setCell(m, row, col); break;
+      case 'colRight': addCol(m, col + 1); setCell(m, row, col + 1); break;
+      case 'delRow': delRow(m, row); break;
+      case 'delCol': delCol(m, col); break;
+      case 'delete': deleteMatrix(m); break;
+      default:
+        if (action.startsWith('kind:')) { m.kind = action.slice(5); if (m.kind === 'cases' && m.cols > 2) { /* keep extra columns */ } }
+    }
+  }
+  function insertMatrix(rows, cols, kind) {
+    rows = Math.max(1, Math.min(10, rows | 0)); cols = Math.max(1, Math.min(10, cols | 0));
+    record();
+    const m = make('matrix', { kind, rows, cols });
+    insertNode(m, 0);
+  }
+  function renderMatrixTools() {
+    const box = $('mxTools');
+    const cm = state.mode === 'math' ? currentMatrix() : null;
+    if (!cm) { box.hidden = true; box.replaceChildren(); return; }
+    box.hidden = false; box.replaceChildren();
+    const { m, row, col } = cm;
+    const title = el('span', 'mx-title', m.kind === 'cases' ? `Cases, ${m.rows} rows` : m.kind === 'aligned' ? `Aligned equations, ${m.rows} rows` : `Matrix ${m.rows} × ${m.cols}`);
+    box.append(title, el('span', '', `row ${row + 1}, column ${col + 1}`), el('span', 'sep'));
+    const btn = (label, action, extra = {}) => {
+      const b = el('button', extra.cls || '', label);
+      if (extra.title) b.title = extra.title;
+      if (extra.pressed !== undefined) b.setAttribute('aria-pressed', String(extra.pressed));
+      b.addEventListener('mousedown', ev => ev.preventDefault());
+      b.addEventListener('click', () => { matrixAction(action); focusSheet(); render(); });
+      box.append(b);
+    };
+    btn('Row above', 'rowAbove');
+    btn('Row below', 'rowBelow', { title: 'Enter' });
+    btn('Column left', 'colLeft');
+    btn('Column right', 'colRight', { title: '&' });
+    btn('Delete row', 'delRow', { cls: 'danger' });
+    btn('Delete column', 'delCol', { cls: 'danger' });
+    box.append(el('span', 'sep'));
+    Object.entries(MATRIX_KINDS).forEach(([k, v]) => btn(v.label, 'kind:' + k, { pressed: m.kind === k, title: 'Brackets: ' + v.label }));
+    box.append(el('span', 'sep'));
+    btn('Delete matrix', 'delete', { cls: 'danger' });
+  }
+
+  /* ---------- Matrix size picker ---------- */
+  const picker = { rows: 3, cols: 3, kind: 'pmatrix' };
+  function openPicker(anchor) {
+    const pk = $('picker'); const pal = pk.parentElement;
+    const a = anchor.getBoundingClientRect(), pr = pal.getBoundingClientRect();
+    pk.style.left = Math.max(8, Math.min(a.left - pr.left, pr.width - 290)) + 'px';
+    pk.style.top = (a.bottom - pr.top + 6) + 'px';
+    pk.hidden = false; buildPicker();
+    const start = $('pkGrid').querySelector(`button[data-r="${Math.min(picker.rows, 6)}"][data-c="${Math.min(picker.cols, 6)}"]`);
+    if (start) start.focus();
+  }
+  function closePicker(refocus = true) { $('picker').hidden = true; if (refocus) focusSheet(); }
+  function pickerLabel() { return `${picker.rows} × ${picker.cols}`; }
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  function sizeText() { return `${plural(picker.rows, 'row')} × ${plural(picker.cols, 'column')}`; }
+  function buildPicker() {
+    const grid = $('pkGrid'); grid.replaceChildren();
+    for (let r = 1; r <= 6; r++) for (let c = 1; c <= 6; c++) {
+      const b = el('button');
+      b.dataset.r = r; b.dataset.c = c;
+      b.setAttribute('aria-label', `${r} by ${c}`);
+      b.addEventListener('mouseenter', () => highlight(r, c));
+      b.addEventListener('focus', () => highlight(r, c));
+      b.addEventListener('click', () => { picker.rows = r; picker.cols = c; doInsert(); });
+      grid.append(b);
+    }
+    highlight(picker.rows, picker.cols);
+    const kinds = $('pkKinds'); kinds.replaceChildren();
+    Object.entries(MATRIX_KINDS).forEach(([k, v]) => {
+      const b = el('button', '', v.label); b.setAttribute('aria-pressed', String(picker.kind === k)); b.title = 'Brackets: ' + v.label;
+      b.addEventListener('click', () => { picker.kind = k; buildPicker(); });
+      kinds.append(b);
+    });
+  }
+  function highlight(r, c) {
+    picker.rows = r; picker.cols = c;
+    $('pkGrid').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.r <= r && +b.dataset.c <= c));
+    $('pkSize').textContent = sizeText();
+    $('pkRows').value = r; $('pkCols').value = c;
+    $('pkInsert').textContent = 'Insert ' + pickerLabel();
+  }
+  function doInsert() {
+    closePicker(false);
+    insertMatrix(picker.rows, picker.cols, picker.kind);
+    focusSheet(); render();
+  }
+  function initPicker() {
+  $('pkRows').addEventListener('input', () => { const v = Math.max(1, Math.min(10, +$('pkRows').value || 1)); picker.rows = v; $('pkInsert').textContent = 'Insert ' + pickerLabel(); $('pkSize').textContent = sizeText(); $('pkGrid').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.r <= picker.rows && +b.dataset.c <= picker.cols)); });
+  $('pkCols').addEventListener('input', () => { const v = Math.max(1, Math.min(10, +$('pkCols').value || 1)); picker.cols = v; $('pkInsert').textContent = 'Insert ' + pickerLabel(); $('pkSize').textContent = sizeText(); $('pkGrid').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.r <= picker.rows && +b.dataset.c <= picker.cols)); });
+  $('pkInsert').addEventListener('click', doInsert);
+  $('pkCancel').addEventListener('click', () => closePicker());
+  $('picker').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closePicker(); } if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); doInsert(); } });
+  document.addEventListener('mousedown', e => { if (!$('picker').hidden && !$('picker').contains(e.target) && !e.target.closest('.key')) closePicker(false); });
+  }
+
+  /* ---------- Math keyboard ---------- */
+  function handleMathKey(e) {
+    const k = e.key;
+    if (state.cmd !== null) {
+      if (/^[A-Za-z]$/.test(k)) { state.cmd += k; return true; }
+      if (k === 'Backspace') { if (state.cmd.length) state.cmd = state.cmd.slice(0, -1); else state.cmd = null; return true; }
+      if (k === 'Escape') { state.cmd = null; return true; }
+      const name = state.cmd; state.cmd = null;
+      if (name) { record(); insertCommand(name); }
+      if (k === ' ' || k === 'Enter' || k === 'Tab') return true;
+    }
+    if (e.shiftKey && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End')) {
+      if (state.selAnchor === null || state.selAnchor === undefined || state.selRow !== state.cur.row) { state.selAnchor = state.cur.idx; state.selRow = state.cur.row; }
+      const len = state.cur.row.items.length;
+      if (k === 'ArrowLeft') state.cur.idx = Math.max(0, state.cur.idx - 1);
+      if (k === 'ArrowRight') state.cur.idx = Math.min(len, state.cur.idx + 1);
+      if (k === 'Home') state.cur.idx = 0;
+      if (k === 'End') state.cur.idx = len;
+      return true;
+    }
+    if (k !== 'Shift' && !['/', '(', '[', '|'].includes(k) && !(k.length === 1 && selRange() === null)) {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'Tab', 'Escape'].includes(k)) clearSel();
+    }
+    if (k === 'ArrowLeft') { moveLeft(); return true; }
+    if (k === 'ArrowRight') { moveRight(); return true; }
+    if (k === 'ArrowUp') { moveVertical(-1); return true; }
+    if (k === 'ArrowDown') { moveVertical(1); return true; }
+    if (k === 'Tab') { tabNext(e.shiftKey); return true; }
+    if (k === 'Home') { state.cur.idx = 0; return true; }
+    if (k === 'End') { state.cur.idx = state.cur.row.items.length; return true; }
+    if (k === 'Backspace') { record(); if (selRange()) { takeSelection(); return true; } backspace(); return true; }
+    if (k === 'Escape') { exitSlot(); return true; }
+    if (k === 'Enter') { if (currentMatrix()) matrixAction('rowBelow'); return true; }
+    if (k === '&' && currentMatrix()) { matrixAction('colRight'); return true; }
+    if (k.length !== 1) return false;
+    if (k === ' ') return true;
+    record();
+    if (k === '\\') { state.undo.pop(); state.cmd = ''; return true; }
+    if (k === '/') { insertTemplate('frac'); return true; }
+    if (k === '^') { insertTemplate('sup'); return true; }
+    if (k === '_') { insertTemplate('sub'); return true; }
+    if (k === '(') { insertTemplate('paren'); return true; }
+    if (k === '[') { insertTemplate('bracket'); return true; }
+    if (k === '|' && selRange()) { insertTemplate('abs'); return true; }
+    if (k === ')' || k === ']') {
+      const p = state.cur.row.parent;
+      if (p && p.t === 'paren') { exitSlot(); return true; }
+    }
+    if (selRange()) takeSelection();
+    insertChar(k);
+    return true;
+  }
+
+  /* ---------- Chemistry ---------- */
+  function chemTokens(t) {
+    const out = []; let i = 0;
+    while (i < t.length) {
+      const prev = i > 0 ? t[i - 1] : ' ';
+      const arrow = t.startsWith('<=>', i) ? ['⇌', 3, 'is in equilibrium with'] : t.startsWith('->', i) ? ['⟶', 2, 'yields'] : t.startsWith('<-', i) ? ['⟵', 2, 'is formed from'] : null;
+      if (arrow) {
+        let j = i + arrow[1]; const conds = [];
+        while (conds.length < 2 && t[j] === '[') { const end = t.indexOf(']', j); if (end < 0) break; conds.push(t.slice(j + 1, end)); j = end + 1; }
+        const say = arrow[2] + (conds.length ? ' (conditions: ' + conds.join(', ') + ')' : '');
+        out.push({ d: arrow[0], c: conds.length ? 'c-arrowx' : 'c-arrow', s: i, n: j - i, say, above: conds[0] || '', below: conds[1] || '' });
+        i = j; continue;
+      }
+      const ch = t[i];
+      if (ch === '^') {
+        let j = i + 1; let body = '';
+        if (t[j] === '{') { j++; while (j < t.length && t[j] !== '}') body += t[j++]; if (t[j] === '}') j++; }
+        else { while (j < t.length && /[0-9+\-]/.test(t[j])) body += t[j++]; }
+        out.push({ d: body.replace(/-/g, '−'), c: 'c-sup', s: i, n: j - i, say: 'charge ' + body.replace(/\+/g, ' plus').replace(/-/g, ' minus') });
+        i = j; continue;
+      }
+      if (t.startsWith('(aq)', i) || t.startsWith('(s)', i) || t.startsWith('(l)', i) || t.startsWith('(g)', i)) {
+        const m = t.slice(i).match(/^\((aq|s|l|g)\)/)[0];
+        const names = { '(aq)': 'aqueous', '(s)': 'solid', '(l)': 'liquid', '(g)': 'gas' };
+        out.push({ d: m, c: 'c-state', s: i, n: m.length, say: names[m] }); i += m.length; continue;
+      }
+      if (/[0-9]/.test(ch) && /[A-Za-z)\]]/.test(prev)) { out.push({ d: ch, c: 'c-sub', s: i, n: 1, say: ch }); i++; continue; }
+      if ((ch === '+' || ch === '-') && /[A-Za-z0-9)\]]/.test(prev) && (i + 1 >= t.length || t[i + 1] === ' ')) {
+        out.push({ d: ch === '-' ? '−' : '+', c: 'c-sup', s: i, n: 1, say: ch === '-' ? 'minus' : 'plus' }); i++; continue;
+      }
+      if (ch === '+') { out.push({ d: '+', c: 'c-op', s: i, n: 1, say: 'plus' }); i++; continue; }
+      if (ch === ' ') { out.push({ d: '', c: 'c-sp', s: i, n: 1, say: '' }); i++; continue; }
+      out.push({ d: ch, c: '', s: i, n: 1, say: ch }); i++;
+    }
+    return out;
+  }
+  function chemBoundaries() {
+    const b = [0]; chemTokens(state.chem).forEach(tk => b.push(tk.s + tk.n)); return b;
+  }
+  function handleChemKey(e) {
+    const k = e.key; const b = chemBoundaries();
+    if (k === 'ArrowLeft') { const prev = b.filter(x => x < state.ccur); state.ccur = prev.length ? prev[prev.length - 1] : 0; return true; }
+    if (k === 'ArrowRight') { const next = b.find(x => x > state.ccur); state.ccur = next === undefined ? state.chem.length : next; return true; }
+    if (k === 'Home') { state.ccur = 0; return true; }
+    if (k === 'End') { state.ccur = state.chem.length; return true; }
+    if (k === 'Backspace') {
+      if (state.ccur === 0) return true;
+      record();
+      const prev = b.filter(x => x < state.ccur); const from = prev.length ? prev[prev.length - 1] : 0;
+      state.chem = state.chem.slice(0, from) + state.chem.slice(state.ccur); state.ccur = from; return true;
+    }
+    if (k === 'Tab') return false;
+    if (k.length !== 1) return false;
+    record();
+    chemInsert(k);
+    return true;
+  }
+  function chemInsert(s) {
+    state.chem = state.chem.slice(0, state.ccur) + s + state.chem.slice(state.ccur);
+    state.ccur += s.length;
+  }
+
+  /* ---------- LaTeX out ---------- */
+  function texRow(r) {
+    let out = '';
+    r.items.forEach((n, i) => {
+      const next = r.items[i + 1];
+      let s = texNode(n);
+      if (/\\[A-Za-z]+$/.test(s) && next && next.t === 'c' && /[A-Za-z0-9]/.test(next.v)) s += ' ';
+      out += s;
+    });
+    return out;
+  }
+  function grp(r) {
+    const s = texRow(r);
+    return (r.items.length === 1 && r.items[0].t === 'c') ? s : '{' + s + '}';
+  }
+  function texDelim(d, side) {
+    if (d === '{') return '\\{'; if (d === '}') return '\\}'; return d;
+  }
+  function texNode(n) {
+    switch (n.t) {
+      case 'c': return n.v;
+      case 'sym': return '\\' + n.name;
+      case 'fn': return '\\' + n.name;
+      case 'frac': return '\\frac{' + texRow(n.num) + '}{' + texRow(n.den) + '}';
+      case 'sup': return '^' + grp(n.body);
+      case 'sub': return '_' + grp(n.body);
+      case 'sqrt': return '\\sqrt{' + texRow(n.body) + '}';
+      case 'accent': return '\\' + n.kind + '{' + texRow(n.body) + '}';
+      case 'root': return '\\sqrt[' + texRow(n.idx) + ']{' + texRow(n.body) + '}';
+      case 'paren': return '\\left' + texDelim(n.l) + ' ' + texRow(n.body) + ' \\right' + texDelim(n.r);
+      case 'op': {
+        let s = '\\' + n.name;
+        if (n.lower.items.length) s += '_' + grp(n.lower);
+        if (n.upper.items.length) s += '^' + grp(n.upper);
+        return s + ' ';
+      }
+      case 'matrix': {
+        const rows = [];
+        for (let r = 0; r < n.rows; r++) rows.push(n.cells.slice(r * n.cols, (r + 1) * n.cols).map(texRow).join(' & '));
+        const env = n.kind || 'pmatrix';
+        return ('\\begin{' + env + '} ' + rows.join(' \\\\ ') + ' \\end{' + env + '}').replace(/ {2,}/g, ' ');
+      }
+    }
+    return '';
+  }
+  function currentTex() {
+    if (state.mode === 'chem') return state.chem ? '\\ce{' + state.chem + '}' : '';
+    return texRow(state.root).replace(/\s+$/, '');
+  }
+
+  /* ---------- LaTeX in ---------- */
+  function parseTex(src) {
+    const s = src.trim();
+    const ce = s.match(/^\\ce\s*\{([\s\S]*)\}$/);
+    if (ce) return { mode: 'chem', chem: ce[1] };
+    let i = 0;
+    const err = msg => { throw new Error(msg); };
+    const skip = () => { while (i < s.length && s[i] === ' ') i++; };
+    function readName() { let name = ''; while (i < s.length && /[A-Za-z]/.test(s[i])) name += s[i++]; if (!name && i < s.length) name = s[i++]; return name; }
+    function readDelim() {
+      skip();
+      if (s[i] === '\\') { i++; const nm = readName(); if (nm === '{' || nm === '}') return nm; if (nm === '|') return '|'; return nm === 'langle' ? '⟨' : nm === 'rangle' ? '⟩' : '('; }
+      if (s[i] === '.') { i++; return ''; }
+      return s[i++] || '(';
+    }
+    function parseArg() {
+      skip();
+      if (s[i] === '{') { i++; const r = parseRow(() => s[i] === '}'); if (s[i] !== '}') err('Missing } in group'); i++; return r; }
+      const r = newRow(); parseToken(r); return r;
+    }
+    function parseScripts(n) {
+      for (;;) {
+        skip();
+        if (s[i] === '_') { i++; n.lower = parseArg(); }
+        else if (s[i] === '^') { i++; n.upper = parseArg(); }
+        else break;
+      }
+    }
+    function parseToken(r) {
+      skip();
+      if (i >= s.length) return;
+      const ch = s[i];
+      if (ch === '{') { i++; const inner = parseRow(() => s[i] === '}'); if (s[i] !== '}') err('Missing } in group'); i++; r.items.push(...inner.items); return; }
+      if (ch === '}') err('Unexpected }');
+      if (ch === '^' || ch === '_') { i++; r.items.push(make(ch === '^' ? 'sup' : 'sub', { body: parseArg() })); return; }
+      if (ch === '\\') {
+        i++;
+        const name = readName();
+        if (name === 'frac' || name === 'dfrac' || name === 'tfrac') { const num = parseArg(); const den = parseArg(); r.items.push(make('frac', { num, den })); return; }
+        if (name === 'sqrt') {
+          skip();
+          if (s[i] === '[') { i++; const idx = parseRow(() => s[i] === ']'); i++; const body = parseArg(); r.items.push(make('root', { idx, body })); }
+          else r.items.push(make('sqrt', { body: parseArg() }));
+          return;
+        }
+        if (name === 'left') {
+          const l = readDelim();
+          const body = parseRow(() => s.startsWith('\\right', i));
+          if (!s.startsWith('\\right', i)) err('Missing \\right');
+          i += 6; const rr = readDelim();
+          r.items.push(make('paren', { l: l || '(', r: rr || ')', body })); return;
+        }
+        if (name === 'begin') {
+          skip(); const env = s.slice(i).match(/^\{(\w+)\}/); if (!env) err('Missing environment name after \\begin');
+          if (!MATRIX_KINDS[env[1]]) err('Unsupported environment ' + env[1]);
+          i += env[0].length; const kind = env[1];
+          const cells = []; let cols = 0, rows = 1, c = 0;
+          for (;;) {
+            const cell = parseRow(() => s[i] === '&' || s.startsWith('\\\\', i) || s.startsWith('\\end', i) || i >= s.length);
+            cells.push(cell); c++;
+            if (s[i] === '&') { i++; continue; }
+            if (s.startsWith('\\\\', i)) { i += 2; if (!cols) cols = c; c = 0; rows++; continue; }
+            if (s.startsWith('\\end', i)) { i += 4; skip(); const m = s.slice(i).match(/^\{\w+\}/); if (m) i += m[0].length; break; }
+            err('Unfinished matrix');
+          }
+          if (!cols) cols = c;
+          while (cells.length < rows * cols) cells.push(newRow());
+          r.items.push(make('matrix', { kind, rows, cols, cells: cells.slice(0, rows * cols) })); return;
+        }
+        if (ACCENTS[name] !== undefined || name === 'overline' || name === 'widehat' || name === 'overrightarrow') {
+          const kind = name === 'overline' ? 'bar' : name === 'widehat' ? 'hat' : name === 'overrightarrow' ? 'vec' : name;
+          r.items.push(make('accent', { kind, body: parseArg() })); return;
+        }
+        if (GREEK[name]) { r.items.push({ t: 'sym', v: GREEK[name], name }); return; }
+        if (FNS[name]) { r.items.push({ t: 'fn', name }); return; }
+        if (SYMS[name]) { r.items.push({ t: 'sym', v: SYMS[name], name }); return; }
+        if (OPS[name]) { const n = make('op', { name }); parseScripts(n); r.items.push(n); return; }
+        if (name === 'text' || name === 'mathrm') { const a = parseArg(); r.items.push(...a.items); return; }
+        if ([',', ';', ':', '!', 'quad', 'qquad', ' '].includes(name)) return;
+        if (name === '{' || name === '}') { r.items.push({ t: 'c', v: name }); return; }
+        err('Unknown command \\' + name);
+      }
+      r.items.push({ t: 'c', v: ch === '*' ? '·' : ch }); i++;
+    }
+    function parseRow(stop) {
+      const r = newRow();
+      for (;;) { skip(); if (i >= s.length || stop()) break; const before = i; parseToken(r); if (i === before) i++; }
+      return r;
+    }
+    const root = parseRow(() => false);
+    fixParents(root);
+    return { mode: 'math', root };
+  }
+
+  /* ---------- Spoken text ---------- */
+  function sayRow(r) {
+    return r.items.map((n, i) => {
+      const next = r.items[i + 1];
+      if (n.t === 'fn' && n.name === 'det' && next && next.t === 'matrix' && next.kind === 'vmatrix') return '';
+      return sayNode(n);
+    }).join(' ').replace(/\s+/g, ' ').trim();
+  }
+  function sayNode(n) {
+    switch (n.t) {
+      case 'c': return ({ '+': 'plus', '-': 'minus', '=': 'equals', '<': 'is less than', '>': 'is greater than', ',': ',', '!': 'factorial', '·': 'times' })[n.v] || n.v;
+      case 'sym': return SPEAK_SYM[n.name] || n.name;
+      case 'fn': return FNS[n.name] + ' of';
+      case 'frac': return 'the fraction ' + sayRow(n.num) + ' over ' + sayRow(n.den) + ', end fraction,';
+      case 'sup': {
+        const b = sayRow(n.body);
+        if (b === '2') return 'squared'; if (b === '3') return 'cubed';
+        return 'to the power ' + b + ',';
+      }
+      case 'sub': return 'sub ' + sayRow(n.body) + ',';
+      case 'sqrt': return 'the square root of ' + sayRow(n.body) + ', end root,';
+      case 'accent': return n.kind === 'vec' ? 'vector ' + sayRow(n.body) : sayRow(n.body) + ACCENT_SAY[n.kind];
+      case 'root': return 'the root of index ' + sayRow(n.idx) + ' of ' + sayRow(n.body) + ', end root,';
+      case 'paren': return n.l === '|' ? 'the absolute value of ' + sayRow(n.body) + ',' : 'open bracket ' + sayRow(n.body) + ' close bracket';
+      case 'op': {
+        const names = { sum: 'the sum', prod: 'the product', int: 'the integral', oint: 'the contour integral', iint: 'the double integral', lim: 'the limit' };
+        let s = names[n.name] || n.name;
+        if (n.name === 'lim') return s + (n.lower.items.length ? ' as ' + sayRow(n.lower) + ' of' : ' of');
+        if (n.lower.items.length) s += ' from ' + sayRow(n.lower);
+        if (n.upper.items.length) s += ' to ' + sayRow(n.upper);
+        return s + ' of';
+      }
+      case 'matrix': {
+        const rows = [];
+        if (n.kind === 'aligned') {
+          for (let r = 0; r < n.rows; r++) rows.push(n.cells.slice(r * n.cols, (r + 1) * n.cols).map(sayRow).join(' '));
+          return n.rows + ' aligned equations; ' + rows.join('; ') + '; end equations,';
+        }
+        if (n.kind === 'cases') {
+          for (let r = 0; r < n.rows; r++) {
+            const c = n.cells.slice(r * n.cols, (r + 1) * n.cols).map(sayRow);
+            rows.push(c[0] + (c[1] ? ' if ' + c.slice(1).join(' ') : ''));
+          }
+          return n.rows + ' cases; ' + rows.join('; ') + '; end cases,';
+        }
+        if (n.kind === 'vmatrix') {
+          for (let r = 0; r < n.rows; r++) rows.push('row ' + (r + 1) + ': ' + n.cells.slice(r * n.cols, (r + 1) * n.cols).map(sayRow).join(', '));
+          return 'the ' + n.rows + ' by ' + n.cols + ' determinant; ' + rows.join('; ') + '; end determinant,';
+        }
+        for (let r = 0; r < n.rows; r++) rows.push('row ' + (r + 1) + ': ' + n.cells.slice(r * n.cols, (r + 1) * n.cols).map(sayRow).join(', '));
+        return 'a ' + n.rows + ' by ' + n.cols + ' matrix; ' + rows.join('; ') + '; end matrix,';
+      }
+    }
+    return '';
+  }
+  function currentSpeech() {
+    if (state.mode === 'chem') {
+      let out = '';
+      chemTokens(state.chem).forEach(t => {
+        if (!t.say) return;
+        if (t.c === '' && /[a-z]/.test(t.d) && /[A-Za-z]$/.test(out)) { out += t.d; return; }
+        if (t.c === '' && /[()\[\]]/.test(t.d)) return;
+        out += ' ' + t.say + (t.c === 'c-sup' ? ',' : '');
+      });
+      return out.replace(/\s+/g, ' ').replace(/,\s*$/, '').trim();
+    }
+    return sayRow(state.root).replace(/,(\s*,)+/g, ',').replace(/,\s*$/, '');
+  }
+
+  /* ---------- Rendering ---------- */
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  function caretEl() {
+    if (state.cmd !== null) { const w = el('span', ''); w.style.display = 'inline-flex'; w.style.alignItems = 'center'; w.append(el('span', 'cmd', '\\' + state.cmd), el('span', 'caret')); return w; }
+    return el('span', 'caret');
+  }
+  function renderRow(r, opts) {
+    const e = el('span', 'row');
+    const active = opts.caret && state.cur.row === r;
+    if (active) e.classList.add('active');
+    const sr = active ? selRange() : null;
+    r.items.forEach((n, i) => {
+      if (active && state.cur.idx === i && !sr) e.append(caretEl());
+      const ne = renderNode(n, r, i, opts);
+      if (sr && i >= sr[0] && i < sr[1]) ne.classList.add('sel');
+      e.append(ne);
+    });
+    if (active && state.cur.idx === r.items.length && !sr) e.append(caretEl());
+    if (!r.items.length) { e.classList.add('empty'); if (opts.caret || opts.placeholders) e.append(el('span', 'ph')); }
+    if (opts.caret) {
+      e.addEventListener('mousedown', ev => {
+        if (ev.target === e || ev.target.classList.contains('ph')) {
+          ev.preventDefault(); ev.stopPropagation();
+          state.cmd = null; clearSel(); state.cur = { row: r, idx: r.items.length }; focusSheet(); render();
+        }
+      });
+    }
+    return e;
+  }
+  function isUnary(r, i) {
+    if (i === 0) return true;
+    const p = r.items[i - 1];
+    if (p.t === 'c' && (OPERATOR_CHARS.includes(p.v) || p.v === '(')) return true;
+    if (p.t === 'sym' && !GREEK[p.name] && !['infty', 'partial', 'nabla'].includes(p.name)) return true;
+    return false;
+  }
+  function charClass(v) {
+    if (/[0-9.]/.test(v)) return 'mn';
+    if (/[A-Za-z]/.test(v)) return 'mi';
+    if (OPERATOR_CHARS.includes(v) || v === '·') return v === ',' ? 'mo tight' : 'mo';
+    return 'mt';
+  }
+  function leafClickable(span, r, i, opts) {
+    if (!opts.caret) return span;
+    span.addEventListener('mousedown', ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const b = span.getBoundingClientRect();
+      state.cmd = null; clearSel();
+      state.cur = { row: r, idx: ev.clientX > b.left + b.width / 2 ? i + 1 : i };
+      focusSheet(); render();
+    });
+    return span;
+  }
+  function renderNode(n, r, i, opts) {
+    switch (n.t) {
+      case 'c': {
+        const v = n.v === '-' ? '−' : n.v;
+        let cls = charClass(n.v);
+        if ((n.v === '-' || n.v === '+') && isUnary(r, i)) cls = 'mo tight';
+        return leafClickable(el('span', cls, v), r, i, opts);
+      }
+      case 'fn': return leafClickable(el('span', 'fn', n.name), r, i, opts);
+      case 'sym': {
+        const isGreek = !!GREEK[n.name];
+        const upper = isGreek && n.name[0] === n.name[0].toUpperCase();
+        const cls = isGreek ? (upper ? 'mt' : 'mi') : (['infty', 'partial', 'nabla', 'ldots', 'cdots', 'angle'].includes(n.name) ? 'mt' : 'mo');
+        return leafClickable(el('span', cls, n.v), r, i, opts);
+      }
+      case 'frac': {
+        const e = el('span', 'frac');
+        const num = renderRow(n.num, opts); num.classList.add('num');
+        const den = renderRow(n.den, opts); den.classList.add('den');
+        e.append(num, den); return structural(e, n, r, i, opts);
+      }
+      case 'sup': case 'sub': {
+        const e = el('span', n.t); e.append(renderRow(n.body, opts)); return structural(e, n, r, i, opts);
+      }
+      case 'sqrt': case 'root': {
+        const e = el('span', n.t);
+        if (n.t === 'root') { const ix = renderRow(n.idx, opts); ix.classList.add('index'); e.append(ix); }
+        const rad = el('span', 'radical', '√');
+        const body = el('span', 'radicand'); body.append(renderRow(n.body, opts));
+        e.append(rad, body); return structural(e, n, r, i, opts);
+      }
+      case 'paren': {
+        const e = el('span', 'paren');
+        e.append(el('span', 'br', n.l), renderRow(n.body, opts), el('span', 'br', n.r));
+        return structural(e, n, r, i, opts);
+      }
+      case 'op': {
+        const isInt = ['int', 'oint', 'iint'].includes(n.name);
+        const e = el('span', 'op' + (isInt ? ' int' : '') + (n.name === 'lim' ? ' word' : ''));
+        const sym = el('span', 'opsym', OPS[n.name]);
+        const lower = renderRow(n.lower, opts); const upper = renderRow(n.upper, opts);
+        if (isInt) {
+          const lim = el('span', 'limits'); lim.append(upper, lower); e.append(sym, lim);
+        } else {
+          const up = el('span', 'lim'); up.append(upper);
+          const lo = el('span', 'lim'); lo.append(lower);
+          if (n.name === 'lim') e.append(sym, lo); else e.append(up, sym, lo);
+        }
+        return structural(e, n, r, i, opts);
+      }
+      case 'accent': {
+        const e = el('span', 'accent' + (n.kind === 'bar' ? ' bar' : ''));
+        e.append(el('span', 'acc-mark', ACCENTS[n.kind]), renderRow(n.body, opts));
+        return structural(e, n, r, i, opts);
+      }
+      case 'matrix': {
+        const kind = MATRIX_KINDS[n.kind] || MATRIX_KINDS.pmatrix;
+        const e = el('span', 'paren');
+        const g = el('span', 'matrix' + (n.kind === 'cases' ? ' cases' : n.kind === 'aligned' ? ' aligned' : ''));
+        g.style.gridTemplateColumns = `repeat(${n.cols}, auto)`;
+        n.cells.forEach(c => g.append(renderRow(c, opts)));
+        if (kind.l) e.append(el('span', 'br', kind.l));
+        e.append(g);
+        if (kind.r) e.append(el('span', 'br', kind.r));
+        return structural(e, n, r, i, opts);
+      }
+    }
+    return el('span');
+  }
+  function structural(e, n, r, i, opts) {
+    if (!opts.caret) return e;
+    e.addEventListener('mousedown', ev => {
+      if (ev.target === e || ev.target.classList.contains('radical') || ev.target.classList.contains('br') || ev.target.classList.contains('opsym')) {
+        ev.preventDefault(); ev.stopPropagation();
+        state.cmd = null; clearSel(); state.cur = { row: r, idx: i + 1 }; focusSheet(); render();
+      }
+    });
+    return e;
+  }
+  function stretchBrackets(container) {
+    container.querySelectorAll('.paren').forEach(p => {
+      const brs = p.querySelectorAll(':scope > .br');
+      brs.forEach(b => (b.style.transform = ''));
+    });
+    const parens = [...container.querySelectorAll('.paren')].reverse();
+    parens.forEach(p => {
+      const brs = p.querySelectorAll(':scope > .br');
+      const body = p.querySelector(':scope > .row, :scope > .matrix');
+      if (!body || !brs.length) return;
+      const h = body.getBoundingClientRect().height;
+      const base = brs[0].getBoundingClientRect().height || 1;
+      const scale = Math.max(1, (h * 1.05) / base);
+      brs.forEach(b => (b.style.transform = scale > 1.05 ? `scaleY(${scale.toFixed(2)})` : ''));
+    });
+    container.querySelectorAll('.sqrt, .root').forEach(s => {
+      const rad = s.querySelector(':scope > .radical');
+      const body = s.querySelector(':scope > .radicand');
+      if (!rad || !body) return;
+      rad.style.transform = '';
+      const scale = Math.max(1, body.getBoundingClientRect().height / (rad.getBoundingClientRect().height || 1));
+      rad.style.transform = scale > 1.08 ? `scaleY(${scale.toFixed(2)})` : '';
+    });
+  }
+  function renderChem(target, opts) {
+    const wrap = el('span', 'ce');
+    const toks = chemTokens(state.chem);
+    const caretAt = opts.caret ? state.ccur : -1;
+    let placed = false;
+    toks.forEach((t, k) => {
+      if (!placed && caretAt >= 0 && caretAt <= t.s) { wrap.append(el('span', 'caret')); placed = true; }
+      let span;
+      if (t.c === 'c-arrowx') {
+        span = el('span', 'c-arrowx');
+        const w = Math.max(2, (t.above || '').length * 0.55, (t.below || '').length * 0.55);
+        const ar = el('span', 'ar', t.d); ar.style.transform = `scaleX(${Math.max(1, w / 1.4).toFixed(2)})`;
+        span.append(el('span', 'cond', t.above), ar, el('span', 'cond', t.below));
+      } else span = el('span', t.c, t.d);
+      if (opts.caret) {
+        span.addEventListener('mousedown', ev => {
+          ev.preventDefault(); ev.stopPropagation();
+          const b = span.getBoundingClientRect();
+          state.ccur = ev.clientX > b.left + b.width / 2 ? t.s + t.n : t.s; focusSheet(); render();
+        });
+      }
+      wrap.append(span);
+    });
+    if (!placed && caretAt >= 0) wrap.append(el('span', 'caret'));
+    if (!toks.length && !opts.caret) wrap.append(el('span', 'ph'));
+    target.append(wrap);
+  }
+
+  const $ = id => document.getElementById(id);
+  const sheet = $('sheet'), formula = $('formula'), preview = $('previewFormula');
+  function focusSheet() { if (document.activeElement !== sheet) sheet.focus({ preventScroll: true }); }
+
+  function whereText() {
+    if (state.mode === 'chem') return 'Chemistry formula';
+    const srw = selRange(); if (srw) return `${srw[1] - srw[0]} selected: type ( / | or choose √ or an accent to wrap`;
+    const r = state.cur.row;
+    if (!r.parent) return state.cmd !== null ? 'Typing a command' : 'Formula';
+    const p = r.parent; const k = slots(p).indexOf(r);
+    if (p.t === 'matrix' && p.kind === 'aligned') return `Aligned equations, line ${Math.floor(k / p.cols) + 1}, ${k % p.cols === 0 ? 'left side' : 'right side'}`;
+    if (p.t === 'matrix' && p.kind === 'cases') return `Cases, row ${Math.floor(k / p.cols) + 1}, ${k % p.cols === 0 ? 'value' : 'condition'}`;
+    if (p.t === 'matrix') return `Matrix ${p.rows} × ${p.cols}, row ${Math.floor(k / p.cols) + 1}, column ${(k % p.cols) + 1}`;
+    if (p.t === 'op') return (p.name === 'lim' ? 'Limit' : NODE_NAMES.op) + ', ' + SLOT_NAMES.op[k];
+    const slotName = (SLOT_NAMES[p.t] || [])[k];
+    return NODE_NAMES[p.t] + (slotName && slotName.toLowerCase() !== NODE_NAMES[p.t].toLowerCase() ? ', ' + slotName : '');
+  }
+
+  function fitPreview() {
+    const box = preview.parentElement;
+    let size = 21; preview.style.fontSize = size + 'px';
+    while (preview.scrollWidth > box.clientWidth && size > 11) { size -= 1; preview.style.fontSize = size + 'px'; }
+  }
+  function render() {
+    formula.replaceChildren(); preview.replaceChildren();
+    if (state.mode === 'chem') {
+      renderChem(formula, { caret: true });
+      renderChem(preview, { caret: false });
+    } else {
+      formula.append(renderRow(state.root, { caret: true }));
+      preview.append(renderRow(state.root, { caret: false, placeholders: false }));
+      stretchBrackets(formula); stretchBrackets(preview);
+    }
+    fitPreview();
+    renderMatrixTools();
+    const tex = currentTex();
+    $('latex').textContent = tex || ' ';
+    $('spoken').textContent = currentSpeech() || '(empty)';
+    $('where').textContent = whereText();
+    const empty = state.mode === 'chem' ? !state.chem : !state.root.items.length;
+    $('hintEmpty').style.visibility = empty ? 'visible' : 'hidden';
+    $('hintEmpty').textContent = state.mode === 'chem' ? 'Click here and type a reaction, for example 2H2 + O2 -> 2H2O' : 'Click here and start typing, for example x^2/4';
+    $('undoBtn').disabled = !state.undo.length; $('redoBtn').disabled = !state.redo.length;
+    $('qText').textContent = state.mode === 'chem' ? 'Balance the following equation.' : 'Simplify the following expression.';
+  }
+
+  /* ---------- Palette ---------- */
+  const box = '<span class="box"></span>';
+  const MATH_TABS = [
+    { name: 'Structures', keys: [
+      { h: `<span class="kfrac">${box}<i></i>${box}</span>`, a: 'frac', t: 'Fraction (/)' },
+      { h: `√${box}`, a: 'sqrt', t: 'Square root (\\sqrt)' },
+      { h: `<small>n</small>√${box}`, a: 'root', t: 'Root with index' },
+      { h: `x<sup style="font-size:.6em">${box}</sup>`, a: 'sup', t: 'Superscript (^)' },
+      { h: `x<sub style="font-size:.6em">${box}</sub>`, a: 'sub', t: 'Subscript (_)' },
+      { h: `x²`, a: 'square', t: 'Square' },
+      { h: `(${box})`, a: 'paren', t: 'Brackets (()' },
+      { h: `[${box}]`, a: 'bracket', t: 'Square brackets ([)' },
+      { h: `|${box}|`, a: 'abs', t: 'Absolute value' },
+      { h: `(<small>m×n</small>)`, a: 'picker', t: 'Matrix: choose rows and columns' },
+      { h: `{<small style="font-size:.55em;line-height:1">a if…<br>b if…</small>`, a: 'cases', t: 'Piecewise function (cases)' },
+      { h: `<small style="font-size:.6em;line-height:1.1">a&nbsp;=&nbsp;b<br>c&nbsp;=&nbsp;d</small>`, a: 'aligned', t: 'Aligned equations (Enter adds a line, & adds a column)' }
+    ] },
+    { name: 'Accents', keys: [
+      { h: `x̂`, a: 'accent:hat', t: 'Hat (\\hat)' }, { h: `<span style="text-decoration:overline">x</span>`, a: 'accent:bar', t: 'Bar or overline (\\bar)' },
+      { h: `x⃗`, a: 'accent:vec', t: 'Vector (\\vec)' }, { h: `ẋ`, a: 'accent:dot', t: 'Dot, time derivative (\\dot)' },
+      { h: `ẍ`, a: 'accent:ddot', t: 'Double dot (\\ddot)' }, { h: `x̃`, a: 'accent:tilde', t: 'Tilde (\\tilde)' }
+    ] },
+    { name: 'Greek', keys: ['alpha','beta','gamma','delta','epsilon','theta','lambda','mu','pi','rho','sigma','phi','omega','Delta','Sigma','Omega'].map(g => ({ h: GREEK[g], c: g, t: '\\' + g })) },
+    { name: 'Operators', keys: ['pm','times','div','cdot','leq','geq','neq','approx','equiv','propto','infty','to','in','partial','nabla','angle'].map(g => ({ h: SYMS[g], c: g, t: '\\' + g })) },
+    { name: 'Calculus', keys: [
+      { h: `∑`, a: 'sum', t: 'Sum (\\sum)' }, { h: `∏`, a: 'prod', t: 'Product (\\prod)' },
+      { h: `∫`, a: 'int', t: 'Integral (\\int)' }, { h: `∮`, a: 'oint', t: 'Contour integral (\\oint)' },
+      { h: `<span style="font-size:.8em">lim</span>`, a: 'lim', t: 'Limit (\\lim)' },
+      { h: `<span style="font-size:.75em">sin</span>`, c: 'sin', t: 'Sine (\\sin)' }, { h: `<span style="font-size:.75em">cos</span>`, c: 'cos', t: 'Cosine (\\cos)' },
+      { h: `<span style="font-size:.75em">log</span>`, c: 'log', t: 'Logarithm (\\log)' },
+      { h: `∂`, c: 'partial', t: 'Partial (\\partial)' }, { h: `∞`, c: 'infty', t: 'Infinity (\\infty)' }
+    ] }
+  ];
+  const CHEM_TABS = [
+    { name: 'Reactions', keys: [
+      { h: '→', s: ' -> ', t: 'Reaction arrow (->)' }, { h: '⇌', s: ' <=> ', t: 'Equilibrium (<=>)' },
+      { h: '←', s: ' <- ', t: 'Reverse arrow (<-)' }, { h: '+', s: ' + ', t: 'Plus' },
+      { h: '<small style="font-size:.55em;line-height:1">Δ<br>⟶<br>Pt</small>', s: ' ->[Δ][Pt] ', t: 'Arrow with conditions above and below: ->[above][below]' },
+      { h: '<small style="font-size:.55em;line-height:1">Fe<br>⇌<br>450 °C</small>', s: ' <=>[Fe][450 °C] ', t: 'Equilibrium with conditions' },
+      { h: '↑', s: '↑', t: 'Gas given off' }, { h: '↓', s: '↓', t: 'Precipitate' }
+    ] },
+    { name: 'Charges', keys: [
+      { h: 'X<sup style="font-size:.6em">+</sup>', s: '^+', t: 'Charge +' }, { h: 'X<sup style="font-size:.6em">−</sup>', s: '^-', t: 'Charge −' },
+      { h: 'X<sup style="font-size:.6em">2+</sup>', s: '^{2+}', t: 'Charge 2+' }, { h: 'X<sup style="font-size:.6em">2−</sup>', s: '^{2-}', t: 'Charge 2−' },
+      { h: 'X<sup style="font-size:.6em">3+</sup>', s: '^{3+}', t: 'Charge 3+' }
+    ] },
+    { name: 'States', keys: [
+      { h: '(s)', s: '(s)', t: 'Solid' }, { h: '(l)', s: '(l)', t: 'Liquid' }, { h: '(g)', s: '(g)', t: 'Gas' }, { h: '(aq)', s: '(aq)', t: 'Aqueous' }
+    ] },
+    { name: 'Electrons', keys: [
+      { h: '1s<sup style="font-size:.6em">2</sup>', s: '1s^2 ', t: '1s²' }, { h: '2s<sup style="font-size:.6em">2</sup>', s: '2s^2 ', t: '2s²' },
+      { h: '2p<sup style="font-size:.6em">6</sup>', s: '2p^6 ', t: '2p⁶' }, { h: '3s<sup style="font-size:.6em">2</sup>', s: '3s^2 ', t: '3s²' },
+      { h: '3d<sup style="font-size:.6em">10</sup>', s: '3d^{10} ', t: '3d¹⁰' },
+      { h: 'Fe<sup style="font-size:.6em">III</sup>', s: '^{III}', t: 'Oxidation state in Roman numerals' }
+    ] },
+    { name: 'Elements', grid: 'periodic', keys: [] },
+    { name: 'Common', keys: ['H2O','CO2','O2','H2','NaCl','H2SO4','NH3','CH4','HCl','NaOH'].map(f => ({ h: f.replace(/(\d)/g, '<sub style="font-size:.6em">$1</sub>'), s: f, t: f })) }
+  ];
+  const ELEMENTS = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' ');
+  function elementPos(z) {
+    if (z === 1) return [1, 1]; if (z === 2) return [1, 18];
+    if (z <= 4) return [2, z - 2]; if (z <= 10) return [2, z + 8];
+    if (z <= 12) return [3, z - 10]; if (z <= 18) return [3, z];
+    if (z <= 36) return [4, z - 18]; if (z <= 54) return [5, z - 36];
+    if (z <= 56) return [6, z - 54]; if (z <= 71) return [9, z - 54]; if (z <= 86) return [6, z - 68];
+    if (z <= 88) return [7, z - 86]; if (z <= 103) return [10, z - 86]; return [7, z - 100];
+  }
+  function periodicTable() {
+    const g = el('div', 'periodic'); g.setAttribute('role', 'grid'); g.setAttribute('aria-label', 'Periodic table');
+    ELEMENTS.forEach((sym, k) => {
+      const z = k + 1, [row, col] = elementPos(z);
+      const b = el('button'); b.innerHTML = `<small>${z}</small>${sym}`; b.title = `${sym}, atomic number ${z}`; b.setAttribute('aria-label', `${sym}, ${z}`);
+      b.style.gridRow = String(row); b.style.gridColumn = String(col);
+      b.addEventListener('mousedown', ev => ev.preventDefault());
+      b.addEventListener('click', () => { record(); chemInsert(sym); focusSheet(); render(); });
+      g.append(b);
+    });
+    const gap = el('div', 'gap'); gap.style.gridRow = '8'; gap.style.gridColumn = '1 / span 18'; g.append(gap);
+    [[6, '57–71'], [7, '89–103']].forEach(([row, label]) => { const d = el('div', 'series', label); d.style.gridRow = String(row); d.style.gridColumn = '3'; g.append(d); });
+    return g;
+  }
+  function buildPalette() {
+    const tabs = $('tabs'), keys = $('keys');
+    const list = state.mode === 'chem' ? CHEM_TABS : MATH_TABS;
+    const active = state.mode === 'chem' ? state.chemTab : state.mathTab;
+    tabs.replaceChildren(); keys.replaceChildren();
+    list.forEach((tab, ti) => {
+      const b = el('button', '', tab.name); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(ti === active));
+      b.addEventListener('click', () => { if (state.mode === 'chem') state.chemTab = ti; else state.mathTab = ti; buildPalette(); });
+      tabs.append(b);
+    });
+    if (list[active].grid === 'periodic') { keys.append(periodicTable()); return; }
+    list[active].keys.forEach(k => {
+      const b = el('button', 'key'); b.innerHTML = k.h; b.title = k.t; b.setAttribute('aria-label', k.t);
+      b.addEventListener('mousedown', ev => ev.preventDefault());
+      b.addEventListener('click', () => {
+        record();
+        if (state.mode === 'chem') chemInsert(k.s);
+        else {
+          state.cmd = null;
+          if (k.a === 'picker') { state.undo.pop(); openPicker(b); return; }
+          if (k.a) insertTemplate(k.a); else insertCommand(k.c);
+        }
+        focusSheet(); render();
+      });
+      keys.append(b);
+    });
+  }
+
+  /* ---------- Modes, samples, events ---------- */
+  function syncMode() {
+    document.body.classList.toggle('chem', state.mode === 'chem');
+    $('modeMath').setAttribute('aria-pressed', String(state.mode === 'math'));
+    $('modeChem').setAttribute('aria-pressed', String(state.mode === 'chem'));
+    $('mathKeys').hidden = state.mode === 'chem';
+    $('chemKeys').hidden = state.mode !== 'chem';
+    buildPalette();
+  }
+  function setMode(m) { if (state.mode === m) return; record(); state.mode = m; state.cmd = null; syncMode(); render(); focusSheet(); }
+
+  function loadTex(src, quiet) {
+    const msg = $('loadMsg');
+    try {
+      const res = parseTex(src);
+      record();
+      if (res.mode === 'chem') { state.mode = 'chem'; state.chem = res.chem; state.ccur = res.chem.length; }
+      else { state.mode = 'math'; state.root = res.root; state.cur = { row: state.root, idx: state.root.items.length }; }
+      state.cmd = null; syncMode(); render();
+      msg.textContent = quiet ? '' : 'Loaded. The tree was rebuilt from your LaTeX.'; msg.className = 'load-msg';
+      return true;
+    } catch (e) {
+      msg.textContent = e.message + '. Supported: fractions, roots, scripts, \\left…\\right, pmatrix, bmatrix, vmatrix, Bmatrix, matrix, cases, Greek letters, common symbols, \\sum, \\int, \\lim and \\ce{…}.';
+      msg.className = 'load-msg err';
+      return false;
+    }
+  }
+
+  const SAMPLES = [
+    ['Quadratic formula', 'x=\\frac{-b\\pm\\sqrt{b^{2}-4ac}}{2a}'],
+    ['Gaussian integral', '\\int_{0}^{\\infty}e^{-x^{2}}dx=\\frac{\\sqrt{\\pi}}{2}'],
+    ['Basel series', '\\sum_{n=1}^{\\infty}\\frac{1}{n^{2}}=\\frac{\\pi^{2}}{6}'],
+    ['Matrix', 'A=\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}'],
+    ['3×3 determinant', '\\det\\begin{vmatrix} a & b & c \\\\ d & e & f \\\\ g & h & i \\end{vmatrix}=aei-afh+bfg-bdi+cdh-ceg'],
+    ['Piecewise', '\\left| x \\right|=\\begin{cases} x & x\\geq 0 \\\\ -x & x<0 \\end{cases}'],
+    ['Limit', '\\lim_{x\\to 0}\\frac{\\sin x}{x}=1'],
+    ['Combustion', '\\ce{CH4 + 2O2 -> CO2 + 2H2O}'],
+    ['Haber process', '\\ce{N2 + 3H2 <=> 2NH3}'],
+    ['Precipitation', '\\ce{Fe^3+ + 3OH- -> Fe(OH)3(s)}'],
+    ['Aligned steps', '\\begin{aligned} 2x+3 &= 7 \\\\ 2x &= 4 \\\\ x &= 2 \\end{aligned}'],
+    ['Vectors', '\\vec{F}=m\\vec{a},\\ \\bar{x}=\\frac{1}{n}\\sum_{i=1}^{n}x_i'],
+    ['Haber with conditions', '\\ce{N2 + 3H2 <=>[Fe][450 °C] 2NH3}'],
+    ['Iron configuration', '\\ce{Fe: 1s^2 2s^2 2p^6 3s^2 3p^6 4s^2 3d^6}']
+  ];
+  SAMPLES.forEach(([label, tex]) => {
+    const b = el('button', '', label);
+    b.addEventListener('click', () => { $('loadInput').value = tex; loadTex(tex, true); focusSheet(); });
+    $('samples').append(b);
+  });
+
+  sheet.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+      if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
+      if (k === 'c') { e.preventDefault(); copyTex(); return; }
+      return;
+    }
+    if (e.altKey) return;
+    const handled = state.mode === 'chem' ? handleChemKey(e) : handleMathKey(e);
+    if (handled) { e.preventDefault(); render(); }
+  });
+  sheet.addEventListener('mousedown', e => {
+    if (e.target === sheet || e.target === formula || e.target.id === 'hintEmpty') {
+      e.preventDefault();
+      if (state.mode === 'chem') state.ccur = state.chem.length;
+      else { state.cmd = null; clearSel(); state.cur = { row: state.root, idx: state.root.items.length }; }
+      focusSheet(); render();
+    }
+  });
+  sheet.addEventListener('paste', e => {
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!text) return;
+    e.preventDefault();
+    if (state.mode === 'chem' && !text.trim().startsWith('\\')) { record(); chemInsert(text); render(); return; }
+    $('loadInput').value = text; loadTex(text);
+  });
+
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1600); }
+  async function copyTex() {
+    const tex = currentTex();
+    if (!tex) { toast('Nothing to copy yet'); return; }
+    try { await navigator.clipboard.writeText(tex); toast('LaTeX copied'); }
+    catch {
+      const range = document.createRange(); range.selectNodeContents($('latex'));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      toast('Press Ctrl+C to copy the selected LaTeX');
+    }
+  }
+
+  $('modeMath').addEventListener('click', () => setMode('math'));
+  $('modeChem').addEventListener('click', () => setMode('chem'));
+  $('undoBtn').addEventListener('click', () => { undo(); focusSheet(); });
+  $('redoBtn').addEventListener('click', () => { redo(); focusSheet(); });
+  $('clearBtn').addEventListener('click', () => {
+    record();
+    if (state.mode === 'chem') { state.chem = ''; state.ccur = 0; }
+    else { state.root = newRow(); state.cur = { row: state.root, idx: 0 }; state.cmd = null; }
+    render(); focusSheet();
+  });
+  $('copyBtn').addEventListener('click', copyTex);
+  $('loadBtn').addEventListener('click', () => loadTex($('loadInput').value));
+  $('loadInput').addEventListener('keydown', e => { if (e.key === 'Enter') loadTex($('loadInput').value); });
+
+  initPicker();
+  syncMode();
+  loadTex(SAMPLES[0][1], true);
+  state.undo = []; state.redo = [];
+  render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+  window.__formulaEditor = { state, parseTex, texRow, currentTex, currentSpeech, loadTex, render };
+})();
+</script>
+</body>
+</html>

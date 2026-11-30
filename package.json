@@ -1,0 +1,29 @@
+{
+  "name": "pageloom",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "turbo run typecheck //#typecheck:scripts",
+    "typecheck:scripts": "tsc --noEmit -p scripts",
+    "test": "turbo run test //#test:scripts",
+    "test:scripts": "bun test ./scripts",
+    "build": "turbo run build",
+    "bench": "turbo run bench --filter=@pageloom/engine",
+    "check:deps": "bun run scripts/check-deps.ts",
+    "check:size": "bun run scripts/check-size.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/bun": "1.4.4",
+    "turbo": "2.11.11",
+    "typescript": "6.0.3"
+  }
+}

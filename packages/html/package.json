@@ -1,0 +1,16 @@
+{
+  "name": "@pageloom/html",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@pageloom/core": "workspace:*",
+    "@pageloom/engine": "workspace:*"
+  }
+}
