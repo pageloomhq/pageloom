@@ -38,7 +38,7 @@ git config --global init.defaultBranch main
 
 ## Part 2 · Docker
 
-Docker runs PostgreSQL, Redis and MinIO for the project. Install it from Docker's official
+Docker runs PostgreSQL and Redis for the project. Install it from Docker's official
 repository.
 
 ### 2.1 Remove old or conflicting packages (safe if none exist)
@@ -239,7 +239,7 @@ bun run lint
 bun run typecheck
 bun run test
 docker compose -f docker/compose.yml up -d
-docker compose -f docker/compose.yml ps      # postgres, redis, minio running
+docker compose -f docker/compose.yml ps      # postgres, redis running
 docker compose -f docker/compose.yml down    # stop them again
 ```
 

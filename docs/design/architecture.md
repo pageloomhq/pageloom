@@ -45,6 +45,9 @@ Flow: web → api; api → PostgreSQL (data) and queue (jobs); worker pulls jobs
 
 Exact versions pinned; only releases at least two weeks old are adopted.
 
+Object storage is used through the S3 API. The local development server is chosen in Phase 3; until then
+`docker/compose.yml` has PostgreSQL and Redis only.
+
 ## Monorepo setup (Bun workspaces + Turborepo)
 
 One repository, `pageloom`. **Bun workspaces** link the packages (one install, one lock file); **Turborepo**
@@ -60,7 +63,7 @@ pageloom/
 ├── tsconfig.base.json    strict settings shared by every package
 ├── biome.json            lint and format for the whole repo
 ├── bun.lock              committed
-├── docker/compose.yml    PostgreSQL, Redis, MinIO for development
+├── docker/compose.yml    PostgreSQL, Redis for development
 ├── scripts/              generate.ts, check-deps.ts, repro tools
 └── .github/workflows/ci.yml
 ```

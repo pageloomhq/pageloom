@@ -9,7 +9,7 @@ let it build, run `/check`, verify yourself, commit. Item IDs match `docs/design
 ```text
 Use the build-step skill. Read docs/design/architecture.md, especially "Monorepo setup". Scaffold the Bun
 workspaces + Turborepo monorepo exactly as described there: root package.json, turbo.json,
-tsconfig.base.json, biome.json, docker/compose.yml (Postgres, Redis, MinIO), every app and package with its
+tsconfig.base.json, biome.json, docker/compose.yml (Postgres, Redis), every app and package with its
 package.json (source exports, workspace protocol), tsconfig and src/index.ts, scripts/check-deps.ts,
 .gitignore, and CI (lint, check:deps, typecheck, test, size budgets, Turbo cache). Folders only for
 apps/web, packages/designer, packages/ui. Pin versions from the design. Plan first.

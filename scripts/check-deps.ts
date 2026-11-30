@@ -1,0 +1,118 @@
+// Fails when a package breaks the dependency rules in docs/design/contracts.md (section 1)
+// and docs/design/architecture.md ("Dependency rules").
+import { readFileSync } from 'node:fs';
+import { builtinModules } from 'node:module';
+import { dirname, join, posix } from 'node:path';
+import ts from 'typescript';
+
+export interface PackageInput {
+  /** Repo-relative folder, for example `packages/core`. */
+  dir: string;
+  manifest: { name: string } & Partial<Record<DependencyField, Record<string, string>>>;
+  /** Source files, with paths relative to `dir`. */
+  files: { path: string; source: string }[];
+}
+
+const FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+] as const;
+type DependencyField = (typeof FIELDS)[number];
+
+const SCOPE = '@pageloom/';
+// Internal dependencies allowed per package. Packages not listed are limited only by the db rule.
+const ALLOWED: Record<string, string[]> = {
+  core: [],
+  'display-list': [],
+  pdf: ['display-list'],
+  engine: ['core', 'display-list', 'pdf'],
+  plugins: ['core', 'display-list', 'engine'],
+  html: ['core', 'engine'],
+  designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
+};
+const DB_USERS = new Set(['api', 'worker', 'db']);
+const PORTABLE = new Set(['core', 'display-list', 'pdf', 'engine', 'html', 'plugins']);
+
+const TEST_FILE = /\.test\.tsx?$/;
+const PANEL_FILE = /(^|\/)panel\.tsx$/;
+const REACT = /^react(-dom)?(\/|$)/;
+
+function isRuntimeModule(spec: string): boolean {
+  if (spec === 'bun' || spec.startsWith('bun:') || spec.startsWith('node:')) return true;
+  return builtinModules.includes(spec.split('/')[0] ?? spec);
+}
+
+export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
+  const self = manifest.name.slice(SCOPE.length);
+  const violations: string[] = [];
+
+  const checkInternal = (target: string, devOnly: boolean, where: string) => {
+    if (target === self) return;
+    if (target === 'db' && !DB_USERS.has(self)) {
+      violations.push(`${where}: only api and worker may depend on ${SCOPE}db`);
+      return;
+    }
+    const allowed = ALLOWED[self];
+    if (!allowed || allowed.includes(target) || (target === 'testing' && devOnly)) return;
+    violations.push(`${where}: ${manifest.name} must not depend on ${SCOPE}${target}`);
+  };
+
+  for (const field of FIELDS) {
+    for (const dep of Object.keys(manifest[field] ?? {})) {
+      const where = `${dir}/package.json (${field})`;
+      if (dep.startsWith(SCOPE)) {
+        checkInternal(dep.slice(SCOPE.length), field === 'devDependencies', where);
+      } else if (PORTABLE.has(self) && self !== 'plugins' && REACT.test(dep)) {
+        // plugins may declare React for its panels; its imports are checked per file.
+        violations.push(`${where}: portable package must not depend on ${dep}`);
+      }
+    }
+  }
+
+  for (const { path, source } of files) {
+    const where = `${dir}/${path}`;
+    const isTest = TEST_FILE.test(path);
+    for (const { fileName: spec } of ts.preProcessFile(source, true, true).importedFiles) {
+      if (spec.startsWith('.')) {
+        if (posix.join(posix.dirname(path), spec).startsWith('..')) {
+          violations.push(`${where}: relative import "${spec}" leaves the package`);
+        }
+      } else if (spec.startsWith(SCOPE)) {
+        checkInternal(spec.slice(SCOPE.length).split('/')[0] ?? '', isTest, where);
+      } else if (PORTABLE.has(self) && !isTest) {
+        const panel = self === 'plugins' && PANEL_FILE.test(path);
+        if (isRuntimeModule(spec) || (REACT.test(spec) && !panel)) {
+          violations.push(`${where}: portable package must not import "${spec}"`);
+        }
+      }
+    }
+  }
+
+  return violations;
+}
+
+function readPackages(root: string): PackageInput[] {
+  const manifests = [...new Bun.Glob('{apps,packages,tools}/*/package.json').scanSync(root)].sort();
+  return manifests.map((file) => {
+    const dir = dirname(file);
+    const sources = new Bun.Glob('**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}');
+    return {
+      dir,
+      manifest: JSON.parse(readFileSync(join(root, file), 'utf8')),
+      files: [...sources.scanSync(join(root, dir))]
+        .filter((path) => !/(^|\/)(node_modules|dist)\//.test(path))
+        .sort()
+        .map((path) => ({ path, source: readFileSync(join(root, dir, path), 'utf8') })),
+    };
+  });
+}
+
+if (import.meta.main) {
+  const packages = readPackages(join(import.meta.dir, '..'));
+  const violations = packages.flatMap(checkPackage);
+  for (const violation of violations) console.error(violation);
+  if (violations.length > 0) process.exit(1);
+  console.log(`check:deps: ${packages.length} packages OK`);
+}
