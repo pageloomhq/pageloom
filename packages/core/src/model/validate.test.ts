@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import published from '../../schema/template-v2.schema.json';
-import { LIMITS } from './limits';
+import { LIMITS, MAX_ERRORS } from './limits';
 import { KEYWORDS, type Schema } from './schema/check';
 import { templateSchema } from './schema/document';
 import { PATTERN_CHECKS, PATTERNS } from './schema/patterns';
@@ -69,6 +69,21 @@ describe('invalid templates', () => {
     expect(errorsOf(withBlocks([paragraph('a b'), paragraph('c d')]))).toHaveLength(2);
   });
 
+  test('caps missing and unknown property errors', () => {
+    const unknown = Object.fromEntries(Array.from({ length: 500 }, (_, i) => [`k${i}`, 1]));
+    expect(errorsOf(unknown)).toHaveLength(MAX_ERRORS);
+  });
+
+  test.each([
+    [{ id: 'b1', t: 'shape', kind: 'star' }, 'kind'],
+    [{ id: 'b1', t: 'shape', kind: 'rect', fill: { kind: 'plaid' } }, 'fill.kind'],
+  ])('points at an unknown kind', (block, path) => {
+    expect(errorsOf(withBlocks([block]))).toContainEqual({
+      code: 'template.schema',
+      path: `sections[0].body[0].${path}`,
+    });
+  });
+
   test('rejects another format version', () => {
     expect(errorsOf({ formatVersion: 3, sections: [] })).toEqual([
       { code: 'template.version', path: 'formatVersion' },
@@ -129,6 +144,21 @@ describe('limits', () => {
       expect(errorsOf(template)[0]?.code).toBe('template.depth');
     },
   );
+
+  test('property name length', () => {
+    const name = 'a'.repeat(LIMITS.keyLength);
+    expect(errorsOf({ ...invoice, meta: { [name]: 1 } })).toEqual([]);
+    expect(errorsOf({ ...invoice, styles: { [`${name}a`]: {} } })).toEqual([
+      { code: 'template.key_length', path: 'styles' },
+    ]);
+  });
+
+  test('x- data is not counted as blocks', () => {
+    const events = Array.from({ length: LIMITS.blocks + 1 }, () => ({ t: '2026' }));
+    let tree: object = { t: 'leaf' };
+    for (let i = 0; i < LIMITS.blockDepth + 5; i++) tree = { t: 'node', child: tree };
+    expect(errorsOf({ ...invoice, 'x-events': events, 'x-tree': tree })).toEqual([]);
+  });
 
   test('a cycle ends with an error', () => {
     const meta: Record<string, unknown> = {};

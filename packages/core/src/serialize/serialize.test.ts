@@ -176,6 +176,26 @@ describe('canonical form', () => {
     expect(canonicalBlock(paragraph([], { paragraph: {} }))).not.toHaveProperty('paragraph');
   });
 
+  test('omits containers that mean nothing when empty', () => {
+    const block = paragraph([], { paragraph: { indent: {} }, styleWhen: [], effects: [] });
+    expect(canonicalBlock(block)).toEqual({ id: 'b1', t: 'paragraph', runs: [] });
+  });
+
+  test('keeps empty values that override a style', () => {
+    const block = paragraph([], { paragraph: { tabStops: [] } });
+    expect(canonicalBlock(block)).toMatchObject({ paragraph: { tabStops: [] } });
+  });
+
+  test('omits an object default whatever its key order', () => {
+    const image = {
+      id: 'b1',
+      t: 'image',
+      source: { kind: 'asset', assetId: 'a' },
+      align: { y: 'center', x: 'center' },
+    };
+    expect(canonicalBlock(image)).not.toHaveProperty('align');
+  });
+
   test('rounds lengths but not other numbers', () => {
     const image = {
       id: 'b1',

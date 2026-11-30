@@ -54,8 +54,10 @@ export const KEYWORDS = new Set([
   'x-unit',
 ]);
 
-/** Properties whose fixed value selects one branch of a union. */
-const DISCRIMINATORS = ['t', 'r', 'kind'];
+/** Properties whose fixed value names a block or run type. */
+const TYPE_KEYS = ['t', 'r'];
+/** Tells apart branches that have no type, such as paints. On a block it is an ordinary value. */
+const KIND_KEYS = ['kind'];
 
 type Obj = Record<string, unknown>;
 
@@ -85,12 +87,12 @@ function createChecker(root: Schema) {
     return target;
   };
 
-  /** Whether a union branch is the one the value is meant to be. */
-  const selects = (branch: Schema, value: unknown): boolean => {
+  /** Whether a union branch agrees with the value's type and the given properties. */
+  const selects = (branch: Schema, value: unknown, keys: string[]): boolean => {
     const schema = resolve(branch);
     if (schema.type && !hasType(value, schema.type)) return false;
     if (!isObject(value)) return true;
-    return DISCRIMINATORS.every((key) => {
+    return keys.every((key) => {
       const rule = schema.properties?.[key];
       if (!rule) return true;
       const actual = value[key];
@@ -107,14 +109,24 @@ function createChecker(root: Schema) {
     return check(value);
   };
 
+  /** The union branches the value may be meant to match. */
+  const candidatesFor = (branches: Schema[], value: unknown): Schema[] => {
+    const typed = branches.filter((branch) => selects(branch, value, TYPE_KEYS));
+    if (typed.length <= 1) return typed;
+    const kinded = typed.filter((branch) => selects(branch, value, KIND_KEYS));
+    // With an unknown kind, keep them all, so that the errors point at it.
+    return kinded.length > 0 ? kinded : typed;
+  };
+
   const walk = (raw: Schema, value: unknown, path: string, errors: PageloomError[]): void => {
     if (errors.length >= MAX_ERRORS) return;
     const schema = resolve(raw);
-    const fail = (message: string, at = path) =>
-      errors.push(templateError('template.schema', at, message));
+    const fail = (message: string, at = path) => {
+      if (errors.length < MAX_ERRORS) errors.push(templateError('template.schema', at, message));
+    };
 
     if (schema.anyOf) {
-      const candidates = schema.anyOf.filter((branch) => selects(branch, value));
+      const candidates = candidatesFor(schema.anyOf, value);
       let best: PageloomError[] | undefined;
       for (const branch of candidates) {
         const found: PageloomError[] = [];
@@ -172,6 +184,7 @@ function createChecker(root: Schema) {
         if (!Object.hasOwn(value, key)) fail('Required property is missing.', childPath(path, key));
       }
       for (const [key, child] of Object.entries(value)) {
+        if (errors.length >= MAX_ERRORS) break;
         const known =
           schema.properties && Object.hasOwn(schema.properties, key)
             ? schema.properties[key]
@@ -193,7 +206,7 @@ function createChecker(root: Schema) {
   const branchOf = (raw: Schema, value: unknown): Schema => {
     const schema = resolve(raw);
     if (!schema.anyOf) return schema;
-    const candidates = schema.anyOf.filter((branch) => selects(branch, value));
+    const candidates = candidatesFor(schema.anyOf, value);
     const match =
       candidates.length === 1
         ? candidates[0]

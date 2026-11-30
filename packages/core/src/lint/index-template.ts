@@ -2,6 +2,7 @@
 import { childPath } from '../model/limits';
 import type { TemplateDocument } from '../model/types';
 import { walkTemplate } from '../model/walk';
+import { type ComponentOrder, orderComponents } from './component-order';
 
 /** A name or ID found at a path. */
 export type Found = { name: string; path: string };
@@ -25,6 +26,9 @@ export type TemplateIndex = {
   styleUses: Found[];
   fontUses: Found[];
   targetUses: Found[];
+  /** Links other than `#blockId`. */
+  links: Found[];
+  componentOrder: ComponentOrder;
   sections: BlockTree;
   components: Map<string, BlockTree>;
 };
@@ -32,13 +36,14 @@ export type TemplateIndex = {
 const emptyTree = (): BlockTree => ({ blocks: 0, depth: 0, uses: [] });
 
 export function indexTemplate(template: TemplateDocument): TemplateIndex {
-  const index: TemplateIndex = {
+  const index: Omit<TemplateIndex, 'componentOrder'> = {
     template,
     ids: template.sections.map((section, i) => ({ name: section.id, path: `sections[${i}].id` })),
     blockIds: new Set(),
     styleUses: [],
     fontUses: [],
     targetUses: [],
+    links: [],
     sections: emptyTree(),
     components: new Map(Object.keys(template.components ?? {}).map((name) => [name, emptyTree()])),
   };
@@ -76,9 +81,10 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
         const { font, link } = node.value;
         if (font !== undefined) use(index.fontUses, font, 'font');
         if (link?.startsWith('#')) use(index.targetUses, link.slice(1), 'link');
+        else if (link !== undefined) use(index.links, link, 'link');
       }
     }
   });
 
-  return index;
+  return { ...index, componentOrder: orderComponents(index.components) };
 }

@@ -9,6 +9,8 @@ export const LIMITS = {
   jsonDepth: 512,
   blocks: 50_000,
   stringLength: 100_000,
+  /** Property names, including style and component names. */
+  keyLength: 200,
   /** UTF-8 bytes of the compact sample data. */
   sampleDataBytes: 1_048_576,
 } as const;
@@ -19,6 +21,9 @@ export const MAX_ERRORS = 100;
 const FREE_JSON = new Set(['meta', 'sampleData', 'dataSchema', 'props']);
 /** Maps whose keys are chosen by the author, so a key such as `meta` means nothing there. */
 const NAMED_MAPS = new Set(['styles', 'components']);
+
+/** Extension data is free JSON too. */
+const isFreeKey = (key: string) => FREE_JSON.has(key) || key.startsWith('x-');
 
 type Frame = {
   value: unknown;
@@ -75,9 +80,15 @@ export function checkLimits(input: unknown): PageloomError[] {
       }
     }
 
-    const entries: [string | number, unknown][] = Array.isArray(value)
+    let entries: [string | number, unknown][] = Array.isArray(value)
       ? Array.from(value, (item, index) => [index, item])
       : Object.entries(value);
+    entries = entries.filter(([key]) => {
+      if (typeof key === 'number' || key.length <= LIMITS.keyLength) return true;
+      // The path stops at the parent, so that errors never carry the long name.
+      if (errors.length < MAX_ERRORS) errors.push(templateError('template.key_length', path));
+      return false;
+    });
     // Reversed, so that the stack visits children in document order.
     for (let i = entries.length - 1; i >= 0; i--) {
       const [key, child] = entries[i] as [string | number, unknown];
@@ -86,7 +97,7 @@ export function checkLimits(input: unknown): PageloomError[] {
         path: childPath(path, key),
         depth: depth + 1,
         blockDepth: childBlockDepth,
-        free: free || (!named && typeof key === 'string' && FREE_JSON.has(key)),
+        free: free || (!named && typeof key === 'string' && isFreeKey(key)),
         named: !free && depth === 0 && typeof key === 'string' && NAMED_MAPS.has(key),
       });
     }

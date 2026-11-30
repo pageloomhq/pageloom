@@ -1,14 +1,13 @@
 // A few small components that include each other many times can expand into a huge document, so the
 // block limits must also hold after expansion. Data repetition is not counted.
 import { LIMITS } from '../../model/limits';
-import { orderComponents } from '../component-order';
 import type { BlockTree } from '../index-template';
 import { lintError, type Rule } from '../issue';
 
 type Size = { blocks: number; depth: number };
 
-export const expandedLimits: Rule = ({ sections, components }) => {
-  const { order, cycles } = orderComponents(components);
+export const expandedLimits: Rule = ({ sections, components, componentOrder }) => {
+  const { order, cycles } = componentOrder;
   // A cycle has no finite expansion; it is reported by its own rule.
   if (cycles.length > 0) return [];
 
@@ -18,7 +17,8 @@ export const expandedLimits: Rule = ({ sections, components }) => {
     for (const use of tree.uses) {
       const used = sizes.get(use.name);
       if (!used) continue;
-      blocks += used.blocks;
+      // Capped: doubling at every level would overflow to Infinity.
+      blocks = Math.min(blocks + used.blocks, LIMITS.blocks + 1);
       depth = Math.max(depth, use.depth + used.depth);
     }
     return { blocks, depth };

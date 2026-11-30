@@ -87,9 +87,12 @@ const paragraphProps = {
   lineHeight: positive,
   spaceBefore: pt,
   spaceAfter: pt,
-  indent: object<NonNullable<ParagraphStyle['indent']>>()(
+  indent: withDefault(
+    object<NonNullable<ParagraphStyle['indent']>>()(
+      {},
+      { start: pt, end: pt, firstLine: signedPt, hanging: pt },
+    ),
     {},
-    { start: pt, end: pt, firstLine: signedPt, hanging: pt },
   ),
   tabStops: list(tabStop),
   direction: oneOfStrings('ltr', 'rtl', 'auto'),

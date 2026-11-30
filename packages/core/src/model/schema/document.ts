@@ -73,7 +73,7 @@ const pageSetup = object<PageSetup>()(
   {
     orientation: withDefault(oneOfStrings('portrait', 'landscape'), 'portrait'),
     continuous: boolean,
-    firstPageMargins: partialBox,
+    firstPageMargins: withDefault(partialBox, {}),
     mirrored: boolean,
     gutter: object<NonNullable<PageSetup['gutter']>>()(
       { size: pt, edge: oneOfStrings('left', 'top') },
@@ -81,14 +81,17 @@ const pageSetup = object<PageSetup>()(
     ),
     headerDistance: pt,
     footerDistance: pt,
-    background: object<NonNullable<PageSetup['background']>>()(
+    background: withDefault(
+      object<NonNullable<PageSetup['background']>>()(
+        {},
+        {
+          color,
+          image: imageSource,
+          pdf: pdfPageRef,
+          perPage: oneOfStrings('all', 'first', 'rest'),
+        },
+      ),
       {},
-      {
-        color,
-        image: imageSource,
-        pdf: pdfPageRef,
-        perPage: oneOfStrings('all', 'first', 'rest'),
-      },
     ),
     bleed: pt,
     cropMarks: boolean,

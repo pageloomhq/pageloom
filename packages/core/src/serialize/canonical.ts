@@ -44,9 +44,21 @@ function normalizeString(schema: Schema, value: string): string {
   return value;
 }
 
-/** Equality that ignores key order. */
-const sameJson = (a: JsonValue, b: JsonValue) =>
-  JSON.stringify(canonicalJson(a)) === JSON.stringify(canonicalJson(b));
+/** Equality that ignores key order and stops at the first difference. */
+function sameJson(a: JsonValue, b: JsonValue): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a)) {
+    return (
+      Array.isArray(b) && a.length === b.length && a.every((v, i) => sameJson(v, b[i] as JsonValue))
+    );
+  }
+  if (!isMap(a) || !isMap(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => Object.hasOwn(b, k) && sameJson(a[k] as JsonValue, b[k] as JsonValue))
+  );
+}
 
 function mergeTextRuns(runs: JsonValue[]): JsonValue[] {
   const merged: JsonValue[] = [];

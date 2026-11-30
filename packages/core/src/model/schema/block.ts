@@ -70,10 +70,10 @@ const caption = object<Caption>()(
 const baseOptional = {
   name: string,
   style: nonEmpty,
-  styleWhen: list(styleRule),
+  styleWhen: withDefault(list(styleRule), []),
   caption,
   bookmark: union(boolean, string),
-  effects: list(effect),
+  effects: withDefault(list(effect), []),
   meta: withDefault(jsonObject, {}),
   ...flowProps,
 };
@@ -100,7 +100,7 @@ const tableCell = object<TableCell>()(
     align,
     valign: verticalAlign,
     background: paintRef,
-    borders: border,
+    borders: withDefault(border, {}),
   },
 );
 
@@ -144,11 +144,11 @@ export const block = union(
       repeatHeaderRows: withDefault(boolean, true),
       headerColumn: withDefault(boolean, false),
       footer: withDefault(oneOfStrings('lastPage', 'everyPage', 'none'), 'lastPage'),
-      rowHeights: list(rowHeight),
+      rowHeights: withDefault(list(rowHeight), []),
       carryForward: nonEmpty,
-      continuationRows: object<NonNullable<TableProps['continuationRows']>>()(
+      continuationRows: withDefault(
+        object<NonNullable<TableProps['continuationRows']>>()({}, { top: runs, bottom: runs }),
         {},
-        { top: runs, bottom: runs },
       ),
       allowRowSplit: withDefault(boolean, true),
       minRowsTop: withDefault(count, 2),
@@ -158,7 +158,7 @@ export const block = union(
         { binding: nonEmpty, header: runs, cell: runs },
         { insertAfter: nonEmpty },
       ),
-      rowStyleWhen: list(styleRule),
+      rowStyleWhen: withDefault(list(styleRule), []),
     },
   ),
   object<Content<'stack' | 'row' | 'grid'>>()(
@@ -169,7 +169,7 @@ export const block = union(
       align,
       padding: box,
       background: paintRef,
-      border,
+      border: withDefault(border, {}),
       columns: count,
       widths: list(width),
     },
@@ -203,7 +203,7 @@ export const block = union(
       opacity: withDefault(ratio, 1),
       cornerRadius: withDefault(pt, 0),
       maxDpi: positive,
-      adjust: imageAdjust,
+      adjust: withDefault(imageAdjust, {}),
     },
   ),
   object<Content<'formula'>>()(

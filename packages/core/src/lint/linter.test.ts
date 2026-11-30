@@ -141,11 +141,38 @@ describe('references', () => {
   });
 });
 
+describe('links', () => {
+  const linked = (link: string) =>
+    template([text('a', { runs: [{ r: 'text', text: 'x', marks: { link } }] })]);
+
+  test.each([
+    'https://example.com',
+    'HTTP://example.com',
+    'mailto:a@example.com',
+    'tel:+441234',
+    '#a',
+  ])('allows %s', (link) => {
+    expect(lint(linked(link))).toEqual([]);
+  });
+
+  test.each([
+    'javascript:alert(1)',
+    'file:///etc/passwd',
+    'data:text/html,a',
+    ' https://example.com',
+    'example.com',
+  ])('rejects %p', (link) => {
+    expect(found(linked(link))).toEqual([
+      { code: 'lint.unsafe_link', path: 'sections[0].body[0].runs[0].marks.link' },
+    ]);
+  });
+});
+
 describe('component cycles', () => {
   test('a component using itself', () => {
     const input = template([], { components: { a: [use('b1', 'a')] } });
     expect(lint(input)).toMatchObject([
-      { code: 'lint.component_cycle', details: { components: ['a', 'a'] } },
+      { code: 'lint.component_cycle', details: { components: ['a', 'a'], length: 1 } },
     ]);
   });
 
@@ -158,6 +185,45 @@ describe('component cycles', () => {
     expect(lint(template([use('b5', 'a')], { components }))).toMatchObject([
       { code: 'lint.component_cycle', details: { components: ['a', 'b', 'c', 'a'] } },
     ]);
+  });
+
+  test('one issue for each group of components that depend on each other', () => {
+    const components = {
+      a: [use('b1', 'b'), use('b2', 'a')],
+      b: [use('b3', 'a'), use('b4', 'c')],
+      c: [use('b5', 'd')],
+      d: [use('b6', 'c')],
+    };
+    expect(lint(template([], { components })).map((issue) => issue.details?.components)).toEqual([
+      ['c', 'd', 'c'],
+      ['a', 'a'],
+    ]);
+  });
+
+  test('thousands of interlinked components stay fast and small', () => {
+    const n = 20_000;
+    const components = Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [
+        `c${i}`,
+        [use(`a${i}`, `c${(i + 1) % n}`), use(`b${i}`, 'c0')],
+      ]),
+    );
+    const input = template([], { components });
+    const start = performance.now();
+    const issues = lintTemplate(input);
+    expect(performance.now() - start).toBeLessThan(5000);
+    expect(issues).toHaveLength(1);
+    expect(JSON.stringify(issues).length).toBeLessThan(1000);
+  });
+
+  test('shortens the names of a long cycle', () => {
+    const components = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`c${i}`, [use(`a${i}`, `c${(i + 1) % 30}`)]]),
+    );
+    expect(lint(template([], { components }))[0]?.details).toEqual({
+      components: ['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c0'],
+      length: 30,
+    });
   });
 
   test('using one component twice is not a cycle', () => {
@@ -187,6 +253,11 @@ describe('component cycles', () => {
 
   test('expanded block count', () => {
     expect(lint(chain(40, 2))).toMatchObject([{ code: 'lint.expanded_blocks' }]);
+  });
+
+  test('a huge expanded count is capped, not Infinity', () => {
+    const issue = lint(chain(1100, 2)).find((found) => found.code === 'lint.expanded_blocks');
+    expect(issue?.details).toEqual({ blocks: LIMITS.blocks + 1 });
   });
 
   test('a very long chain does not overflow the stack', () => {
