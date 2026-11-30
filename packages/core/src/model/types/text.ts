@@ -44,7 +44,8 @@ export type ListStyle = {
   restart?: boolean;
 };
 
-export type ParagraphStyle = {
+/** Paragraph settings, without flow options. */
+export type ParagraphFormat = {
   align?: 'start' | 'center' | 'end' | 'justify';
   lineHeight?: number;
   spaceBefore?: number;
@@ -53,7 +54,9 @@ export type ParagraphStyle = {
   tabStops?: TabStop[];
   direction?: 'ltr' | 'rtl' | 'auto';
   list?: ListStyle;
-} & FlowOptions;
+};
+
+export type ParagraphStyle = ParagraphFormat & FlowOptions;
 
 /** A named style. */
 export type Style = Marks & ParagraphStyle & { weight?: number; fallback?: string[] };

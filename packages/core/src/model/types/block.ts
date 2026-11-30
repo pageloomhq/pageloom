@@ -15,7 +15,7 @@ import type {
   VerticalAlign,
   Width,
 } from './common';
-import type { FlowOptions, FormulaMode, Run, Style } from './text';
+import type { FlowOptions, FormulaMode, ParagraphFormat, Run, Style } from './text';
 
 export type StyleRule = { when: string; style: Style };
 
@@ -112,7 +112,13 @@ export type CanvasItem = { frame: Frame; block: Block; pushDown?: boolean };
 export type KeyValueItem = { label: Run[]; value: Run[] };
 
 export type BlockContent =
-  | { t: 'paragraph' | 'heading'; level?: 1 | 2 | 3 | 4 | 5 | 6; runs: Run[] }
+  | {
+      t: 'paragraph' | 'heading';
+      level?: 1 | 2 | 3 | 4 | 5 | 6;
+      runs: Run[];
+      /** Direct formatting, applied over the named style. */
+      paragraph?: ParagraphFormat;
+    }
   | { t: 'list'; ordered: boolean; items: Block[][]; binding?: string }
   | ({ t: 'table' } & TableProps)
   | ({ t: 'stack' | 'row' | 'grid' } & ContainerProps)

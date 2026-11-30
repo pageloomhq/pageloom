@@ -20,17 +20,19 @@ import {
   boolean,
   count,
   integer,
-  length,
   list,
   literal,
   nonEmpty,
+  nonNegative,
   number,
   object,
   oneOfStrings,
   patterned,
-  positive,
+  positivePt,
+  pt,
   ratio,
   ref,
+  signedPt,
   string,
   union,
 } from './helpers';
@@ -49,14 +51,11 @@ export const blocks = list(blockRef);
 export const paintRef = ref<Paint>('Paint');
 export const strokeRef = ref<Stroke>('Stroke');
 
-export const box = object<Box>()({ top: length, right: length, bottom: length, left: length }, {});
-export const partialBox = object<Partial<Box>>()(
-  {},
-  { top: length, right: length, bottom: length, left: length },
-);
+export const box = object<Box>()({ top: pt, right: pt, bottom: pt, left: pt }, {});
+export const partialBox = object<Partial<Box>>()({}, { top: pt, right: pt, bottom: pt, left: pt });
 
 export const width = union(
-  length,
+  pt,
   patterned<`${number}%`>(PATTERNS.percent),
   oneOfStrings('auto', 'fill'),
 ) satisfies { static: Width };
@@ -78,7 +77,7 @@ export const paint = union(
         minItems: 2,
         maxItems: 2,
       }),
-      radius: length,
+      radius: nonNegative,
       stops,
     },
     {},
@@ -86,7 +85,7 @@ export const paint = union(
   object<Extract<Paint, { kind: 'pattern' }>>()(
     {
       kind: literal('pattern'),
-      tile: object<{ w: number; h: number }>()({ w: positive, h: positive }, {}),
+      tile: object<{ w: number; h: number }>()({ w: positivePt, h: positivePt }, {}),
       content: union(blocks, object<{ assetId: string }>()({ assetId: nonEmpty }, {})),
     },
     {},
@@ -94,9 +93,9 @@ export const paint = union(
 );
 
 export const stroke = object<Stroke>()(
-  { width: length, paint: paintRef },
+  { width: pt, paint: paintRef },
   {
-    dash: list(length),
+    dash: list(pt),
     cap: oneOfStrings('butt', 'round', 'square'),
     join: oneOfStrings('miter', 'round', 'bevel'),
   },
@@ -111,19 +110,19 @@ export const effect = union(
   object<Extract<Effect, { kind: 'shadow' }>>()(
     {
       kind: literal('shadow'),
-      dx: number,
-      dy: number,
-      blur: length,
+      dx: signedPt,
+      dy: signedPt,
+      blur: pt,
       paint: paintRef,
       opacity: ratio,
     },
     {},
   ),
   object<Extract<Effect, { kind: 'glow' }>>()(
-    { kind: literal('glow'), radius: length, paint: paintRef, opacity: ratio },
+    { kind: literal('glow'), radius: pt, paint: paintRef, opacity: ratio },
     {},
   ),
-  object<Extract<Effect, { kind: 'blur' }>>()({ kind: literal('blur'), radius: length }, {}),
+  object<Extract<Effect, { kind: 'blur' }>>()({ kind: literal('blur'), radius: pt }, {}),
 );
 
 export const imageSource = union(

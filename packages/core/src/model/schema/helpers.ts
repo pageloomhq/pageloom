@@ -76,7 +76,20 @@ export const string = node<string>(Type.String());
 export const nonEmpty = node<string>(Type.String({ minLength: 1 }));
 export const boolean = node<boolean>(Type.Boolean());
 export const number = node<number>(Type.Number());
-export const length = node<number>(Type.Number({ minimum: 0 }));
+export const nonNegative = node<number>(Type.Number({ minimum: 0 }));
+
+// Lengths in points. `x-unit` tells the canonical serializer to round them to 0.01 pt.
+const points = (options: object) => node<number>(Type.Number({ ...options, 'x-unit': 'pt' }));
+export const pt = points({ minimum: 0 });
+export const signedPt = points({});
+export const positivePt = points({ exclusiveMinimum: 0 });
+
+/** The canonical serializer omits a property equal to its default. */
+export const withDefault = <T>(schema: Node<T>, value: NoInfer<T>): Node<T> => ({
+  ...schema,
+  default: value,
+});
+
 export const positive = node<number>(Type.Number({ exclusiveMinimum: 0 }));
 export const ratio = node<number>(Type.Number({ minimum: 0, maximum: 1 }));
 export const count = integer(1);

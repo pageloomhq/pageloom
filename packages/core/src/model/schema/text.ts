@@ -1,21 +1,31 @@
-import type { ListStyle, Marks, ParagraphStyle, Run, Style, TabStop } from '../types';
+import type {
+  ListStyle,
+  Marks,
+  ParagraphFormat,
+  ParagraphStyle,
+  Run,
+  Style,
+  TabStop,
+} from '../types';
 import { color, edgeAlign, format, imageSource, paintRef } from './common';
 import {
   boolean,
   count,
   integer,
-  length,
   list,
   literal,
   nonEmpty,
-  number,
   object,
   oneOfIntegers,
   oneOfStrings,
   positive,
+  positivePt,
+  pt,
   ref,
+  signedPt,
   string,
   union,
+  withDefault,
 } from './helpers';
 
 export const runRef = ref<Run>('Run');
@@ -30,16 +40,16 @@ const markProps = {
   strike: boolean,
   script: oneOfStrings('super', 'sub'),
   font: nonEmpty,
-  size: positive,
+  size: positivePt,
   color,
   highlight: color,
-  letterSpacing: number,
+  letterSpacing: signedPt,
   link: nonEmpty,
   lang: nonEmpty,
-  outline: object<NonNullable<Marks['outline']>>()({ width: length, paint: paintRef }, {}),
+  outline: object<NonNullable<Marks['outline']>>()({ width: pt, paint: paintRef }, {}),
   shadow: object<NonNullable<Marks['shadow']>>()(
-    { dx: number, dy: number, color },
-    { blur: length },
+    { dx: signedPt, dy: signedPt, color },
+    { blur: pt },
   ),
 };
 
@@ -56,11 +66,11 @@ export const flowProps = {
   widows: count,
   allowSplit: boolean,
   anchor: oneOfStrings('flow', 'bottomOfPage', 'bottomOfLastPage'),
-  breakBeforeIfLessThan: union(length, literal('content')),
+  breakBeforeIfLessThan: union(pt, literal('content')),
 };
 
 const tabStop = object<TabStop>()(
-  { position: length, kind: oneOfStrings('left', 'center', 'right', 'decimal') },
+  { position: pt, kind: oneOfStrings('left', 'center', 'right', 'decimal') },
   { leader: oneOfStrings('none', 'dot', 'dash', 'line') },
 );
 
@@ -75,16 +85,18 @@ const listStyle = object<ListStyle>()(
 const paragraphProps = {
   align: oneOfStrings('start', 'center', 'end', 'justify'),
   lineHeight: positive,
-  spaceBefore: length,
-  spaceAfter: length,
+  spaceBefore: pt,
+  spaceAfter: pt,
   indent: object<NonNullable<ParagraphStyle['indent']>>()(
     {},
-    { start: length, end: length, firstLine: number, hanging: length },
+    { start: pt, end: pt, firstLine: signedPt, hanging: pt },
   ),
   tabStops: list(tabStop),
   direction: oneOfStrings('ltr', 'rtl', 'auto'),
   list: listStyle,
 };
+
+export const paragraphFormat = object<ParagraphFormat>()({}, paragraphProps);
 
 export const style = object<Style>()(
   {},
@@ -102,10 +114,13 @@ export const numberScope = oneOfStrings('document', 'section', 'record');
 export { edgeAlign, formulaMode };
 
 export const run = union(
-  object<Extract<Run, { r: 'text' }>>()({ r: literal('text'), text: string }, { marks: marksRef }),
+  object<Extract<Run, { r: 'text' }>>()(
+    { r: literal('text'), text: string },
+    { marks: withDefault(marksRef, {}) },
+  ),
   object<Extract<Run, { r: 'field' }>>()(
     { r: literal('field'), path: nonEmpty },
-    { format, marks: marksRef },
+    { format, marks: withDefault(marksRef, {}) },
   ),
   object<Extract<Run, { r: 'formula' }>>()(
     { r: literal('formula'), mode: formulaMode, latex: string },
@@ -125,7 +140,7 @@ export const run = union(
   ),
   object<Extract<Run, { r: 'now' }>>()({ r: literal('now'), format }, { timeZone: nonEmpty }),
   object<Extract<Run, { r: 'image' }>>()(
-    { r: literal('image'), source: imageSource, height: positive },
+    { r: literal('image'), source: imageSource, height: positivePt },
     {},
   ),
   object<Extract<Run, { r: 'break' }>>()({ r: literal('break') }, {}),

@@ -23,6 +23,8 @@ export interface Schema {
   exclusiveMinimum?: number;
   minLength?: number;
   pattern?: string;
+  default?: unknown;
+  'x-unit'?: 'pt';
 }
 
 export const KEYWORDS = new Set([
@@ -47,6 +49,9 @@ export const KEYWORDS = new Set([
   'exclusiveMinimum',
   'minLength',
   'pattern',
+  // Annotations for the canonical serializer.
+  'default',
+  'x-unit',
 ]);
 
 /** Properties whose fixed value selects one branch of a union. */
@@ -72,7 +77,7 @@ function hasType(value: unknown, type: NonNullable<Schema['type']>): boolean {
   }
 }
 
-export function checkSchema(root: Schema, input: unknown): PageloomError[] {
+function createChecker(root: Schema) {
   const resolve = (schema: Schema): Schema => {
     if (!schema.$ref) return schema;
     const target = root.$defs?.[schema.$ref.slice('#/$defs/'.length)];
@@ -184,7 +189,33 @@ export function checkSchema(root: Schema, input: unknown): PageloomError[] {
     }
   };
 
+  /** The non-union schema that a valid value matches. */
+  const branchOf = (raw: Schema, value: unknown): Schema => {
+    const schema = resolve(raw);
+    if (!schema.anyOf) return schema;
+    const candidates = schema.anyOf.filter((branch) => selects(branch, value));
+    const match =
+      candidates.length === 1
+        ? candidates[0]
+        : candidates.find((branch) => {
+            const errors: PageloomError[] = [];
+            walk(branch, value, '', errors);
+            return errors.length === 0;
+          });
+    if (!match) throw new Error('The value does not match the schema.');
+    return branchOf(match, value);
+  };
+
+  return { walk, branchOf };
+}
+
+export function checkSchema(root: Schema, input: unknown): PageloomError[] {
   const errors: PageloomError[] = [];
-  walk(root, input, '', errors);
+  createChecker(root).walk(root, input, '', errors);
   return errors;
+}
+
+/** Finds the schema of each part of a value that has already passed `checkSchema`. */
+export function branchResolver(root: Schema): (schema: Schema, value: unknown) => Schema {
+  return createChecker(root).branchOf;
 }

@@ -19,6 +19,14 @@ The TypeScript types in `packages/core/src/model/types` describe the **stored JS
 - Column headers are `Run[]`, never a plain string.
 - `signature` and `formField` use `field` for their data name; `name` is only a block's label.
 - Properties with a default are optional.
+- Paragraphs and headings take direct formatting in `paragraph` (alignment, spacing, indents, tab stops,
+  direction, list). Flow options stay on the block.
+- The canonical form follows the schema: `default` marks what is omitted and `x-unit: pt` what is rounded.
+  Only defaults that no named style can override are omitted, so flow options, marks and paragraph settings
+  are always kept. Besides the documented table and page defaults: `gap` 0, canvas `rotation` 0 and
+  `pushDown` false, cell spans 1, `headerColumn` false, image `fit` contain, `align` centre, `opacity` 1
+  and `cornerRadius` 0. Empty maps and lists such as `styles` or `meta` are omitted.
+- The content hash is SHA-256 of the compact canonical JSON.
 - Validation checks the published JSON Schema itself with our own checker. Each schema pattern has a
   hand-written checker, so no regular expression runs on user input and no code is generated at runtime.
 - Schema ID: `urn:pageloom:schema:template:2`.

@@ -121,6 +121,15 @@ describe('limits', () => {
     ]);
   });
 
+  test.each(['meta', 'props', 'sampleData'])(
+    'a component named %s does not escape the block limits',
+    (name) => {
+      const deep = nested(LIMITS.blockDepth + 1).sections[0]?.body;
+      const template = { ...invoice, components: { [name]: deep } };
+      expect(errorsOf(template)[0]?.code).toBe('template.depth');
+    },
+  );
+
   test('a cycle ends with an error', () => {
     const meta: Record<string, unknown> = {};
     meta.self = meta;

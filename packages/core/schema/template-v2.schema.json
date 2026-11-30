@@ -101,10 +101,12 @@
                     "properties": {
                       "width": {
                         "exclusiveMinimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "height": {
                         "exclusiveMinimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -126,18 +128,22 @@
                 "properties": {
                   "top": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "right": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "bottom": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "left": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   }
                 }
@@ -147,7 +153,8 @@
                 "enum": [
                   "portrait",
                   "landscape"
-                ]
+                ],
+                "default": "portrait"
               },
               "continuous": {
                 "type": "boolean"
@@ -161,18 +168,22 @@
                 "properties": {
                   "top": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "right": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "bottom": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "left": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   }
                 }
@@ -193,6 +204,7 @@
                 "properties": {
                   "size": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "edge": {
@@ -206,10 +218,12 @@
               },
               "headerDistance": {
                 "minimum": 0,
+                "x-unit": "pt",
                 "type": "number"
               },
               "footerDistance": {
                 "minimum": 0,
+                "x-unit": "pt",
                 "type": "number"
               },
               "background": {
@@ -323,6 +337,7 @@
               },
               "bleed": {
                 "minimum": 0,
+                "x-unit": "pt",
                 "type": "number"
               },
               "cropMarks": {
@@ -443,21 +458,26 @@
                   ],
                   "properties": {
                     "x": {
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "y": {
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "w": {
                       "minimum": 0,
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "h": {
                       "minimum": 0,
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "rotation": {
-                      "type": "number"
+                      "type": "number",
+                      "default": 0
                     }
                   }
                 },
@@ -465,10 +485,12 @@
                   "$ref": "#/$defs/Block"
                 },
                 "pushDown": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 }
               }
-            }
+            },
+            "default": []
           },
           "overlay": {
             "type": "array",
@@ -497,21 +519,26 @@
                   ],
                   "properties": {
                     "x": {
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "y": {
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "w": {
                       "minimum": 0,
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "h": {
                       "minimum": 0,
+                      "x-unit": "pt",
                       "type": "number"
                     },
                     "rotation": {
-                      "type": "number"
+                      "type": "number",
+                      "default": 0
                     }
                   }
                 },
@@ -519,17 +546,20 @@
                   "$ref": "#/$defs/Block"
                 },
                 "pushDown": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "default": false
                 }
               }
-            }
+            },
+            "default": []
           },
           "orderBinding": {
             "minLength": 1,
             "type": "string"
           },
           "linkToPrevious": {
-            "type": "boolean"
+            "type": "boolean",
+            "default": true
           },
           "fitToPages": {
             "minimum": 1,
@@ -549,10 +579,12 @@
               "document",
               "section",
               "record"
-            ]
+            ],
+            "default": "document"
           },
           "meta": {
-            "type": "object"
+            "type": "object",
+            "default": {}
           }
         }
       }
@@ -561,7 +593,8 @@
       "type": "object",
       "additionalProperties": {
         "$ref": "#/$defs/Style"
-      }
+      },
+      "default": {}
     },
     "components": {
       "type": "object",
@@ -570,7 +603,8 @@
         "items": {
           "$ref": "#/$defs/Block"
         }
-      }
+      },
+      "default": {}
     },
     "fonts": {
       "type": "array",
@@ -626,22 +660,27 @@
             }
           }
         }
-      }
+      },
+      "default": []
     },
     "computed": {
       "type": "object",
       "additionalProperties": {
         "type": "string"
-      }
+      },
+      "default": {}
     },
     "dataSchema": {
-      "type": "object"
+      "type": "object",
+      "default": {}
     },
     "sampleData": {
-      "type": "object"
+      "type": "object",
+      "default": {}
     },
     "meta": {
-      "type": "object"
+      "type": "object",
+      "default": {}
     }
   },
   "$defs": {
@@ -779,13 +818,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -817,6 +859,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -846,6 +889,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -854,7 +898,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -903,6 +948,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -921,6 +967,150 @@
                 5,
                 6
               ]
+            },
+            "paragraph": {
+              "patternProperties": {
+                "^x-": {}
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "properties": {
+                "align": {
+                  "type": "string",
+                  "enum": [
+                    "start",
+                    "center",
+                    "end",
+                    "justify"
+                  ]
+                },
+                "lineHeight": {
+                  "exclusiveMinimum": 0,
+                  "type": "number"
+                },
+                "spaceBefore": {
+                  "minimum": 0,
+                  "x-unit": "pt",
+                  "type": "number"
+                },
+                "spaceAfter": {
+                  "minimum": 0,
+                  "x-unit": "pt",
+                  "type": "number"
+                },
+                "indent": {
+                  "patternProperties": {
+                    "^x-": {}
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "properties": {
+                    "start": {
+                      "minimum": 0,
+                      "x-unit": "pt",
+                      "type": "number"
+                    },
+                    "end": {
+                      "minimum": 0,
+                      "x-unit": "pt",
+                      "type": "number"
+                    },
+                    "firstLine": {
+                      "x-unit": "pt",
+                      "type": "number"
+                    },
+                    "hanging": {
+                      "minimum": 0,
+                      "x-unit": "pt",
+                      "type": "number"
+                    }
+                  }
+                },
+                "tabStops": {
+                  "type": "array",
+                  "items": {
+                    "patternProperties": {
+                      "^x-": {}
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "position",
+                      "kind"
+                    ],
+                    "properties": {
+                      "position": {
+                        "minimum": 0,
+                        "x-unit": "pt",
+                        "type": "number"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "left",
+                          "center",
+                          "right",
+                          "decimal"
+                        ]
+                      },
+                      "leader": {
+                        "type": "string",
+                        "enum": [
+                          "none",
+                          "dot",
+                          "dash",
+                          "line"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "ltr",
+                    "rtl",
+                    "auto"
+                  ]
+                },
+                "list": {
+                  "patternProperties": {
+                    "^x-": {}
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "level"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "bullet",
+                        "number",
+                        "check"
+                      ]
+                    },
+                    "level": {
+                      "minimum": 0,
+                      "maximum": 5,
+                      "type": "integer"
+                    },
+                    "format": {
+                      "type": "string"
+                    },
+                    "start": {
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "restart": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "default": {}
             }
           }
         },
@@ -1060,13 +1250,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -1098,6 +1291,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -1127,6 +1321,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -1135,7 +1330,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -1184,6 +1380,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -1231,6 +1428,7 @@
                     "anyOf": [
                       {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       {
@@ -1244,10 +1442,12 @@
                           "fill"
                         ]
                       }
-                    ]
+                    ],
+                    "default": "fill"
                   },
                   "min": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   "header": {
@@ -1458,13 +1658,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -1496,6 +1699,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -1525,6 +1729,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -1533,7 +1738,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -1582,6 +1788,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -1618,11 +1825,13 @@
                         },
                         "colspan": {
                           "minimum": 1,
-                          "type": "integer"
+                          "type": "integer",
+                          "default": 1
                         },
                         "rowspan": {
                           "minimum": 1,
-                          "type": "integer"
+                          "type": "integer",
+                          "default": 1
                         },
                         "align": {
                           "type": "string",
@@ -1677,13 +1886,16 @@
             "headerRows": {
               "minimum": 0,
               "maximum": 3,
-              "type": "integer"
+              "type": "integer",
+              "default": 1
             },
             "repeatHeaderRows": {
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "headerColumn": {
-              "type": "boolean"
+              "type": "boolean",
+              "default": false
             },
             "footer": {
               "type": "string",
@@ -1691,7 +1903,8 @@
                 "lastPage",
                 "everyPage",
                 "none"
-              ]
+              ],
+              "default": "lastPage"
             },
             "rowHeights": {
               "type": "array",
@@ -1715,6 +1928,7 @@
                   },
                   "value": {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   }
                 }
@@ -1746,22 +1960,26 @@
               }
             },
             "allowRowSplit": {
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             },
             "minRowsTop": {
               "minimum": 1,
-              "type": "integer"
+              "type": "integer",
+              "default": 2
             },
             "minRowsBottom": {
               "minimum": 1,
-              "type": "integer"
+              "type": "integer",
+              "default": 2
             },
             "whenEmpty": {
               "type": "string",
               "enum": [
                 "row",
                 "hide"
-              ]
+              ],
+              "default": "row"
             },
             "columnsFrom": {
               "patternProperties": {
@@ -1955,13 +2173,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -1993,6 +2214,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -2022,6 +2244,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -2030,7 +2253,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -2079,6 +2303,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -2089,7 +2314,9 @@
             },
             "gap": {
               "minimum": 0,
-              "type": "number"
+              "x-unit": "pt",
+              "type": "number",
+              "default": 0
             },
             "align": {
               "type": "string",
@@ -2115,18 +2342,22 @@
               "properties": {
                 "top": {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 "right": {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 "bottom": {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 "left": {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 }
               }
@@ -2165,6 +2396,7 @@
                 "anyOf": [
                   {
                     "minimum": 0,
+                    "x-unit": "pt",
                     "type": "number"
                   },
                   {
@@ -2317,13 +2549,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -2355,6 +2590,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -2384,6 +2620,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -2392,7 +2629,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -2441,6 +2679,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -2453,12 +2692,15 @@
               "type": "array",
               "items": {
                 "minimum": 0,
+                "x-unit": "pt",
                 "type": "number"
               }
             },
             "gap": {
               "minimum": 0,
-              "type": "number"
+              "x-unit": "pt",
+              "type": "number",
+              "default": 0
             }
           }
         },
@@ -2487,6 +2729,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -2522,21 +2765,26 @@
                     ],
                     "properties": {
                       "x": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "y": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "w": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "h": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "rotation": {
-                        "type": "number"
+                        "type": "number",
+                        "default": 0
                       }
                     }
                   },
@@ -2544,7 +2792,8 @@
                     "$ref": "#/$defs/Block"
                   },
                   "pushDown": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               }
@@ -2652,13 +2901,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -2690,6 +2942,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -2719,6 +2972,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -2727,7 +2981,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -2776,6 +3031,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -2976,13 +3232,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3014,6 +3273,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3043,6 +3303,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -3051,7 +3312,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -3100,6 +3362,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -3115,7 +3378,8 @@
                 "cover",
                 "stretch",
                 "none"
-              ]
+              ],
+              "default": "contain"
             },
             "alt": {
               "type": "string"
@@ -3147,16 +3411,23 @@
                     "end"
                   ]
                 }
+              },
+              "default": {
+                "x": "center",
+                "y": "center"
               }
             },
             "opacity": {
               "minimum": 0,
               "maximum": 1,
-              "type": "number"
+              "type": "number",
+              "default": 1
             },
             "cornerRadius": {
               "minimum": 0,
-              "type": "number"
+              "x-unit": "pt",
+              "type": "number",
+              "default": 0
             },
             "maxDpi": {
               "exclusiveMinimum": 0,
@@ -3327,13 +3598,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3365,6 +3639,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3394,6 +3669,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -3402,7 +3678,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -3451,6 +3728,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -3613,13 +3891,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3651,6 +3932,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3680,6 +3962,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -3688,7 +3971,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -3737,6 +4021,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -3883,13 +4168,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3921,6 +4209,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -3950,6 +4239,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -3958,7 +4248,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -4007,6 +4298,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -4156,13 +4448,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -4194,6 +4489,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -4223,6 +4519,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -4231,7 +4528,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -4280,6 +4578,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -4430,13 +4729,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -4468,6 +4770,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -4497,6 +4800,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -4505,7 +4809,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -4554,6 +4859,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -4697,13 +5003,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -4735,6 +5044,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -4764,6 +5074,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -4772,7 +5083,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -4821,6 +5133,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -4831,6 +5144,7 @@
             },
             "labelWidth": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             },
             "binding": {
@@ -4994,13 +5308,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5032,6 +5349,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5061,6 +5379,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -5069,7 +5388,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -5118,6 +5438,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -5278,13 +5599,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5316,6 +5640,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5345,6 +5670,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -5353,7 +5679,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -5402,6 +5729,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -5558,13 +5886,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5596,6 +5927,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5625,6 +5957,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -5633,7 +5966,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -5682,6 +6016,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -5694,7 +6029,8 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/Block"
-              }
+              },
+              "default": []
             }
           }
         },
@@ -5825,13 +6161,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5863,6 +6202,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -5892,6 +6232,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -5900,7 +6241,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -5949,6 +6291,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -6090,13 +6433,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6128,6 +6474,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6157,6 +6504,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -6165,7 +6513,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -6214,6 +6563,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -6346,13 +6696,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6384,6 +6737,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6413,6 +6767,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -6421,7 +6776,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -6470,6 +6826,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -6480,6 +6837,7 @@
             },
             "ifLessThan": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             }
           }
@@ -6609,13 +6967,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6647,6 +7008,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6676,6 +7038,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -6684,7 +7047,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -6733,6 +7097,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -6865,13 +7230,16 @@
                         "type": "string"
                       },
                       "dx": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "dy": {
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "blur": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6903,6 +7271,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       },
                       "paint": {
@@ -6932,6 +7301,7 @@
                       },
                       "radius": {
                         "minimum": 0,
+                        "x-unit": "pt",
                         "type": "number"
                       }
                     }
@@ -6940,7 +7310,8 @@
               }
             },
             "meta": {
-              "type": "object"
+              "type": "object",
+              "default": {}
             },
             "keepTogether": {
               "type": "boolean"
@@ -6989,6 +7360,7 @@
               "anyOf": [
                 {
                   "minimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 {
@@ -7036,6 +7408,7 @@
         },
         "size": {
           "exclusiveMinimum": 0,
+          "x-unit": "pt",
           "type": "number"
         },
         "color": {
@@ -7047,6 +7420,7 @@
           "pattern": "^#[0-9A-Fa-f]{6}$"
         },
         "letterSpacing": {
+          "x-unit": "pt",
           "type": "number"
         },
         "link": {
@@ -7070,6 +7444,7 @@
           "properties": {
             "width": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             },
             "paint": {
@@ -7090,9 +7465,11 @@
           ],
           "properties": {
             "dx": {
+              "x-unit": "pt",
               "type": "number"
             },
             "dy": {
+              "x-unit": "pt",
               "type": "number"
             },
             "color": {
@@ -7101,6 +7478,7 @@
             },
             "blur": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             }
           }
@@ -7261,10 +7639,12 @@
               "properties": {
                 "w": {
                   "exclusiveMinimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 },
                 "h": {
                   "exclusiveMinimum": 0,
+                  "x-unit": "pt",
                   "type": "number"
                 }
               }
@@ -7320,7 +7700,8 @@
               "type": "string"
             },
             "marks": {
-              "$ref": "#/$defs/Marks"
+              "$ref": "#/$defs/Marks",
+              "default": {}
             }
           }
         },
@@ -7415,7 +7796,8 @@
               ]
             },
             "marks": {
-              "$ref": "#/$defs/Marks"
+              "$ref": "#/$defs/Marks",
+              "default": {}
             }
           }
         },
@@ -7716,6 +8098,7 @@
             },
             "height": {
               "exclusiveMinimum": 0,
+              "x-unit": "pt",
               "type": "number"
             }
           }
@@ -7751,6 +8134,7 @@
       "properties": {
         "width": {
           "minimum": 0,
+          "x-unit": "pt",
           "type": "number"
         },
         "paint": {
@@ -7760,6 +8144,7 @@
           "type": "array",
           "items": {
             "minimum": 0,
+            "x-unit": "pt",
             "type": "number"
           }
         },
@@ -7813,6 +8198,7 @@
         },
         "size": {
           "exclusiveMinimum": 0,
+          "x-unit": "pt",
           "type": "number"
         },
         "color": {
@@ -7824,6 +8210,7 @@
           "pattern": "^#[0-9A-Fa-f]{6}$"
         },
         "letterSpacing": {
+          "x-unit": "pt",
           "type": "number"
         },
         "link": {
@@ -7847,6 +8234,7 @@
           "properties": {
             "width": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             },
             "paint": {
@@ -7867,9 +8255,11 @@
           ],
           "properties": {
             "dx": {
+              "x-unit": "pt",
               "type": "number"
             },
             "dy": {
+              "x-unit": "pt",
               "type": "number"
             },
             "color": {
@@ -7878,6 +8268,7 @@
             },
             "blur": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             }
           }
@@ -7929,6 +8320,7 @@
           "anyOf": [
             {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             },
             {
@@ -7952,10 +8344,12 @@
         },
         "spaceBefore": {
           "minimum": 0,
+          "x-unit": "pt",
           "type": "number"
         },
         "spaceAfter": {
           "minimum": 0,
+          "x-unit": "pt",
           "type": "number"
         },
         "indent": {
@@ -7967,17 +8361,21 @@
           "properties": {
             "start": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             },
             "end": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             },
             "firstLine": {
+              "x-unit": "pt",
               "type": "number"
             },
             "hanging": {
               "minimum": 0,
+              "x-unit": "pt",
               "type": "number"
             }
           }
@@ -7997,6 +8395,7 @@
             "properties": {
               "position": {
                 "minimum": 0,
+                "x-unit": "pt",
                 "type": "number"
               },
               "kind": {

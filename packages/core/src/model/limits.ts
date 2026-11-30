@@ -17,8 +17,17 @@ export const MAX_ERRORS = 100;
 
 /** Properties holding free JSON, in which `t` does not mark a block. */
 const FREE_JSON = new Set(['meta', 'sampleData', 'dataSchema', 'props']);
+/** Maps whose keys are chosen by the author, so a key such as `meta` means nothing there. */
+const NAMED_MAPS = new Set(['styles', 'components']);
 
-type Frame = { value: unknown; path: string; depth: number; blockDepth: number; free: boolean };
+type Frame = {
+  value: unknown;
+  path: string;
+  depth: number;
+  blockDepth: number;
+  free: boolean;
+  named: boolean;
+};
 
 export function childPath(path: string, key: string | number): string {
   if (typeof key === 'number') return `${path}[${key}]`;
@@ -33,11 +42,13 @@ function isPlainObject(value: object): boolean {
 /** Iterative walk: safe on any input, including cycles (they exceed the depth limit). */
 export function checkLimits(input: unknown): PageloomError[] {
   const errors: PageloomError[] = [];
-  const stack: Frame[] = [{ value: input, path: '', depth: 0, blockDepth: 0, free: false }];
+  const stack: Frame[] = [
+    { value: input, path: '', depth: 0, blockDepth: 0, free: false, named: false },
+  ];
   let blocks = 0;
 
   while (stack.length > 0 && errors.length < MAX_ERRORS) {
-    const { value, path, depth, blockDepth, free } = stack.pop() as Frame;
+    const { value, path, depth, blockDepth, free, named } = stack.pop() as Frame;
 
     if (typeof value === 'string') {
       if (value.length > LIMITS.stringLength) {
@@ -75,7 +86,8 @@ export function checkLimits(input: unknown): PageloomError[] {
         path: childPath(path, key),
         depth: depth + 1,
         blockDepth: childBlockDepth,
-        free: free || (typeof key === 'string' && FREE_JSON.has(key)),
+        free: free || (!named && typeof key === 'string' && FREE_JSON.has(key)),
+        named: !free && depth === 0 && typeof key === 'string' && NAMED_MAPS.has(key),
       });
     }
   }

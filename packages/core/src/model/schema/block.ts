@@ -35,7 +35,6 @@ import {
   boolean,
   count,
   integer,
-  length,
   list,
   literal,
   nil,
@@ -46,12 +45,15 @@ import {
   oneOfStrings,
   patterned,
   positive,
+  pt,
   ratio,
+  signedPt,
   string,
   union,
+  withDefault,
 } from './helpers';
 import { PATTERNS } from './patterns';
-import { flowProps, formulaMode, runs, styleRef } from './text';
+import { flowProps, formulaMode, paragraphFormat, runs, styleRef } from './text';
 
 const styleRule = object<StyleRule>()({ when: nonEmpty, style: styleRef }, {});
 
@@ -72,15 +74,15 @@ const baseOptional = {
   caption,
   bookmark: union(boolean, string),
   effects: list(effect),
-  meta: jsonObject,
+  meta: withDefault(jsonObject, {}),
   ...flowProps,
 };
 
 const column = object<Column>()(
   {},
   {
-    width,
-    min: length,
+    width: withDefault(width, 'fill'),
+    min: pt,
     header: runs,
     path: nonEmpty,
     cell: runs,
@@ -93,8 +95,8 @@ const column = object<Column>()(
 const tableCell = object<TableCell>()(
   { blocks },
   {
-    colspan: count,
-    rowspan: count,
+    colspan: withDefault(count, 1),
+    rowspan: withDefault(count, 1),
     align,
     valign: verticalAlign,
     background: paintRef,
@@ -104,19 +106,29 @@ const tableCell = object<TableCell>()(
 
 const rowHeight = object<RowHeight>()(
   { mode: oneOfStrings('auto', 'min', 'exact') },
-  { value: length },
+  { value: pt },
 );
 
-const frame = object<Frame>()({ x: number, y: number, w: length, h: length }, { rotation: number });
+const frame = object<Frame>()(
+  { x: signedPt, y: signedPt, w: pt, h: pt },
+  { rotation: withDefault(number, 0) },
+);
 
-export const canvasItem = object<CanvasItem>()({ frame, block: blockRef }, { pushDown: boolean });
+export const canvasItem = object<CanvasItem>()(
+  { frame, block: blockRef },
+  { pushDown: withDefault(boolean, false) },
+);
 
 type Content<T extends BlockContent['t']> = BlockBase & Extract<BlockContent, { t: T }>;
 
 export const block = union(
   object<Content<'paragraph' | 'heading'>>()(
     { id, t: oneOfStrings('paragraph', 'heading'), runs },
-    { ...baseOptional, level: oneOfIntegers(1, 2, 3, 4, 5, 6) },
+    {
+      ...baseOptional,
+      level: oneOfIntegers(1, 2, 3, 4, 5, 6),
+      paragraph: withDefault(paragraphFormat, {}),
+    },
   ),
   object<Content<'list'>>()(
     { id, t: literal('list'), ordered: boolean, items: list(blocks) },
@@ -128,20 +140,20 @@ export const block = union(
       ...baseOptional,
       binding: nonEmpty,
       rows: list(list(union(tableCell, nil))),
-      headerRows: integer(0, 3),
-      repeatHeaderRows: boolean,
-      headerColumn: boolean,
-      footer: oneOfStrings('lastPage', 'everyPage', 'none'),
+      headerRows: withDefault(integer(0, 3), 1),
+      repeatHeaderRows: withDefault(boolean, true),
+      headerColumn: withDefault(boolean, false),
+      footer: withDefault(oneOfStrings('lastPage', 'everyPage', 'none'), 'lastPage'),
       rowHeights: list(rowHeight),
       carryForward: nonEmpty,
       continuationRows: object<NonNullable<TableProps['continuationRows']>>()(
         {},
         { top: runs, bottom: runs },
       ),
-      allowRowSplit: boolean,
-      minRowsTop: count,
-      minRowsBottom: count,
-      whenEmpty: oneOfStrings('row', 'hide'),
+      allowRowSplit: withDefault(boolean, true),
+      minRowsTop: withDefault(count, 2),
+      minRowsBottom: withDefault(count, 2),
+      whenEmpty: withDefault(oneOfStrings('row', 'hide'), 'row'),
       columnsFrom: object<NonNullable<TableProps['columnsFrom']>>()(
         { binding: nonEmpty, header: runs, cell: runs },
         { insertAfter: nonEmpty },
@@ -153,7 +165,7 @@ export const block = union(
     { id, t: oneOfStrings('stack', 'row', 'grid'), children: blocks },
     {
       ...baseOptional,
-      gap: length,
+      gap: withDefault(pt, 0),
       align,
       padding: box,
       background: paintRef,
@@ -164,13 +176,13 @@ export const block = union(
   ),
   object<Content<'columns'>>()(
     { id, t: literal('columns'), count, children: blocks },
-    { ...baseOptional, widths: list(length), gap: length },
+    { ...baseOptional, widths: list(pt), gap: withDefault(pt, 0) },
   ),
   object<Content<'canvas'>>()(
     {
       id,
       t: literal('canvas'),
-      height: union(length, literal('page')),
+      height: union(pt, literal('page')),
       children: list(canvasItem),
     },
     baseOptional,
@@ -179,14 +191,17 @@ export const block = union(
     { id, t: literal('image'), source: imageSource },
     {
       ...baseOptional,
-      fit: oneOfStrings('contain', 'cover', 'stretch', 'none'),
+      fit: withDefault(oneOfStrings('contain', 'cover', 'stretch', 'none'), 'contain'),
       alt: string,
-      align: object<{ x: 'start' | 'center' | 'end'; y: 'start' | 'center' | 'end' }>()(
-        { x: edgeAlign, y: edgeAlign },
-        {},
+      align: withDefault(
+        object<{ x: 'start' | 'center' | 'end'; y: 'start' | 'center' | 'end' }>()(
+          { x: edgeAlign, y: edgeAlign },
+          {},
+        ),
+        { x: 'center', y: 'center' },
       ),
-      opacity: ratio,
-      cornerRadius: length,
+      opacity: withDefault(ratio, 1),
+      cornerRadius: withDefault(pt, 0),
       maxDpi: positive,
       adjust: imageAdjust,
     },
@@ -221,7 +236,7 @@ export const block = union(
     { id, t: literal('keyValue'), layout: oneOfStrings('columns', 'inline') },
     {
       ...baseOptional,
-      labelWidth: length,
+      labelWidth: pt,
       binding: nonEmpty,
       items: list(object<KeyValueItem>()({ label: runs, value: runs }, {})),
     },
@@ -236,13 +251,13 @@ export const block = union(
   ),
   object<Content<'if'>>()(
     { id, t: literal('if'), when: nonEmpty, children: blocks },
-    { ...baseOptional, else: blocks },
+    { ...baseOptional, else: withDefault(blocks, []) },
   ),
   object<Content<'component'>>()({ id, t: literal('component'), ref: nonEmpty }, baseOptional),
   object<Content<'toc'>>()({ id, t: literal('toc'), levels: list(integer(1, 6)) }, baseOptional),
   object<Content<'pageBreak'>>()(
     { id, t: literal('pageBreak') },
-    { ...baseOptional, ifLessThan: length },
+    { ...baseOptional, ifLessThan: pt },
   ),
   object<Content<'horizontalRule' | 'sectionBreak'>>()(
     { id, t: oneOfStrings('horizontalRule', 'sectionBreak') },

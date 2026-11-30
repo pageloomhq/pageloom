@@ -23,17 +23,18 @@ import {
   boolean,
   count,
   integer,
-  length,
   list,
   literal,
   nil,
   nonEmpty,
   object,
   oneOfStrings,
-  positive,
+  positivePt,
+  pt,
   record,
   string,
   union,
+  withDefault,
 } from './helpers';
 import { marks, numberScope, run, style, styleRef } from './text';
 
@@ -65,21 +66,21 @@ const pageSetup = object<PageSetup>()(
   {
     size: union(
       oneOfStrings(...PAGE_PRESETS),
-      object<{ width: number; height: number }>()({ width: positive, height: positive }, {}),
+      object<{ width: number; height: number }>()({ width: positivePt, height: positivePt }, {}),
     ),
     margins: box,
   },
   {
-    orientation: oneOfStrings('portrait', 'landscape'),
+    orientation: withDefault(oneOfStrings('portrait', 'landscape'), 'portrait'),
     continuous: boolean,
     firstPageMargins: partialBox,
     mirrored: boolean,
     gutter: object<NonNullable<PageSetup['gutter']>>()(
-      { size: length, edge: oneOfStrings('left', 'top') },
+      { size: pt, edge: oneOfStrings('left', 'top') },
       {},
     ),
-    headerDistance: length,
-    footerDistance: length,
+    headerDistance: pt,
+    footerDistance: pt,
     background: object<NonNullable<PageSetup['background']>>()(
       {},
       {
@@ -89,7 +90,7 @@ const pageSetup = object<PageSetup>()(
         perPage: oneOfStrings('all', 'first', 'rest'),
       },
     ),
-    bleed: length,
+    bleed: pt,
     cropMarks: boolean,
   },
 );
@@ -104,15 +105,15 @@ const section = object<Section>()(
   {
     header: headerFooterSet,
     footer: headerFooterSet,
-    underlay: list(canvasItem),
-    overlay: list(canvasItem),
+    underlay: withDefault(list(canvasItem), []),
+    overlay: withDefault(list(canvasItem), []),
     orderBinding: nonEmpty,
-    linkToPrevious: boolean,
+    linkToPrevious: withDefault(boolean, true),
     fitToPages: count,
     when: nonEmpty,
     forEach: nonEmpty,
-    numbering: numberScope,
-    meta: jsonObject,
+    numbering: withDefault(numberScope, 'document'),
+    meta: withDefault(jsonObject, {}),
   },
 );
 
@@ -128,13 +129,13 @@ const fontRef = object<FontRef>()(
 const document = object<TemplateDocument>()(
   { formatVersion: literal(2), sections: list(section) },
   {
-    styles: record(styleRef),
-    components: record(blocks),
-    fonts: list(fontRef),
-    computed: record(string),
-    dataSchema: jsonObject,
-    sampleData: jsonObject,
-    meta: jsonObject,
+    styles: withDefault(record(styleRef), {}),
+    components: withDefault(record(blocks), {}),
+    fonts: withDefault(list(fontRef), []),
+    computed: withDefault(record(string), {}),
+    dataSchema: withDefault(jsonObject, {}),
+    sampleData: withDefault(jsonObject, {}),
+    meta: withDefault(jsonObject, {}),
   },
 );
 

@@ -31,7 +31,8 @@ export type Section = {
 };
 
 export type Block = { id: string; name?: string; style?: string } & BlockCommon & (
-  | { t: 'paragraph' | 'heading'; level?: 1 | 2 | 3 | 4 | 5 | 6; runs: Run[] }
+  | { t: 'paragraph' | 'heading'; level?: 1 | 2 | 3 | 4 | 5 | 6; runs: Run[];
+      paragraph?: ParagraphFormat }                          // direct formatting over the named style
   | { t: 'list'; ordered: boolean; items: Block[][]; binding?: string }
   | { t: 'table' } & TableBlock                              // see tables-lists.md
   | { t: 'stack' | 'row' | 'grid'; children: Block[]; gap: number; align?: Align; padding?: Box;
@@ -80,7 +81,7 @@ export type Run =
 The stored shape, with every optional property, is `packages/core/src/model/types` (ADR 0006); the published
 JSON Schema is `packages/core/schema/template-v2.schema.json`.
 
-Paragraph styles and marks: see `editor.md`. Page setup, header/footer sets, flow options and table flow: see `pagination.md`.
+Paragraph styles and marks: see `editor.md` (`ParagraphFormat` is `ParagraphStyle` without the flow options). Page setup, header/footer sets, flow options and table flow: see `pagination.md`.
 
 ## Modes in the model
 
