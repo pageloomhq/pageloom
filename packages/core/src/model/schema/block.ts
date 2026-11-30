@@ -1,0 +1,255 @@
+import type {
+  BlockBase,
+  BlockContent,
+  CanvasItem,
+  Caption,
+  Column,
+  Frame,
+  KeyValueItem,
+  PluginBlock,
+  RowHeight,
+  StyleRule,
+  TableCell,
+  TableProps,
+} from '../types';
+import {
+  align,
+  blockRef,
+  blocks,
+  border,
+  box,
+  edgeAlign,
+  effect,
+  format,
+  id,
+  imageAdjust,
+  imageSource,
+  jsonObject,
+  paintRef,
+  strokeRef,
+  value,
+  verticalAlign,
+  width,
+} from './common';
+import {
+  boolean,
+  count,
+  integer,
+  length,
+  list,
+  literal,
+  nil,
+  nonEmpty,
+  number,
+  object,
+  oneOfIntegers,
+  oneOfStrings,
+  patterned,
+  positive,
+  ratio,
+  string,
+  union,
+} from './helpers';
+import { PATTERNS } from './patterns';
+import { flowProps, formulaMode, runs, styleRef } from './text';
+
+const styleRule = object<StyleRule>()({ when: nonEmpty, style: styleRef }, {});
+
+const caption = object<Caption>()(
+  {
+    kind: oneOfStrings('figure', 'table', 'equation'),
+    position: oneOfStrings('above', 'below'),
+    runs,
+    numbered: boolean,
+  },
+  {},
+);
+
+const baseOptional = {
+  name: string,
+  style: nonEmpty,
+  styleWhen: list(styleRule),
+  caption,
+  bookmark: union(boolean, string),
+  effects: list(effect),
+  meta: jsonObject,
+  ...flowProps,
+};
+
+const column = object<Column>()(
+  {},
+  {
+    width,
+    min: length,
+    header: runs,
+    path: nonEmpty,
+    cell: runs,
+    footer: runs,
+    format,
+    align,
+  },
+);
+
+const tableCell = object<TableCell>()(
+  { blocks },
+  {
+    colspan: count,
+    rowspan: count,
+    align,
+    valign: verticalAlign,
+    background: paintRef,
+    borders: border,
+  },
+);
+
+const rowHeight = object<RowHeight>()(
+  { mode: oneOfStrings('auto', 'min', 'exact') },
+  { value: length },
+);
+
+const frame = object<Frame>()({ x: number, y: number, w: length, h: length }, { rotation: number });
+
+export const canvasItem = object<CanvasItem>()({ frame, block: blockRef }, { pushDown: boolean });
+
+type Content<T extends BlockContent['t']> = BlockBase & Extract<BlockContent, { t: T }>;
+
+export const block = union(
+  object<Content<'paragraph' | 'heading'>>()(
+    { id, t: oneOfStrings('paragraph', 'heading'), runs },
+    { ...baseOptional, level: oneOfIntegers(1, 2, 3, 4, 5, 6) },
+  ),
+  object<Content<'list'>>()(
+    { id, t: literal('list'), ordered: boolean, items: list(blocks) },
+    { ...baseOptional, binding: nonEmpty },
+  ),
+  object<BlockBase & { t: 'table' } & TableProps>()(
+    { id, t: literal('table'), columns: list(column) },
+    {
+      ...baseOptional,
+      binding: nonEmpty,
+      rows: list(list(union(tableCell, nil))),
+      headerRows: integer(0, 3),
+      repeatHeaderRows: boolean,
+      headerColumn: boolean,
+      footer: oneOfStrings('lastPage', 'everyPage', 'none'),
+      rowHeights: list(rowHeight),
+      carryForward: nonEmpty,
+      continuationRows: object<NonNullable<TableProps['continuationRows']>>()(
+        {},
+        { top: runs, bottom: runs },
+      ),
+      allowRowSplit: boolean,
+      minRowsTop: count,
+      minRowsBottom: count,
+      whenEmpty: oneOfStrings('row', 'hide'),
+      columnsFrom: object<NonNullable<TableProps['columnsFrom']>>()(
+        { binding: nonEmpty, header: runs, cell: runs },
+        { insertAfter: nonEmpty },
+      ),
+      rowStyleWhen: list(styleRule),
+    },
+  ),
+  object<Content<'stack' | 'row' | 'grid'>>()(
+    { id, t: oneOfStrings('stack', 'row', 'grid'), children: blocks },
+    {
+      ...baseOptional,
+      gap: length,
+      align,
+      padding: box,
+      background: paintRef,
+      border,
+      columns: count,
+      widths: list(width),
+    },
+  ),
+  object<Content<'columns'>>()(
+    { id, t: literal('columns'), count, children: blocks },
+    { ...baseOptional, widths: list(length), gap: length },
+  ),
+  object<Content<'canvas'>>()(
+    {
+      id,
+      t: literal('canvas'),
+      height: union(length, literal('page')),
+      children: list(canvasItem),
+    },
+    baseOptional,
+  ),
+  object<Content<'image'>>()(
+    { id, t: literal('image'), source: imageSource },
+    {
+      ...baseOptional,
+      fit: oneOfStrings('contain', 'cover', 'stretch', 'none'),
+      alt: string,
+      align: object<{ x: 'start' | 'center' | 'end'; y: 'start' | 'center' | 'end' }>()(
+        { x: edgeAlign, y: edgeAlign },
+        {},
+      ),
+      opacity: ratio,
+      cornerRadius: length,
+      maxDpi: positive,
+      adjust: imageAdjust,
+    },
+  ),
+  object<Content<'formula'>>()(
+    {
+      id,
+      t: literal('formula'),
+      mode: formulaMode,
+      latex: string,
+      display: literal('block'),
+    },
+    { ...baseOptional, numbered: boolean },
+  ),
+  object<Content<'qr' | 'barcode'>>()(
+    { id, t: oneOfStrings('qr', 'barcode'), value },
+    { ...baseOptional, symbology: nonEmpty },
+  ),
+  object<Content<'shape'>>()(
+    { id, t: literal('shape'), kind: oneOfStrings('line', 'rect', 'ellipse', 'path') },
+    { ...baseOptional, d: string, stroke: strokeRef, fill: paintRef },
+  ),
+  object<Content<'signature' | 'formField'>>()(
+    { id, t: oneOfStrings('signature', 'formField'), field: nonEmpty },
+    { ...baseOptional, kind: nonEmpty },
+  ),
+  object<Content<'chart'>>()(
+    { id, t: literal('chart'), kind: oneOfStrings('bar', 'line', 'pie'), binding: nonEmpty },
+    { ...baseOptional, props: jsonObject },
+  ),
+  object<Content<'keyValue'>>()(
+    { id, t: literal('keyValue'), layout: oneOfStrings('columns', 'inline') },
+    {
+      ...baseOptional,
+      labelWidth: length,
+      binding: nonEmpty,
+      items: list(object<KeyValueItem>()({ label: runs, value: runs }, {})),
+    },
+  ),
+  object<Content<'address'>>()(
+    { id, t: literal('address'), binding: nonEmpty },
+    { ...baseOptional, country: nonEmpty, lines: union(literal('auto'), count) },
+  ),
+  object<Content<'repeat'>>()(
+    { id, t: literal('repeat'), binding: nonEmpty, children: blocks },
+    { ...baseOptional, where: nonEmpty, sortBy: nonEmpty, groupBy: nonEmpty },
+  ),
+  object<Content<'if'>>()(
+    { id, t: literal('if'), when: nonEmpty, children: blocks },
+    { ...baseOptional, else: blocks },
+  ),
+  object<Content<'component'>>()({ id, t: literal('component'), ref: nonEmpty }, baseOptional),
+  object<Content<'toc'>>()({ id, t: literal('toc'), levels: list(integer(1, 6)) }, baseOptional),
+  object<Content<'pageBreak'>>()(
+    { id, t: literal('pageBreak') },
+    { ...baseOptional, ifLessThan: length },
+  ),
+  object<Content<'horizontalRule' | 'sectionBreak'>>()(
+    { id, t: oneOfStrings('horizontalRule', 'sectionBreak') },
+    baseOptional,
+  ),
+  object<PluginBlock>()(
+    { id, t: patterned<PluginBlock['t']>(PATTERNS.pluginType) },
+    { ...baseOptional, props: jsonObject },
+  ),
+);

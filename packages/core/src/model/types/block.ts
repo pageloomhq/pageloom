@@ -1,0 +1,170 @@
+import type {
+  Align,
+  Border,
+  Box,
+  Effect,
+  Fill,
+  Format,
+  ImageAdjust,
+  ImageFit,
+  ImageSource,
+  JsonObject,
+  Paint,
+  Stroke,
+  Value,
+  VerticalAlign,
+  Width,
+} from './common';
+import type { FlowOptions, FormulaMode, Run, Style } from './text';
+
+export type StyleRule = { when: string; style: Style };
+
+export type Caption = {
+  kind: 'figure' | 'table' | 'equation';
+  position: 'above' | 'below';
+  runs: Run[];
+  numbered: boolean;
+};
+
+export type BlockBase = {
+  id: string;
+  name?: string;
+  style?: string;
+  styleWhen?: StyleRule[];
+  caption?: Caption;
+  /** PDF outline entry. */
+  bookmark?: boolean | string;
+  effects?: Effect[];
+  meta?: JsonObject;
+} & FlowOptions;
+
+export type Column = {
+  /** Default `fill`. */
+  width?: Width;
+  min?: number;
+  header?: Run[];
+  /** Data path of a bound row's cell. */
+  path?: string;
+  /** Cell content of a bound row, in place of `path`. */
+  cell?: Run[];
+  /** Content of the footer row. */
+  footer?: Run[];
+  format?: Format;
+  align?: Align;
+};
+
+export type TableCell = {
+  blocks: Block[];
+  colspan?: number;
+  rowspan?: number;
+  align?: Align;
+  valign?: VerticalAlign;
+  background?: Paint;
+  borders?: Border;
+};
+
+export type RowHeight = { mode: 'auto' | 'min' | 'exact'; value?: number };
+
+export type TableProps = {
+  binding?: string;
+  columns: Column[];
+  /** Static rows. A cell covered by a merge is `null`. */
+  rows?: (TableCell | null)[][];
+  /** 0 to 3; default 1. */
+  headerRows?: number;
+  /** Default true. */
+  repeatHeaderRows?: boolean;
+  headerColumn?: boolean;
+  /** Default `lastPage`. */
+  footer?: 'lastPage' | 'everyPage' | 'none';
+  rowHeights?: RowHeight[];
+  carryForward?: string;
+  continuationRows?: { top?: Run[]; bottom?: Run[] };
+  /** Default true. */
+  allowRowSplit?: boolean;
+  /** Default 2. */
+  minRowsTop?: number;
+  /** Default 2. */
+  minRowsBottom?: number;
+  /** Default `row`. */
+  whenEmpty?: 'row' | 'hide';
+  columnsFrom?: { binding: string; header: Run[]; cell: Run[]; insertAfter?: string };
+  rowStyleWhen?: StyleRule[];
+};
+
+export type ContainerProps = {
+  children: Block[];
+  gap?: number;
+  align?: Align;
+  padding?: Box;
+  background?: Fill;
+  border?: Border;
+  /** Grid column count. */
+  columns?: number;
+  /** Widths of a row's or grid's columns; default equal fill. */
+  widths?: Width[];
+};
+
+export type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
+
+export type CanvasItem = { frame: Frame; block: Block; pushDown?: boolean };
+
+export type KeyValueItem = { label: Run[]; value: Run[] };
+
+export type BlockContent =
+  | { t: 'paragraph' | 'heading'; level?: 1 | 2 | 3 | 4 | 5 | 6; runs: Run[] }
+  | { t: 'list'; ordered: boolean; items: Block[][]; binding?: string }
+  | ({ t: 'table' } & TableProps)
+  | ({ t: 'stack' | 'row' | 'grid' } & ContainerProps)
+  | { t: 'columns'; count: number; widths?: number[]; gap?: number; children: Block[] }
+  | { t: 'canvas'; height: number | 'page'; children: CanvasItem[] }
+  | {
+      t: 'image';
+      source: ImageSource;
+      fit?: ImageFit;
+      alt?: string;
+      align?: { x: 'start' | 'center' | 'end'; y: 'start' | 'center' | 'end' };
+      opacity?: number;
+      cornerRadius?: number;
+      maxDpi?: number;
+      adjust?: ImageAdjust;
+    }
+  | { t: 'formula'; mode: FormulaMode; latex: string; display: 'block'; numbered?: boolean }
+  | { t: 'qr' | 'barcode'; value: Value; symbology?: string }
+  | {
+      t: 'shape';
+      kind: 'line' | 'rect' | 'ellipse' | 'path';
+      d?: string;
+      stroke?: Stroke;
+      fill?: Paint;
+    }
+  | { t: 'signature' | 'formField'; kind?: string; field: string }
+  | { t: 'chart'; kind: 'bar' | 'line' | 'pie'; binding: string; props?: JsonObject }
+  | {
+      t: 'keyValue';
+      layout: 'columns' | 'inline';
+      labelWidth?: number;
+      binding?: string;
+      items?: KeyValueItem[];
+    }
+  | { t: 'address'; binding: string; country?: string; lines?: 'auto' | number }
+  | {
+      t: 'repeat';
+      binding: string;
+      where?: string;
+      sortBy?: string;
+      groupBy?: string;
+      children: Block[];
+    }
+  | { t: 'if'; when: string; children: Block[]; else?: Block[] }
+  | { t: 'component'; ref: string }
+  | { t: 'toc'; levels: number[] }
+  | { t: 'pageBreak'; ifLessThan?: number }
+  | { t: 'horizontalRule' | 'sectionBreak' };
+
+/** A third-party plugin block. The plugin owns `props`. */
+export type PluginBlock = BlockBase & { t: `x-${string}/${string}`; props?: JsonObject };
+
+export type BuiltInBlock = BlockBase & BlockContent;
+
+export type Block = BuiltInBlock | PluginBlock;
