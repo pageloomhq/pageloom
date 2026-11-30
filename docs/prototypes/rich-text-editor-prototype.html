@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rich text editor prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #EEF0F3; --surface: #FFFFFF; --ink: #16191D; --muted: #4F5864; --line: #DDE1E6;
+  --accent: #2B63D9; --accent-soft: #E8EFFC; --accent-ink: #1E4FB8;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #101418; --surface: #181D23; --ink: #E6EAEE; --muted: #9AA4AF; --line: #2A323B;
+    --accent: #7AA5FF; --accent-soft: #1E2A40; --accent-ink: #A9C4FF;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101418; --surface: #181D23; --ink: #E6EAEE; --muted: #9AA4AF; --line: #2A323B;
+  --accent: #7AA5FF; --accent-soft: #1E2A40; --accent-ink: #A9C4FF;
+}
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+*, *::before, *::after { box-sizing: inherit; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, sans-serif; font-size: 14px; }
+button, select { font: inherit; color: inherit; }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.title { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 10px 16px; }
+.title h1 { font-size: 15px; margin: 0; font-weight: 600; }
+.title p { margin: 0; color: var(--muted); font-size: 13px; }
+.bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 12px 8px; border-top: 1px solid var(--line); }
+.bar select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); min-height: 34px; }
+.bar button { min-width: 34px; height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.bar button:hover { background: var(--accent-soft); }
+.bar button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.layout { display: flex; flex-wrap: wrap; gap: 20px; padding: 20px; align-items: flex-start; justify-content: center; }
+.stage { position: relative; flex: 0 0 auto; max-width: 100%; overflow-x: auto; }
+canvas { display: block; cursor: text; }
+.caret { position: absolute; width: 2px; background: var(--accent); pointer-events: none; animation: blink 1.05s steps(1) infinite; }
+.stage:not(.focused) .caret { opacity: 0; animation: none; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+.ime { position: absolute; pointer-events: none; text-decoration: underline; font-family: 'Noto Serif', serif; background: var(--accent-soft); color: #16191D; }
+textarea.input { position: absolute; width: 1px; height: 1px; opacity: 0; resize: none; border: 0; padding: 0; overflow: hidden; }
+.menu { position: absolute; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 6px; min-width: 220px; }
+.menu[hidden] { display: none; }
+.menu .hint { font-size: 12px; color: var(--muted); padding: 4px 8px 6px; }
+.menu button { display: flex; justify-content: space-between; width: 100%; border: 0; background: transparent; padding: 7px 8px; border-radius: 6px; cursor: pointer; text-align: left; }
+.menu button[aria-selected="true"], .menu button:hover { background: var(--accent-soft); color: var(--accent-ink); }
+.menu small { color: var(--muted); }
+aside { flex: 1 1 300px; max-width: 380px; display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.card h2 { font-size: 14px; margin: 0 0 8px; }
+.card dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; margin: 0; font-size: 13px; }
+.card dd { margin: 0; color: var(--muted); }
+kbd { font-family: ui-monospace, monospace; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+pre { margin: 0; font-size: 11.5px; line-height: 1.5; max-height: 280px; overflow: auto; background: var(--bg); border-radius: 8px; padding: 10px; white-space: pre-wrap; word-break: break-word; }
+.stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.toggle { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+.note { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0; }
+.fontbtn { min-width: 150px !important; justify-content: space-between !important; border: 1px solid var(--line) !important; background: var(--surface) !important; padding: 0 10px !important; font-size: 14px; }
+.sizebox { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; height: 34px; }
+.sizebox button { border-radius: 0 !important; min-width: 28px !important; }
+.sizebox input { width: 40px; height: 32px; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); text-align: center; font: inherit; background: var(--surface); color: var(--ink); }
+.fmenu { position: fixed; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 6px; width: 240px; max-height: 420px; overflow: auto; }
+.fmenu[hidden] { display: none; }
+.fmenu .lbl { font-size: 11.5px; color: var(--muted); padding: 8px 10px 4px; text-transform: uppercase; letter-spacing: .04em; }
+.fmenu button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; cursor: pointer; text-align: left; font-size: 15px; color: var(--ink); }
+.fmenu button:hover, .fmenu button:focus-visible { background: var(--accent-soft); outline: none; }
+.fmenu .tick { width: 14px; color: var(--accent-ink); font-family: Inter, sans-serif; }
+.fmenu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+dialog.fonts { width: min(760px, calc(100vw - 32px)); max-height: min(640px, calc(100vh - 48px)); border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--ink); }
+dialog.fonts::backdrop { background: rgba(10,14,20,.45); }
+.fd-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.fd-head h2 { margin: 0; font-size: 16px; }
+.fd-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.fd-filters input, .fd-filters select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-height: 36px; }
+.fd-filters input { flex: 1 1 200px; }
+.fd-body { display: flex; flex-wrap: wrap; min-height: 0; }
+.fd-list { flex: 2 1 380px; max-height: 380px; overflow: auto; padding: 8px; }
+.fd-mine { flex: 1 1 200px; max-height: 380px; overflow: auto; padding: 12px 14px; border-left: 1px solid var(--line); }
+.fd-mine h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.fd-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: transparent; padding: 9px 10px; border-radius: 8px; cursor: pointer; text-align: left; color: var(--ink); }
+.fd-row:hover { background: var(--accent-soft); }
+.fd-row .box { width: 18px; height: 18px; border: 1.5px solid var(--line); border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-family: Inter, sans-serif; font-size: 12px; flex: none; }
+.fd-row[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fd-row .name { font-size: 18px; flex: 1; }
+.fd-row .tags { font-size: 11px; color: var(--muted); font-family: Inter, sans-serif; white-space: nowrap; }
+#fdMine > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; font-size: 15px; }
+#fdMine > div button { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 16px; }
+.fd-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+.fd-foot button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; min-height: 36px; }
+.fd-foot button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+.tablebar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 6px 12px 8px; border-top: 1px solid var(--line); background: var(--accent-soft); }
+.tablebar input:disabled + span, .tablebar label:has(:disabled) { opacity: .5; }
+.tablebar .info { font-size: 12.5px; color: var(--accent-ink); font-weight: 600; margin-right: 6px; width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tablebar button { height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: pointer; font-size: 12.5px; }
+.tablebar button:hover:not(:disabled) { border-color: var(--accent); }
+.tablebar button:disabled { opacity: .45; cursor: default; }
+.tablebar label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; margin-left: 6px; }
+.tablebar select { font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.grid { position: fixed; z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); padding: 10px; }
+.grid[hidden] { display: none; }
+#gridCells { display: grid; grid-template-columns: repeat(10, 18px); gap: 3px; }
+#gridCells button { width: 18px; height: 18px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); padding: 0; cursor: pointer; }
+#gridCells button.on { background: var(--accent-soft); border-color: var(--accent); }
+#gridLabel { font-size: 12.5px; color: var(--muted); margin-top: 8px; text-align: center; }
+.paper { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; max-width: 100%; overflow-x: auto; }
+.ruler { position: relative; height: 22px; border: 1px solid var(--line); background: #fff; }
+.ruler canvas { display: block; }
+.mhandle { position: absolute; top: -2px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid #2B63D9; cursor: ew-resize; padding: 0; }
+.mhandle::after { content: ""; position: absolute; left: -10px; top: -12px; width: 20px; height: 24px; }
+.mhandle:focus-visible { outline: 2px solid #2B63D9; outline-offset: 3px; }
+dialog.pagesetup { width: min(560px, calc(100vw - 32px)); }
+.ps-body { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px 18px; align-items: flex-start; }
+.ps-fields { flex: 1 1 300px; display: flex; flex-direction: column; gap: 12px; }
+.ps-fields label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.ps-fields select, .ps-fields input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); }
+.ps-fields input { width: 72px; }
+.ps-fields input[type=radio] { width: auto; padding: 0; margin: 0; accent-color: #2B63D9; }
+.ps-fields fieldset label { gap: 6px; }
+.ps-fields input:disabled { opacity: .5; }
+.ps-row, .ps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.ps-fields fieldset { border: 0; padding: 0; margin: 0; display: flex; gap: 16px; align-items: center; font-size: 13.5px; }
+.ps-fields legend { float: left; margin-right: 12px; }
+.ps-prev { width: 130px; height: 130px; flex: 0 0 auto; background: var(--bg); border-radius: 8px; padding: 6px; }
+.ps-err { color: #B42318; font-size: 12.5px; min-height: 1.2em; margin: 0; }
+.btn2 { font: inherit; font-size: 13px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; margin-top: 10px; }
+.btn2:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="title">
+    <h1>Rich text editor prototype</h1>
+    <p>Text, tables, lists and pages are drawn on a canvas by our own layout code, not by the browser’s editing.</p>
+  </div>
+  <div class="bar" role="toolbar" aria-label="Formatting">
+    <select id="styleSel" aria-label="Paragraph style"><option value="p">Normal text</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option></select>
+    <button id="fontBtn" class="fontbtn" aria-haspopup="menu" aria-expanded="false" aria-label="Font">Noto Serif <span aria-hidden="true">▾</span></button>
+    <span class="sizebox" role="group" aria-label="Font size">
+      <button data-size="-1" aria-label="Decrease font size">−</button>
+      <input id="sizeIn" inputmode="numeric" aria-label="Font size" value="14">
+      <button data-size="1" aria-label="Increase font size">+</button>
+    </span>
+    <span class="sep"></span>
+    <button data-cmd="b" aria-label="Bold (Ctrl+B)" title="Bold (Ctrl+B)" style="font-weight:700">B</button>
+    <button data-cmd="i" aria-label="Italic (Ctrl+I)" title="Italic (Ctrl+I)" style="font-style:italic">I</button>
+    <button data-cmd="u" aria-label="Underline (Ctrl+U)" title="Underline (Ctrl+U)" style="text-decoration:underline">U</button>
+    <span class="sep"></span>
+    <button data-cmd="left" title="Align left" aria-label="Align left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h14"></path></svg></button>
+    <button data-cmd="center" title="Centre" aria-label="Centre"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M5 18h14"></path></svg></button>
+    <button data-cmd="right" title="Align right" aria-label="Align right"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M10 12h10M6 18h14"></path></svg></button>
+    <button data-cmd="justify" title="Justify" aria-label="Justify"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+    <span class="sep"></span>
+    <button data-cmd="ul" title="Bulleted list" aria-label="Bulleted list">• List</button>
+    <button data-cmd="ol" title="Numbered list" aria-label="Numbered list">1. List</button>
+    <button data-cmd="outdent" title="Decrease indent (Shift+Tab)" aria-label="Decrease indent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6h9M11 12h9M11 18h9M7 9l-3 3 3 3"></path></svg></button>
+    <button data-cmd="indent" title="Increase indent (Tab)" aria-label="Increase indent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 6h9M11 12h9M11 18h9M4 9l3 3-3 3"></path></svg></button>
+    <span class="sep"></span>
+    <button id="tableBtn" aria-haspopup="true" title="Insert table">Table ▾</button>
+    <button data-cmd="field" title="Insert data field (type two braces)" aria-label="Insert data field">Insert field</button>
+    <span class="sep"></span>
+    <button id="pageBtn" title="Page size, orientation and margins">Page setup</button>
+    <span class="sep"></span>
+    <button data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+    <button data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷</button>
+  </div>
+  <div class="tablebar" id="tableBar" role="toolbar" aria-label="Table">
+    <span class="info" id="tblInfo">Table</span>
+    <button data-tbl="rowAbove">Row above</button><button data-tbl="rowBelow">Row below</button>
+    <button data-tbl="colLeft">Column left</button><button data-tbl="colRight">Column right</button>
+    <button data-tbl="delRow">Delete row</button><button data-tbl="delCol">Delete column</button>
+    <button data-tbl="merge" id="mergeBtn" title="Drag across cells to select them first">Merge cells</button><button data-tbl="split">Split cell</button>
+    <button data-tbl="delTable">Delete table</button>
+    <label>Header rows <select id="hdrRows"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    <label><input type="checkbox" id="repeatHdr" checked> Repeat header rows on each page</label>
+  </div>
+</div>
+
+<div class="layout">
+  <div class="paper">
+  <div class="ruler" id="ruler"><canvas id="rulerCv" aria-hidden="true"></canvas>
+    <div class="mhandle" id="mLeft" role="slider" tabindex="0" aria-label="Left margin" aria-valuemin="0"></div>
+    <div class="mhandle" id="mRight" role="slider" tabindex="0" aria-label="Right margin" aria-valuemin="0"></div>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="caret" id="caret"></div>
+    <span class="ime" id="ime" hidden></span>
+    <textarea class="input" id="input" aria-label="Document text" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+    <div class="menu" id="menu" role="listbox" aria-label="Data fields" hidden></div>
+  </div>
+  </div>
+  <aside>
+    <section class="card">
+      <h2>Document</h2>
+      <div class="stats"><span id="stPages"></span><span id="stWords"></span><span id="stLayout"></span></div>
+      <div class="stats" style="margin-top:6px"><span id="stPage"></span></div>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="showData"> Show sample data in fields</label>
+      <button class="btn2" id="addRows">Add 10 rows to the table</button>
+    </section>
+    <section class="card">
+      <h2>Pagination trace</h2>
+      <pre id="trace"></pre>
+    </section>
+    <section class="card">
+      <h2>Try it</h2>
+      <dl>
+        <dt>Tables</dt><dd>Click a cell and type; Tab and Shift+Tab move between cells; Tab in the last cell adds a row; drag a column border to resize; drag across cells, then Merge</dd>
+        <dt>Header rows</dt><dd>Repeat on every page by default; switch off in the table bar</dd>
+        <dt>Lists</dt><dd>Tab and Shift+Tab nest and un-nest items; Enter on an empty item steps out one level</dd>
+        <dt><kbd>{{</kbd></dt><dd>Insert a data field chip</dd>
+        <dt><kbd>#</kbd> <kbd>-</kbd> <kbd>1.</kbd> + space</dt><dd>Heading, bulleted or numbered list</dd>
+        <dt>Page setup</dt><dd>Paper size (A3, A4, A5, Letter, Legal…), orientation and margins; or drag the margin markers on the ruler</dd>
+        <dt>Font menu</dt><dd>Pick a font, or More fonts; − and + change the size</dd>
+        <dt><kbd>Ctrl</kbd> B / I / U / Z / Y</dt><dd>Formatting, undo, redo</dd>
+      </dl>
+    </section>
+    <section class="card">
+      <h2>Template JSON (live)</h2>
+      <pre id="json"></pre>
+    </section>
+    <p class="note">Prototype limits: Latin text and simple measuring; the real editor shapes every script with HarfBuzz, lays out only changed blocks in a worker, and splits very tall rows between lines.</p>
+  </aside>
+</div>
+
+<dialog class="fonts pagesetup" id="pageDialog" aria-labelledby="psTitle">
+  <div class="fd-head"><h2 id="psTitle">Page setup</h2>
+    <label class="note">Units <select id="psUnits"><option value="mm">mm</option><option value="in">inches</option></select></label></div>
+  <div class="ps-body">
+    <div class="ps-fields">
+      <label>Paper size <select id="psSize"><option>A3</option><option>A4</option><option>A5</option><option>B5</option><option>Letter</option><option>Legal</option><option>Tabloid</option><option>Executive</option><option>Custom</option></select></label>
+      <div class="ps-row"><label>Width <input id="psW" inputmode="decimal"> <span class="unitLbl">mm</span></label><label>Height <input id="psH" inputmode="decimal"> <span class="unitLbl">mm</span></label></div>
+      <fieldset><legend>Orientation</legend><label><input type="radio" name="psOrient" value="portrait"> Portrait</label><label><input type="radio" name="psOrient" value="landscape"> Landscape</label></fieldset>
+      <label>Margins <select id="psPreset"><option>Normal</option><option>Narrow</option><option>Moderate</option><option>Wide</option><option>Custom</option></select></label>
+      <div class="ps-grid">
+        <label>Top <input id="psM_top" inputmode="decimal"> <span class="unitLbl">mm</span></label><label>Bottom <input id="psM_bottom" inputmode="decimal"> <span class="unitLbl">mm</span></label>
+        <label>Left <input id="psM_left" inputmode="decimal"> <span class="unitLbl">mm</span></label><label>Right <input id="psM_right" inputmode="decimal"> <span class="unitLbl">mm</span></label>
+      </div>
+      <p class="ps-err" id="psErr" role="alert"></p>
+    </div>
+    <svg id="psPrev" class="ps-prev" aria-label="Preview of page and margins" role="img"></svg>
+  </div>
+  <div class="fd-foot"><button id="psCancel">Cancel</button><button id="psApply" class="primary">Apply</button></div>
+</dialog>
+<div class="grid" id="grid" hidden><div id="gridCells"></div><div id="gridLabel">Insert table</div></div>
+<div class="fmenu" id="fontMenu" role="menu" aria-label="Fonts" hidden></div>
+<dialog class="fonts" id="fontDialog" aria-labelledby="fdTitle">
+  <div class="fd-head"><h2 id="fdTitle">Fonts</h2><span class="note">Choose the fonts that appear in your font menu</span></div>
+  <div class="fd-filters">
+    <input id="fdSearch" type="search" placeholder="Search fonts" aria-label="Search fonts">
+    <select id="fdScript" aria-label="Script"><option value="">All scripts</option><option value="latin">Latin</option><option value="cyrillic">Cyrillic</option><option value="greek">Greek</option><option value="arabic">Arabic</option><option value="devanagari">Devanagari</option><option value="japanese">Japanese</option><option value="chinese">Chinese</option><option value="korean">Korean</option></select>
+    <select id="fdCat" aria-label="Category"><option value="">All categories</option><option>Serif</option><option>Sans serif</option><option>Display</option><option>Handwriting</option><option>Monospace</option></select>
+    <select id="fdSort" aria-label="Sort"><option value="pop">Popular</option><option value="az">A to Z</option></select>
+  </div>
+  <div class="fd-body"><div class="fd-list" id="fdList" role="listbox" aria-multiselectable="true" aria-label="Available fonts"></div><div class="fd-mine"><h3>My fonts</h3><div id="fdMine"></div></div></div>
+  <div class="fd-foot"><button id="fdCancel">Cancel</button><button id="fdOk" class="primary">OK</button></div>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage'), input = $('input'), caretEl = $('caret');
+
+  /* ---------- Geometry and styles ---------- */
+  const PAGE = { w: 595.28, h: 841.89, gap: 24, headerY: 40, footerY: 812, size: 'A4', orient: 'portrait' };
+  let M = { top: 72, right: 72, bottom: 72, left: 72 };
+  let CONTENT_W = 0, TOP = 0, BOTTOM = 0;
+  function recompute() {
+    CONTENT_W = PAGE.w - M.left - M.right; TOP = M.top; BOTTOM = PAGE.h - M.bottom;
+    PAGE.headerY = Math.max(16, Math.round(M.top * 0.55)); PAGE.footerY = PAGE.h - Math.max(14, Math.round(M.bottom * 0.45));
+  }
+  recompute();
+  const PAD = 6, MIN_COL = 32, LIST_STEP = 24;
+  const STYLES = {
+    p:  { size: 14, weight: 400, lh: 1.55, after: 9 },
+    h1: { size: 24, weight: 700, lh: 1.25, after: 10, keepWithNext: true },
+    h2: { size: 18, weight: 700, lh: 1.3, after: 8, keepWithNext: true },
+  };
+  const BULLETS = ['•', '◦', '▪'];
+  const FIELDS = [
+    ['customer.name', 'Northwind Traders GmbH'], ['customer.contact', 'Lena Hoffmann'],
+    ['invoice.number', 'INV-2041'], ['invoice.dueDate', '16 Dec 2026'], ['totals.total', '€1,272.94'],
+  ];
+  const SAMPLE = Object.fromEntries(FIELDS);
+
+  /* ---------- Model ---------- */
+  const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('en', { granularity: 'grapheme' }) : null;
+  const graphemes = s => seg ? [...seg.segment(s)].map(x => x.segment) : [...s];
+  const T = (s, m = {}) => graphemes(s).map(ch => ({ ch, m: { ...m } }));
+  const F = path => [{ field: path }];
+  const P = (style, parts, extra = {}) => ({ k: 'p', style, align: 'left', list: null, ...extra, atoms: parts.flat() });
+  const L = (kind, level, parts) => P('p', parts, { list: { kind, level } });
+  const cell = (text, m = {}, extra = {}) => ({ style: 'p', align: 'left', atoms: T(text, m), colspan: 1, rowspan: 1, ...extra });
+  const ITEMS = [['Steel rods 12 mm', 40, 5.2], ['Cement bags 50 kg', 120, 3.8], ['River sand, per tonne', 6, 14.5], ['Timber planks 2 m', 25, 9.9],
+    ['Wall plugs, box of 100', 14, 4.1], ['Masonry drill bits', 8, 12], ['Plasterboard sheets', 30, 7.25], ['Tile adhesive 25 kg', 12, 16.4]];
+  const money = n => '€' + n.toFixed(2);
+  const itemRow = ([d, q, pr], i) => ({ cells: [cell(String(i + 1)), cell(d), cell(String(q), {}, { align: 'right' }), cell(money(pr), {}, { align: 'right' }), cell(money(q * pr), {}, { align: 'right' })] });
+  // Fit column widths exactly to the content width, respecting the minimum column width.
+  function fitCols(cols, W, mins) {
+    const n = cols.length;
+    let mn = (mins || []).map(x => Math.max(MIN_COL, x || 0));
+    while (mn.length < n) mn.push(MIN_COL);
+    const mSum = mn.reduce((a, b) => a + b, 0);
+    if (mSum > W) mn = mn.map(x => x * W / mSum);
+    let out = cols.slice(), fixed = new Array(n).fill(false);
+    for (let pass = 0; pass < n; pass++) {
+      const freeSum = out.reduce((a, x, i) => a + (fixed[i] ? 0 : x), 0), fixedSum = out.reduce((a, x, i) => a + (fixed[i] ? x : 0), 0);
+      const scale = (W - fixedSum) / (freeSum || 1); let changed = false;
+      out = out.map((x, i) => fixed[i] ? x : x * scale);
+      out.forEach((x, i) => { if (!fixed[i] && x < mn[i]) { out[i] = mn[i]; fixed[i] = true; changed = true; } });
+      if (!changed) break;
+    }
+    return out;
+  }
+  function makeTable(cols, rows, widths) {
+    return { k: 'table', cols: widths || Array(cols).fill(CONTENT_W / cols), headerRows: 1, repeatHeader: true,
+      rows: Array.from({ length: rows }, () => ({ cells: Array.from({ length: cols }, () => cell('')) })) };
+  }
+  const invoiceTable = () => {
+    const t = { k: 'table', cols: [34, 201, 60, 86, 86], headerRows: 1, repeatHeader: true, rows: [] };
+    t.rows.push({ cells: ['#', 'Description', 'Qty', 'Price', 'Amount'].map((h, i) => cell(h, { b: true }, { align: i >= 2 ? 'right' : 'left' })) });
+    ITEMS.forEach((it, i) => t.rows.push(itemRow(it, i)));
+    return t;
+  };
+
+  let doc = [
+    P('h1', [T('Order confirmation')]),
+    P('p', [T('Dear '), F('customer.contact'), T(', thank you for order '), F('invoice.number'), T(' for '), F('customer.name'), T('. Add rows to the table below (Tab in the last cell, or the button on the right) and watch it continue on the next page with its header row repeated.')]),
+    invoiceTable(),
+    P('h2', [T('Delivery notes')]),
+    L('ul', 0, [T('Site access')]),
+    L('ul', 1, [T('Gate code is sent the day before delivery')]),
+    L('ul', 1, [T('Unloading between 8:00 and 16:00')]),
+    L('ul', 2, [T('Forklift available on request')]),
+    L('ul', 0, [T('Storage')]),
+    L('ul', 1, [T('Free until the end of the month')]),
+    P('h2', [T('Next steps')]),
+    L('ol', 0, [T('Check the items and quantities')]),
+    L('ol', 1, [T('Report missing items within 48 hours')]),
+    L('ol', 1, [T('Keep the delivery note')]),
+    L('ol', 2, [T('Scan it into the portal')]),
+    L('ol', 0, [T('Pay '), F('totals.total'), T(' by '), F('invoice.dueDate')]),
+    P('p', [T('Kind regards,')]),
+    P('p', [T('Accounts team, Acme Supplies Ltd', { i: true })]),
+  ];
+
+  // Positions: { p, o } in a paragraph, or { p, r, c, o } in a table cell.
+  let sel = { a: { p: 1, o: 5 }, f: { p: 1, o: 5 } };
+  let cellSel = null;                         // { p, r0, c0, r1, c1 }
+  let pendingMarks = null, goalX = null, showData = false, composing = false;
+  let undoStack = [], redoStack = [], lastTypeAt = 0, lastTypeKey = '';
+
+  const isTable = b => b && b.k === 'table';
+  const inCell = pos => pos.r !== undefined;
+  const cont = pos => inCell(pos) ? doc[pos.p].rows[pos.r].cells[pos.c] : doc[pos.p];
+  const keyOf = pos => inCell(pos) ? `${pos.p}:${pos.r}:${pos.c}` : `${pos.p}`;
+  const samePlace = (a, b) => keyOf(a) === keyOf(b);
+  const cmp = (a, b) => a.p - b.p || ((a.r ?? -1) - (b.r ?? -1)) || ((a.c ?? -1) - (b.c ?? -1)) || a.o - b.o;
+  const ordered = () => cmp(sel.a, sel.f) <= 0 ? [sel.a, sel.f] : [sel.f, sel.a];
+  const collapsed = () => !cellSel && cmp(sel.a, sel.f) === 0;
+  const at = (pos, o) => ({ ...pos, o });
+  const caretTo = pos => { sel = { a: { ...pos }, f: { ...pos } }; cellSel = null; };
+
+  /* ---------- Table structure: spans and coverage ---------- */
+  function owners(t) {
+    const R = t.rows.length, C = t.cols.length, own = Array.from({ length: R }, () => Array(C).fill(null));
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (own[r][c]) continue;
+      const cl = t.rows[r].cells[c];
+      const rs = Math.max(1, Math.min(cl.rowspan || 1, R - r)), cs = Math.max(1, Math.min(cl.colspan || 1, C - c));
+      cl.rowspan = rs; cl.colspan = cs;
+      for (let i = r; i < r + rs; i++) for (let j = c; j < c + cs; j++) own[i][j] = own[i][j] || { r, c };
+    }
+    return own;
+  }
+  const isAnchor = (own, r, c) => own[r][c].r === r && own[r][c].c === c;
+
+  /* ---------- Measuring ---------- */
+  const widthCache = new Map();
+  const sizeOf = (style, m) => (m && m.s) || STYLES[style || 'p'].size;
+  const fontFor = (style, m) => `${m.i ? 'italic ' : ''}${(m.b || STYLES[style || 'p'].weight >= 700) ? 700 : 400} ${sizeOf(style, m)}px "${(m && m.f) || 'Noto Serif'}", "Noto Serif", Georgia, serif`;
+  function charWidth(ch, font) {
+    const k = font + '\u0000' + ch; let w = widthCache.get(k);
+    if (w === undefined) { ctx.font = font; w = ctx.measureText(ch).width; widthCache.set(k, w); }
+    return w;
+  }
+  const chipFont = '600 12px Inter, system-ui, sans-serif';
+  const chipText = a => showData ? SAMPLE[a.field] : a.field;
+  function atomWidth(a, style) {
+    if (a.br) return 0;
+    if (a.field) { const t = chipText(a); let w = 0; for (const c of t) w += charWidth(c, showData ? fontFor(style, {}) : chipFont); return w + (showData ? 0 : 12); }
+    return charWidth(a.ch, fontFor(style, a.m));
+  }
+
+  /* ---------- Line breaking for any text container ---------- */
+  function breakLines(c, width) {
+    const st = STYLES[c.style || 'p'], base = Math.round(st.size * st.lh);
+    const atoms = c.atoms, ws = atoms.map(a => atomWidth(a, c.style)), out = [];
+    if (!atoms.length) return [{ s: 0, e: 0, xs: [0], w: 0, h: base, last: true, availW: width }];
+    let start = 0;
+    while (start < atoms.length) {
+      let x = 0, i = start, lastSpace = -1, hardBreak = false;
+      while (i < atoms.length && (x + ws[i] <= width + 0.01 || i === start)) {
+        if (atoms[i].br) { i++; hardBreak = true; break; }
+        if (atoms[i].ch === ' ') lastSpace = i;
+        x += ws[i]; i++;
+      }
+      let end = i;
+      if (!hardBreak && i < atoms.length && lastSpace >= start) end = lastSpace + 1;
+      const xs = [0]; let acc = 0, maxSize = st.size;
+      for (let k = start; k < end; k++) { acc += ws[k]; xs.push(acc); if (atoms[k].m) maxSize = Math.max(maxSize, sizeOf(c.style, atoms[k].m)); }
+      out.push({ s: start, e: end, xs, w: acc, h: Math.max(base, Math.round(maxSize * st.lh)), last: end >= atoms.length, availW: width });
+      start = end;
+    }
+    if (atoms[atoms.length - 1].br) out.push({ s: atoms.length, e: atoms.length, xs: [0], w: 0, h: base, last: true, availW: width });
+    return out;
+  }
+  function alignOffset(c, ln) {
+    const free = ln.availW - ln.w + (c.atoms[ln.e - 1]?.ch === ' ' && !ln.last ? atomWidth(c.atoms[ln.e - 1], c.style) : 0);
+    if (c.align === 'center') return free / 2;
+    if (c.align === 'right') return free;
+    return 0;
+  }
+  function spaceX(c, ln, idx) {
+    if (c.align !== 'justify' || ln.last) return ln.xs[idx];
+    let spaces = 0, before = 0;
+    for (let k = ln.s; k < ln.e - 1; k++) if (c.atoms[k].ch === ' ') { spaces++; if (k - ln.s < idx) before++; }
+    if (!spaces) return ln.xs[idx];
+    const trailing = c.atoms[ln.e - 1]?.ch === ' ' ? atomWidth(c.atoms[ln.e - 1], c.style) : 0;
+    return ln.xs[idx] + before * (ln.availW - (ln.w - trailing)) / spaces;
+  }
+
+  /* ---------- Layout and pagination ---------- */
+  let lines = [], repeatLines = [], cellRects = [], pageCount = 1, layoutMs = 0, trace = [];
+  const indentOf = para => para.list ? 26 + para.list.level * LIST_STEP : 0;
+
+  function layoutTable(t) {
+    const own = owners(t), R = t.rows.length, C = t.cols.length;
+    const colX = [0]; t.cols.forEach(w => colX.push(colX[colX.length - 1] + w));
+    const minRow = Math.round(STYLES.p.size * STYLES.p.lh) + 2 * PAD;
+    const rowH = Array(R).fill(minRow), cellLines = {};
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (!isAnchor(own, r, c)) continue;
+      const cl = t.rows[r].cells[c], w = colX[c + cl.colspan] - colX[c] - 2 * PAD;
+      const ls = breakLines(cl, Math.max(10, w)); let y = 0; ls.forEach(l => { l.yOff = y; y += l.h; });
+      cellLines[r + ':' + c] = { ls, h: y + 2 * PAD, w };
+      if (cl.rowspan === 1) rowH[r] = Math.max(rowH[r], y + 2 * PAD);
+    }
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      if (!isAnchor(own, r, c)) continue;
+      const cl = t.rows[r].cells[c]; if (cl.rowspan < 2) continue;
+      const sum = rowH.slice(r, r + cl.rowspan).reduce((a, b) => a + b, 0), need = cellLines[r + ':' + c].h;
+      if (need > sum) rowH[r + cl.rowspan - 1] += need - sum;
+    }
+    // Groups of rows that must stay together (row spans), header rows as one group
+    const groups = []; let r = 0;
+    const hdr = Math.min(t.headerRows, R);
+    while (r < R) {
+      let end = r < hdr ? hdr - 1 : r;
+      for (let k = r; k <= end; k++) for (let c = 0; c < C; c++) if (isAnchor(own, k, c)) end = Math.max(end, k + t.rows[k].cells[c].rowspan - 1);
+      groups.push({ s: r, e: end, h: rowH.slice(r, end + 1).reduce((a, b) => a + b, 0), header: r < hdr });
+      r = end + 1;
+    }
+    return { own, colX, rowH, cellLines, groups };
+  }
+
+  function layout() {
+    const t0 = performance.now();
+    lines = []; repeatLines = []; cellRects = []; trace = [];
+    let page = 0, y = TOP;
+    const pre = doc.map(b => isTable(b) ? layoutTable(b) : null);
+    const paraLines = doc.map((b, i) => isTable(b) ? null : breakLines(b, CONTENT_W - indentOf(b)));
+    const firstH = i => i >= doc.length ? 0 : isTable(doc[i]) ? (pre[i].groups[0]?.h || 0) : paraLines[i][0].h;
+    for (let pi = 0; pi < doc.length; pi++) {
+      const b = doc[pi];
+      if (isTable(b)) {
+        const L2 = pre[pi], x0 = M.left;
+        const placeRows = (g, repeat) => {
+          for (let r = g.s; r <= g.e; r++) {
+            for (let c = 0; c < b.cols.length; c++) {
+              if (!isAnchor(L2.own, r, c)) continue;
+              const cl = b.rows[r].cells[c], h = L2.rowH.slice(r, r + cl.rowspan).reduce((a, x) => a + x, 0);
+              const rect = { pi, r, c, page, x: x0 + L2.colX[c], y, w: L2.colX[c + cl.colspan] - L2.colX[c], h, repeat, header: r < b.headerRows };
+              cellRects.push(rect);
+              const info = L2.cellLines[r + ':' + c];
+              info.ls.forEach(l => {
+                const ln = { ...l, key: { p: pi, r, c }, page, y: y + PAD + l.yOff, x0: rect.x + PAD + alignOffset(cl, l), indent: 0 };
+                (repeat ? repeatLines : lines).push(ln);
+              });
+            }
+            y += L2.rowH[r];
+          }
+        };
+        L2.groups.forEach((g, gi) => {
+          const next = L2.groups[gi + 1];
+          const need = g.header && next ? g.h + next.h : g.h;
+          if (y + need > BOTTOM && y > TOP) {
+            page++; y = TOP;
+            trace.push(`Table moved rows ${g.s + 1}${g.e > g.s ? '–' + (g.e + 1) : ''} to page ${page + 1}`);
+            if (!g.header && b.repeatHeader && b.headerRows > 0 && L2.groups[0].header) {
+              placeRows(L2.groups[0], true);
+              trace.push(`Header row repeated on page ${page + 1}`);
+            }
+          }
+          placeRows(g, false);
+        });
+        y += 12;
+        continue;
+      }
+      const st = STYLES[b.style], pl = paraLines[pi], indent = indentOf(b);
+      if (st.keepWithNext && pi + 1 < doc.length) {
+        const need = pl.reduce((s, l) => s + l.h, 0) + st.after + firstH(pi + 1);
+        if (y + need > BOTTOM && y > TOP) { page++; y = TOP; }
+      }
+      pl.forEach((l, k) => {
+        if (y + l.h > BOTTOM && y > TOP) {
+          if (k === 1 && pl.length > 2 && lines.length) { const prev = lines[lines.length - 1]; page++; y = TOP; prev.page = page; prev.y = y; y += prev.h; }
+          else { page++; y = TOP; }
+          if (pl.length - k === 1 && k > 1 && pl.length > 2) { const prev = lines[lines.length - 1]; prev.page = page; prev.y = y; y += prev.h; }
+        }
+        lines.push({ ...l, key: { p: pi }, page, y, indent, x0: M.left + indent + alignOffset(b, l) });
+        y += l.h;
+      });
+      y += st.after;
+    }
+    pageCount = page + 1;
+    layoutMs = performance.now() - t0;
+  }
+
+  /* ---------- Drawing ---------- */
+  const DPR = () => window.devicePixelRatio || 1;
+  const pageTop = p => p * (PAGE.h + PAGE.gap);
+  function listLabel(pi) {
+    const para = doc[pi], lv = para.list.level;
+    if (para.list.kind === 'ul') return BULLETS[lv % 3];
+    let n = 1;
+    for (let k = pi - 1; k >= 0; k--) {
+      const q = doc[k]; if (isTable(q) || !q.list) break;
+      if (q.list.level < lv) break;
+      if (q.list.level === lv && q.list.kind === 'ol') n++;
+    }
+    const f = lv % 3;
+    if (f === 1) return String.fromCharCode(96 + ((n - 1) % 26) + 1) + '.';
+    if (f === 2) return roman(n) + '.';
+    return n + '.';
+  }
+  function roman(n) { const m = [['m', 1000], ['cm', 900], ['d', 500], ['cd', 400], ['c', 100], ['xc', 90], ['l', 50], ['xl', 40], ['x', 10], ['ix', 9], ['v', 5], ['iv', 4], ['i', 1]]; let s = ''; for (const [k, v] of m) while (n >= v) { s += k; n -= v; } return s; }
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function draw() {
+    const W = PAGE.w, H = pageCount * (PAGE.h + PAGE.gap) - PAGE.gap, d = DPR();
+    if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+    ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, W, H);
+    for (let p = 0; p < pageCount; p++) {
+      const t = pageTop(p);
+      ctx.fillStyle = '#FFFFFF'; ctx.shadowColor = 'rgba(16,24,40,0.14)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 1;
+      ctx.fillRect(0, t, PAGE.w, PAGE.h); ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#5A6370'; ctx.font = '500 10px Inter, sans-serif'; ctx.textBaseline = 'alphabetic';
+      if (M.top >= 30) { ctx.fillText('Acme Supplies Ltd', M.left, t + PAGE.headerY); ctx.fillStyle = '#E3E6EA'; ctx.fillRect(M.left, t + PAGE.headerY + 8, CONTENT_W, 1); }
+      ctx.fillStyle = '#5A6370';
+      if (M.bottom >= 24) { const label = `Page ${p + 1} of ${pageCount}`; ctx.fillText(label, PAGE.w - M.right - ctx.measureText(label).width, t + PAGE.footerY); }
+      ctx.strokeStyle = 'rgba(43,99,217,0.25)'; ctx.setLineDash([3, 3]); ctx.strokeRect(M.left + 0.5, t + M.top + 0.5, CONTENT_W, PAGE.h - M.top - M.bottom); ctx.setLineDash([]);
+    }
+    // table cells: backgrounds, selection, borders
+    for (const rc of cellRects) {
+      const t = pageTop(rc.page);
+      if (rc.header) { ctx.fillStyle = '#F1F3F5'; ctx.fillRect(rc.x, t + rc.y, rc.w, rc.h); }
+      if (cellSel && !rc.repeat && rc.pi === cellSel.p && rc.r >= Math.min(cellSel.r0, cellSel.r1) && rc.r <= Math.max(cellSel.r0, cellSel.r1) && rc.c >= Math.min(cellSel.c0, cellSel.c1) && rc.c <= Math.max(cellSel.c0, cellSel.c1)) {
+        ctx.fillStyle = 'rgba(43,99,217,0.18)'; ctx.fillRect(rc.x, t + rc.y, rc.w, rc.h);
+      }
+      ctx.strokeStyle = '#C9CED6'; ctx.lineWidth = 1; ctx.strokeRect(rc.x + 0.5, t + rc.y + 0.5, rc.w, rc.h);
+      if (rc.repeat && rc.c === 0) { ctx.fillStyle = 'rgba(43,99,217,0.9)'; ctx.font = '600 9px Inter, sans-serif'; ctx.fillText('repeated header', rc.x + 2, t + rc.y - 3); }
+    }
+    const [s, e] = ordered();
+    const textSel = !cellSel && cmp(s, e) !== 0;
+    for (const ln of [...lines, ...repeatLines]) {
+      const c = cont({ ...ln.key, o: 0 }), st = STYLES[c.style || 'p'], t = pageTop(ln.page);
+      const baseline = t + ln.y + Math.round(ln.h * 0.75);
+      if (textSel && !repeatLines.includes(ln)) {
+        for (let k = ln.s; k < ln.e; k++) {
+          const pos = { ...ln.key, o: k };
+          if (cmp(pos, s) >= 0 && cmp(pos, e) < 0) {
+            const x0 = ln.x0 + spaceX(c, ln, k - ln.s), x1 = ln.x0 + spaceX(c, ln, k - ln.s + 1);
+            ctx.fillStyle = 'rgba(43,99,217,0.22)'; ctx.fillRect(x0, t + ln.y, Math.max(2, x1 - x0), ln.h);
+          }
+        }
+      }
+      if (ln.key.r === undefined && c.list && ln.s === 0) {
+        ctx.fillStyle = '#16191D'; ctx.font = fontFor(c.style, {});
+        ctx.fillText(listLabel(ln.key.p), M.left + c.list.level * LIST_STEP + 6, baseline);
+      }
+      for (let k = ln.s; k < ln.e; k++) {
+        const a = c.atoms[k]; if (a.br) continue;
+        const x = ln.x0 + spaceX(c, ln, k - ln.s);
+        if (a.field) {
+          const w = ln.xs[k - ln.s + 1] - ln.xs[k - ln.s];
+          if (showData) { ctx.fillStyle = '#16191D'; ctx.font = fontFor(c.style, {}); ctx.fillText(chipText(a), x, baseline); }
+          else { ctx.fillStyle = '#E8EFFC'; roundRect(x + 1, baseline - st.size * 0.78, w - 2, st.size * 1.05, 4); ctx.fill(); ctx.fillStyle = '#1E4FB8'; ctx.font = chipFont; ctx.fillText(a.field, x + 6, baseline - 1); }
+          continue;
+        }
+        ctx.fillStyle = '#16191D'; ctx.font = fontFor(c.style, a.m); ctx.fillText(a.ch, x, baseline);
+        if (a.m.u) { const w = ln.xs[k - ln.s + 1] - ln.xs[k - ln.s]; ctx.fillRect(x, baseline + 2, w, 1); }
+      }
+    }
+    placeCaret();
+    $('stPages').textContent = `${pageCount} page${pageCount > 1 ? 's' : ''}`;
+    $('stWords').textContent = `${wordCount()} words`;
+    $('stLayout').textContent = `layout ${layoutMs.toFixed(1)} ms`;
+    $('stPage').textContent = `${PAGE.size === 'Custom' ? `${fmt(PAGE.w)} × ${fmt(PAGE.h)} ${units}` : PAGE.size}, ${PAGE.orient}, margins ${fmt(M.top)} / ${fmt(M.right)} / ${fmt(M.bottom)} / ${fmt(M.left)} ${units}`;
+    drawRuler();
+    $('trace').textContent = trace.length ? trace.join('\n') : 'No table page breaks yet.';
+    $('json').textContent = toJSON();
+    syncToolbar();
+  }
+
+  /* ---------- Positions on screen ---------- */
+  function lineOf(pos) {
+    let best = null;
+    for (const ln of lines) {
+      if (keyOf(ln.key) !== keyOf(pos)) continue;
+      if (pos.o >= ln.s && (pos.o < ln.e || (pos.o === ln.e && (ln.last || ln.e === ln.s)))) { best = ln; if (pos.o < ln.e) break; }
+      if (!best && pos.o === ln.e && cont(pos).atoms[ln.e - 1]?.br) best = null;
+    }
+    return best || lines.find(l => keyOf(l.key) === keyOf(pos));
+  }
+  function coordsOf(pos) {
+    const ln = lineOf(pos); if (!ln) return { x: 0, y: 0, h: 16 };
+    const c = cont(pos);
+    return { x: ln.x0 + spaceX(c, ln, Math.max(0, Math.min(pos.o, ln.e) - ln.s)), y: pageTop(ln.page) + ln.y, h: ln.h, ln };
+  }
+  function hitInLines(ls, x, py) {
+    let ln = ls.find(l => py >= l.y && py < l.y + l.h);
+    if (!ln) ln = py < ls[0].y ? ls[0] : ls[ls.length - 1];
+    const c = cont({ ...ln.key, o: 0 }); let o = ln.s;
+    for (let k = ln.s; k < ln.e; k++) { if (c.atoms[k].br) break; const mid = (spaceX(c, ln, k - ln.s) + spaceX(c, ln, k - ln.s + 1)) / 2; if (x - ln.x0 > mid) o = k + 1; }
+    if (!ln.last && o === ln.e && c.atoms[ln.e - 1]?.ch === ' ') o = ln.e - 1;
+    return { ...ln.key, o };
+  }
+  function cellAt(page, x, py) { return cellRects.find(rc => !rc.repeat && rc.page === page && x >= rc.x && x <= rc.x + rc.w && py >= rc.y && py <= rc.y + rc.h); }
+  function hit(x, y) {
+    const page = Math.max(0, Math.min(pageCount - 1, Math.floor(y / (PAGE.h + PAGE.gap))));
+    const py = y - pageTop(page);
+    const rc = cellAt(page, x, py);
+    if (rc) { const ls = lines.filter(l => l.key.p === rc.pi && l.key.r === rc.r && l.key.c === rc.c); return hitInLines(ls, x, py); }
+    const rep = cellRects.find(q => q.repeat && q.page === page && x >= q.x && x <= q.x + q.w && py >= q.y && py <= q.y + q.h);
+    if (rep) return { p: rep.pi, r: rep.r, c: rep.c, o: 0 };
+    const top = lines.filter(l => l.page === page && l.key.r === undefined);
+    if (!top.length) { const last = doc.length - 1; return isTable(doc[last]) ? { p: last, r: 0, c: 0, o: 0 } : { p: last, o: doc[last].atoms.length }; }
+    let best = top[0], bd = Infinity;
+    for (const l of top) { const d = py < l.y ? l.y - py : py > l.y + l.h ? py - l.y - l.h : 0; if (d < bd) { bd = d; best = l; } }
+    return hitInLines(top.filter(l => keyOf(l.key) === keyOf(best.key)), x, py);
+  }
+  function placeCaret() {
+    const c = coordsOf(sel.f);
+    caretEl.style.left = (c.x - 1) + 'px'; caretEl.style.top = c.y + 'px'; caretEl.style.height = c.h + 'px';
+    caretEl.style.display = collapsed() ? 'block' : 'none';
+    input.style.left = c.x + 'px'; input.style.top = (c.y + c.h) + 'px';
+    caretEl.style.animation = 'none'; void caretEl.offsetWidth; caretEl.style.animation = '';
+  }
+
+  /* ---------- Undo ---------- */
+  const setupState = () => ({ w: PAGE.w, h: PAGE.h, size: PAGE.size, orient: PAGE.orient, M: { ...M } });
+  const snapshot = () => JSON.stringify({ doc, sel, cellSel, setup: setupState() });
+  function pushUndo(kind) {
+    const now = performance.now(), k = keyOf(sel.f);
+    if (kind === 'type' && lastTypeKey === k && now - lastTypeAt < 900) { lastTypeAt = now; return; }
+    undoStack.push(snapshot()); if (undoStack.length > 300) undoStack.shift(); redoStack = [];
+    lastTypeAt = kind === 'type' ? now : 0; lastTypeKey = k;
+  }
+  function restore(s) { const o = JSON.parse(s); doc = o.doc; sel = o.sel; cellSel = o.cellSel; if (o.setup) { Object.assign(PAGE, { w: o.setup.w, h: o.setup.h, size: o.setup.size, orient: o.setup.orient }); M = { ...o.setup.M }; recompute(); } }
+  function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); lastTypeAt = 0; }
+  function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); lastTypeAt = 0; }
+
+  /* ---------- Ranges ---------- */
+  function forEachRange(fn) {
+    if (cellSel) {
+      const t = doc[cellSel.p], own = owners(t);
+      for (let r = Math.min(cellSel.r0, cellSel.r1); r <= Math.max(cellSel.r0, cellSel.r1); r++)
+        for (let c = Math.min(cellSel.c0, cellSel.c1); c <= Math.max(cellSel.c0, cellSel.c1); c++)
+          if (isAnchor(own, r, c)) { const cl = t.rows[r].cells[c]; fn(cl, 0, cl.atoms.length); }
+      return;
+    }
+    const [s, e] = ordered(); if (cmp(s, e) === 0) return;
+    if (samePlace(s, e)) { fn(cont(s), s.o, e.o); return; }
+    for (let p = s.p; p <= e.p; p++) { if (isTable(doc[p])) continue; fn(doc[p], p === s.p ? s.o : 0, p === e.p ? e.o : doc[p].atoms.length); }
+  }
+  function deleteSelection() {
+    if (cellSel) {
+      forEachRange(cl => { cl.atoms = []; });
+      const r = Math.min(cellSel.r0, cellSel.r1), c = Math.min(cellSel.c0, cellSel.c1);
+      caretTo({ p: cellSel.p, r, c, o: 0 }); return;
+    }
+    const [s, e] = ordered(); if (cmp(s, e) === 0) return;
+    if (samePlace(s, e)) { cont(s).atoms.splice(s.o, e.o - s.o); caretTo(s); return; }
+    const first = doc[s.p], last = doc[e.p];
+    first.atoms = first.atoms.slice(0, s.o).concat(last.atoms.slice(e.o));
+    doc.splice(s.p + 1, e.p - s.p);
+    caretTo(s);
+  }
+  function normalizeSel() {
+    const { a, f } = sel;
+    if (samePlace(a, f)) return;
+    if (!inCell(a) && !inCell(f)) return;
+    if (inCell(a) && inCell(f) && a.p === f.p) { cellSel = { p: a.p, r0: a.r, c0: a.c, r1: f.r, c1: f.c }; expandCellSel(); return; }
+    const c = cont(a); sel.f = at(a, cmp(f, a) > 0 ? c.atoms.length : 0);
+  }
+  function expandCellSel() {
+    const t = doc[cellSel.p], own = owners(t);
+    let r0 = Math.min(cellSel.r0, cellSel.r1), r1 = Math.max(cellSel.r0, cellSel.r1), c0 = Math.min(cellSel.c0, cellSel.c1), c1 = Math.max(cellSel.c0, cellSel.c1), changed = true;
+    while (changed) {
+      changed = false;
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        const o = own[r][c], cl = t.rows[o.r].cells[o.c];
+        const nr0 = Math.min(r0, o.r), nc0 = Math.min(c0, o.c), nr1 = Math.max(r1, o.r + cl.rowspan - 1), nc1 = Math.max(c1, o.c + cl.colspan - 1);
+        if (nr0 !== r0 || nc0 !== c0 || nr1 !== r1 || nc1 !== c1) { r0 = nr0; c0 = nc0; r1 = nr1; c1 = nc1; changed = true; }
+      }
+    }
+    cellSel = { p: cellSel.p, r0, c0, r1, c1 };
+  }
+
+  /* ---------- Text commands ---------- */
+  function marksAt(pos) {
+    if (pendingMarks) return pendingMarks;
+    const c = cont(pos); const a = c.atoms[pos.o - 1] || c.atoms[pos.o];
+    return a && a.m ? { ...a.m } : {};
+  }
+  function insertText(text) {
+    if (!text) return;
+    pushUndo('type');
+    const m = marksAt(ordered()[0]);
+    deleteSelection();
+    const parts = text.replace(/\r\n?/g, '\n').split('\n');
+    parts.forEach((part, i) => {
+      if (i > 0) { if (inCell(sel.f)) insertAtoms([{ br: true }]); else splitBlock(true); }
+      insertAtoms(T(part, m));
+    });
+    markdownShortcut();
+    const c = cont(sel.f);
+    if (text.endsWith('{') && c.atoms[sel.f.o - 2]?.ch === '{') openFieldMenu(true);
+  }
+  function insertAtoms(atoms) { const c = cont(sel.f); c.atoms.splice(sel.f.o, 0, ...atoms); caretTo(at(sel.f, sel.f.o + atoms.length)); }
+  function splitBlock(silent) {
+    if (!silent) pushUndo('split');
+    deleteSelection();
+    if (inCell(sel.f)) { insertAtoms([{ br: true }]); return; }
+    const para = doc[sel.f.p];
+    if (para.list && para.atoms.length === 0 && !silent) { if (para.list.level > 0) para.list = { ...para.list, level: para.list.level - 1 }; else para.list = null; return; }
+    const rest = para.atoms.splice(sel.f.o);
+    const next = { k: 'p', style: para.style, align: para.align, list: para.list ? { ...para.list } : null, atoms: rest };
+    if (para.style !== 'p' && rest.length === 0) next.style = 'p';
+    doc.splice(sel.f.p + 1, 0, next);
+    caretTo({ p: sel.f.p + 1, o: 0 });
+  }
+  function backspace() {
+    pushUndo('delete');
+    if (!collapsed()) { deleteSelection(); return; }
+    const pos = sel.f, c = cont(pos);
+    if (pos.o > 0) { c.atoms.splice(pos.o - 1, 1); caretTo(at(pos, pos.o - 1)); return; }
+    if (inCell(pos)) return;
+    if (c.list) { if (c.list.level > 0) c.list = { ...c.list, level: c.list.level - 1 }; else c.list = null; return; }
+    if (c.style !== 'p') { c.style = 'p'; return; }
+    if (pos.p === 0) return;
+    const prev = doc[pos.p - 1];
+    if (isTable(prev)) { const r = prev.rows.length - 1, own = owners(prev), o = own[r][prev.cols.length - 1]; caretTo({ p: pos.p - 1, r: o.r, c: o.c, o: prev.rows[o.r].cells[o.c].atoms.length }); return; }
+    const len = prev.atoms.length; prev.atoms = prev.atoms.concat(c.atoms); doc.splice(pos.p, 1); caretTo({ p: pos.p - 1, o: len });
+  }
+  function del() {
+    pushUndo('delete');
+    if (!collapsed()) { deleteSelection(); return; }
+    const pos = sel.f, c = cont(pos);
+    if (pos.o < c.atoms.length) { c.atoms.splice(pos.o, 1); return; }
+    if (inCell(pos)) return;
+    const next = doc[pos.p + 1];
+    if (next && !isTable(next)) { c.atoms = c.atoms.concat(next.atoms); doc.splice(pos.p + 1, 1); }
+  }
+  function toggleMark(k) {
+    if (collapsed()) { const m = marksAt(sel.f); m[k] = !m[k]; pendingMarks = m; return; }
+    pushUndo('mark'); const targets = [];
+    forEachRange((c, from, to) => { for (let o = from; o < to; o++) if (c.atoms[o].m) targets.push(c.atoms[o]); });
+    const all = targets.length && targets.every(a => a.m[k]);
+    targets.forEach(a => { a.m[k] = !all; });
+  }
+  function setMarkValue(k, v) {
+    if (collapsed()) { const m = marksAt(sel.f); m[k] = v; pendingMarks = m; return; }
+    pushUndo('mark');
+    forEachRange((c, from, to) => { for (let o = from; o < to; o++) if (c.atoms[o].m) c.atoms[o].m[k] = v; });
+  }
+  function eachSelectedBlock(fn) {
+    if (cellSel || inCell(sel.f)) { if (cellSel) forEachRange(c => fn(c, true)); else fn(cont(sel.f), true); return; }
+    const [s, e] = ordered(); for (let p = s.p; p <= e.p; p++) if (!isTable(doc[p])) fn(doc[p], false);
+  }
+  function setStyle(style) { pushUndo('style'); eachSelectedBlock((b, isCell) => { if (isCell) return; b.style = style; if (style !== 'p') b.list = null; }); }
+  function setAlign(al) { pushUndo('align'); eachSelectedBlock(b => { b.align = al; }); }
+  function toggleList(kind) {
+    if (inCell(sel.f) || cellSel) return;
+    pushUndo('list');
+    let all = true; eachSelectedBlock(b => { if (!b.list || b.list.kind !== kind) all = false; });
+    eachSelectedBlock(b => { b.list = all ? null : { kind, level: b.list ? b.list.level : 0 }; b.style = 'p'; });
+  }
+  function indent(dir) {
+    if (inCell(sel.f) || cellSel) return false;
+    let any = false; eachSelectedBlock(b => { if (b.list) any = true; });
+    if (!any) return false;
+    pushUndo('indent');
+    eachSelectedBlock(b => { if (b.list) b.list = { ...b.list, level: Math.max(0, Math.min(5, b.list.level + dir)) }; });
+    return true;
+  }
+  function insertField(path, removeBraces) {
+    pushUndo('field');
+    if (removeBraces) { const c = cont(sel.f); c.atoms.splice(sel.f.o - 2, 2); caretTo(at(sel.f, sel.f.o - 2)); }
+    deleteSelection(); insertAtoms([{ field: path }]);
+  }
+  function markdownShortcut() {
+    if (inCell(sel.f)) return;
+    const para = doc[sel.f.p]; if (para.style !== 'p') return;
+    const head = para.atoms.slice(0, sel.f.o).map(a => a.ch || '\u0001').join('');
+    const rules = [['# ', p => { p.style = 'h1'; p.list = null; }], ['## ', p => { p.style = 'h2'; p.list = null; }], ['- ', p => { p.list = { kind: 'ul', level: p.list ? p.list.level : 0 }; }], ['* ', p => { p.list = { kind: 'ul', level: 0 }; }], ['1. ', p => { p.list = { kind: 'ol', level: p.list ? p.list.level : 0 }; }]];
+    for (const [prefix, apply] of rules) if (head === prefix) { para.atoms.splice(0, prefix.length); apply(para); caretTo({ p: sel.f.p, o: 0 }); return; }
+  }
+
+  /* ---------- Table commands ---------- */
+  const curTable = () => cellSel ? cellSel.p : inCell(sel.f) ? sel.f.p : null;
+  function insertTable(rows, cols) {
+    pushUndo('table');
+    let p = sel.f.p;
+    if (inCell(sel.f)) p = sel.f.p;
+    else if (doc[p].atoms.length === 0 && !doc[p].list) doc.splice(p, 1), p--;
+    const t = makeTable(cols, rows);
+    doc.splice(p + 1, 0, t);
+    if (p + 2 >= doc.length || isTable(doc[p + 2])) doc.splice(p + 2, 0, P('p', []));
+    caretTo({ p: p + 1, r: 0, c: 0, o: 0 });
+  }
+  function cellNav(dir) {
+    const pos = sel.f, t = doc[pos.p], own = owners(t), R = t.rows.length, C = t.cols.length;
+    let i = pos.r * C + pos.c;
+    for (;;) {
+      i += dir;
+      if (i < 0) return;
+      if (i >= R * C) { pushUndo('row'); addRow(t, R); const nr = R; caretTo({ p: pos.p, r: nr, c: 0, o: 0 }); return; }
+      const r = Math.floor(i / C), c = i % C;
+      if (isAnchor(own, r, c)) { caretTo({ p: pos.p, r, c, o: dir > 0 ? 0 : t.rows[r].cells[c].atoms.length }); return; }
+    }
+  }
+  function addRow(t, at) {
+    const own = at < t.rows.length ? owners(t) : null, C = t.cols.length;
+    const row = { cells: Array.from({ length: C }, (_, c) => cell('', {}, { align: t.rows[Math.max(0, at - 1)]?.cells[c]?.align || 'left' })) };
+    if (own) for (let c = 0; c < C; c++) { const o = own[at][c]; if (o.r < at) { const anc = t.rows[o.r].cells[o.c]; if (o.c === c) anc.rowspan++; } }
+    t.rows.splice(at, 0, row);
+    if (at < t.headerRows) t.headerRows++;
+  }
+  function addCol(t, at) {
+    const own = owners(t), w = t.cols[Math.min(at, t.cols.length - 1)] || CONTENT_W / (t.cols.length + 1);
+    t.rows.forEach((row, r) => {
+      const o = at < t.cols.length ? own[r][at] : null;
+      if (o && o.c < at && o.r === r) t.rows[o.r].cells[o.c].colspan++;
+      row.cells.splice(at, 0, cell(''));
+    });
+    t.cols.splice(at, 0, w);
+    t.cols = fitCols(t.cols, CONTENT_W);
+  }
+  function delRow(t, r) {
+    if (t.rows.length === 1) return deleteTable();
+    const own = owners(t);
+    for (let c = 0; c < t.cols.length; c++) {
+      const o = own[r][c], anc = t.rows[o.r].cells[o.c];
+      if (o.c !== c) continue;
+      if (o.r < r) anc.rowspan--;
+      else if (anc.rowspan > 1 && r + 1 < t.rows.length) { const moved = t.rows[r + 1].cells[c]; Object.assign(moved, { ...anc, rowspan: anc.rowspan - 1, atoms: anc.atoms }); }
+    }
+    t.rows.splice(r, 1);
+    if (r < t.headerRows) t.headerRows--;
+    caretTo({ p: curTable(), r: Math.min(r, t.rows.length - 1), c: 0, o: 0 });
+  }
+  function delCol(t, c) {
+    if (t.cols.length === 1) return deleteTable();
+    const own = owners(t);
+    t.rows.forEach((row, r) => {
+      const o = own[r][c], anc = t.rows[o.r].cells[o.c];
+      if (o.r === r) {
+        if (o.c < c) anc.colspan--;
+        else if (anc.colspan > 1 && c + 1 < t.cols.length) Object.assign(row.cells[c + 1], { ...anc, colspan: anc.colspan - 1, atoms: anc.atoms });
+      }
+      row.cells.splice(c, 1);
+    });
+    t.cols.splice(c, 1);
+    t.cols = fitCols(t.cols, CONTENT_W);
+    caretTo({ p: curTable(), r: 0, c: Math.min(c, t.cols.length - 1), o: 0 });
+  }
+  function deleteTable() {
+    const p = curTable(); doc.splice(p, 1);
+    if (!doc.length) doc.push(P('p', []));
+    const q = Math.min(p, doc.length - 1);
+    caretTo(isTable(doc[q]) ? { p: q, r: 0, c: 0, o: 0 } : { p: q, o: 0 });
+  }
+  function mergeCells() {
+    if (!cellSel) return;
+    expandCellSel();
+    const t = doc[cellSel.p], { r0, c0, r1, c1 } = cellSel, anchor = t.rows[r0].cells[c0];
+    const own = owners(t), extra = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+      if ((r === r0 && c === c0) || !isAnchor(own, r, c)) continue;
+      const cl = t.rows[r].cells[c]; if (cl.atoms.length) extra.push(cl.atoms);
+      cl.atoms = []; cl.rowspan = 1; cl.colspan = 1;
+    }
+    extra.forEach(a => { anchor.atoms.push({ br: true }, ...a); });
+    anchor.rowspan = r1 - r0 + 1; anchor.colspan = c1 - c0 + 1;
+    caretTo({ p: cellSel.p, r: r0, c: c0, o: 0 });
+  }
+  function splitCell() {
+    const pos = cellSel ? { p: cellSel.p, r: Math.min(cellSel.r0, cellSel.r1), c: Math.min(cellSel.c0, cellSel.c1) } : sel.f;
+    if (!inCell(pos)) return;
+    const cl = cont({ ...pos, o: 0 }); cl.rowspan = 1; cl.colspan = 1;
+    caretTo({ ...pos, o: 0 });
+  }
+  function tableAction(a) {
+    const p = curTable(); if (p === null) return;
+    const t = doc[p], r = cellSel ? Math.min(cellSel.r0, cellSel.r1) : sel.f.r, c = cellSel ? Math.min(cellSel.c0, cellSel.c1) : sel.f.c;
+    const own = owners(t), o = own[r][c], anc = t.rows[o.r].cells[o.c];
+    pushUndo('table');
+    switch (a) {
+      case 'rowAbove': addRow(t, o.r); caretTo({ p, r: o.r, c: o.c, o: 0 }); break;
+      case 'rowBelow': addRow(t, o.r + anc.rowspan); caretTo({ p, r: o.r + anc.rowspan, c: o.c, o: 0 }); break;
+      case 'colLeft': addCol(t, o.c); caretTo({ p, r: o.r, c: o.c, o: 0 }); break;
+      case 'colRight': addCol(t, o.c + anc.colspan); caretTo({ p, r: o.r, c: o.c + anc.colspan, o: 0 }); break;
+      case 'delRow': delRow(t, r); break;
+      case 'delCol': delCol(t, c); break;
+      case 'merge': mergeCells(); break;
+      case 'split': splitCell(); break;
+      case 'delTable': deleteTable(); break;
+    }
+  }
+  function addDemoRows(n) {
+    let p = curTable(); if (p === null) p = doc.findIndex(isTable); if (p < 0) return;
+    pushUndo('rows');
+    const t = doc[p];
+    for (let i = 0; i < n; i++) { const it = ITEMS[(t.rows.length + i) % ITEMS.length]; t.rows.push(t.cols.length === 5 ? itemRow(it, t.rows.length - t.headerRows) : { cells: t.cols.map(() => cell('New row')) }); }
+  }
+
+  /* ---------- Movement ---------- */
+  const isWordChar = a => a && a.ch && /[\p{L}\p{N}_'’]/u.test(a.ch);
+  let shiftHeld = false;
+  function moveH(dir, word) {
+    if (!collapsed() && !shiftHeld) { if (cellSel) { const r = Math.min(cellSel.r0, cellSel.r1), c = Math.min(cellSel.c0, cellSel.c1); return { p: cellSel.p, r, c, o: 0 }; } const [s, e] = ordered(); return dir < 0 ? { ...s } : { ...e }; }
+    let pos = { ...sel.f }; const c = cont(pos), A = c.atoms;
+    if (dir < 0) {
+      if (pos.o > 0) { if (!word) return at(pos, pos.o - 1); let o = pos.o; while (o > 0 && !isWordChar(A[o - 1])) o--; while (o > 0 && isWordChar(A[o - 1])) o--; return at(pos, o); }
+      if (inCell(pos)) return pos;
+      if (pos.p === 0) return pos;
+      const prev = doc[pos.p - 1];
+      if (isTable(prev)) { const own = owners(prev), o = own[prev.rows.length - 1][prev.cols.length - 1]; return { p: pos.p - 1, r: o.r, c: o.c, o: prev.rows[o.r].cells[o.c].atoms.length }; }
+      return { p: pos.p - 1, o: prev.atoms.length };
+    }
+    if (pos.o < A.length) { if (!word) return at(pos, pos.o + 1); let o = pos.o; while (o < A.length && !isWordChar(A[o])) o++; while (o < A.length && isWordChar(A[o])) o++; return at(pos, o); }
+    if (inCell(pos)) { const t = doc[pos.p], own = owners(t), last = own[t.rows.length - 1][t.cols.length - 1]; if (pos.r === last.r && pos.c === last.c && pos.p + 1 < doc.length) return { p: pos.p + 1, o: 0 }; return pos; }
+    if (pos.p + 1 >= doc.length) return pos;
+    const next = doc[pos.p + 1];
+    return isTable(next) ? { p: pos.p + 1, r: 0, c: 0, o: 0 } : { p: pos.p + 1, o: 0 };
+  }
+  function moveV(dir) {
+    const c = coordsOf(sel.f); if (goalX === null) goalX = c.x;
+    const all = lines.slice().sort((a, b) => a.page - b.page || a.y - b.y || a.x0 - b.x0);
+    const cur = c.ln; if (!cur) return sel.f;
+    const curY = pageTop(cur.page) + cur.y;
+    const cands = all.filter(l => { const ly = pageTop(l.page) + l.y; return dir > 0 ? ly > curY + 1 : ly < curY - 1; });
+    if (!cands.length) return sel.f;
+    const targetY = dir > 0 ? Math.min(...cands.map(l => pageTop(l.page) + l.y)) : Math.max(...cands.map(l => pageTop(l.page) + l.y));
+    const row = cands.filter(l => pageTop(l.page) + l.y === targetY);
+    const best = row.reduce((b, l) => Math.abs(l.x0 + l.w / 2 - goalX) < Math.abs(b.x0 + b.w / 2 - goalX) && !(goalX >= b.x0 && goalX <= b.x0 + b.availW) ? l : b, row[0]);
+    const inside = row.find(l => goalX >= l.x0 - 4 && goalX <= l.x0 + l.availW + 4) || best;
+    return hitInLines([inside], goalX, inside.y + inside.h / 2);
+  }
+  function lineEdge(end) { const ln = lineOf(sel.f); const c = cont(sel.f); let o = end ? ln.e : ln.s; if (end && c.atoms[ln.e - 1]?.br) o = ln.e - 1; if (end && !ln.last && c.atoms[ln.e - 1]?.ch === ' ') o = ln.e - 1; return at(sel.f, o); }
+  function moveTo(pos, extend) {
+    if (extend) { sel.f = pos; cellSel = null; normalizeSel(); } else caretTo(pos);
+    pendingMarks = null;
+  }
+
+  /* ---------- Field menu ---------- */
+  const menu = $('menu'); let menuIdx = 0, menuBraces = false;
+  function openFieldMenu(braces) {
+    menuBraces = braces; menuIdx = 0; const c = coordsOf(sel.f);
+    menu.style.left = Math.min(c.x, PAGE.w - 230) + 'px'; menu.style.top = (c.y + c.h + 4) + 'px';
+    renderMenu(); menu.hidden = false;
+  }
+  function renderMenu() {
+    menu.replaceChildren();
+    const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Insert data field'; menu.append(hint);
+    FIELDS.forEach(([path, val], i) => {
+      const b = document.createElement('button'); b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(i === menuIdx));
+      const a = document.createElement('span'); a.textContent = path; const v = document.createElement('small'); v.textContent = val; b.append(a, v);
+      b.addEventListener('mousedown', ev => { ev.preventDefault(); chooseField(i); });
+      menu.append(b);
+    });
+  }
+  function closeMenu() { menu.hidden = true; }
+  function chooseField(i) { insertField(FIELDS[i][0], menuBraces); closeMenu(); refresh(); }
+
+  /* ---------- JSON, stats, toolbar ---------- */
+  function runsOf(atoms) {
+    const runs = []; let cur = null;
+    for (const a of atoms) {
+      if (a.field) { cur = null; runs.push({ r: 'field', path: a.field }); continue; }
+      if (a.br) { cur = null; runs.push({ r: 'break' }); continue; }
+      const key = JSON.stringify(a.m || {});
+      if (cur && cur.key === key) cur.run.text += a.ch;
+      else {
+        const run = { r: 'text', text: a.ch };
+        const m = Object.fromEntries(Object.entries(a.m || {}).filter(([, v]) => v).map(([k, v]) => [{ b: 'bold', i: 'italic', u: 'underline', f: 'font', s: 'size' }[k], (k === 'f' || k === 's') ? v : true]));
+        if (Object.keys(m).length) run.marks = m; runs.push(run); cur = { key, run };
+      }
+    }
+    return runs;
+  }
+  function toJSON() {
+    const blocks = doc.map((b, i) => {
+      if (isTable(b)) {
+        const own = owners(b);
+        return { id: 'b' + (i + 1), t: 'table', headerRows: b.headerRows, repeatHeaderRows: b.repeatHeader ? b.headerRows : 0,
+          columns: b.cols.map(w => ({ width: Math.round(w * 100) / 100 })),
+          rows: b.rows.map((row, r) => row.cells.map((cl, c) => isAnchor(own, r, c) ? Object.assign({ runs: runsOf(cl.atoms) }, cl.colspan > 1 ? { colspan: cl.colspan } : {}, cl.rowspan > 1 ? { rowspan: cl.rowspan } : {}, cl.align !== 'left' ? { align: cl.align } : {}) : null)) };
+      }
+      const o = { id: 'b' + (i + 1), t: b.style === 'p' ? 'paragraph' : 'heading' };
+      if (b.style !== 'p') o.level = b.style === 'h1' ? 1 : 2;
+      if (b.list) o.list = { kind: b.list.kind === 'ul' ? 'bullet' : 'number', level: b.list.level };
+      if (b.align !== 'left') o.align = b.align;
+      o.runs = runsOf(b.atoms); return o;
+    });
+    const page = { size: PAGE.size === 'Custom' ? { width: PAGE.w, height: PAGE.h } : PAGE.size, orientation: PAGE.orient, margins: { top: M.top, right: M.right, bottom: M.bottom, left: M.left } };
+    return '{ "page": ' + JSON.stringify(page) + ',\n  "body": [\n' + blocks.map(b => '  ' + JSON.stringify(b)).join(',\n') + '\n] }';
+  }
+  function wordCount() {
+    let n = 0; const count = c => { n += c.atoms.map(a => a.ch || ' x ').join('').split(/\s+/).filter(Boolean).length; };
+    doc.forEach(b => isTable(b) ? b.rows.forEach(r => r.cells.forEach(count)) : count(b));
+    return n;
+  }
+  function syncToolbar() {
+    const c = cont(sel.f), m = marksAt(sel.f), inT = curTable() !== null;
+    $('styleSel').value = c.style || 'p'; $('styleSel').disabled = inT;
+    document.querySelectorAll('[data-cmd]').forEach(b => {
+      const k = b.dataset.cmd; let on = null;
+      if (['b', 'i', 'u'].includes(k)) on = !!m[k];
+      if (['left', 'center', 'right', 'justify'].includes(k)) on = c.align === k;
+      if (k === 'ul' || k === 'ol') on = !!(c.list && c.list.kind === k);
+      if (on !== null) b.setAttribute('aria-pressed', String(on));
+    });
+    $('tableBar').querySelectorAll('button, select, input').forEach(el => { el.disabled = !inT; });
+    if (inT) {
+      const t = doc[curTable()];
+      $('repeatHdr').checked = !!t.repeatHeader; $('hdrRows').value = String(t.headerRows);
+      $('mergeBtn').disabled = !cellSel; $('tblInfo').textContent = `Table ${t.rows.length} × ${t.cols.length}` + (cellSel ? ` · ${Math.abs(cellSel.r1 - cellSel.r0) + 1} × ${Math.abs(cellSel.c1 - cellSel.c0) + 1} cells selected` : '');
+    } else $('tblInfo').textContent = 'Click inside a table to edit it';
+    const fam = m.f || 'Noto Serif';
+    $('fontBtn').firstChild.textContent = fam + ' ';
+    $('fontBtn').style.fontFamily = `"${fam}", "Noto Serif", serif`;
+    if (document.activeElement !== $('sizeIn')) $('sizeIn').value = String(sizeOf(c.style, m));
+  }
+  function refresh() { layout(); draw(); }
+  function focusInput() { if (document.activeElement !== input) input.focus({ preventScroll: true }); }
+
+  /* ---------- Keyboard and input ---------- */
+  input.addEventListener('keydown', e => {
+    shiftHeld = e.shiftKey;
+    const mod = e.ctrlKey || e.metaKey;
+    if (!menu.hidden) {
+      if (e.key === 'ArrowDown') { menuIdx = (menuIdx + 1) % FIELDS.length; renderMenu(); e.preventDefault(); return; }
+      if (e.key === 'ArrowUp') { menuIdx = (menuIdx + FIELDS.length - 1) % FIELDS.length; renderMenu(); e.preventDefault(); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { chooseField(menuIdx); e.preventDefault(); return; }
+      if (e.key === 'Escape') { closeMenu(); e.preventDefault(); return; }
+      closeMenu();
+    }
+    if (composing) return;
+    let handled = true, keepGoal = false;
+    if (mod && !e.altKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'b' || k === 'i' || k === 'u') toggleMark(k);
+      else if (k === 'z' && !e.shiftKey) undo();
+      else if (k === 'y' || (k === 'z' && e.shiftKey)) redo();
+      else if (k === 'a') { if (inCell(sel.f)) { const c = cont(sel.f); sel = { a: at(sel.f, 0), f: at(sel.f, c.atoms.length) }; cellSel = null; } else { const lastP = [...doc.keys()].reverse().find(i => !isTable(doc[i])); sel = { a: { p: doc.findIndex(b => !isTable(b)), o: 0 }, f: { p: lastP, o: doc[lastP].atoms.length } }; cellSel = null; } }
+      else if (e.key === 'Home') moveTo(isTable(doc[0]) ? { p: 0, r: 0, c: 0, o: 0 } : { p: 0, o: 0 }, e.shiftKey);
+      else if (e.key === 'End') { const q = doc.length - 1; moveTo(isTable(doc[q]) ? { p: q, r: 0, c: 0, o: 0 } : { p: q, o: doc[q].atoms.length }, e.shiftKey); }
+      else if (e.key === 'ArrowLeft') moveTo(moveH(-1, true), e.shiftKey);
+      else if (e.key === 'ArrowRight') moveTo(moveH(1, true), e.shiftKey);
+      else handled = false;
+    } else if (e.key === 'ArrowLeft') moveTo(moveH(-1, false), e.shiftKey);
+    else if (e.key === 'ArrowRight') moveTo(moveH(1, false), e.shiftKey);
+    else if (e.key === 'ArrowUp') { moveTo(moveV(-1), e.shiftKey); keepGoal = true; }
+    else if (e.key === 'ArrowDown') { moveTo(moveV(1), e.shiftKey); keepGoal = true; }
+    else if (e.key === 'Home') moveTo(lineEdge(false), e.shiftKey);
+    else if (e.key === 'End') moveTo(lineEdge(true), e.shiftKey);
+    else if (e.key === 'Backspace') backspace();
+    else if (e.key === 'Delete') del();
+    else if (e.key === 'Enter') splitBlock(false);
+    else if (e.key === 'Tab') { if (inCell(sel.f) || cellSel) { if (cellSel) caretTo({ p: cellSel.p, r: Math.min(cellSel.r0, cellSel.r1), c: Math.min(cellSel.c0, cellSel.c1), o: 0 }); cellNav(e.shiftKey ? -1 : 1); } else indent(e.shiftKey ? -1 : 1); }
+    else handled = false;
+    if (!keepGoal) goalX = null;
+    if (handled) { e.preventDefault(); refresh(); }
+  });
+  input.addEventListener('keyup', e => { shiftHeld = e.shiftKey; });
+  input.addEventListener('compositionstart', () => { composing = true; });
+  input.addEventListener('compositionupdate', e => {
+    const ime = $('ime'), c = coordsOf(sel.f);
+    ime.hidden = false; ime.textContent = e.data || ''; ime.style.left = c.x + 'px'; ime.style.top = c.y + 'px';
+    ime.style.font = fontFor(cont(sel.f).style, marksAt(sel.f)); ime.style.lineHeight = c.h + 'px';
+  });
+  input.addEventListener('compositionend', e => { composing = false; $('ime').hidden = true; input.value = ''; insertText(e.data || ''); refresh(); });
+  input.addEventListener('input', e => { if (composing || e.isComposing) return; const v = input.value; input.value = ''; if (v) { insertText(v); refresh(); } });
+  input.addEventListener('paste', e => { e.preventDefault(); const text = e.clipboardData.getData('text/plain'); if (text) { insertText(text); refresh(); } });
+  function selectedText() {
+    const out = []; forEachRange((c, from, to) => out.push(c.atoms.slice(from, to).map(a => a.br ? '\n' : a.ch ?? (showData ? SAMPLE[a.field] : `{{${a.field}}}`)).join('')));
+    return out.join(cellSel ? '\t' : '\n');
+  }
+  input.addEventListener('copy', e => { if (collapsed()) return; e.preventDefault(); e.clipboardData.setData('text/plain', selectedText()); });
+  input.addEventListener('cut', e => { if (collapsed()) return; e.preventDefault(); e.clipboardData.setData('text/plain', selectedText()); pushUndo('cut'); deleteSelection(); refresh(); });
+  input.addEventListener('focus', () => stage.classList.add('focused'));
+  input.addEventListener('blur', () => { stage.classList.remove('focused'); closeMenu(); });
+
+  /* ---------- Mouse: selection, cell ranges, column resizing ---------- */
+  let dragging = false, lastClick = 0, resize = null, dragAnchor = null;
+  function localXY(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  function borderAt(x, y) {
+    const page = Math.floor(y / (PAGE.h + PAGE.gap)), py = y - pageTop(page);
+    for (const rc of cellRects) {
+      if (rc.page !== page || py < rc.y || py > rc.y + rc.h) continue;
+      const right = rc.x + rc.w;
+      if (Math.abs(x - right) <= 3) { const t = doc[rc.pi], ci = rc.c + (t.rows[rc.r].cells[rc.c].colspan || 1) - 1; if (ci < t.cols.length - 1) return { pi: rc.pi, ci }; }
+    }
+    return null;
+  }
+  cv.addEventListener('mousedown', e => {
+    e.preventDefault(); focusInput(); closeMenu();
+    const [x, y] = localXY(e);
+    const b = borderAt(x, y);
+    if (b) { pushUndo('resize'); const t = doc[b.pi]; resize = { ...b, x0: x, w1: t.cols[b.ci], w2: t.cols[b.ci + 1] }; return; }
+    const pos = hit(x, y), now = performance.now();
+    if (now - lastClick < 350 && cmp(pos, sel.f) === 0 && !cellSel) {
+      const A = cont(pos).atoms; let s = pos.o, en = pos.o;
+      while (s > 0 && isWordChar(A[s - 1])) s--; while (en < A.length && isWordChar(A[en])) en++;
+      sel = { a: at(pos, s), f: at(pos, en) }; cellSel = null; lastClick = 0; refresh(); return;
+    }
+    lastClick = now;
+    if (e.shiftKey) moveTo(pos, true); else caretTo(pos);
+    dragAnchor = { ...sel.a };
+    goalX = null; dragging = true; pendingMarks = null; refresh();
+  });
+  window.addEventListener('mousemove', e => {
+    const [x, y] = localXY(e);
+    if (resize) {
+      const t = doc[resize.pi], dx = x - resize.x0;
+      const w1 = Math.max(MIN_COL, Math.min(resize.w1 + resize.w2 - MIN_COL, resize.w1 + dx));
+      t.cols[resize.ci] = w1; t.cols[resize.ci + 1] = resize.w1 + resize.w2 - w1; refresh(); return;
+    }
+    if (!dragging) { cv.style.cursor = borderAt(x, y) ? 'col-resize' : 'text'; return; }
+    sel = { a: { ...dragAnchor }, f: hit(x, y) }; cellSel = null; normalizeSel(); draw();
+  });
+  window.addEventListener('mouseup', () => { dragging = false; resize = null; });
+
+  /* ---------- Toolbar ---------- */
+  document.querySelectorAll('[data-cmd]').forEach(b => {
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => {
+      const c = b.dataset.cmd;
+      if (c === 'b' || c === 'i' || c === 'u') toggleMark(c);
+      else if (['left', 'center', 'right', 'justify'].includes(c)) setAlign(c);
+      else if (c === 'ul' || c === 'ol') toggleList(c);
+      else if (c === 'outdent') indent(-1); else if (c === 'indent') indent(1);
+      else if (c === 'field') { focusInput(); refresh(); openFieldMenu(false); return; }
+      else if (c === 'undo') undo(); else if (c === 'redo') redo();
+      focusInput(); refresh();
+    });
+  });
+  document.querySelectorAll('[data-tbl]').forEach(b => {
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => { tableAction(b.dataset.tbl); focusInput(); refresh(); });
+  });
+  $('repeatHdr').addEventListener('change', e => { const p = curTable(); if (p === null) return; pushUndo('repeat'); doc[p].repeatHeader = e.target.checked; refresh(); focusInput(); });
+  $('hdrRows').addEventListener('change', e => { const p = curTable(); if (p === null) return; pushUndo('hdr'); const t = doc[p]; t.headerRows = Math.min(Number(e.target.value), t.rows.length - 1); refresh(); focusInput(); });
+  $('styleSel').addEventListener('change', e => { setStyle(e.target.value); focusInput(); refresh(); });
+  $('showData').addEventListener('change', e => { showData = e.target.checked; widthCache.clear(); refresh(); focusInput(); });
+  $('addRows').addEventListener('click', () => { addDemoRows(10); refresh(); focusInput(); });
+
+  // Insert-table grid picker
+  const grid = $('grid'), gridBtn = $('tableBtn');
+  (() => {
+    const cells = $('gridCells');
+    for (let r = 1; r <= 8; r++) for (let c = 1; c <= 10; c++) {
+      const s = document.createElement('button'); s.dataset.r = r; s.dataset.c = c; s.setAttribute('aria-label', `${r} by ${c} table`);
+      s.addEventListener('mouseenter', () => hl(r, c)); s.addEventListener('focus', () => hl(r, c));
+      s.addEventListener('mousedown', e => e.preventDefault());
+      s.addEventListener('click', () => { grid.hidden = true; insertTable(r, c); focusInput(); refresh(); });
+      cells.append(s);
+    }
+    function hl(r, c) { cells.querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.r <= r && +b.dataset.c <= c)); $('gridLabel').textContent = `${r} × ${c}`; }
+  })();
+  gridBtn.addEventListener('mousedown', e => e.preventDefault());
+  gridBtn.addEventListener('click', () => { const r = gridBtn.getBoundingClientRect(); grid.style.left = r.left + 'px'; grid.style.top = (r.bottom + 4) + 'px'; grid.hidden = !grid.hidden; });
+  document.addEventListener('mousedown', e => { if (!grid.hidden && !grid.contains(e.target) && e.target !== gridBtn) grid.hidden = true; });
+
+
+  /* ---------- Fonts: Google Docs-style menu and dialog ---------- */
+  const F_ = (family, cat, scripts, rank, weights = [400, 700], italic = true) => ({ family, cat, scripts, rank, weights, italic });
+  const CATALOG = [
+    F_('Roboto', 'Sans serif', ['latin', 'cyrillic', 'greek'], 1), F_('Open Sans', 'Sans serif', ['latin', 'cyrillic', 'greek'], 2),
+    F_('Noto Sans', 'Sans serif', ['latin', 'cyrillic', 'greek', 'devanagari'], 3), F_('Inter', 'Sans serif', ['latin', 'cyrillic', 'greek'], 4, [400, 700], false),
+    F_('Lato', 'Sans serif', ['latin'], 5), F_('Montserrat', 'Sans serif', ['latin', 'cyrillic'], 6), F_('Poppins', 'Sans serif', ['latin', 'devanagari'], 7),
+    F_('Noto Serif', 'Serif', ['latin', 'cyrillic', 'greek'], 8), F_('Merriweather', 'Serif', ['latin', 'cyrillic'], 9), F_('Playfair Display', 'Serif', ['latin', 'cyrillic'], 10),
+    F_('Lora', 'Serif', ['latin', 'cyrillic'], 11), F_('PT Serif', 'Serif', ['latin', 'cyrillic'], 12), F_('EB Garamond', 'Serif', ['latin', 'cyrillic', 'greek'], 13),
+    F_('Libre Baskerville', 'Serif', ['latin'], 14, [400, 700], true), F_('Source Serif 4', 'Serif', ['latin', 'cyrillic', 'greek'], 15),
+    F_('Raleway', 'Sans serif', ['latin', 'cyrillic'], 16), F_('Nunito', 'Sans serif', ['latin', 'cyrillic'], 17), F_('Work Sans', 'Sans serif', ['latin'], 18),
+    F_('DM Sans', 'Sans serif', ['latin'], 19), F_('IBM Plex Sans', 'Sans serif', ['latin', 'cyrillic', 'greek'], 20),
+    F_('Oswald', 'Display', ['latin', 'cyrillic'], 21, [400, 700], false), F_('Bebas Neue', 'Display', ['latin'], 22, [400], false),
+    F_('Abril Fatface', 'Display', ['latin'], 23, [400], false), F_('Cinzel', 'Display', ['latin'], 24, [400, 700], false),
+    F_('Lobster', 'Display', ['latin', 'cyrillic'], 25, [400], false), F_('Dancing Script', 'Handwriting', ['latin'], 26, [400, 700], false),
+    F_('Caveat', 'Handwriting', ['latin', 'cyrillic'], 27, [400, 700], false), F_('Pacifico', 'Handwriting', ['latin', 'cyrillic'], 28, [400], false),
+    F_('Great Vibes', 'Handwriting', ['latin'], 29, [400], false), F_('Roboto Mono', 'Monospace', ['latin', 'cyrillic', 'greek'], 30),
+    F_('IBM Plex Mono', 'Monospace', ['latin', 'cyrillic'], 31), F_('JetBrains Mono', 'Monospace', ['latin', 'cyrillic', 'greek'], 32),
+    F_('Fira Code', 'Monospace', ['latin', 'cyrillic', 'greek'], 33, [400, 700], false),
+    F_('Amiri', 'Serif', ['arabic', 'latin'], 34), F_('Cairo', 'Sans serif', ['arabic', 'latin'], 35, [400, 700], false),
+    F_('Tajawal', 'Sans serif', ['arabic', 'latin'], 36, [400, 700], false), F_('Noto Naskh Arabic', 'Serif', ['arabic'], 37, [400, 700], false),
+    F_('Hind', 'Sans serif', ['devanagari', 'latin'], 38, [400, 700], false), F_('Mukta', 'Sans serif', ['devanagari', 'latin'], 39, [400, 700], false),
+    F_('Noto Sans Devanagari', 'Sans serif', ['devanagari'], 40, [400, 700], false), F_('Noto Sans JP', 'Sans serif', ['japanese', 'latin'], 41, [400, 700], false),
+    F_('Noto Sans SC', 'Sans serif', ['chinese', 'latin'], 42, [400, 700], false), F_('Noto Sans KR', 'Sans serif', ['korean', 'latin'], 43, [400, 700], false),
+  ];
+  const byName = Object.fromEntries(CATALOG.map(f => [f.family, f]));
+  let myFonts = ['Noto Serif', 'Inter', 'Lora', 'Merriweather', 'Roboto Mono'];
+  let recentFonts = [];
+  const loaded = new Set(['Noto Serif', 'Inter']), previewLoaded = new Set();
+  function fontUrl(f, text) {
+    const fam = encodeURIComponent(f.family).replace(/%20/g, '+');
+    let axes = '';
+    if (!text) axes = f.italic ? ':ital,wght@' + [0, 1].flatMap(i => f.weights.map(w => `${i},${w}`)).join(';') : ':wght@' + f.weights.join(';');
+    return `https://fonts.googleapis.com/css2?family=${fam}${axes}&display=swap` + (text ? '&text=' + encodeURIComponent(text) : '');
+  }
+  function addSheet(href) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l); return l; }
+  function previewFont(family) {
+    if (previewLoaded.has(family) || loaded.has(family) || !byName[family]) return;
+    previewLoaded.add(family); addSheet(fontUrl(byName[family], [...new Set(family + 'Aa')].join('')));
+  }
+  async function ensureFont(family) {
+    if (loaded.has(family) || !byName[family]) return;
+    loaded.add(family); addSheet(fontUrl(byName[family]));
+    try { await Promise.all([document.fonts.load(`400 16px "${family}"`), document.fonts.load(`700 16px "${family}"`)]); } catch (e) { /* keep fallback */ }
+    widthCache.clear(); refresh();
+  }
+  const fontMenu = $('fontMenu'), fontBtn = $('fontBtn');
+  function openFontMenu() {
+    const r = fontBtn.getBoundingClientRect();
+    fontMenu.style.left = r.left + 'px'; fontMenu.style.top = (r.bottom + 4) + 'px';
+    const cur = marksAt(sel.f).f || 'Noto Serif';
+    fontMenu.replaceChildren();
+    const more = document.createElement('button'); more.setAttribute('role', 'menuitem'); more.innerHTML = '<span class="tick"></span>More fonts…'; more.style.fontFamily = 'Inter, sans-serif';
+    more.addEventListener('click', () => { closeFontMenu(false); openFontDialog(); });
+    fontMenu.append(more, document.createElement('hr'));
+    const section = (label, list) => {
+      if (!list.length) return;
+      const l = document.createElement('div'); l.className = 'lbl'; l.textContent = label; fontMenu.append(l);
+      list.forEach(fam => {
+        previewFont(fam);
+        const b = document.createElement('button'); b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(fam === cur));
+        b.innerHTML = `<span class="tick">${fam === cur ? '✓' : ''}</span>`; const n = document.createElement('span'); n.textContent = fam; n.style.fontFamily = `"${fam}", sans-serif`; b.append(n);
+        b.addEventListener('mousedown', e => e.preventDefault());
+        b.addEventListener('click', () => { applyFont(fam); closeFontMenu(true); });
+        fontMenu.append(b);
+      });
+    };
+    section('Recent', recentFonts.filter(f => f !== cur || true).slice(0, 4));
+    section('My fonts', [...myFonts].sort((a, b) => a.localeCompare(b)));
+    fontMenu.hidden = false; fontBtn.setAttribute('aria-expanded', 'true');
+    fontMenu.querySelector('[aria-checked="true"]')?.focus() || more.focus();
+  }
+  function closeFontMenu(refocus) { fontMenu.hidden = true; fontBtn.setAttribute('aria-expanded', 'false'); if (refocus) focusInput(); }
+  function applyFont(fam) {
+    setMarkValue('f', fam);
+    recentFonts = [fam, ...recentFonts.filter(f => f !== fam)].slice(0, 4);
+    if (!myFonts.includes(fam)) myFonts.push(fam);
+    ensureFont(fam); refresh();
+  }
+  fontBtn.addEventListener('mousedown', e => e.preventDefault());
+  fontBtn.addEventListener('click', () => fontMenu.hidden ? openFontMenu() : closeFontMenu(true));
+  fontMenu.addEventListener('keydown', e => {
+    const items = [...fontMenu.querySelectorAll('button')]; const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { items[(i + 1) % items.length].focus(); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { items[(i - 1 + items.length) % items.length].focus(); e.preventDefault(); }
+    if (e.key === 'Escape') { closeFontMenu(true); e.preventDefault(); }
+  });
+  document.addEventListener('mousedown', e => { if (!fontMenu.hidden && !fontMenu.contains(e.target) && e.target !== fontBtn) closeFontMenu(false); });
+
+  // Size control
+  function setSize(n) { n = Math.max(6, Math.min(96, Math.round(n))); setMarkValue('s', n); refresh(); }
+  document.querySelectorAll('[data-size]').forEach(b => {
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => { const cur = sizeOf(cont(sel.f).style, marksAt(sel.f)); setSize(cur + Number(b.dataset.size)); focusInput(); });
+  });
+  $('sizeIn').addEventListener('keydown', e => { if (e.key === 'Enter') { const v = parseFloat($('sizeIn').value); if (!isNaN(v)) setSize(v); focusInput(); e.preventDefault(); } if (e.key === 'Escape') focusInput(); });
+
+  // More fonts dialog
+  const dlg = $('fontDialog'); let pick = [];
+  function openFontDialog() { pick = [...myFonts]; $('fdSearch').value = ''; renderFontDialog(); dlg.showModal(); $('fdSearch').focus(); }
+  function renderFontDialog() {
+    const q = $('fdSearch').value.trim().toLowerCase(), sc = $('fdScript').value, cat = $('fdCat').value, sort = $('fdSort').value;
+    let list = CATALOG.filter(f => (!q || f.family.toLowerCase().includes(q)) && (!sc || f.scripts.includes(sc)) && (!cat || f.cat === cat));
+    list.sort(sort === 'az' ? (a, b) => a.family.localeCompare(b.family) : (a, b) => a.rank - b.rank);
+    const box = $('fdList'); box.replaceChildren();
+    if (!list.length) { const n = document.createElement('p'); n.className = 'note'; n.style.padding = '12px'; n.textContent = 'No fonts match. Try another script or category.'; box.append(n); }
+    list.forEach(f => {
+      previewFont(f.family);
+      const on = pick.includes(f.family);
+      const row = document.createElement('button'); row.className = 'fd-row'; row.setAttribute('role', 'option'); row.setAttribute('aria-checked', String(on)); row.setAttribute('aria-selected', String(on));
+      const tags = [f.cat, f.weights.length === 1 ? 'Regular only' : (f.italic ? 'Bold, italic' : 'Bold')].join(' · ');
+      row.innerHTML = `<span class="box">${on ? '✓' : ''}</span>`;
+      const name = document.createElement('span'); name.className = 'name'; name.textContent = f.family; name.style.fontFamily = `"${f.family}", sans-serif`;
+      const t = document.createElement('span'); t.className = 'tags'; t.textContent = tags;
+      row.append(name, t);
+      row.addEventListener('click', () => { pick = on ? pick.filter(x => x !== f.family) : [...pick, f.family]; renderFontDialog(); });
+      box.append(row);
+    });
+    const mine = $('fdMine'); mine.replaceChildren();
+    [...pick].sort((a, b) => a.localeCompare(b)).forEach(fam => {
+      const d = document.createElement('div'); const n = document.createElement('span'); n.textContent = fam; n.style.fontFamily = `"${fam}", sans-serif`;
+      const x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + fam);
+      x.addEventListener('click', () => { pick = pick.filter(p => p !== fam); renderFontDialog(); });
+      d.append(n, x); mine.append(d);
+    });
+  }
+  ['fdSearch', 'fdScript', 'fdCat', 'fdSort'].forEach(id => $(id).addEventListener('input', renderFontDialog));
+  $('fdCancel').addEventListener('click', () => { dlg.close(); focusInput(); });
+  $('fdOk').addEventListener('click', () => { myFonts = pick.length ? pick : ['Noto Serif']; myFonts.forEach(previewFont); dlg.close(); focusInput(); refresh(); });
+  dlg.addEventListener('close', () => focusInput());
+
+  
+  /* ---------- Page setup and ruler ---------- */
+  const SIZES = { A3: [841.89, 1190.55], A4: [595.28, 841.89], A5: [419.53, 595.28], B5: [498.9, 708.66], Letter: [612, 792], Legal: [612, 1008], Tabloid: [792, 1224], Executive: [522, 756] };
+  const PRESETS = { Normal: [72, 72, 72, 72], Narrow: [36, 36, 36, 36], Moderate: [72, 54, 72, 54], Wide: [72, 144, 72, 144] };
+  let units = 'mm';
+  const toUnit = pt => units === 'mm' ? pt * 25.4 / 72 : pt / 72;
+  const fromUnit = v => units === 'mm' ? v * 72 / 25.4 : v * 72;
+  const fmt = pt => (Math.round(toUnit(pt) * (units === 'mm' ? 10 : 100)) / (units === 'mm' ? 10 : 100)).toString();
+  // Widest unbreakable word per column (cells spanning one column), so numbers never break mid-word.
+  function minContentWidths(t) {
+    const own = owners(t), mins = new Array(t.cols.length).fill(0);
+    t.rows.forEach((row, r) => row.cells.forEach((cl, c) => {
+      if (!isAnchor(own, r, c) || cl.colspan > 1) return;
+      let w = 0, best = 0;
+      cl.atoms.forEach(a => { if (a.br || a.ch === ' ') { best = Math.max(best, w); w = 0; } else w += atomWidth(a, cl.style); });
+      mins[c] = Math.max(mins[c], Math.max(best, w) + 2 * PAD + 1);
+    }));
+    return mins;
+  }
+  function fitTables(oldW) {
+    doc.forEach(b => { if (isTable(b)) b.cols = fitCols(b.cols, CONTENT_W, minContentWidths(b)); });
+  }
+  function applySetup(next) {
+    pushUndo('page');
+    Object.assign(PAGE, { w: next.w, h: next.h, size: next.size, orient: next.orient }); M = { ...next.M };
+    recompute(); fitTables(); widthCache.clear(); refresh();
+  }
+  // Dialog
+  const pd = $('pageDialog'); let draft = null;
+  function openPageSetup() {
+    draft = { size: PAGE.size, orient: PAGE.orient, w: PAGE.w, h: PAGE.h, M: { ...M } };
+    $('psUnits').value = units; syncDialog(); pd.showModal(); $('psSize').focus();
+  }
+  function syncDialog() {
+    $('psSize').value = draft.size; document.querySelectorAll('[name=psOrient]').forEach(r => { r.checked = r.value === draft.orient; });
+    $('psW').value = fmt(draft.w); $('psH').value = fmt(draft.h); $('psW').disabled = $('psH').disabled = draft.size !== 'Custom';
+    ['top', 'right', 'bottom', 'left'].forEach(k => { $('psM_' + k).value = fmt(draft.M[k]); });
+    const preset = Object.entries(PRESETS).find(([, v]) => v[0] === draft.M.top && v[1] === draft.M.right && v[2] === draft.M.bottom && v[3] === draft.M.left);
+    $('psPreset').value = preset ? preset[0] : 'Custom';
+    document.querySelectorAll('.unitLbl').forEach(e => { e.textContent = units; });
+    const err = validate(); $('psErr').textContent = err; $('psApply').disabled = !!err;
+    // preview
+    const sc = 120 / Math.max(draft.w, draft.h), pw = draft.w * sc, ph = draft.h * sc;
+    $('psPrev').setAttribute('viewBox', `0 0 ${pw + 2} ${ph + 2}`);
+    $('psPrev').innerHTML = `<rect x="1" y="1" width="${pw}" height="${ph}" fill="#fff" stroke="#9AA4AF"/><rect x="${1 + draft.M.left * sc}" y="${1 + draft.M.top * sc}" width="${Math.max(0, pw - (draft.M.left + draft.M.right) * sc)}" height="${Math.max(0, ph - (draft.M.top + draft.M.bottom) * sc)}" fill="#E8EFFC" stroke="#2B63D9" stroke-dasharray="2 2"/>`;
+  }
+  function validate() {
+    if (draft.w < 144 || draft.h < 144) return 'The page must be at least 2 inches (51 mm) on each side.';
+    if (draft.w > 14400 || draft.h > 14400) return 'The page is larger than PDFs allow.';
+    if (draft.M.left + draft.M.right > draft.w - 72) return 'Left and right margins leave less than 1 inch (25 mm) for content.';
+    if (draft.M.top + draft.M.bottom > draft.h - 72) return 'Top and bottom margins leave less than 1 inch (25 mm) for content.';
+    if (Object.values(draft.M).some(v => v < 0 || isNaN(v))) return 'Margins cannot be negative.';
+    return '';
+  }
+  $('psSize').addEventListener('change', e => {
+    draft.size = e.target.value;
+    if (SIZES[draft.size]) { let [w, h] = SIZES[draft.size]; if (draft.orient === 'landscape') [w, h] = [h, w]; draft.w = w; draft.h = h; }
+    syncDialog();
+  });
+  document.querySelectorAll('[name=psOrient]').forEach(r => r.addEventListener('change', () => {
+    if (r.value !== draft.orient) { draft.orient = r.value; [draft.w, draft.h] = [draft.h, draft.w]; [draft.M.top, draft.M.left, draft.M.bottom, draft.M.right] = [draft.M.left, draft.M.top, draft.M.right, draft.M.bottom]; }
+    syncDialog();
+  }));
+  ['psW', 'psH'].forEach(id => $(id).addEventListener('change', e => { const v = fromUnit(parseFloat(e.target.value)); if (!isNaN(v)) draft[id === 'psW' ? 'w' : 'h'] = v; syncDialog(); }));
+  ['top', 'right', 'bottom', 'left'].forEach(k => $('psM_' + k).addEventListener('change', e => { const v = fromUnit(parseFloat(e.target.value)); draft.M[k] = isNaN(v) ? NaN : v; syncDialog(); }));
+  $('psPreset').addEventListener('change', e => { const v = PRESETS[e.target.value]; if (v) { draft.M = { top: v[0], right: v[1], bottom: v[2], left: v[3] }; if (draft.orient === 'landscape') draft.M = { top: v[3], right: v[0], bottom: v[1], left: v[2] }; } syncDialog(); });
+  $('psUnits').addEventListener('change', e => { units = e.target.value; syncDialog(); refresh(); });
+  $('psCancel').addEventListener('click', () => { pd.close(); });
+  $('psApply').addEventListener('click', () => { if (validate()) return; applySetup(draft); pd.close(); });
+  pd.addEventListener('close', () => focusInput());
+  $('pageBtn').addEventListener('mousedown', e => e.preventDefault());
+  $('pageBtn').addEventListener('click', openPageSetup);
+
+  // Ruler with draggable left and right margins
+  const rc = $('rulerCv'), rctx = rc.getContext('2d');
+  function drawRuler() {
+    const d = DPR(), W = PAGE.w, H = 22;
+    if (rc.width !== Math.round(W * d)) { rc.width = Math.round(W * d); rc.height = Math.round(H * d); rc.style.width = W + 'px'; rc.style.height = H + 'px'; }
+    $('ruler').style.width = W + 'px';
+    rctx.setTransform(d, 0, 0, d, 0, 0); rctx.clearRect(0, 0, W, H);
+    rctx.fillStyle = '#FFFFFF'; rctx.fillRect(0, 0, W, H);
+    rctx.fillStyle = '#DDE1E6'; rctx.fillRect(0, 0, M.left, H); rctx.fillRect(W - M.right, 0, M.right, H);
+    rctx.fillStyle = '#5A6370'; rctx.font = '9px Inter, sans-serif'; rctx.textAlign = 'center';
+    const step = units === 'mm' ? 72 / 25.4 * 10 : 72 / 4;          // 1 cm or quarter inch
+    for (let i = -Math.floor(M.left / step); M.left + i * step <= W; i++) {
+      const x = M.left + i * step; if (x < 0) continue;
+      const major = units === 'mm' ? true : i % 4 === 0;
+      rctx.fillRect(Math.round(x), major ? 12 : 16, 1, major ? 10 : 6);
+      if (major && i !== 0) rctx.fillText(String(units === 'mm' ? Math.abs(i) : Math.abs(i / 4)), x, 10);
+    }
+    $('mLeft').style.left = (M.left - 6) + 'px'; $('mRight').style.left = (W - M.right - 6) + 'px';
+    $('mLeft').title = `Left margin ${fmt(M.left)} ${units}`; $('mRight').title = `Right margin ${fmt(M.right)} ${units}`;
+    $('mLeft').setAttribute('aria-valuenow', fmt(M.left)); $('mRight').setAttribute('aria-valuenow', fmt(M.right));
+  }
+  function dragMargin(side) {
+    const h = $(side === 'left' ? 'mLeft' : 'mRight');
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); pushUndo('margin'); h.setPointerCapture(e.pointerId);
+      const box = $('ruler').getBoundingClientRect();
+      const move = ev => {
+        const x = Math.max(0, Math.min(PAGE.w, ev.clientX - box.left));
+        if (side === 'left') M.left = Math.max(0, Math.min(PAGE.w - M.right - 72, Math.round(x)));
+        else M.right = Math.max(0, Math.min(PAGE.w - M.left - 72, Math.round(PAGE.w - x)));
+        recompute(); fitTables(); refresh();
+      };
+      const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); focusInput(); };
+      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+    });
+    h.addEventListener('keydown', e => {
+      const d = (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0) * (e.shiftKey ? 14.17 : 2.83);
+      if (!d) return; e.preventDefault(); pushUndo('margin');
+      if (side === 'left') M.left = Math.max(0, Math.min(PAGE.w - M.right - 72, M.left + d)); else M.right = Math.max(0, Math.min(PAGE.w - M.left - 72, M.right - d));
+      recompute(); fitTables(); refresh();
+    });
+  }
+  dragMargin('left'); dragMargin('right');
+
+  /* ---------- Start ---------- */
+  function start() { widthCache.clear(); recompute(); fitTables(); refresh(); focusInput(); }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(start); else start();
+  window.addEventListener('resize', () => draw());
+  window.__rte = { get doc() { return doc; }, get sel() { return sel; }, get cellSel() { return cellSel; }, get pages() { return pageCount; }, get trace() { return trace; }, get cellRects() { return cellRects; }, get lines() { return lines; }, get page() { return { ...PAGE, M: { ...M } }; }, toJSON, insertText: t => { insertText(t); refresh(); } };
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+# Core contracts
+
+The interfaces every other part of Pageloom builds on. They are defined in code in Phase 0 (items 0.10 and
+0.11) and proven by an end-to-end slice before any plugin is built. Changing one later needs an ADR.
+
+```
+Template JSON + Data JSON
+  → validate (template, data, expressions, resources)
+  → resolve (bindings, expressions, repeat/if, styles, components)
+  → measure and lay out (text subsystem + Taffy) → LayoutTree
+  → paginate (fragments, headers/footers, numbering) → Page[]
+  → draw → DisplayList (per page)
+  → PDF writer | canvas preview | SVG (later) | test snapshots
+```
+
+## 1. Package boundaries
+
+| Package | Depends on | Must never depend on |
+|---|---|---|
+| `@pageloom/core` | nothing internal | anything below |
+| `@pageloom/display-list` | nothing internal | engine, pdf, React |
+| `@pageloom/pdf` | `display-list` | `engine` (never recalculates layout) |
+| `@pageloom/engine` | `core`, `display-list`, `pdf` | `plugins` implementations, React, DOM |
+| `@pageloom/plugins` | `core`, `display-list`, `engine` (plugin API types) | React (except `panel.tsx`) |
+| `@pageloom/html` | `core`, `engine` | React, DOM |
+| `@pageloom/designer` | `core`, `engine`, `plugins`, `display-list`, `ui` | `db` |
+
+The engine knows plugins only through the registry it is given at start-up; it never imports them.
+
+## 2. Layout tree
+
+```ts
+// @pageloom/engine: the result of measuring and laying out, before pagination
+interface LayoutBox {
+  id: string;                  // block id, or block id + suffix for generated boxes (rows, list items)
+  kind: 'block' | 'line' | 'row' | 'cell' | 'inline' | 'atomic';
+  x: number; y: number;        // points, relative to parent content box
+  width: number; height: number;
+  baseline?: number;           // for lines and atomic inline boxes
+  children: LayoutBox[];
+  lines?: LineBox[];           // text content
+  breaks: BreakOpportunity[];  // where this box may be split
+  keep: KeepRules;             // keepTogether, keepWithNext, orphans, widows, minRows…
+  source: { blockId: string; path: string };   // for inspection and hit testing
+}
+interface LineBox { y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number; }
+interface GlyphRun {
+  fontId: string; size: number; color: Paint;
+  glyphs: Uint16Array;         // glyph ids
+  x: Float32Array; y: Float32Array;   // positions, struct-of-arrays
+  clusters: Uint32Array;       // map back to text offsets (selection, ToUnicode)
+  direction: 'ltr' | 'rtl'; script: string; lang?: string;
+}
+```
+
+## 3. Fragment contract (pagination)
+
+```ts
+interface BreakOpportunity {
+  at: number;                  // y offset within the box where a break may happen
+  cost: number;                // 0 = ideal (between paragraphs), higher = worse (inside a table row)
+  kind: 'between-children' | 'between-lines' | 'between-rows' | 'inside-row';
+}
+interface Fragment {
+  box: LayoutBox;              // the part placed on this page
+  continues: boolean;          // more of the block follows on the next page
+  repeat?: LayoutBox[];        // content repeated at the top of the next fragment (table header rows)
+}
+interface Paginator {
+  paginate(tree: LayoutBox[], section: SectionSetup, ctx: PaginateContext): Page[];
+}
+interface Page {
+  index: number; size: Size; content: Fragment[];
+  header?: LayoutBox; footer?: LayoutBox; underlay: LayoutBox[]; overlay: LayoutBox[];
+  numbering: { number: number; label: string; scope: 'document' | 'section' | 'record' };
+}
+```
+
+Plugins report boxes, break opportunities and keep rules; **only the paginator decides** where pages break.
+Every decision is recorded in the pagination trace.
+
+## 4. Display list
+
+```ts
+// @pageloom/display-list: renderer-neutral, serializable, binary-encodable
+type DisplayCommand =
+  | { op: 'save' } | { op: 'restore' }
+  | { op: 'transform'; m: [number, number, number, number, number, number] }
+  | { op: 'clip'; path: PathData }
+  | { op: 'opacity'; value: number }
+  | { op: 'beginGroup'; softMask?: PathData | 'luminosity' } | { op: 'endGroup' }
+  | { op: 'text'; run: GlyphRun }
+  | { op: 'path'; path: PathData; fill?: Paint; stroke?: Stroke }
+  | { op: 'image'; assetId: string; x: number; y: number; width: number; height: number; mask?: string }
+  | { op: 'link'; rect: Rect; target: { url: string } | { blockId: string } }
+  | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string } | { op: 'endTag' }
+  | { op: 'anchor'; blockId: string };               // destinations for links and bookmarks
+interface DisplayList { pageSize: Size; commands: DisplayCommand[]; resources: { fonts: string[]; images: string[] } }
+```
+
+Rules: positions in points, top-left origin (the PDF writer converts); no layout information beyond final
+positions; deterministic order; a compact binary encoding for transfer between worker and main thread.
+
+## 5. Plugin lifecycle
+
+```ts
+interface BlockPlugin<P> {
+  apiVersion: 1; type: string; version: number;
+  schema: TSchema; defaults: P; migrate?(props: unknown, from: number): P;
+  validate(block: Block<P>, ctx: ValidationContext): ValidationIssue[];       // config and data checks
+  dataPaths(block: Block<P>): string[];
+  measure(block: Block<P>, ctx: MeasureContext, c: Constraints): { min: number; max: number; height?: number };
+  layout(block: Block<P>, ctx: LayoutContext, width: number): LayoutBox;     // boxes, breaks, keep rules
+  fragment?(box: LayoutBox, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox, LayoutBox];  // only if splittable
+  draw(box: LayoutBox, ctx: DrawContext): void;                              // emits DisplayCommands only
+  tags(block: Block<P>): StructureRole;
+  lint?(block: Block<P>, doc: TemplateDocument): LintIssue[];
+  fromHtml?(el: HtmlElement, ctx: HtmlCtx): Block<P> | null;
+}
+```
+
+## 6. Resource provider
+
+```ts
+interface ResourceProvider {
+  font(ref: FontRef): Promise<FontData>;        // parsed once, cached by content hash
+  fallbackFonts(script: string, lang?: string): Promise<FontData[]>;
+  image(ref: ImageSource): Promise<PreparedImage>;   // already cleaned and normalized by the platform
+  pdfPage(ref: PdfPageRef): Promise<PdfPageData>;
+  hash(): string;                                // identifies the exact resource set (determinism, repro bundles)
+}
+```
+
+Implementations: browser (workspace assets over HTTP, cached), Bun worker (object storage and local cache),
+self-hosted (local disk or the customer's storage), partner apps (provided by the host). The engine never
+fetches anything itself.
+
+## 7. Validation stages and error catalog
+
+| Stage | Checks | When |
+|---|---|---|
+| Template | Schema, supported block types and versions, `requires`, linter errors | Save, publish, every request |
+| Data | Payload against the data schema and rules | Every request (free) |
+| Expressions | Syntax, types, safe evaluation | Publish and every request |
+| Resources | Fonts, images and background PDFs available and allowed | Every request (free) |
+| Render (optional) | Layout-only dry run: measures and paginates, writes no PDF; returns page count and warnings | `POST …/validate?layout=true` |
+
+```ts
+interface PageloomError { code: string; message: string; path?: string; stage: ValidationStage; details?: Record<string, unknown> }
+```
+
+Codes are stable, namespaced and documented in one catalog (`packages/core/src/errors/catalog.ts`), for
+example `data.required`, `data.pattern`, `expr.syntax`, `resource.font_missing`, `image.not_found`,
+`render.page_limit`, `html.unsupported`. API, SDK and studio use the same codes; messages may change, codes never.
+
+## 8. Determinism
+
+Same template version, data, resource hash, options and engine version → byte-identical display lists and
+PDFs in the browser and in Bun. No clock, randomness or unordered iteration in core, engine, display-list,
+pdf or plugins; generation time, serial numbers and IDs are passed in.
+
+## 9. The Phase 0 proof
+
+A two-page document with a heading, a mixed English, Hindi and Arabic paragraph, a table bound to data with
+a repeated header row on page 2, and a footer with "Page X of Y", rendered through every contract above,
+byte-identical in Bun and the browser, and visually identical between canvas and PDF.

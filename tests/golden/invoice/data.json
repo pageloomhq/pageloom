@@ -1,0 +1,50 @@
+{
+  "invoice": {
+    "number": "INV-2041",
+    "date": "2026-11-02",
+    "dueDate": "2026-11-16",
+    "currency": "EUR",
+    "locale": "de-DE"
+  },
+  "seller": {
+    "name": "Acme Supplies Ltd",
+    "vatId": "IE6388047V",
+    "address": "12 Harbour Street, Dublin D02 X285, Ireland"
+  },
+  "customer": {
+    "name": "Northwind Traders GmbH",
+    "vatId": "DE123456789",
+    "address": "Hauptstraße 5, 10115 Berlin, Germany",
+    "country": "DE"
+  },
+  "items": [
+    {
+      "sku": "ST-12",
+      "description": "Steel rods 12mm",
+      "qty": 40,
+      "price": 5.2,
+      "amount": 208.0
+    },
+    {
+      "sku": "CM-50",
+      "description": "Cement bags 50kg",
+      "qty": 120,
+      "price": 3.8,
+      "amount": 456.0
+    },
+    {
+      "sku": "SN-01",
+      "description": "River sand (per tonne)",
+      "qty": 6,
+      "price": 14.5,
+      "amount": 87.0
+    }
+  ],
+  "totals": {
+    "subtotal": 751.0,
+    "taxLabel": "VAT 19%",
+    "tax": 142.69,
+    "total": 893.69
+  },
+  "notes": "Thank you for your business. Danke! धन्यवाद! شكرا"
+}
