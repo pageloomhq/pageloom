@@ -9,6 +9,7 @@ Every capability mapped to a phase, in order, with its check. A phase starts onl
 | ID | Deliverable | Check |
 |---|---|---|
 | 0.1 | Monorepo, CI, Biome, TS, Compose, size and speed budget checks | CI green |
+| 0.12 | Dev tooling: pageloom-dev MCP server, subagents, STATUS.md handoff, SessionStart hook (`docs/dev-acceleration.md`); later items add `--json`, `--trace`, `--summary` flags so every tool works | `/mcp` shows the server; `design_section` and `plan_status` answer |
 | 0.2 | Decision records: model v2, engine first, no browser, determinism | Accepted |
 | 0.3 | v2 types, JSON Schema, canonical serializer, content hash, linter skeleton | Round-trip property tests |
 | 0.4 | Template builder and pure editor commands | Invoice built in code validates |
@@ -17,7 +18,6 @@ Every capability mapped to a phase, in order, with its check. A phase starts onl
 | 0.7 | Spike: HarfBuzz English, Hindi, Arabic in Bun and browser | Native readers confirm |
 | 0.8 | Spike: Taffy WebAssembly measuring text via our engine | Stack and row lay out correctly |
 | 0.9 | Golden harness and canvas versus PDF comparison | Mixed-script page matches |
-| 0.12 | Dev tooling (do right after 0.1): pageloom-dev MCP server, subagents, STATUS.md handoff, SessionStart hook (`docs/dev-acceleration.md`); later items add `--json`, `--trace`, `--summary` flags so every tool works | `/mcp` shows the server; `design_section` and `plan_status` answer |
 | 0.10 | Core contracts in code: `display-list` package, layout tree, fragment and paginator interfaces, plugin lifecycle, resource provider, error catalog | Types compile; dependency check passes |
 | 0.11 | End-to-end slice through every contract (contracts.md section 9) | Two pages, mixed scripts, repeated table header, Page X of Y; identical in Bun and browser |
 
