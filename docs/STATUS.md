@@ -9,10 +9,12 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   spacing, indents, paragraph spacing, tab stops with leaders), D (hyphenation, vertical alignment, auto-shrink,
   shaping cache if a benchmark justifies it). One PR and a plan approval per part; golden per option
 - **Open problems:**
-  - Text: mixed styles (B), justify and letter spacing (C), links rejected (`engine/src/text/service.ts:25`); RTL above
-    U+FFFF and `Phnx` (`text/bidi.ts:12`); RTL cluster split across fonts rejected (`text/itemize.ts:90`)
+  - Text: justify and letter spacing (C); links rejected (`engine/src/text/service.ts`); RTL cluster split across
+    fonts rejected (`text/itemize.ts`). Review of B: trailing space drawn twice, and width differs from glyphs with
+    isolates and invisibles (rule L1 in `text/paragraph.ts`, `trailingStart`; next fix PR); a huge RTL line is
+    slow, then crashes (`visualOrder`: fix or cap text before outside input). No font for RTL above U+FFFF
   - Thai, Lao, Khmer, Myanmar need dictionaries for line breaks (own decision, `text/break.ts`); tabs rejected
-    (`text/itemize.ts:67`, C); soft hyphens never break until D (`text/paragraph.ts:233`); wide word is an error
+    (`text/itemize.ts`, C); soft hyphens never break until D (`text/paragraph.ts`); wide word is an error
   - Lines: a mark right after a space may take another font than the next letter; U+2028 resets text direction;
     line breaker memory not measured (`text/break.ts:70`)
   - Corpus: `Hang`, `Hani`, `Hira`, `Kana`, `Zsye` need CFF or variable fonts (1.8). No italics. `golden:approve` is

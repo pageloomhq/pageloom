@@ -80,12 +80,6 @@ describe('itemize', () => {
     expect(() => itemize('\u0627\u0301', fonts)).toThrow('right-to-left text needs');
   });
 
-  test('rejects right-to-left characters above U+FFFF', () => {
-    for (const text of ['a\u{10800}b', '\u{1ee00}', '\u{10e60}']) {
-      expect(() => itemize(text, fonts)).toThrow('not supported yet');
-    }
-  });
-
   test('rejects text that no font covers, control characters and lone surrogates', () => {
     expect(() => itemize('a 漢', fonts)).toThrow('no font covers U+6F22');
     expect(() => itemize('a\nb', fonts)).toThrow(TextError);

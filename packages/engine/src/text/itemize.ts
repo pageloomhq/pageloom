@@ -1,4 +1,4 @@
-// Splits a line into runs of one direction, script and font.
+// Splits a line into runs of one direction, script, font and style.
 import { type Direction, embeddingLevels } from './bidi';
 import { TextError } from './error';
 import {
@@ -29,6 +29,16 @@ export interface TextRun {
   /** Undefined if the line has only shared characters. */
   script: Script | undefined;
   fontId: string;
+  /** The `style` of its characters, if the line was given with styles. */
+  style?: number;
+}
+
+/** What a character of a line is to be set in. */
+export interface Styled<T extends Coverage = Coverage> {
+  /** Fallback chain, most preferred first. */
+  fonts: readonly T[];
+  /** Characters with different numbers are never shaped together. */
+  style?: number;
 }
 
 /**
@@ -75,7 +85,7 @@ function toUnits(text: string): Unit[] {
 const covers = (font: Coverage, unit: Unit) =>
   unit.codes.every((code) => isIgnorable(code) || font.covers(code));
 
-/** Splits a unit that no single font has into its visible characters. */
+/** Splits a unit that no single font of its style has into its visible characters. */
 function separate(unit: Unit, fonts: readonly Coverage[], level: number): Unit[] {
   if (fonts.some((font) => covers(font, unit))) return [unit];
   const parts: Unit[] = [];
@@ -152,38 +162,52 @@ function choose(
   return best?.font;
 }
 
-/** `fonts` is the fallback chain, most preferred first. */
+/**
+ * `fonts` is the fallback chain, most preferred first, or gives the chain and style at each offset.
+ * A character takes the style of its base, so that its marks are shaped with it.
+ */
 export function itemize(
   text: string,
-  fonts: readonly Coverage[],
+  fonts: readonly Coverage[] | ((offset: number) => Styled),
   direction: Direction = 'ltr',
 ): TextRun[] {
+  const at = typeof fonts === 'function' ? fonts : () => ({ fonts }) as Styled;
   const units = toUnits(text);
   const levels = embeddingLevels(text, direction);
-  const all = units.flatMap((unit) => separate(unit, fonts, levels[unit.base] ?? 0));
+  const all = units.flatMap((unit) => separate(unit, at(unit.base).fonts, levels[unit.base] ?? 0));
   const scripts = resolveScripts(all);
 
   const runs: TextRun[] = [];
-  let previous: Coverage | undefined;
+  let previous: { font: Coverage; chain: readonly Coverage[] } | undefined;
   for (const [index, unit] of all.entries()) {
     const script = scripts[index];
     const own = unit.codes.some(scriptOf);
-    // Shared characters also stay in the font before them, if it has them.
+    const { fonts: chain, style } = at(unit.base);
+    // Shared characters also stay in the font before them, if it has them and the chain is the same.
     const font =
-      !own && previous && covers(previous, unit) ? previous : choose(fonts, unit, script);
+      !own && previous?.chain === chain && covers(previous.font, unit)
+        ? previous.font
+        : choose(chain, unit, script);
     if (!font) {
       const codes = unit.codes.filter((code) => !isIgnorable(code)).map(hex);
       throw new TextError(`no font covers ${codes.join(' ')}`);
     }
-    previous = font;
+    previous = { font, chain };
 
     const level = levels[unit.base] ?? 0;
     const end = all[index + 1]?.start ?? text.length;
     const run = runs.at(-1);
-    if (run && run.level === level && run.script === script && run.fontId === font.id) {
+    if (
+      run &&
+      run.level === level &&
+      run.script === script &&
+      run.fontId === font.id &&
+      run.style === style
+    ) {
       run.end = end;
     } else {
-      runs.push({ start: unit.start, end, level, script, fontId: font.id });
+      const styled = style === undefined ? {} : { style };
+      runs.push({ start: unit.start, end, level, script, fontId: font.id, ...styled });
     }
   }
   return runs;

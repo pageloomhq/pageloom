@@ -1,11 +1,13 @@
 // A paragraph is itemized and shaped once. Lines are cut from it where Unicode allows a break, and
-// a piece is shaped again only where cutting it out would change its shapes. Mixed styles,
-// justification and tab stops are later parts of item 1.2.
+// a piece is shaped again only where cutting it out would change its shapes. Text is shaped apart
+// only where font, size or language change: colour is applied to the glyphs afterwards.
+// Justification and tab stops are later parts of item 1.2.
 import type { GlyphRun, Paint } from '@pageloom/display-list';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
 import { TextError } from './error';
 import { itemize, type TextRun } from './itemize';
+import { isIgnorable } from './script';
 import { type Glyph, isUnsafeToBreak, type LoadedFont, placeGlyphs, shapeGlyphs } from './shape';
 
 export interface ParagraphStyle {
@@ -14,6 +16,21 @@ export interface ParagraphStyle {
   size: number;
   direction?: Direction;
   lang?: string;
+  /**
+   * Parts of the text with their own settings, in order, each from the end of the one before. The
+   * settings above are those of the paragraph: its first font counts for the height of every line.
+   */
+  spans?: readonly ParagraphSpan[];
+}
+
+export interface ParagraphSpan {
+  /** The UTF-16 offset in the paragraph's text that the part ends before. */
+  end: number;
+  fonts: readonly LoadedFont[];
+  size: number;
+  lang?: string;
+  /** By default the colour the line is placed in. */
+  color?: Paint;
 }
 
 export interface TextLine {
@@ -21,6 +38,10 @@ export interface TextLine {
   start: number;
   end: number;
   width: number;
+  /** The top of the line from that of the first, its height, and its baseline from its top. */
+  y: number;
+  height: number;
+  baseline: number;
   /** The characters it shows. */
   text: string;
 }
@@ -30,16 +51,16 @@ export interface Paragraph {
   minWidth: number;
   /** Width of the widest line when only newlines break it. */
   maxWidth: number;
-  /**
-   * The height of each line and its baseline from its top: from the first font and those the text
-   * is set in, so that lines are even and other text has no part in them.
-   */
-  metrics(width: number): { lineHeight: number; baseline: number };
+  /** The height of all the lines at this width. */
+  height(width: number): number;
   /** The text of the lines at this width. A part wider than it stands alone on a line. */
   lines(width: number): readonly string[];
   /** The lines at this width. */
   spans(width: number): readonly TextLine[];
-  /** The glyphs of a line of `spans`, from left to right, with its left end at `x`. */
+  /**
+   * The glyphs of a line of `spans`, from left to right, with its left end at `x`. Text without a
+   * colour of its own takes `color`.
+   */
   place(line: TextLine, options: { x: number; y: number; color: Paint }): GlyphRun[];
 }
 
@@ -54,7 +75,13 @@ const REACH = 10;
 
 const SOFT_HYPHEN = '\u00ad';
 
-interface ShapedRun {
+/** The settings besides the font that decide how text is shaped. */
+interface Shaping {
+  size: number;
+  lang: string | undefined;
+}
+
+interface ShapedRun extends Shaping {
   run: TextRun;
   font: LoadedFont;
   glyphs: Glyph[];
@@ -65,6 +92,8 @@ interface Segment {
   text: string;
   /** For each offset in `text`, and its end, the offset in the paragraph's text. */
   origin: number[];
+  /** The place in the paragraph's text where the segment starts, even if nothing is left of it. */
+  from: number;
   runs: ShapedRun[];
   /** The width of the glyphs before each offset, as first shaped. */
   before: Float64Array;
@@ -203,27 +232,59 @@ function split(text: string): [from: number, to: number][] {
 
 export function createParagraph(
   text: string,
-  { fonts, size, direction = 'ltr', lang }: ParagraphStyle,
+  { fonts, size, direction = 'ltr', lang, spans: parts }: ParagraphStyle,
 ): Paragraph {
-  const byId = new Map(fonts.map((font) => [font.id, font]));
-  if (byId.size !== fonts.length) throw new TextError('two fonts have the same ID');
-  const scaled = (font: LoadedFont, units: number) => (units * size) / font.unitsPerEm;
+  const whole = { end: text.length, fonts, size, ...(lang !== undefined && { lang }) };
+  const styles: readonly ParagraphSpan[] = parts?.length ? parts : [whole];
+  if ((styles.at(-1)?.end as number) < text.length) {
+    throw new TextError('the styles end before the text does');
+  }
+  for (const chain of [fonts, ...styles.map((style) => style.fonts)]) {
+    if (new Set(chain.map((font) => font.id)).size !== chain.length) {
+      throw new TextError('two fonts have the same ID');
+    }
+  }
+  const styleAt = (offset: number) =>
+    Math.min(
+      firstIndex(styles, ({ end }) => end > offset),
+      styles.length - 1,
+    );
+  // One number for all styles that shape text alike, and the settings it stands for.
+  const numbers = new Map<string, number>();
+  const shapings: Shaping[] = [];
+  const shaping = styles.map(({ size, lang }) => {
+    const key = JSON.stringify([size, lang]);
+    const number = numbers.get(key) ?? shapings.push({ size, lang }) - 1;
+    numbers.set(key, number);
+    return number;
+  });
+  const byId = new Map(
+    styles.flatMap((style) => style.fonts).map((font) => [font.id, font] as const),
+  );
+  const scaled = ({ font, size }: ShapedRun, units: number) => (units * size) / font.unitsPerEm;
   const base = direction === 'rtl' ? 1 : 0;
 
   const shapeSegment = ([from, to]: [number, number]): Segment => {
     const { text: normal, origin } = normalize(text, from, to);
     const before = new Float64Array(normal.length + 1);
     const safe = new Uint8Array(normal.length + 1);
-    const runs = itemize(normal, fonts, direction).map((run): ShapedRun => {
+    const styled = (offset: number) => {
+      const index = styleAt(origin[offset] as number);
+      return { fonts: (styles[index] as ParagraphSpan).fonts, style: shaping[index] as number };
+    };
+    const runs = itemize(normal, styled, direction).map((run): ShapedRun => {
+      // Not those at `run.start`, which may be an invisible character before the first letter.
+      const { size, lang } = shapings[run.style as number] as Shaping;
       const font = byId.get(run.fontId) as LoadedFont;
-      const whole: [number, number] = [0, normal.length];
-      const glyphs = shapeBetween(normal, run, font, [run.start, run.end], whole, lang);
+      const all: [number, number] = [0, normal.length];
+      const glyphs = shapeBetween(normal, run, font, [run.start, run.end], all, lang);
+      const shaped = { run, font, size, lang, glyphs };
       for (const glyph of glyphs) {
         const after = glyph.cluster + 1;
-        before[after] = (before[after] as number) + scaled(font, glyph.xAdvance);
+        before[after] = (before[after] as number) + scaled(shaped, glyph.xAdvance);
         if (!isUnsafeToBreak(glyph)) safe[glyph.cluster] = 1;
       }
-      return { run, font, glyphs };
+      return shaped;
     });
     for (let i = 1; i <= normal.length; i++) {
       before[i] = (before[i] as number) + (before[i - 1] as number);
@@ -232,7 +293,7 @@ export function createParagraph(
     const breaks = breakPoints(normal)
       .filter(({ at }) => at === normal.length || normal[at - 1] !== SOFT_HYPHEN)
       .map(({ at }) => ({ next: at, end: normal[at - 1] === ' ' ? at - 1 : at }));
-    return { text: normal, origin, runs, before, safe, breaks };
+    return { text: normal, origin, from, runs, before, safe, breaks };
   };
   const empty = text.split(' ').every((part) => part === '');
   const segments = empty ? [] : split(text).map(shapeSegment);
@@ -245,7 +306,7 @@ export function createParagraph(
 
   const reshape = (
     segment: Segment,
-    { run, font }: ShapedRun,
+    { run, font, lang }: ShapedRun,
     part: [number, number],
     line: [number, number],
   ) => shapeBetween(segment.text, run, font, part, line, lang);
@@ -275,7 +336,7 @@ export function createParagraph(
         if (a >= b) continue;
         width -= between(a, b);
         for (const glyph of reshape(segment, shaped, [a, b], [from, to])) {
-          width += scaled(shaped.font, glyph.xAdvance);
+          width += scaled(shaped, glyph.xAdvance);
         }
       }
     }
@@ -298,20 +359,92 @@ export function createParagraph(
         glyphs = (run.level % 2 === 1 ? parts.reverse() : parts).flat();
       }
       if (end <= trailing || run.level === base) {
-        return [{ run: { ...run, start, end }, font, glyphs }];
+        return [{ ...shaped, run: { ...run, start, end }, glyphs }];
       }
       // Rule L1: what trails the line takes the paragraph's direction.
       const middle = Math.max(start, trailing);
       const moved = { ...run, start: middle, end, level: base };
       const last = {
+        ...shaped,
         run: moved,
-        font,
-        glyphs: shapeBetween(segment.text, moved, font, [middle, end], [from, to], lang),
+        glyphs: shapeBetween(segment.text, moved, font, [middle, end], [from, to], shaped.lang),
       };
       if (middle === start) return [last];
       const kept = glyphs.filter((glyph) => glyph.cluster < middle);
-      return [{ run: { ...run, start, end: middle }, font, glyphs: kept }, last];
+      return [{ ...shaped, run: { ...run, start, end: middle }, glyphs: kept }, last];
     });
+  };
+
+  const paints = styles.map(({ color }) => color && JSON.stringify(color));
+
+  /** The style of a cluster: that of its first visible character. */
+  const clusterStyle = ({ text, origin }: Segment, from: number, to: number) => {
+    let at = from;
+    while (at < to) {
+      const code = text.codePointAt(at) as number;
+      const next = at + (code > 0xffff ? 2 : 1);
+      if (next >= to || !isIgnorable(code)) break;
+      at = next;
+    }
+    return styleAt(origin[at] as number);
+  };
+
+  /**
+   * A piece cut where the colour changes between two clusters, from left to right. Its glyphs stay
+   * as they were shaped.
+   */
+  const coloured = (segment: Segment, piece: ShapedRun) => {
+    const { run, glyphs } = piece;
+    const rtl = run.level % 2 === 1;
+    // The clusters in reading order, with the offset each one's text starts at.
+    const reading = rtl ? [...glyphs].reverse() : glyphs;
+    const groups: { style: number; start: number; glyphs: Glyph[] }[] = [];
+    let cluster = -1;
+    for (const [i, glyph] of reading.entries()) {
+      if (glyph.cluster !== cluster) {
+        cluster = glyph.cluster;
+        let next = i + 1;
+        while (reading[next]?.cluster === cluster) next++;
+        const start = groups.length === 0 ? run.start : cluster;
+        const style = clusterStyle(segment, start, reading[next]?.cluster ?? run.end);
+        const last = groups.at(-1);
+        if (!last || paints[last.style] !== paints[style]) {
+          groups.push({ style, start, glyphs: [] });
+        }
+      }
+      groups.at(-1)?.glyphs.push(glyph);
+    }
+    if (groups.length === 0) {
+      groups.push({
+        style: styleAt(segment.origin[run.start] as number),
+        start: run.start,
+        glyphs,
+      });
+    }
+    const parts = groups.map((group, i) => ({
+      ...piece,
+      run: { ...run, start: group.start, end: groups[i + 1]?.start ?? run.end },
+      glyphs: rtl ? group.glyphs.reverse() : group.glyphs,
+      color: (styles[group.style] as ParagraphSpan).color,
+    }));
+    return rtl ? parts.reverse() : parts;
+  };
+
+  /** The largest size on a line, or for an empty one that of the place where it is. */
+  const lineSize = (segment: Segment, from: number, to: number) => {
+    const { runs } = segment;
+    const [first, last] = within(segment, from, to);
+    let largest = 0;
+    for (let i = first; i < last; i++) largest = Math.max(largest, (runs[i] as ShapedRun).size);
+    return largest || (styles[styleAt(segment.from)] as ParagraphSpan).size;
+  };
+
+  // The height of every line for each point of its size, from the first font and those the text is
+  // set in, so that other text has no part in it.
+  const used = (segments: readonly Segment[]) => {
+    const found = new Set(fonts.slice(0, 1));
+    for (const { runs } of segments) for (const { font } of runs) found.add(font);
+    return [...found];
   };
 
   // Where each line of `spans` came from, to place it.
@@ -321,15 +454,21 @@ export function createParagraph(
     let result = cache.get(width);
     if (result) return result;
     const found: TextLine[] = [];
+    let y = 0;
     for (const segment of segments) {
       const add = (from: number, to: number) => {
         const { origin } = segment;
+        const size = lineSize(segment, from, to);
         const line = {
           start: origin[from] as number,
           end: origin[to] as number,
           width: widthOf(segment, from, to),
+          y,
+          height: (ascent + descent) * size,
+          baseline: ascent * size,
           text: segment.text.slice(from, to),
         };
+        y += line.height;
         sources.set(line, { segment, from, to });
         found.push(line);
       };
@@ -349,12 +488,11 @@ export function createParagraph(
     return result;
   }
 
-  const used = new Set(segments.flatMap(({ runs }) => runs.map(({ font }) => font.id)));
-  const measured = fonts.filter((font, i) => i === 0 || used.has(font.id));
+  const measured = used(segments);
   const highest = (value: 'ascender' | 'descender') =>
-    Math.max(0, ...measured.map((font) => scaled(font, font[value])));
-  const baseline = highest('ascender');
-  const metrics = { lineHeight: baseline + highest('descender'), baseline };
+    Math.max(0, ...measured.map((font) => font[value] / font.unitsPerEm));
+  const ascent = highest('ascender');
+  const descent = highest('descender');
 
   const widest = (widths: (segment: Segment) => number[]) =>
     roundUp(segments.reduce((most, segment) => Math.max(most, ...widths(segment)), 0));
@@ -369,7 +507,10 @@ export function createParagraph(
       });
     }),
     maxWidth: widest((segment) => [widthOf(segment, 0, segment.text.length)]),
-    metrics: () => metrics,
+    height: (width) => {
+      const last = spans(width).at(-1);
+      return last ? last.y + last.height : 0;
+    },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
     place(line, { x, y, color }) {
@@ -381,17 +522,19 @@ export function createParagraph(
         ...piece,
         level: piece.run.level,
       }));
-      return visualOrder(ordered).map((piece) => {
-        const placed = placeGlyphs(piece.glyphs, segment.text, piece.run, piece.font, {
-          size,
-          x: pen,
-          y,
-          color,
-          ...(lang !== undefined && { lang }),
+      return visualOrder(ordered)
+        .flatMap((piece) => coloured(segment, piece))
+        .map((piece) => {
+          const placed = placeGlyphs(piece.glyphs, segment.text, piece.run, piece.font, {
+            size: piece.size,
+            x: pen,
+            y,
+            color: piece.color ?? color,
+            ...(piece.lang !== undefined && { lang: piece.lang }),
+          });
+          pen += placed.width;
+          return placed.glyphs;
         });
-        pen += placed.width;
-        return placed.glyphs;
-      });
     },
   };
 }

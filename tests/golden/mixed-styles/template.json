@@ -1,0 +1,278 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "marks",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "One paragraph with "
+            },
+            {
+              "r": "text",
+              "text": "bold",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "red",
+              "marks": {
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "large",
+              "marks": {
+                "size": 22
+              }
+            },
+            {
+              "r": "text",
+              "text": " and "
+            },
+            {
+              "r": "text",
+              "text": "small",
+              "marks": {
+                "size": 7
+              }
+            },
+            {
+              "r": "text",
+              "text": " text. Only the line with the large word is taller, and every line shares one baseline per line. The lines after it are as high as those before."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "inside",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Colour changes inside shaped text: of"
+            },
+            {
+              "r": "text",
+              "text": "fice",
+              "marks": {
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": ", A"
+            },
+            {
+              "r": "text",
+              "text": "V",
+              "marks": {
+                "color": "#1f4e99"
+              }
+            },
+            {
+              "r": "text",
+              "text": "ATAR, cafe"
+            },
+            {
+              "r": "text",
+              "text": "́",
+              "marks": {
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "हिन्दी: "
+            },
+            {
+              "r": "text",
+              "text": "नमस्ते",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " क"
+            },
+            {
+              "r": "text",
+              "text": "ि",
+              "marks": {
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": "ताब "
+            },
+            {
+              "r": "text",
+              "text": "स्वागत",
+              "marks": {
+                "size": 16,
+                "color": "#1f4e99"
+              }
+            },
+            {
+              "r": "text",
+              "text": " है।"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "مرحبا "
+            },
+            {
+              "r": "text",
+              "text": "بالعالم",
+              "marks": {
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": "، هذا "
+            },
+            {
+              "r": "text",
+              "text": "نص عريض",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " و"
+            },
+            {
+              "r": "text",
+              "text": "كبير",
+              "marks": {
+                "size": 18
+              }
+            },
+            {
+              "r": "text",
+              "text": " مع English "
+            },
+            {
+              "r": "text",
+              "text": "bold",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " 2026 في سطر واحد طويل يلتف إلى السطر التالي. كل"
+            },
+            {
+              "r": "text",
+              "text": "مة",
+              "marks": {
+                "color": "#1f4e99"
+              }
+            },
+            {
+              "r": "text",
+              "text": " متصلة."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "direction": "rtl"
+          }
+        },
+        {
+          "id": "centre",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Centred lines of "
+            },
+            {
+              "r": "text",
+              "text": "two",
+              "marks": {
+                "size": 18
+              }
+            },
+            {
+              "r": "text",
+              "text": " sizes\nand a second "
+            },
+            {
+              "r": "text",
+              "text": "line",
+              "marks": {
+                "bold": true,
+                "color": "#1f4e99"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "center"
+          }
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

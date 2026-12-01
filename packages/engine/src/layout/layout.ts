@@ -119,9 +119,8 @@ export function layoutTree(tree: LayoutNode, { fonts, x, y, width }: LayoutOptio
       const { paragraph } = source;
       if (!paragraph) throw new LayoutError(`${node.id}: text was not measured`);
       const direction = node.direction ?? 'ltr';
-      const metrics = paragraph.metrics(box.width);
-      for (const [index, line] of paragraph.spans(box.width).entries()) {
-        const y = box.y + index * metrics.lineHeight + metrics.baseline;
+      for (const line of paragraph.spans(box.width)) {
+        const y = box.y + line.y + line.baseline;
         // Right-to-left lines end at the right edge of their box.
         const x = direction === 'rtl' ? box.x + box.width - line.width : box.x;
         text.push(...paragraph.place(line, { x, y, color: { kind: 'solid', color: [0, 0, 0] } }));

@@ -1,22 +1,34 @@
 // The Unicode bidirectional algorithm (UAX #9) for one line that is a whole paragraph.
 import bidiFactory from 'bidi-js';
-import { TextError } from './error';
 
 export type Direction = 'ltr' | 'rtl';
 
 const bidi = bidiFactory();
 
-const RIGHT_TO_LEFT = new Set(['R', 'AL', 'AN']);
+// A character of each class that a single UTF-16 unit holds.
+const STAND_INS: Partial<Record<string, string>> = {
+  L: 'a',
+  R: '\u05d0',
+  AL: '\u0627',
+  AN: '\u0660',
+  EN: '0',
+  ES: '+',
+  ET: '$',
+  CS: ',',
+  NSM: '\u0300',
+  BN: '\u00ad',
+  ON: '!',
+};
 
-// bidi-js 1.1.0 treats right-to-left characters above U+FFFF as left to right.
-function rejectUnsupported(text: string): void {
-  for (const char of text) {
-    const code = char.codePointAt(0) ?? 0;
-    if (code > 0xffff && RIGHT_TO_LEFT.has(bidi.getBidiCharTypeName(char))) {
-      const name = `U+${code.toString(16).toUpperCase()}`;
-      throw new TextError(`right-to-left character ${name} is not supported yet`);
-    }
-  }
+/**
+ * bidi-js 1.1.0 treats right-to-left characters above U+FFFF as left to right. Each character
+ * there is replaced by two of its class, which keeps all offsets.
+ */
+function withoutPairs(text: string): string {
+  return text.replace(/[\u{10000}-\u{10ffff}]/gu, (char) => {
+    const standIn = STAND_INS[bidi.getBidiCharTypeName(char)];
+    return standIn === undefined ? char : standIn + standIn;
+  });
 }
 
 // What rule L1 moves to the paragraph's level at the end of a line: spaces, isolates, and the
@@ -45,9 +57,8 @@ export function trailingStart(text: string, from: number, to: number): number {
 
 /** One embedding level per UTF-16 unit. Odd levels read right to left. */
 export function embeddingLevels(text: string, direction: Direction): Uint8Array {
-  rejectUnsupported(text);
   // Includes rule L1: spaces at the end of the line take the paragraph's level.
-  return bidi.getEmbeddingLevels(text, direction).levels;
+  return bidi.getEmbeddingLevels(withoutPairs(text), direction).levels;
 }
 
 const ISOLATES = new Set(['LRI', 'RLI', 'FSI']);

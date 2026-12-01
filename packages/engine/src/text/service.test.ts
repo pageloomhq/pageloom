@@ -91,13 +91,17 @@ describe('createTextService', () => {
   test('measures line height from every font used, on any line', () => {
     const [latin, arabic] = [fonts[0], fonts.find((font) => /arabic/i.test(font.id))];
     if (!latin || !arabic) throw new Error('no fonts');
-    const used = createParagraph('abc\nمرحبا', { fonts, size: 10 }).metrics(100);
+    const first = (text: string) => {
+      const [line] = createParagraph(text, { fonts, size: 10 }).spans(100);
+      if (!line) throw new Error('no lines');
+      return line;
+    };
+    const used = first('abc\nمرحبا');
     const height = (key: 'ascender' | 'descender') =>
       Math.max(...[latin, arabic].map((font) => (font[key] * 10) / font.unitsPerEm));
     expect(used.baseline).toBeCloseTo(height('ascender'), 6);
-    expect(used.lineHeight).toBeCloseTo(height('ascender') + height('descender'), 6);
-    const alone = createParagraph('abc', { fonts, size: 10 }).metrics(100);
-    expect(used.lineHeight).toBeGreaterThan(alone.lineHeight);
+    expect(used.height).toBeCloseTo(height('ascender') + height('descender'), 6);
+    expect(used.height).toBeGreaterThan(first('abc').height);
   });
 
   test('starts a new line after a newline, with offsets into the text', () => {
@@ -126,10 +130,51 @@ describe('createTextService', () => {
     expect(service.layout(content(''), 100)).toEqual({ lines: [], height: 0 });
   });
 
-  test('reports mixed styles and links', () => {
-    const mixed = content('a');
-    mixed.runs.push({ text: 'b', style: { ...style, size: 12 } });
-    expect(() => service.measure(mixed)).toThrow('Different styles');
+  test('sets runs of different styles, and gives each line its own height', () => {
+    const mixed = content('a\n');
+    mixed.runs.push({ text: 'b', style: { ...style, size: 20 } });
+    const { lines, height } = service.layout({ ...mixed, style: { ...style, lineHeight: 2 } }, 200);
+    expect(lines.map((line) => line.runs.map((run) => run.size))).toEqual([[10], [20]]);
+    const [first, second] = lines;
+    expect(second?.height).toBeCloseTo((first?.height ?? 0) * 2, 6);
+    expect(second?.y).toBeCloseTo(first?.height ?? 0, 6);
+    expect(height).toBeCloseTo((first?.height ?? 0) * 3, 6);
+  });
+
+  test('takes the font that counts for every line from the style of the paragraph', () => {
+    const [latin, arabic] = fonts;
+    if (!latin || !arabic) throw new Error('no fonts');
+    // A style asking for `tall` gets the taller Arabic font first.
+    const either = createTextService((used) =>
+      used.font === 'tall' ? [arabic, latin] : [latin, arabic],
+    );
+    const marked = content('abc');
+    marked.runs.unshift({ text: 'X\n', style: { ...style, font: 'tall' } });
+    const [first, second] = either.layout(marked, 200).lines;
+    const plain = either.layout(content('abc'), 200).height;
+    // The first run asks for the tall font but sets no letter in it, so no line counts it.
+    expect(first?.height).toBeCloseTo(plain, 6);
+    expect(second?.height).toBeCloseTo(plain, 6);
+    // Where the paragraph's own style asks for it, it counts although no run uses it.
+    const tall = { ...style, font: 'tall' };
+    const unused = either.layout({ runs: [{ text: 'abc', style }], style: tall }, 200);
+    expect(unused.height).toBeGreaterThan(plain);
+  });
+
+  test('takes no part of the style from an empty run', () => {
+    const led = content('');
+    led.runs.push({ text: 'ab', style: { ...style, size: 20 } });
+    const [line] = service.layout(led, 200).lines;
+    expect(line?.height).toBeCloseTo(service.layout(content('ab', { size: 20 }), 200).height, 6);
+  });
+
+  test('rejects letter spacing on any run', () => {
+    const spaced = content('a');
+    spaced.runs.push({ text: 'b', style: { ...style, letterSpacing: 1 } });
+    expect(() => service.measure(spaced)).toThrow('spaced');
+  });
+
+  test('reports links', () => {
     const linked = content('a');
     linked.runs = [{ text: 'a', style, link: { url: 'https://example.com' } }];
     expect(() => service.measure(linked)).toThrow('Links');

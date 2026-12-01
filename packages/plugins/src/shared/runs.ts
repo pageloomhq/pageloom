@@ -33,7 +33,7 @@ export function textContent(
 
 /**
  * The strings the runs will set, so that fonts for all of them are loaded. The block's own style
- * is asked for even without text, because empty text is laid out in it too.
+ * is asked for even without text, because its first font counts for every line.
  */
 export const textRequests = (runs: readonly Run[], path: string): ResourceRequest[] => [
   { kind: 'text', text: '' },

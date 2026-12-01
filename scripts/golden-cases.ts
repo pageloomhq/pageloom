@@ -1,5 +1,7 @@
 // The golden cases: the slice renders a template, and the spikes build their pages in code.
+import { join } from 'node:path';
 import type { DisplayList } from '../packages/display-list/src/index';
+import { allFontFiles, allFontOptions } from './all-fonts';
 import { drawingPage } from './drawing-doc';
 import { readSlice } from './identity-check';
 import { renderScripts } from './scripts-doc';
@@ -52,6 +54,18 @@ const slice: GoldenCase = {
   },
 };
 
+const mixedStyles: GoldenCase = {
+  name: 'mixed-styles',
+  async build() {
+    const folder = join(import.meta.dir, '../tests/golden/mixed-styles');
+    const read = (file: string) => Bun.file(join(folder, file)).json();
+    const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
+    const { displayLists, pdf } = await renderDocument(await allFontOptions(), template, data);
+    const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
+    return { pages: displayLists, fonts, pdf };
+  },
+};
+
 const scripts: GoldenCase = {
   name: 'scripts',
   // Many small glyphs, which the renderers place between pixels differently (adr/0016).
@@ -69,6 +83,7 @@ export const CASES: GoldenCase[] = [
   ),
   slice,
   scripts,
+  mixedStyles,
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */

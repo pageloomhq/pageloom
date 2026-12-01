@@ -192,7 +192,8 @@ Before calling a plugin, the engine replaces `field`, `pageNumber` and `pageCoun
 numbers anew for each page of running content, with provisional numbers when finding its height). A custom
 block's own properties therefore cannot show page numbers. A plugin requests, as `text` resources, every string
 it will set, including text from data and formatted values, so that fonts for all of it are loaded. It also
-requests its own style when it has no text, since empty text is laid out in it.
+requests each paragraph style it sets text with, even without text of its own, since that style's first font
+counts for every line (adr/0020).
 
 The engine validates blocks held inside other blocks and requests their resources, and copies each block's flow
 options into its box's keep rules. Text that cannot be set, including a word wider than its space, is an error.
@@ -216,8 +217,9 @@ interface ResourceProvider {
 The engine asks `font` for a style's font and each of its `fallback` families, giving a family the template
 does not list as a built-in reference. It asks `fallbackFonts` for the script of each letter, with the style's
 language, and for shared characters no loaded font has, for the scripts that use them and then `Zsym` (symbols)
-and `Zsye` (emoji). The order returned is the order of preference for that script. A paragraph's line height
-comes from its first font and the fonts its lines are set in.
+and `Zsye` (emoji). The order returned is the order of preference for that script. A line's height and
+baseline come from the paragraph's first font and the fonts the paragraph is set in, at the largest size on that
+line (adr/0020). A ligature, or a letter with its marks, takes the style of its first visible character.
 
 A provider gives the nearest face of a family it has, marking it with `FontData.substitute`, and rejects with
 `resource.font_missing` (as `error.code`) only for a family it lacks. The engine replaces a missing style font with the style's
