@@ -1,0 +1,187 @@
+import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
+import fc from 'fast-check';
+import { embeddingLevels, visualOrder } from './bidi';
+import { TextError } from './error';
+import { itemize } from './itemize';
+import { shapeLine } from './line';
+import { loadFont } from './shape';
+
+const assets = join(import.meta.dir, '../../../../assets/fonts');
+const load = async (id: string, file: string) =>
+  loadFont({ id, data: await Bun.file(join(assets, file)).bytes() });
+const fonts = [
+  await load('latin', 'NotoSans-Regular.ttf'),
+  await load('devanagari', 'NotoSansDevanagari-Regular.ttf'),
+  await load('arabic', 'NotoSansArabic-Regular.ttf'),
+];
+
+const parts = (text: string, direction: 'ltr' | 'rtl' = 'ltr') =>
+  itemize(text, fonts, direction).map((run) => [
+    text.slice(run.start, run.end),
+    run.fontId,
+    run.level,
+  ]);
+const shaped = (text: string) =>
+  shapeLine(text, { fonts, size: 10, x: 0, y: 0 }).runs.flatMap((run) => run.glyphs);
+const nominal = (fontIndex: number, char: string) =>
+  fonts[fontIndex]?.font.nominalGlyph(char.codePointAt(0) ?? 0);
+
+describe('itemize', () => {
+  test('splits by script and font, keeping shared characters with the text before', () => {
+    expect(parts('Hi नमस्ते, مرحبا')).toEqual([
+      ['Hi ', 'latin', 0],
+      ['नमस्ते, ', 'devanagari', 0],
+      ['مرحبا', 'arabic', 1],
+    ]);
+  });
+
+  test('gives digits inside Arabic their own left-to-right run', () => {
+    expect(parts('رقم 120 هنا', 'rtl')).toEqual([
+      ['رقم ', 'arabic', 1],
+      ['120', 'arabic', 2],
+      [' هنا', 'arabic', 1],
+    ]);
+  });
+
+  test('keeps a joiner and a mark with their base', () => {
+    expect(parts('क्‍ष q̂')).toEqual([
+      ['क्‍ष ', 'devanagari', 0],
+      ['q̂', 'latin', 0],
+    ]);
+  });
+
+  test('splits a mark from its base only if no font has both', () => {
+    expect(parts('a\u064e')).toEqual([
+      ['a', 'latin', 0],
+      // The bidi algorithm gives a mark the level of its base.
+      ['\u064e', 'arabic', 0],
+    ]);
+  });
+
+  test('needs no glyph for invisible characters and keeps them with their neighbours', () => {
+    expect(parts('a\ufe0f \u0915\ufe0f\u{e0100}')).toEqual([
+      ['a\ufe0f ', 'latin', 0],
+      ['\u0915\ufe0f\u{e0100}', 'devanagari', 0],
+    ]);
+    const arabic = fonts.slice(2);
+    for (const text of ['\u0645\u202c', '\u2067\u0645\u2069']) {
+      expect(itemize(text, arabic).map((run) => [run.start, run.end])).toEqual([[0, text.length]]);
+    }
+  });
+
+  test('rejects a mark from another font in right-to-left text', () => {
+    expect(() => itemize('\u0627\u0301', fonts)).toThrow('right-to-left text needs');
+  });
+
+  test('rejects right-to-left characters above U+FFFF', () => {
+    for (const text of ['a\u{10800}b', '\u{1ee00}', '\u{10e60}']) {
+      expect(() => itemize(text, fonts)).toThrow('not supported yet');
+    }
+  });
+
+  test('rejects text that no font covers, control characters and lone surrogates', () => {
+    expect(() => itemize('a 漢', fonts)).toThrow('no font covers U+6F22');
+    expect(() => itemize('a\nb', fonts)).toThrow(TextError);
+    expect(() => itemize('a\ud800', fonts)).toThrow(TextError);
+  });
+
+  test('runs cover the text exactly once', () => {
+    const alphabet = [...'ab 1(),.कि्षمرلاَ‍'];
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom(...alphabet), { maxLength: 30 }),
+        fc.constantFrom('ltr' as const, 'rtl' as const),
+        (chars, direction) => {
+          const text = chars.join('');
+          try {
+            const runs = itemize(text, fonts, direction);
+            expect(runs.map((run) => text.slice(run.start, run.end)).join('')).toBe(text);
+          } catch (error) {
+            // A mark whose base is in another font cannot be drawn from right to left.
+            expect(String(error)).toContain('right-to-left text needs');
+          }
+        },
+      ),
+    );
+  });
+});
+
+describe('bidi', () => {
+  test('orders runs from left to right by level', () => {
+    const runs = [0, 1, 2, 1, 0].map((level, id) => ({ id, level }));
+    expect(visualOrder(runs).map((run) => run.id)).toEqual([0, 3, 2, 1, 4]);
+  });
+
+  test('gives trailing spaces the paragraph level', () => {
+    expect([...embeddingLevels('مرحبا  ', 'ltr')]).toEqual([1, 1, 1, 1, 1, 0, 0]);
+  });
+});
+
+describe('shapeLine', () => {
+  test('draws the Hindi pre-base matra first, with the cluster text on it', () => {
+    const [first, second] = shaped('कि');
+    expect(second?.id).toBe(nominal(1, 'क') as number);
+    expect(first?.text).toBe('कि');
+    expect(second?.text).toBeUndefined();
+  });
+
+  test('forms a Hindi conjunct', () => {
+    const glyphs = shaped('क्ष');
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0]?.text).toBe('क्ष');
+  });
+
+  test('joins Arabic letters and draws them right to left', () => {
+    const glyphs = shaped('سلم');
+    const texts = glyphs.flatMap((glyph) => glyph.text ?? []);
+    expect(texts).toEqual(['م', 'ل', 'س']);
+    expect(glyphs.map((glyph) => glyph.id)).not.toContain(nominal(2, 'س') as number);
+  });
+
+  test('keeps all characters of a lam-alef', () => {
+    const texts = shaped('لا').flatMap((glyph) => glyph.text ?? []);
+    expect(texts.reverse().join('')).toBe('لا');
+  });
+
+  test('mirrors brackets in right-to-left text', () => {
+    const line = shapeLine('(a)', { fonts, size: 10, x: 0, y: 0, direction: 'rtl' });
+    const ids = line.runs.flatMap((run) => run.glyphs.map((glyph) => glyph.id));
+    expect(ids).toEqual(['(', 'a', ')'].map((char) => nominal(0, char) as number));
+  });
+
+  test('places runs one after another', () => {
+    const line = shapeLine('ab مرحبا cd', { fonts, size: 10, x: 50, y: 20 });
+    const xs = line.runs.map((run) => run.glyphs[0]?.x ?? 0);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(xs[0]).toBe(50);
+    expect(line.width).toBeGreaterThan(30);
+  });
+
+  test('draws nothing for invisible characters but keeps them in the text', () => {
+    for (const text of ['\u00adab', 'a\u00adb', 'ab\u00ad', '\u0915\u094d\u200c\u0937']) {
+      const glyphs = shaped(text);
+      expect(glyphs.map((glyph) => glyph.id)).not.toContain(nominal(0, ' ') as number);
+      expect(glyphs.map((glyph) => glyph.text ?? '').join('')).toBe(text);
+    }
+    expect(shaped('\u00ad')).toEqual([]);
+  });
+
+  test('rejects a cluster too long for the PDF writer', () => {
+    expect(() => shaped(`a${'\u0301'.repeat(300)}`)).toThrow(TextError);
+  });
+
+  test('rejects duplicate font IDs and bytes that are not a font', () => {
+    const [latin] = fonts;
+    if (!latin) throw new Error('no font');
+    const options = { fonts: [latin, latin], size: 10, x: 0, y: 0 };
+    expect(() => shapeLine('a', options)).toThrow('same ID');
+    for (const data of [new Uint8Array(), new Uint8Array(100)]) {
+      expect(() => loadFont({ id: 'bad', data })).toThrow('not a font file');
+    }
+  });
+
+  test('returns nothing for an empty line', () => {
+    expect(shapeLine('', { fonts, size: 10, x: 0, y: 0 })).toEqual({ runs: [], width: 0 });
+  });
+});
