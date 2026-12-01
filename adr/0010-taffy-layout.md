@@ -1,6 +1,6 @@
 # 0010. Taffy through taffy-layout for stacks and rows
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context
