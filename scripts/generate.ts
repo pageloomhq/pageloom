@@ -1,12 +1,12 @@
 // bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png]
-// Fonts are those in assets/fonts.
+// Fonts are those in assets/fonts/manifest.json.
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { RenderError } from '../packages/engine/src/index';
 import { encodePng } from '../packages/testing/src/image';
 import { rasterizePdf } from '../packages/testing/src/raster';
+import { allFontOptions } from './all-fonts';
 import { renderDocument } from './slice-doc';
-import { readResources } from './spike-scripts';
 import { sha256Hex } from './spike-scripts-doc';
 
 const USAGE =
@@ -39,9 +39,9 @@ async function main(args: string[]): Promise<number> {
     return 1;
   }
   const input = [await readJson(template), await readJson(data)] as const;
-  const resources = await readResources();
+  const options = await allFontOptions();
   const start = performance.now();
-  const result = await renderDocument(resources, ...input);
+  const result = await renderDocument(options, ...input);
   const ms = Math.round(performance.now() - start);
   await Bun.write(resolve(out), result.pdf);
 

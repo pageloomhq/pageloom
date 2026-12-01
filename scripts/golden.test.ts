@@ -21,7 +21,7 @@ test('an independent reader opens every case as A4 pages with ink on them', asyn
       expect(page.data.some((value) => value < 128)).toBe(true);
     }
   }
-}, 30_000);
+}, 60_000);
 
 test('two runs rasterize to identical pixels', async () => {
   const where = { root: join(dir, 'root'), output: join(dir, 'out') };

@@ -1,5 +1,5 @@
-// Renders a template and data with the built-in blocks and the repository's fonts, the same way in
-// Bun and in a browser.
+// Renders a template and data with the built-in blocks and fonts from the repository, the same way
+// in Bun and in a browser.
 import type { JsonValue } from '../packages/core/src/index';
 import {
   createMemoryResources,
@@ -9,23 +9,24 @@ import {
   writeDocument,
 } from '../packages/engine/src/index';
 import { builtinPlugins } from '../packages/plugins/src/index';
+import { faces } from './fonts';
 import { FONT_FILES, type SpikeResources } from './spike-scripts-doc';
 
-// In the order of `FONT_FILES`.
-const FACES: Pick<MemoryFont, 'family' | 'scripts'>[] = [
-  { family: 'Noto Sans', scripts: ['Latn'] },
-  { family: 'Noto Sans Devanagari', scripts: ['Deva'] },
-  { family: 'Noto Sans Arabic', scripts: ['Arab'] },
-];
+export async function renderOptions(
+  fonts: readonly MemoryFont[],
+  subsetter: Uint8Array,
+): Promise<PdfOptions> {
+  return { plugins: builtinPlugins, resources: await createMemoryResources(fonts), subsetter };
+}
 
-export async function renderOptions({ fonts, subsetter }: SpikeResources): Promise<PdfOptions> {
-  const faces = FONT_FILES.map((id, i): MemoryFont => {
-    const face = FACES[i];
+/** Options with the fonts of the slice and the spikes: `FONT_FILES`, in that order. */
+export function sliceOptions({ fonts, subsetter }: SpikeResources): Promise<PdfOptions> {
+  const files = FONT_FILES.map((file, i) => {
     const data = fonts[i];
-    if (!face || !data) throw new Error(`no font ${id}`);
-    return { id, ...face, weight: 400, style: 'normal', data };
+    if (!data) throw new Error(`no font ${file}`);
+    return { file, data };
   });
-  return { plugins: builtinPlugins, resources: await createMemoryResources(faces), subsetter };
+  return renderOptions(faces(files), subsetter);
 }
 
 export interface Rendered extends LaidOutDocument {
@@ -33,7 +34,7 @@ export interface Rendered extends LaidOutDocument {
 }
 
 export async function renderDocument(
-  resources: SpikeResources,
+  options: PdfOptions,
   template: unknown,
   data: JsonValue,
 ): Promise<Rendered> {
@@ -42,7 +43,7 @@ export async function renderDocument(
     (chunk) => void chunks.push(chunk.slice()),
     template,
     data,
-    await renderOptions(resources),
+    options,
   );
   const pdf = new Uint8Array(await new Blob(chunks as Uint8Array<ArrayBuffer>[]).arrayBuffer());
   return { ...document, pdf };

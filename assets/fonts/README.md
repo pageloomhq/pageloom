@@ -1,21 +1,17 @@
 # Fonts
 
-Download these free fonts (SIL Open Font License) from Google Fonts (fonts.google.com/noto)
-and put the TTF or OTF files in this folder:
+Noto fonts under the SIL Open Font License 1.1, static TrueType, taken from the releases' `hinted` builds
+(Oriya and Symbols 2 carry no hinting instructions there). Only regular weights so far.
 
-| Font | Used for |
-|---|---|
-| Noto Sans (Regular, Bold) | Latin text, default font |
-| Noto Sans Devanagari (Regular, Bold) | Hindi and other Devanagari text |
-| Noto Sans Arabic (Regular, Bold) | Arabic, right-to-left text |
+`manifest.json` lists every font: family, face, the scripts it is a fallback for (`Zsym` is symbols), the
+release and repository under github.com/notofonts it comes from, its licence file and the file's SHA-256. The
+tests and `bun run generate` take their fonts from it. A test compares each file with its hash, and its family,
+version, weight and style with what the font says of itself.
 
-Committed so far, all hinted and static, each with its licence (`*-OFL.txt`):
+To add or update a font, take `<Family>/hinted/ttf/<Family>-Regular.ttf` and `OFL.txt` from a release archive
+at least 14 days old, and update the manifest. A new release can change golden snapshots.
 
-| File | Release | Repository under github.com/notofonts |
-|---|---|---|
-| `NotoSans-Regular.ttf` | `NotoSans-v2.015` | latin-greek-cyrillic |
-| `NotoSansDevanagari-Regular.ttf` | `NotoSansDevanagari-v2.007` | devanagari |
-| `NotoSansArabic-Regular.ttf` | `NotoSansArabic-v2.013` | arabic |
+Chinese, Japanese, Korean and emoji fonts are missing: the sources have no static TrueType files, which are all
+the PDF writer embeds (item 1.8).
 
-Keep the original licence file next to the fonts. Later phases seed these into object storage
-as the built-in fonts.
+Keep the licence files next to the fonts. Later phases seed these into object storage as the built-in fonts.

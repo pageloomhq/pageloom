@@ -5,26 +5,25 @@ import { join } from 'node:path';
 import { build } from '@pageloom/core';
 import { loadFonts } from '../resolve/fonts';
 import { resolveStyle } from '../resolve/style';
-import { createMemoryResources } from '../resources/memory';
+import { createMemoryResources, type MemoryFont } from '../resources/memory';
 import { firstStrong } from './bidi';
 import { shapeLine } from './line';
 import { scriptOf } from './script';
 
 const root = join(import.meta.dir, '../../../..');
-const FONTS = [
-  ['Noto Sans', 'NotoSans', ['Latn', 'Grek', 'Cyrl']],
-  ['Noto Sans Devanagari', 'NotoSansDevanagari', ['Deva']],
-  ['Noto Sans Arabic', 'NotoSansArabic', ['Arab']],
-] as const;
+const assets = join(root, 'assets/fonts');
+const manifest: (Omit<MemoryFont, 'id' | 'data'> & { file: string })[] = await Bun.file(
+  join(assets, 'manifest.json'),
+).json();
 const resources = await createMemoryResources(
   await Promise.all(
-    FONTS.map(async ([family, id, scripts]) => ({
-      id,
+    manifest.map(async ({ file, family, weight, style, scripts }) => ({
+      id: file,
       family,
+      weight,
+      style,
       scripts,
-      weight: 400,
-      style: 'normal' as const,
-      data: await Bun.file(join(root, `assets/fonts/${id}-Regular.ttf`)).bytes(),
+      data: await Bun.file(join(assets, file)).bytes(),
     })),
   ),
 );

@@ -1,12 +1,14 @@
 // The Phase 0 proof (docs/design/contracts.md, section 9).
 import { expect, test } from 'bun:test';
+import { allFontOptions } from './all-fonts';
 import { readSlice } from './identity-check';
-import { renderDocument } from './slice-doc';
+import { renderDocument, sliceOptions } from './slice-doc';
 import { readResources } from './spike-scripts';
 import { loadFonts } from './spike-scripts-doc';
 
 const { template, data } = await readSlice();
-const result = await renderDocument(await readResources(), template, data);
+const options = await sliceOptions(await readResources());
+const result = await renderDocument(options, template, data);
 const pages = result.displayLists.map((list) =>
   list.commands.flatMap((command) => (command.op === 'text' ? [command.run] : [])),
 );
@@ -26,6 +28,11 @@ test('mixes English, Hindi and Arabic in one paragraph', () => {
   const runs = intro?.box.lines?.flatMap((line) => line.runs) ?? [];
   const scripts = new Set(runs.map((run) => run.script));
   for (const script of ['Latn', 'Deva', 'Arab']) expect(scripts).toContain(script);
+});
+
+test('renders the same with every font on offer', async () => {
+  const all = await renderDocument(await allFontOptions(), template, data);
+  expect(all.pdf).toEqual(result.pdf);
 });
 
 test('shows every row once', () => {

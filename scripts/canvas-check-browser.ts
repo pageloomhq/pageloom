@@ -5,21 +5,27 @@ import { decodeDisplayList } from '../packages/display-list/src/index';
 import { drawPage } from '../packages/engine/src/canvas/draw';
 import { type LoadedFont, loadFont } from '../packages/engine/src/text/shape';
 
-let fonts: Promise<LoadedFont[]> | undefined;
+// Each font is fetched and parsed once.
+const fonts = new Map<string, Promise<LoadedFont>>();
+
+async function fetchFont(id: string): Promise<LoadedFont> {
+  const response = await fetch(`/fonts/${id}`);
+  if (!response.ok) throw new Error(`font ${id}: ${response.status}`);
+  return loadFont({ id, data: new Uint8Array(await response.arrayBuffer()) });
+}
 
 const load = (ids: string[]) =>
   Promise.all(
-    ids.map(async (id) => {
-      const response = await fetch(`/fonts/${id}`);
-      if (!response.ok) throw new Error(`font ${id}: ${response.status}`);
-      return loadFont({ id, data: new Uint8Array(await response.arrayBuffer()) });
+    ids.map((id) => {
+      const found = fonts.get(id) ?? fetchFont(id);
+      fonts.set(id, found);
+      return found;
     }),
   );
 
 export async function draw(encoded: string, scale: number, fontIds: string[]): Promise<string> {
   const list = decodeDisplayList(Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0)));
   const { width, height } = list.pageSize;
-  fonts ??= load(fontIds);
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width * scale);
   canvas.height = Math.ceil(height * scale);
@@ -29,7 +35,7 @@ export async function draw(encoded: string, scale: number, fontIds: string[]): P
   context.fillStyle = 'white';
   context.fillRect(0, 0, canvas.width, canvas.height);
   drawPage(context, list, {
-    fonts: await fonts,
+    fonts: await load(fontIds),
     scale,
     createPath: (data) => new Path2D(data),
   });

@@ -151,19 +151,8 @@ The `/.` at the end of `pageloom-claude-kit/.` is what copies the hidden `.claud
 
 ## Part 7 · Fonts
 
-### Fonts (from Ubuntu's Noto package)
-
-```bash
-sudo apt install -y fonts-noto-core
-cd ~/Projects/pageloom
-cp /usr/share/fonts/truetype/noto/NotoSans-{Regular,Bold}.ttf assets/fonts/
-cp /usr/share/fonts/truetype/noto/NotoSansDevanagari-{Regular,Bold}.ttf assets/fonts/
-cp /usr/share/fonts/truetype/noto/NotoSansArabic-{Regular,Bold}.ttf assets/fonts/
-ls assets/fonts
-```
-
-**Check:** six `.ttf` files listed. If a file is missing, download that font from
-fonts.google.com and copy the Regular and Bold files in.
+The fonts are in the repository, in `assets/fonts`, each pinned by `manifest.json`. There is nothing to
+install or copy, and files must not be replaced with a distribution's builds.
 
 ### Design docs
 
