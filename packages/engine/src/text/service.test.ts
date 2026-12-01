@@ -36,7 +36,7 @@ const left = (text: string, change: Partial<ResolvedStyle> = {}) => {
 describe('createTextService', () => {
   test('wraps lines and says which characters each holds', () => {
     const text = '  alpha  beta gamma';
-    const { lines, height } = service.layout(content(text), 30);
+    const { lines, height } = service.layout(content(text), 40);
     expect(lines.map((line) => text.slice(line.start, line.end))).toEqual([
       'alpha',
       'beta',
@@ -67,6 +67,10 @@ describe('createTextService', () => {
     // `auto` takes the first letter's direction, so Arabic starts at the right.
     expect(left('12 مرحبا', { direction: 'auto' })).toBeGreaterThan(100);
     expect(left('abc مرحبا', { direction: 'auto' })).toBe(0);
+  });
+
+  test('rejects a word wider than the space', () => {
+    expect(() => service.layout(content('a incomprehensibility'), 30)).toThrow('wider than');
   });
 
   test('marks runs with the language', () => {

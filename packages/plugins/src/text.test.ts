@@ -1,0 +1,67 @@
+import { describe, expect, test } from 'bun:test';
+import { build } from '@pageloom/core';
+import { render, runsOf } from './testing';
+
+const { paragraph, heading, field, text } = build;
+
+describe('paragraph and heading', () => {
+  test('set mixed scripts and data, wrapped to the width', async () => {
+    const mixed = paragraph([text('Hello नमस्ते مرحبا '), field('name')], { id: 'p' });
+    const result = await render([mixed], { name: 'a long enough name to wrap onto another line' });
+    const box = result.pages[0]?.content[0]?.box;
+    expect(box?.lines?.length).toBeGreaterThan(1);
+    expect(box?.width).toBe(200);
+    expect(new Set(runsOf(result).map((run) => run.script))).toEqual(
+      new Set(['Latn', 'Deva', 'Arab']),
+    );
+    for (const run of runsOf(result)) {
+      for (const x of run.x) expect(x).toBeLessThanOrEqual(210);
+    }
+  });
+
+  test('tag headings by level', async () => {
+    const result = await render([heading(2, 'Title', { id: 'h' }), paragraph('Body', { id: 'p' })]);
+    const roles = result.displayLists[0]?.commands.flatMap((c) =>
+      c.op === 'beginTag' ? [c.role] : [],
+    );
+    expect(roles).toEqual(['H2', 'P']);
+  });
+
+  test('apply paragraph settings and marks', async () => {
+    const end = paragraph([text('end', { size: 20 })], {
+      id: 'p',
+      paragraph: { align: 'end' },
+    });
+    const [run] = runsOf(await render([end]));
+    expect(run?.size).toBe(20);
+    expect(run?.x[0]).toBeGreaterThan(150);
+  });
+
+  test('move a paragraph that does not fit to the next page', async () => {
+    const body = ['a', 'b', 'c'].map((id) => paragraph(`${id} `.repeat(120), { id }));
+    const result = await render(body, {}, 100);
+    expect(result.pages.map((page) => page.content.map((f) => f.box.id))).toEqual([
+      ['a'],
+      ['b'],
+      ['c'],
+    ]);
+  });
+
+  test('lay out a paragraph without text', async () => {
+    const result = await render([build.block({ t: 'paragraph', id: 'p', runs: [] })]);
+    expect(result.pages[0]?.content[0]?.box.height).toBe(0);
+  });
+
+  test('reject a level on a paragraph and a word wider than the page', async () => {
+    const level = build.block({ t: 'paragraph', id: 'p', runs: [], level: 2 });
+    await expect(render([level])).rejects.toThrow('p.level');
+    await expect(render([paragraph('a'.repeat(80), { id: 'p' })])).rejects.toThrow('render.text');
+  });
+
+  test('reject what they do not set yet', async () => {
+    const spaced = paragraph('a', { id: 'p', paragraph: { spaceBefore: 4 } });
+    await expect(render([spaced])).rejects.toThrow('p.paragraph.spaceBefore');
+    const underlined = paragraph([text('a', { underline: true })], { id: 'p' });
+    await expect(render([underlined])).rejects.toThrow('underline');
+  });
+});
