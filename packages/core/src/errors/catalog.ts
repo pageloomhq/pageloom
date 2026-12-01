@@ -21,6 +21,13 @@ export const ERROR_CODES = {
   'lint.component_cycle': 'Components include each other in a cycle.',
   'lint.expanded_depth': 'Blocks are nested too deeply once components are expanded.',
   'lint.expanded_blocks': 'There are too many blocks once components are expanded.',
+  'command.unknown_target': 'The command refers to something that does not exist.',
+  'command.duplicate_id': 'The ID is already used.',
+  'command.invalid_position': 'The command cannot act at this position.',
+  'command.frame_required': 'A block placed on a canvas needs a frame.',
+  'command.frame_not_allowed': 'Only a block placed on a canvas has a frame.',
+  'command.invalid_value': 'The command value does not match the schema.',
+  'command.invalid_range': 'The text offset or range is not valid.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

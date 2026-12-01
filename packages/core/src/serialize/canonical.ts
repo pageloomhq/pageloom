@@ -60,7 +60,7 @@ function sameJson(a: JsonValue, b: JsonValue): boolean {
   );
 }
 
-function mergeTextRuns(runs: JsonValue[]): JsonValue[] {
+export function mergeTextRuns(runs: JsonValue[]): JsonValue[] {
   const merged: JsonValue[] = [];
   for (const run of runs) {
     const last = merged.at(-1);
