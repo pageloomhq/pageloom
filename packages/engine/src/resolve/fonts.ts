@@ -1,9 +1,17 @@
 // Loads every font a document needs before anything is measured, from the text it will set.
-import type { TemplateDocument } from '@pageloom/core';
+import type { FontRef, TemplateDocument } from '@pageloom/core';
 import type { ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
-import { byPreference, extensionsOf, isIgnorable, type Script, scriptOf } from '../text/script';
+import type { Coverage } from '../text/itemize';
+import {
+  byPreference,
+  extensionsOf,
+  isIgnorable,
+  type Script,
+  scriptOf,
+  symbolScripts,
+} from '../text/script';
 import type { FontChain } from '../text/service';
 import { type FontData, type LoadedFont, loadFont } from '../text/shape';
 
@@ -11,6 +19,9 @@ export interface TextNeed {
   text: string;
   style: ResolvedStyle;
 }
+
+/** A loaded font in its place in a chain. */
+type ChainFont = LoadedFont & Pick<Coverage, 'serves'>;
 
 export interface DocumentFonts {
   chain: FontChain;
@@ -32,13 +43,23 @@ const BORROWED: ReadonlyMap<number, Script> = new Map([
   [0x954, 'Deva'],
 ]);
 
-/** The scripts whose fonts may have a shared character. */
+/** The scripts whose fonts may have a shared character, ending with those for symbols and emoji. */
 const usersOf = (code: number): Script[] => {
   const borrowed = BORROWED.get(code);
-  return borrowed ? [borrowed] : byPreference(extensionsOf(code) ?? []);
+  if (borrowed) return [borrowed];
+  return [...byPreference(extensionsOf(code) ?? []), ...symbolScripts(code)];
 };
 
-const faceKey = ({ font, weight, italic }: ResolvedStyle) => JSON.stringify([font, weight, italic]);
+/** A reference to a built-in family, with an ID that no font of the template has. */
+function builtin(template: TemplateDocument, family: string): FontRef {
+  let id = `fallback:${family}`;
+  while (template.fonts?.some((font) => font.id === id)) id += '_';
+  return { id, family, source: 'builtin' };
+}
+
+// Everything that decides which fonts a text is set in.
+const faceKey = ({ font, weight, italic, lang, fallback }: ResolvedStyle) =>
+  JSON.stringify([font, weight, italic, lang, fallback]);
 
 export async function loadFonts(
   template: TemplateDocument,
@@ -69,18 +90,24 @@ export async function loadFonts(
     return parse(file);
   };
 
-  const chains = new Map<string, LoadedFont[]>();
+  const chains = new Map<string, ChainFont[]>();
   for (const [key, { style, codes }] of faces) {
     const ref = template.fonts?.find((font) => font.id === style.font);
     if (!ref) throw renderError('resource.font_missing', 'fonts', `No font "${style.font}".`);
     const face = { weight: style.weight, style: style.italic ? 'italic' : 'normal' } as const;
-    const primary = await provider.font(ref, face);
+    // The style's font and its fallback families, in the order given. A family the template does
+    // not list is a built-in one.
+    const asked = [await provider.font(ref, face)];
+    for (const family of style.fallback ?? []) {
+      const listed = template.fonts?.find((font) => font.family === family);
+      asked.push(await provider.font(listed ?? builtin(template, family), face));
+    }
 
     const fallbacks = new Map<Script, FontData[]>();
     const fallback = async (script: Script) => {
       let files = fallbacks.get(script);
       if (!files) {
-        files = await provider.fallbackFonts(script, face);
+        files = await provider.fallbackFonts(script, face, style.lang);
         fallbacks.set(script, files);
       }
       return files;
@@ -88,7 +115,7 @@ export async function loadFonts(
 
     // The fonts for the scripts of the letters first.
     const scripts = new Set([...codes].flatMap((code) => scriptOf(code) ?? []));
-    const covering = [parse(primary)];
+    const covering = asked.map(parse);
     for (const script of order(scripts)) covering.push(...(await fallback(script)).map(parse));
 
     // Then, for each shared character none of those has, the first font found among its users. In
@@ -105,9 +132,20 @@ export async function loadFonts(
       }
     }
 
-    const files = [primary];
-    for (const script of order(scripts)) files.push(...(await fallback(script)));
-    chains.set(key, [...new Set(files.map(use))]);
+    // Each font once, at its first place, with the scripts it was added as a fallback for.
+    const chain = new Map<string, ChainFont>();
+    for (const file of asked) chain.set(file.id, use(file));
+    for (const script of order(scripts)) {
+      for (const [place, file] of (await fallback(script)).entries()) {
+        const present = chain.get(file.id);
+        if (!present) chain.set(file.id, { ...use(file), serves: new Map([[script, place]]) });
+        else if (present.serves) {
+          const serves = new Map([...present.serves, [script, place]]);
+          chain.set(file.id, { ...present, serves });
+        }
+      }
+    }
+    chains.set(key, [...chain.values()]);
   }
 
   return {

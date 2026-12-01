@@ -46,6 +46,13 @@ describe('resolveStyle', () => {
     });
   });
 
+  test('accepts language tags and nothing else', () => {
+    expect(resolveStyle(template, { lang: 'zh-Hant-TW' }).lang).toBe('zh-Hant-TW');
+    for (const lang of ['हिन्दी', 'en GB', 'a'.repeat(36)]) {
+      expect(() => resolveStyle(template, { lang })).toThrow('template.lang');
+    }
+  });
+
   test('reports what it does not draw', () => {
     expect(() => resolveStyle(template, { underline: true })).toThrow('underline');
     expect(() => resolveStyle(template, 'toString')).toThrow('does not exist');
@@ -109,9 +116,41 @@ describe('loadFonts', () => {
     // The font of the letters has the danda.
     const hindi = await load(['क।'], { Deva: 'NotoSansDevanagari' });
     expect(hindi.asked).toEqual(['Deva']);
-    expect(await asked('॥')).toEqual(byPreference(extensionsOf(0x965) ?? []));
+    // Its users, then the fallbacks for symbols and emoji.
+    const users = byPreference(extensionsOf(0x965) ?? []);
+    expect(await asked('॥')).toEqual([...users, 'Zsym', 'Zsye']);
     // A mark without a script or users of its own.
     expect(await asked('a \u0953')).toEqual(['Latn', 'Deva']);
+  });
+
+  test('asks for symbol and emoji fonts for characters without users', async () => {
+    // A symbol, then an emoji, that the primary font does not have.
+    expect(await asked('\u2190')).toEqual(['Zsym', 'Zsye']);
+    expect(await asked('\u{1f600}')).toEqual(['Zsye', 'Zsym']);
+  });
+
+  test('puts the style fallback families first and passes the language on', async () => {
+    const calls: unknown[] = [];
+    const provider = {
+      font: async (ref: { id: string; family: string }) => {
+        calls.push(ref.family);
+        return file(ref.family === 'A' ? 'NotoSans' : 'NotoSansArabic');
+      },
+      fallbackFonts: async (script: string, _: unknown, lang?: string) => {
+        calls.push([script, lang]);
+        return script === 'Deva' ? [await file('NotoSansDevanagari')] : [];
+      },
+    } as unknown as ResourceProvider;
+    const style = resolveStyle(template, { fallback: ['Other'], lang: 'hi' });
+    const fonts = await loadFonts(template, provider, [{ text: 'कि', style }]);
+    expect(calls).toEqual(['A', 'Other', ['Deva', 'hi']]);
+    expect(fonts.chain(style).map((font) => [font.id, font.serves])).toEqual([
+      ['NotoSans', undefined],
+      ['NotoSansArabic', undefined],
+      ['NotoSansDevanagari', new Map([['Deva', 0]])],
+    ]);
+    // Another language is another chain, which must be asked for.
+    expect(() => fonts.chain({ ...style, lang: 'ne' })).toThrow('not requested');
   });
 
   test('does not depend on the order of the text', async () => {

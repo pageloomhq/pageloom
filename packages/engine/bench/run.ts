@@ -47,8 +47,7 @@ const textTree = (rows: number, words: number): LayoutNode => ({
 const known: Paragraph = {
   minWidth: 40,
   maxWidth: 90,
-  lineHeight: 15,
-  baseline: 11,
+  metrics: () => ({ lineHeight: 15, baseline: 11 }),
   lines: () => ['x'],
 };
 const flex = (

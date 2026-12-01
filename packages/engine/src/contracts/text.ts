@@ -20,6 +20,8 @@ export interface ResolvedStyle {
   align: NonNullable<ParagraphFormat['align']>;
   direction: NonNullable<ParagraphFormat['direction']>;
   lang?: string;
+  /** Font families tried, in order, for characters the font does not have. */
+  fallback?: readonly string[];
 }
 
 export interface TextContent {

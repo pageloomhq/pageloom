@@ -18,7 +18,7 @@ const taffy = dirname(Bun.resolveSync('taffy-layout/wasm', import.meta.dir));
 initLayout(await Bun.file(join(taffy, 'taffy_wasm_bg.wasm')).bytes());
 
 const paragraph = (text: string) => createParagraph(text, { fonts, size: 10 });
-const LINE = paragraph('a').lineHeight;
+const LINE = paragraph('a').metrics(1000).lineHeight;
 const LONG = 'The quick brown fox jumps over the lazy dog and keeps on running';
 
 const text = (id: string, value: string, rest: object = {}): LayoutNode => ({
@@ -161,7 +161,7 @@ describe('layoutTree', () => {
         { id: 'root', type: 'row', children: [text('a', value), text('b', 'x')] },
         width + paragraph('x').maxWidth,
       );
-      near(find(root, 'a').height, LINE);
+      near(find(root, 'a').height, paragraph(value).metrics(width).lineHeight);
     }
   });
 
@@ -173,7 +173,7 @@ describe('layoutTree', () => {
     });
     const [left, right] = result.text;
     expect(left?.x[0]).toBe(20);
-    near(left?.y[0] ?? 0, 30 + paragraph('a').baseline);
+    near(left?.y[0] ?? 0, 30 + paragraph('a').metrics(1000).baseline);
     expect(right?.x[0]).toBeCloseTo(320 - paragraph('مرحبا').maxWidth, 1);
   });
 
@@ -192,7 +192,10 @@ describe('layoutTree', () => {
   });
 
   test('reports a measurement that is not a number', () => {
-    const broken = { ...paragraph('x'), lineHeight: Number.NaN };
+    const broken = {
+      ...paragraph('x'),
+      metrics: () => ({ lineHeight: Number.NaN, baseline: 0 }),
+    };
     expect(() => computeFlex({ ...plain, paragraph: broken }, 100)).toThrow('invalid text');
   });
 
@@ -235,7 +238,8 @@ describe('layoutTree', () => {
     ];
     for (const [tree, width] of cases) {
       const box = find(run(tree, width).root, 'a');
-      near(box.height, paragraph(value).lines(box.width).length * LINE);
+      const { lines, metrics } = paragraph(value);
+      near(box.height, lines(box.width).length * metrics(box.width).lineHeight);
     }
   });
 

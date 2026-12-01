@@ -16,6 +16,7 @@ export interface LineOptions {
   direction?: Direction;
   /** Default black. */
   color?: Paint;
+  lang?: string;
 }
 
 // New each time: runs keep the paint they are given.
@@ -29,7 +30,7 @@ export interface Line {
 
 export function shapeLine(
   text: string,
-  { fonts, size, x, y, direction, color = black() }: LineOptions,
+  { fonts, size, x, y, direction, color = black(), lang }: LineOptions,
 ): Line {
   if (new Set(fonts.map((font) => font.id)).size !== fonts.length) {
     throw new TextError('two fonts have the same ID');
@@ -38,7 +39,8 @@ export function shapeLine(
   const runs = visualOrder(itemize(text, fonts, direction)).map((run) => {
     const font = fonts.find((candidate) => candidate.id === run.fontId);
     if (!font) throw new TextError(`unknown font: ${run.fontId}`);
-    const { glyphs, width } = shapeRun(text, run, font, { size, x: pen, y, color });
+    const options = { size, x: pen, y, color, ...(lang !== undefined && { lang }) };
+    const { glyphs, width } = shapeRun(text, run, font, options);
     pen += width;
     return glyphs;
   });

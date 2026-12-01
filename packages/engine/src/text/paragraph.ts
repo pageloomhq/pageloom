@@ -1,6 +1,7 @@
 // Wraps a paragraph at spaces and measures it. Unicode line breaking is item 1.2. Each line is
 // ordered for direction on its own, not as part of the whole paragraph.
 import type { Direction } from './bidi';
+import { itemize } from './itemize';
 import { shapeLine } from './line';
 import type { LoadedFont } from './shape';
 
@@ -9,6 +10,7 @@ export interface ParagraphStyle {
   fonts: readonly LoadedFont[];
   size: number;
   direction?: Direction;
+  lang?: string;
 }
 
 export interface Paragraph {
@@ -16,9 +18,11 @@ export interface Paragraph {
   minWidth: number;
   /** Width of the text on one line. */
   maxWidth: number;
-  lineHeight: number;
-  /** From the top of a line to its baseline. */
-  baseline: number;
+  /**
+   * The height of each line at this width, and its baseline from its top: from the first font and
+   * those the lines are set in, so that they are even and other text has no part in them.
+   */
+  metrics(width: number): { lineHeight: number; baseline: number };
   /** The lines at this width. A word wider than it stands alone on a line. */
   lines(width: number): readonly string[];
 }
@@ -31,15 +35,11 @@ const roundUp = (width: number) => Math.ceil(width * 64) / 64;
 /** Runs of spaces count as one space, and spaces at either end are dropped. */
 export function createParagraph(
   text: string,
-  { fonts, size, direction = 'ltr' }: ParagraphStyle,
+  { fonts, size, direction = 'ltr', lang }: ParagraphStyle,
 ): Paragraph {
   const words = text.split(' ').filter(Boolean);
-  const measure = (line: string) => shapeLine(line, { fonts, size, direction, x: 0, y: 0 }).width;
-  // One line height for the whole chain, so it does not change with the scripts on a line.
-  const scaled = (value: 'ascender' | 'descender') =>
-    Math.max(0, ...fonts.map((font) => (font[value] * size) / font.unitsPerEm));
-  const baseline = scaled('ascender');
-
+  const options = { fonts, size, direction, x: 0, y: 0, ...(lang !== undefined && { lang }) };
+  const measure = (line: string) => shapeLine(line, options).width;
   const cache = new Map<number, string[]>();
   function lines(width: number): string[] {
     let result = cache.get(width);
@@ -60,11 +60,25 @@ export function createParagraph(
     return result;
   }
 
+  const heights = new Map<number, { lineHeight: number; baseline: number }>();
+  function metrics(width: number) {
+    let result = heights.get(width);
+    if (result) return result;
+    const runs = lines(width).flatMap((line) => itemize(line, fonts, direction));
+    const set = new Set(runs.map((run) => run.fontId));
+    const measured = fonts.filter((font, i) => i === 0 || set.has(font.id));
+    const scaled = (value: 'ascender' | 'descender') =>
+      Math.max(0, ...measured.map((font) => (font[value] * size) / font.unitsPerEm));
+    const baseline = scaled('ascender');
+    result = { lineHeight: baseline + scaled('descender'), baseline };
+    heights.set(width, result);
+    return result;
+  }
+
   return {
     minWidth: roundUp(Math.max(0, ...words.map(measure))),
     maxWidth: roundUp(measure(words.join(' '))),
-    lineHeight: baseline + scaled('descender'),
-    baseline,
+    metrics,
     lines,
   };
 }

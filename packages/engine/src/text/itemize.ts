@@ -8,11 +8,17 @@ import {
   isIgnorable,
   type Script,
   scriptOf,
+  symbolScripts,
 } from './script';
 
 export interface Coverage {
   id: string;
   covers(code: number): boolean;
+  /**
+   * The scripts a font was added to the chain for, each with its place among that script's
+   * fallbacks. A font without them was asked for by the style, and comes before all fallbacks.
+   */
+  serves?: ReadonlyMap<Script, number>;
 }
 
 export interface TextRun {
@@ -114,6 +120,38 @@ function resolveScripts(units: readonly Unit[]): (Script | undefined)[] {
   });
 }
 
+/**
+ * The first font that has the unit: among those the style asks for; then among the fallbacks for
+ * its script, in their order; then, for a shared character, among those for symbols or emoji; then
+ * among the rest.
+ */
+function choose(
+  fonts: readonly Coverage[],
+  unit: Unit,
+  script: Script | undefined,
+): Coverage | undefined {
+  const shared = !unit.codes.some(scriptOf);
+  const symbols = symbolScripts(unit.codes.find((code) => !isIgnorable(code)) ?? 0);
+  // A tier, and the place within it.
+  const rank = ({ serves }: Coverage): [number, number] => {
+    if (!serves) return [0, 0];
+    const own = script === undefined ? undefined : serves.get(script);
+    if (own !== undefined) return [1, own];
+    for (const [i, symbol] of (shared ? symbols : []).entries()) {
+      const place = serves.get(symbol);
+      if (place !== undefined) return [2 + i, place];
+    }
+    return [4, 0];
+  };
+  let best: { font: Coverage; tier: number; place: number } | undefined;
+  for (const font of fonts) {
+    const [tier, place] = rank(font);
+    const better = !best || tier < best.tier || (tier === best.tier && place < best.place);
+    if (better && covers(font, unit)) best = { font, tier, place };
+  }
+  return best?.font;
+}
+
 /** `fonts` is the fallback chain, most preferred first. */
 export function itemize(
   text: string,
@@ -132,9 +170,7 @@ export function itemize(
     const own = unit.codes.some(scriptOf);
     // Shared characters also stay in the font before them, if it has them.
     const font =
-      !own && previous && covers(previous, unit)
-        ? previous
-        : fonts.find((candidate) => covers(candidate, unit));
+      !own && previous && covers(previous, unit) ? previous : choose(fonts, unit, script);
     if (!font) {
       const codes = unit.codes.filter((code) => !isIgnorable(code)).map(hex);
       throw new TextError(`no font covers ${codes.join(' ')}`);

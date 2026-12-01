@@ -81,6 +81,13 @@ export function byPreference(used: readonly Script[]): Script[] {
   return [...first, ...used.filter((script) => !first.includes(script))];
 }
 
+// Emoji and other pictographs are from this code up.
+const PICTOGRAPHS = 0x1f000;
+
+/** The fallbacks for symbols (`Zsym`) and emoji (`Zsye`), the likelier one for a character first. */
+export const symbolScripts = (code: number): readonly Script[] =>
+  code < PICTOGRAPHS ? ['Zsym', 'Zsye'] : ['Zsye', 'Zsym'];
+
 /** Characters that belong to the one before them: marks, joiners, variation selectors. */
 export const isAttached = (code: number): boolean => find(attached, code) !== undefined;
 

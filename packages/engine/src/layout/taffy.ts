@@ -135,7 +135,7 @@ function compute(
         }
         const paragraph = paragraphs.get(id);
         if (!paragraph) return { width: 0, height: 0 };
-        const { minWidth, maxWidth, lineHeight } = paragraph;
+        const { minWidth, maxWidth } = paragraph;
         const space = available.width;
         const fitted =
           known.width ??
@@ -144,7 +144,8 @@ function compute(
             : space === 'max-content'
               ? maxWidth
               : Math.max(minWidth, Math.min(maxWidth, space)));
-        const height = known.height ?? paragraph.lines(fitted).length * lineHeight;
+        const height =
+          known.height ?? paragraph.lines(fitted).length * paragraph.metrics(fitted).lineHeight;
         for (const value of [fitted, height]) {
           if (!(Number.isFinite(value) && value >= 0)) {
             throw new LayoutError(`invalid text measurement: ${value}`);

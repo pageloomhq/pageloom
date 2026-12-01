@@ -10,8 +10,10 @@ export interface MemoryFont {
   family: string;
   weight: number;
   style: 'normal' | 'italic';
-  /** Scripts the font is a fallback for. */
+  /** Scripts the font is a fallback for; `Zsym` is symbols and `Zsye` emoji. */
   scripts: readonly Script[];
+  /** Languages the font is drawn for, such as `ja`: preferred for text in them. */
+  langs?: readonly string[];
   data: Uint8Array;
 }
 
@@ -32,6 +34,18 @@ export async function createMemoryResources(
   );
   const hash = await digest(new TextEncoder().encode(JSON.stringify(entries)));
   const data = ({ id, data }: MemoryFont) => ({ id, data });
+  // How much of a tag the font speaks: `zh` and, more closely, `zh-Hant` match `zh-Hant-TW`.
+  // Tags are not case-sensitive.
+  const closeness = (font: MemoryFont, lang: string) => {
+    const wanted = lang.toLowerCase();
+    return Math.max(
+      0,
+      ...(font.langs ?? []).map((own) => {
+        const tag = own.toLowerCase();
+        return wanted === tag || wanted.startsWith(`${tag}-`) ? tag.length : 0;
+      }),
+    );
+  };
 
   return {
     async font(ref, face) {
@@ -45,15 +59,14 @@ export async function createMemoryResources(
       }
       return data(found);
     },
-    async fallbackFonts(script, face) {
-      return fonts
-        .filter(
-          (font) =>
-            font.scripts.includes(script as Script) &&
-            font.weight === face.weight &&
-            font.style === face.style,
-        )
-        .map(data);
+    async fallbackFonts(script, face, lang) {
+      const found = fonts.filter(
+        (font) =>
+          font.scripts.includes(script) && font.weight === face.weight && font.style === face.style,
+      );
+      // The closest fonts for the language first; otherwise in the order given.
+      if (lang) found.sort((a, b) => closeness(b, lang) - closeness(a, lang));
+      return found.map(data);
     },
     async image() {
       throw renderError('image.not_found');

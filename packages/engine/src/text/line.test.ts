@@ -143,6 +143,44 @@ describe('itemize', () => {
     ]);
   });
 
+  test('prefers the style fonts, then those for the script, then the rest', () => {
+    const all = (id: string, serves?: [string, number][]) => ({
+      id,
+      covers: () => true,
+      ...(serves && { serves: new Map(serves) }),
+    });
+    const only = (id: string) => ({ ...all(id), covers: () => false });
+    const chain = [only('primary'), all('latin', [['Latn', 0]]), all('hindi', [['Deva', 0]])];
+    const chosen = (text: string, fonts = chain) => itemize(text, fonts).map((run) => run.fontId);
+    expect(chosen('क')).toEqual(['hindi']);
+    expect(chosen('a')).toEqual(['latin']);
+    // A danda alone takes the font of the script it is set as.
+    expect(chosen('।')).toEqual(['hindi']);
+    // No font serves the script, so the first that has it.
+    expect(chosen('ש')).toEqual(['latin']);
+    expect(chosen('क', [...chain, all('style')])).toEqual(['style']);
+  });
+
+  test('follows the order of each script and the kind of a symbol', () => {
+    const font = (id: string, serves: [string, number][]) => ({
+      id,
+      covers: () => true,
+      serves: new Map(serves),
+    });
+    // The first font is second choice for kana, though first for Han.
+    const kana = [
+      font('a', [
+        ['Hani', 0],
+        ['Hira', 1],
+      ]),
+      font('b', [['Hira', 0]]),
+    ];
+    expect(itemize('す', kana)[0]?.fontId).toBe('b');
+    const symbols = [font('emoji', [['Zsye', 0]]), font('symbols', [['Zsym', 0]])];
+    expect(itemize('\u263a', symbols)[0]?.fontId).toBe('symbols');
+    expect(itemize('\u{1f600}', symbols)[0]?.fontId).toBe('emoji');
+  });
+
   test('runs cover the text exactly once', () => {
     const alphabet = [...'ab 1(),.कि्षمرلاَ‍'];
     fc.assert(
@@ -235,6 +273,15 @@ describe('shapeLine', () => {
       ['Arab', 'ltr'],
       ['Arab', 'rtl'],
     ]);
+  });
+
+  test('shapes in the language given and says so', () => {
+    const shape = (lang: string) =>
+      shapeLine('\u0431', { fonts, size: 10, x: 0, y: 0, lang }).runs[0];
+    expect(shape('sr')?.lang).toBe('sr');
+    // Serbian has its own form of this Cyrillic letter.
+    expect(shape('sr')?.glyphs).not.toEqual(shape('ru')?.glyphs as Uint16Array);
+    expect(shapeLine('abc', { fonts, size: 10, x: 0, y: 0 }).runs[0]).not.toHaveProperty('lang');
   });
 
   test('rejects a cluster too long for the PDF writer', () => {

@@ -13,6 +13,7 @@ export const ERROR_CODES = {
   'template.key_length': 'A property name is too long.',
   'template.sample_data_size': 'The sample data is too large.',
   'template.block_type': 'The block type is not supported.',
+  'template.lang': 'A language must be a BCP 47 tag, such as en or zh-Hant.',
   'lint.duplicate_id': 'An ID is used more than once.',
   'lint.unknown_style': 'The named style does not exist.',
   'lint.unknown_font': 'The font is not listed in the template.',
