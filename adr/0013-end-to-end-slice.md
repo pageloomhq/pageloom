@@ -1,6 +1,6 @@
 # 0013. What the end-to-end slice settled
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context
