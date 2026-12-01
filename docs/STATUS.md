@@ -5,11 +5,12 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
 - **Last item worked on:** 0.11 End-to-end slice through every contract (the Phase 0 gate)
 - **State:** done. Merged to `main` (PRs #13–#16, `b290a94`); CI passed with golden, canvas and identity checks.
   Review fixes in each part were not reviewed again.
-- **Phase 0 gate, unconfirmed (user):** `out/slice.pdf` in Chrome, Acrobat and the OS viewer with text copy (only
-  snapshot approval recorded); 0.7 native Hindi and Arabic readers; 0.8 `out/layout.pdf`; 0.9 mupdf AGPL decision;
-  0.6 review and PDF reader check; last 0.10 commit `f0b56ec` not reviewed
-- **Next item:** 1.1 Font manager (Phase 1), once the gate is confirmed
+- **Phase 0 gate:** confirmed by the user on 2026-12-01
+- **Next item:** 1.1 Font manager, in progress: part A script data and corpus, then B fallback and loading,
+  C Noto set, D licence checks and caches
 - **Open problems:**
+  - Fallback ignores the resolved script when picking among loaded fonts, and line height comes from the whole
+    chain (`engine/src/text/itemize.ts`, `text/paragraph.ts`): 1.1 part B
   - Slice (`adr/0013-end-to-end-slice.md`): column `cell` content rejected, engine lacks row data
     (`engine/src/resolve/runs.ts:49`, 2.4); registry needs a type cast (`plugins/src/registry.ts:9`); long tables
     cost quadratic time, no row limit (`plugins/src/table/data.ts:19`, 2.4/2.7); headings not kept with next (2.2)

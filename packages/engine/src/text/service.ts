@@ -3,6 +3,7 @@
 import type { LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextContent, TextService } from '../contracts/text';
 import { renderError } from '../render/error';
+import { firstStrong } from './bidi';
 import { TextError } from './error';
 import { shapeLine } from './line';
 import { createParagraph } from './paragraph';
@@ -13,19 +14,6 @@ const OVERHANG = 1 / 32;
 
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
-
-const strongRightToLeft = /[֐-ࣿיִ-﷿ﹰ-ﻼ]/;
-const strongLeftToRight = /[A-Za-zÀ-ɏऀ-ॿ]/;
-
-/** `auto` takes the direction of the first letter. */
-function directionOf(text: string, style: ResolvedStyle): 'ltr' | 'rtl' {
-  if (style.direction !== 'auto') return style.direction;
-  for (const char of text) {
-    if (strongRightToLeft.test(char)) return 'rtl';
-    if (strongLeftToRight.test(char)) return 'ltr';
-  }
-  return 'ltr';
-}
 
 const setting = ({ font, weight, italic, size, color, lang }: ResolvedStyle) =>
   JSON.stringify([font, weight, italic, size, color, lang]);
@@ -45,7 +33,8 @@ export function createTextService(chain: FontChain): TextService {
     }
     const text = runs.map((run) => run.text).join('');
     const fonts = chain(own);
-    const direction = directionOf(text, style);
+    // `auto` takes the direction of the first letter.
+    const direction = style.direction === 'auto' ? firstStrong(text) : style.direction;
     const paragraph = createParagraph(text, { fonts, size: own.size, direction });
     return { text, own, fonts, direction, paragraph };
   };

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { ResolvedStyle, TextContent } from '../contracts/text';
+import { firstStrong } from './bidi';
 import { createTextService } from './service';
 import { loadFont } from './shape';
 
@@ -90,4 +91,10 @@ describe('createTextService', () => {
     linked.runs = [{ text: 'a', style, link: { url: 'https://example.com' } }];
     expect(() => service.measure(linked)).toThrow('Links');
   });
+});
+
+test('skips isolated text when taking the direction from the first letter', () => {
+  expect(firstStrong('⁧مرحبا⁩ abc')).toBe('ltr');
+  expect(firstStrong('12 שלום abc')).toBe('rtl');
+  expect(firstStrong('123 !')).toBe('ltr');
 });

@@ -47,7 +47,34 @@ export function loadFont({ id, data }: FontData): LoadedFont {
 }
 
 // Set on every buffer: HarfBuzz's own default language depends on the machine.
-const LANGUAGES: Record<Script, string> = { Latn: 'en', Deva: 'hi', Arab: 'ar' };
+const LANGUAGES: Partial<Record<Script, string>> = {
+  Arab: 'ar',
+  Armn: 'hy',
+  Beng: 'bn',
+  Cyrl: 'ru',
+  Deva: 'hi',
+  Ethi: 'am',
+  Geor: 'ka',
+  Grek: 'el',
+  Gujr: 'gu',
+  Guru: 'pa',
+  Hang: 'ko',
+  Hani: 'zh',
+  Hebr: 'he',
+  Hira: 'ja',
+  Kana: 'ja',
+  Khmr: 'km',
+  Knda: 'kn',
+  Laoo: 'lo',
+  Latn: 'en',
+  Mlym: 'ml',
+  Mymr: 'my',
+  Orya: 'or',
+  Sinh: 'si',
+  Taml: 'ta',
+  Telu: 'te',
+  Thai: 'th',
+};
 
 // The most UTF-16 units the PDF writer accepts for one glyph.
 const MAX_CLUSTER = 256;
@@ -75,7 +102,7 @@ export function shapeRun(
   buffer.addText(text, run.start, run.end - run.start);
   buffer.setDirection(run.level % 2 === 1 ? Direction.RTL : Direction.LTR);
   buffer.setScript(run.script ?? 'Zyyy');
-  buffer.setLanguage(run.script ? LANGUAGES[run.script] : 'und');
+  buffer.setLanguage((run.script && LANGUAGES[run.script]) || 'und');
   // Invisible characters get no glyph; their text joins a neighbouring cluster.
   buffer.setFlags(BufferFlag.REMOVE_DEFAULT_IGNORABLES);
   shape(loaded.font, buffer);
