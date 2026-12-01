@@ -20,7 +20,7 @@ in code (`scripts/golden-cases.ts`).
 
 **Canvas backend.** `drawPage` fills rectangles and HarfBuzz glyph outlines on a canvas passed in. It measures
 nothing and needs no installed fonts, and rejects what the PDF writer rejects (`packages/pdf/src/check.ts`). It
-takes the PDF writer's items until 0.10 introduces the display list.
+takes the PDF writer's items until 0.11 moves it to the display list (ADR 0012).
 
 **Canvas against PDF.** `bun run check:canvas` draws each case in Playwright's headless Chromium and compares
 it with mupdf's rendering of the PDF:

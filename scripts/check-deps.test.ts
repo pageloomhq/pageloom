@@ -68,6 +68,33 @@ describe('dependency direction', () => {
   });
 });
 
+// The table in docs/design/contracts.md, section 1, with every other pair forbidden.
+describe('package boundaries', () => {
+  const packages = ['core', 'display-list', 'pdf', 'engine', 'plugins', 'html', 'designer'];
+  const targets = [...packages, 'ui', 'db'];
+  const allowed: Record<string, string[]> = {
+    core: [],
+    'display-list': [],
+    pdf: ['display-list'],
+    engine: ['core', 'display-list', 'pdf'],
+    plugins: ['core', 'display-list', 'engine'],
+    html: ['core', 'engine'],
+    designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
+  };
+
+  test.each(packages)('%s depends only on what the table allows', (pkg) => {
+    for (const target of targets.filter((name) => name !== pkg)) {
+      const manifest = dependsOn(`@pageloom/${pkg}`, `@pageloom/${target}`);
+      const violations = check(`packages/${pkg}`, { manifest });
+      expect([target, violations.length]).toEqual([target, allowed[pkg]?.includes(target) ? 0 : 1]);
+    }
+  });
+
+  test.each(packages.filter((name) => name !== 'designer'))('%s may not import React', (pkg) => {
+    expect(check(`packages/${pkg}`, source("import 'react';"))).toHaveLength(1);
+  });
+});
+
 describe('test-only dependencies', () => {
   test.each(['packages/engine', 'packages/pdf', 'apps/api'])('%s may not use mupdf', (dir) => {
     const name = `@pageloom/${dir.split('/')[1]}`;

@@ -62,6 +62,13 @@ export const ERROR_CODES = {
   'convert.pdfme_list_spacing': 'List marker and item spacing are not kept.',
   'convert.pdfme_list_levels': 'Levels of a list filled from data are not kept.',
   'convert.pdfme_unknown_type': 'The field type is unknown and becomes a placeholder block.',
+  'data.required': 'A required value is missing.',
+  'data.pattern': 'A value does not have the required form.',
+  'expr.syntax': 'An expression cannot be read.',
+  'resource.font_missing': 'A font is not available.',
+  'image.not_found': 'An image is not available.',
+  'render.page_limit': 'The document has more pages than allowed.',
+  'html.unsupported': 'Part of the HTML is not supported and is left out.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

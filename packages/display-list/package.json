@@ -8,5 +8,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test --pass-with-no-tests"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2"
   }
 }

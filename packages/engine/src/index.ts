@@ -1,5 +1,6 @@
 // Temporary spike exports: item 1.2 returns display-list glyph runs behind the public API.
 export { type CanvasSurface, type DrawOptions, drawPage } from './canvas/draw';
+export * from './contracts';
 export { LayoutError } from './layout/error';
 export {
   type Box,

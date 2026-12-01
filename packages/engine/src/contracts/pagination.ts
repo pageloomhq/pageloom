@@ -1,0 +1,110 @@
+// Fragments and pages (docs/design/contracts.md, section 3). Only the paginator decides where pages
+// break, and it records every decision.
+import type { Box, NumberScope } from '@pageloom/core';
+import type { Size } from '@pageloom/display-list';
+import type { BreakOpportunity, LayoutBox } from './layout';
+
+export interface Fragment {
+  /** The part placed on this page, with `x` and `y` from the page's top-left corner. */
+  box: LayoutBox;
+  /** More of the block follows on the next page. */
+  continues: boolean;
+  /**
+   * Copies of the box's `repeat` rows, drawn at the top of this fragment when it continues an
+   * earlier one. The paginator places them on the page and leaves room for them.
+   */
+  repeat?: LayoutBox[];
+}
+
+/** For each numbering scope, a page's number from 1 and the number of pages. */
+export type PageNumbers = Record<NumberScope, { number: number; count: number }>;
+
+/**
+ * Content repeated on pages, which may show their numbers. Pages are broken using its height, found
+ * with provisional numbers, and `layout` is called for each page once the pages are counted. The
+ * engine rejects a box of another height.
+ */
+export interface RunningBox {
+  height: number;
+  layout(numbers: PageNumbers): LayoutBox;
+}
+
+/** A header or footer for each kind of page. `first: null` shows nothing. */
+export interface PageVariants {
+  default?: RunningBox;
+  first?: RunningBox | null;
+  even?: RunningBox;
+  last?: RunningBox;
+}
+
+/** A section's page setup with every size in points. */
+export interface SectionSetup {
+  id: string;
+  size: Size;
+  margins: Box;
+  firstPageMargins?: Box;
+  /** Swap the left and right margins on even pages. */
+  mirrored: boolean;
+  /** One page as long as its content. */
+  continuous: boolean;
+  /** From the top and bottom edges of the page. */
+  headerDistance: number;
+  footerDistance: number;
+  header: PageVariants;
+  footer: PageVariants;
+  underlay: RunningBox[];
+  overlay: RunningBox[];
+  numbering: NumberScope;
+}
+
+/**
+ * The paginator fills `content`. After the pages of every section are counted, the engine lays out
+ * the running boxes and sets `header`, `footer`, `underlay` and `overlay`, all positioned from the
+ * page's top-left corner: a header at the header distance and a footer ending at the footer
+ * distance, both at the left margin, and underlays and overlays where their own boxes say.
+ */
+export interface Page {
+  /** From 0, within the document. */
+  index: number;
+  size: Size;
+  content: Fragment[];
+  header?: LayoutBox;
+  footer?: LayoutBox;
+  underlay: LayoutBox[];
+  overlay: LayoutBox[];
+  numbering: { number: number; label: string; scope: NumberScope };
+}
+
+export type BreakReason =
+  | 'overflow'
+  | 'break-before'
+  | 'break-after'
+  | 'break-if-less-than'
+  | 'keep-together'
+  | 'keep-with-next'
+  | 'orphans'
+  | 'widows'
+  | 'min-rows';
+
+/** One entry of the pagination trace: what ended a page, and where. */
+export interface BreakDecision {
+  /** Index of the page that was ended. */
+  page: number;
+  /** Box the break comes before or divides. */
+  boxId: string;
+  reason: BreakReason;
+  /** The opportunity taken, if the box was divided. */
+  at?: BreakOpportunity;
+}
+
+export interface PaginateContext {
+  /** Index of the section's first page. */
+  firstPage: number;
+  record(decision: BreakDecision): void;
+  /** Divides a box at one of its opportunities, using the plugin of the box's type. */
+  split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox];
+}
+
+export interface Paginator {
+  paginate(tree: LayoutBox[], section: SectionSetup, ctx: PaginateContext): Page[];
+}
