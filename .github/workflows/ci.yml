@@ -28,6 +28,8 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run golden
+      - run: bun run browser:install --with-deps
+      - run: bun run check:canvas
       - run: bun run build
       - run: bun run check:size
       - run: bun run bench

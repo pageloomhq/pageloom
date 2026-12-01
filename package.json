@@ -21,7 +21,9 @@
     "check:deps": "bun run scripts/check-deps.ts",
     "check:size": "bun run scripts/check-size.ts",
     "golden": "bun run scripts/golden.ts",
-    "golden:approve": "bun run scripts/golden.ts --approve"
+    "golden:approve": "bun run scripts/golden.ts --approve",
+    "check:canvas": "bun run scripts/canvas-check.ts",
+    "browser:install": "bun run --cwd packages/testing playwright-core install --only-shell chromium"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
