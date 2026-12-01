@@ -1,6 +1,6 @@
 # 0016. The Noto set, without CJK and emoji
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context

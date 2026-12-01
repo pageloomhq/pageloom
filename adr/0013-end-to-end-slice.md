@@ -1,6 +1,6 @@
 # 0013. What the end-to-end slice settled
 
-- Status: accepted
+- Status: accepted; canvas scale rule changed by 0016
 - Date: 2026-12-01
 
 ## Context
