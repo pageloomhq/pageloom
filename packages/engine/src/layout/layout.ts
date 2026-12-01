@@ -1,5 +1,5 @@
 // Stacks, rows and text, laid out by Taffy and drawn with the text engine.
-import type { PdfGlyph } from '@pageloom/pdf';
+import type { GlyphRun } from '@pageloom/display-list';
 import type { Direction } from '../text/bidi';
 import { shapeLine } from '../text/line';
 import { createParagraph } from '../text/paragraph';
@@ -31,12 +31,6 @@ export interface Box {
   children: Box[];
 }
 
-export interface TextItem {
-  fontId: string;
-  size: number;
-  glyphs: PdfGlyph[];
-}
-
 export interface LayoutOptions {
   /** Fallback chain, most preferred first. */
   fonts: readonly LoadedFont[];
@@ -49,7 +43,7 @@ export interface LayoutOptions {
 export interface LayoutResult {
   root: Box;
   /** In tree order, and from left to right on each line. */
-  text: TextItem[];
+  text: GlyphRun[];
   /** Times Taffy asked for the size of a text. */
   measureCalls: number;
 }
@@ -112,7 +106,7 @@ export function layoutTree(tree: LayoutNode, { fonts, x, y, width }: LayoutOptio
   check(tree.id, 'y', y, -MAX_LENGTH);
   const flex = toFlex(tree, fonts);
   const computed = computeFlex(flex, width);
-  const text: TextItem[] = [];
+  const text: GlyphRun[] = [];
 
   const place = (
     node: LayoutNode,
@@ -134,7 +128,7 @@ export function layoutTree(tree: LayoutNode, { fonts, x, y, width }: LayoutOptio
         if (direction === 'rtl') {
           shaped = shapeLine(line, { ...options, x: box.x + box.width - shaped.width });
         }
-        text.push(...shaped.runs.map((run) => ({ size: node.size, ...run })));
+        text.push(...shaped.runs);
       }
       return { ...box, children: [] };
     }

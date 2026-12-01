@@ -1,6 +1,8 @@
 // Item 0.7 spike: the mixed-script page, built the same way in Bun and in a browser.
+
+import type { Color, DisplayCommand, DisplayList } from '../packages/display-list/src/index';
 import { type Direction, loadFont, shapeLine } from '../packages/engine/src/index';
-import { createPdfWriter, type PdfItem, type PdfPage } from '../packages/pdf/src/index';
+import { createPdfWriter } from '../packages/pdf/src/index';
 
 /** The fallback chain, most preferred first. */
 export const FONT_FILES = [
@@ -33,23 +35,52 @@ export interface SpikeResources {
 export const loadFonts = (fonts: Uint8Array[]) =>
   FONT_FILES.map((id, i) => loadFont({ id, data: fonts[i] ?? new Uint8Array() }));
 
-export function scriptsPage(fonts: Uint8Array[]): PdfPage {
+/** A filled rectangle. */
+export const rect = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  color: Color,
+): DisplayCommand => ({
+  op: 'path',
+  path: {
+    segments: [
+      ['M', x, y],
+      ['L', x + width, y],
+      ['L', x + width, y + height],
+      ['L', x, y + height],
+      ['Z'],
+    ],
+  },
+  fill: { kind: 'solid', color },
+});
+
+export const a4 = (commands: DisplayCommand[]): DisplayList => ({
+  pageSize: PAGE,
+  commands,
+  resources: {
+    fonts: [...new Set(commands.flatMap((c) => (c.op === 'text' ? [c.run.fontId] : [])))],
+    images: [],
+  },
+});
+
+export function scriptsPage(fonts: Uint8Array[]): DisplayList {
   const chain = loadFonts(fonts);
 
-  const items: PdfItem[] = [];
+  const commands: DisplayCommand[] = [];
   for (const { text, size, y, direction = 'ltr' } of LINES) {
-    const options = { fonts: chain, size, y, direction };
+    const color = { kind: 'solid' as const, color: [0.1, 0.1, 0.1] as Color };
+    const options = { fonts: chain, size, y, direction, color };
     let line = shapeLine(text, { ...options, x: MARGIN });
     // Right-to-left lines end at the right margin.
     if (direction === 'rtl') {
       line = shapeLine(text, { ...options, x: PAGE.width - MARGIN - line.width });
     }
-    for (const run of line.runs) {
-      items.push({ type: 'text', size, fill: [0.1, 0.1, 0.1], ...run });
-    }
+    for (const run of line.runs) commands.push({ op: 'text', run });
   }
 
-  return { ...PAGE, items };
+  return a4(commands);
 }
 
 export const buildScriptsPdf = (resources: SpikeResources): Promise<Uint8Array> =>
@@ -57,7 +88,7 @@ export const buildScriptsPdf = (resources: SpikeResources): Promise<Uint8Array> 
 
 /** A one-page PDF in memory, with `FONT_FILES` as its font IDs. */
 export async function writePdf(
-  page: PdfPage,
+  page: DisplayList,
   { fonts, subsetter }: SpikeResources,
 ): Promise<Uint8Array> {
   const data = FONT_FILES.map((id, i) => ({ id, data: fonts[i] ?? new Uint8Array() }));

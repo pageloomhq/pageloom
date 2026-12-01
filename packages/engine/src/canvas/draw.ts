@@ -1,26 +1,27 @@
-// The canvas backend: draws a page's items without measuring or laying anything out. Glyphs are
+// The canvas backend: draws a display list without measuring or laying anything out. Glyphs are
 // filled from HarfBuzz outlines, so no font has to be installed where the canvas is.
-import {
-  checkColor,
-  checkFontSize,
-  checkGlyph,
-  checkNumbers,
-  checkPageSize,
-  type PdfColor,
-  type PdfPage,
-} from '@pageloom/pdf';
+import type { Color, DisplayList, GlyphRun, PathData } from '@pageloom/display-list';
+import { checkDisplayList, checkGlyph, solidColor } from '@pageloom/pdf';
 import { TextError } from '../text/error';
 import type { LoadedFont } from '../text/shape';
 
 /** The part of a 2D canvas context that is used. `P` is the canvas's path type. */
 export interface CanvasSurface<P> {
   fillStyle: unknown;
+  strokeStyle: unknown;
+  lineWidth: number;
+  lineCap: 'butt' | 'round' | 'square';
+  lineJoin: 'miter' | 'round' | 'bevel';
+  miterLimit: number;
+  lineDashOffset: number;
+  setLineDash(lengths: number[]): void;
   save(): void;
   restore(): void;
   translate(x: number, y: number): void;
   scale(x: number, y: number): void;
   fillRect(x: number, y: number, width: number, height: number): void;
-  fill(path: P): void;
+  fill(path: P, rule?: 'nonzero' | 'evenodd'): void;
+  stroke(path: P): void;
 }
 
 export interface DrawOptions<P> {
@@ -31,12 +32,14 @@ export interface DrawOptions<P> {
   createPath(data: string): P;
 }
 
-const css = (colour: PdfColor) => `rgb(${colour.map((part) => Math.round(part * 255)).join(', ')})`;
+const css = (color: Color) => `rgb(${color.map((part) => Math.round(part * 255)).join(', ')})`;
+
+const svg = ({ segments }: PathData) => segments.map((segment) => segment.join(' ')).join(' ');
 
 /** Draws one page on a white background, with the page's top-left corner at the canvas origin. */
 export function drawPage<P>(
   surface: CanvasSurface<P>,
-  { width, height, items }: PdfPage,
+  list: DisplayList,
   { fonts, scale, createPath }: DrawOptions<P>,
 ): void {
   const outlines = new Map<LoadedFont, Map<number, P>>();
@@ -54,37 +57,62 @@ export function drawPage<P>(
     return path;
   };
 
-  checkPageSize(width, height);
+  const text = ({ fontId, size, color, glyphs, x, y }: GlyphRun) => {
+    const font = fonts.find((candidate) => candidate.id === fontId);
+    if (!font) throw new TextError(`unknown font: ${fontId}`);
+    surface.fillStyle = css(solidColor(color));
+    const unit = size / font.unitsPerEm;
+    for (const [i, id] of glyphs.entries()) {
+      checkGlyph(fontId, id, font.glyphCount);
+      const path = outline(font, id);
+      surface.save();
+      surface.translate(x[i] as number, y[i] as number);
+      // Outlines are in font units with y upwards.
+      surface.scale(unit, -unit);
+      surface.fill(path);
+      surface.restore();
+    }
+  };
+
+  checkDisplayList(list);
+  const { width, height } = list.pageSize;
+  // Saves of the list not yet restored, which an error would otherwise leave on the canvas.
+  let saved = 0;
   surface.save();
   try {
     surface.scale(scale, scale);
     surface.fillStyle = 'rgb(255, 255, 255)';
     surface.fillRect(0, 0, width, height);
-    for (const item of items) {
-      checkColor(item.fill);
-      surface.fillStyle = css(item.fill);
-      if (item.type === 'rect') {
-        checkNumbers(item.x, item.y, item.width, item.height);
-        surface.fillRect(item.x, item.y, item.width, item.height);
-        continue;
-      }
-      const font = fonts.find((candidate) => candidate.id === item.fontId);
-      if (!font) throw new TextError(`unknown font: ${item.fontId}`);
-      checkFontSize(item.size);
-      const unit = item.size / font.unitsPerEm;
-      for (const { id, x, y } of item.glyphs) {
-        checkGlyph(item.fontId, id, font.glyphCount);
-        checkNumbers(x, y);
-        const path = outline(font, id);
+    for (const command of list.commands) {
+      if (command.op === 'save') {
         surface.save();
-        surface.translate(x, y);
-        // Outlines are in font units with y upwards.
-        surface.scale(unit, -unit);
-        surface.fill(path);
+        saved++;
+      } else if (command.op === 'restore') {
         surface.restore();
+        saved--;
+      } else if (command.op === 'text') {
+        text(command.run);
+      } else if (command.op === 'path') {
+        const { fill, stroke, path } = command;
+        const shape = createPath(svg(path));
+        if (fill) {
+          surface.fillStyle = css(solidColor(fill));
+          surface.fill(shape, path.rule ?? 'nonzero');
+        }
+        if (stroke) {
+          surface.strokeStyle = css(solidColor(stroke.paint));
+          surface.lineWidth = stroke.width;
+          surface.lineCap = stroke.cap ?? 'butt';
+          surface.lineJoin = stroke.join ?? 'miter';
+          // The PDF default, which the writer keeps.
+          surface.miterLimit = 10;
+          surface.setLineDash(stroke.dash ?? []);
+          surface.lineDashOffset = 0;
+          surface.stroke(shape);
+        }
       }
     }
   } finally {
-    surface.restore();
+    for (; saved >= 0; saved--) surface.restore();
   }
 }

@@ -1,34 +1,10 @@
-// Turns positioned items into page operators. It converts coordinates and never moves anything.
-import { checkColor, checkFontSize, checkGlyph, checkPageSize } from './check';
+// Turns display commands into page operators. It converts coordinates and never moves anything.
+import type { DisplayList, GlyphRun, PathData, Stroke } from '@pageloom/display-list';
+import { checkDisplayList, checkGlyph, glyphTexts, solidColor } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
 import type { FontInfo } from './font/sfnt';
 import { formatNumber, hex16, utf16Hex } from './syntax';
-
-/** Red, green and blue from 0 to 1. */
-export type PdfColor = [number, number, number];
-
-export interface PdfGlyph {
-  id: number;
-  /** Origin of the glyph on its baseline, from the top-left of the page. */
-  x: number;
-  y: number;
-  /**
-   * The characters of a cluster, used for search and copy. Set it on the first glyph drawn for
-   * the cluster; the following glyphs without text belong to the same cluster.
-   */
-  text?: string;
-}
-
-export type PdfItem =
-  | { type: 'rect'; x: number; y: number; width: number; height: number; fill: PdfColor }
-  | { type: 'text'; fontId: string; size: number; fill: PdfColor; glyphs: PdfGlyph[] };
-
-export interface PdfPage {
-  width: number;
-  height: number;
-  items: PdfItem[];
-}
 
 export interface FontSlot {
   name: string;
@@ -42,9 +18,6 @@ export interface FontUse {
   /** Cluster text for the first glyph of a longer cluster, if it never appears alone. */
   fallback: Map<number, string>;
 }
-
-// Longest destination string a ToUnicode entry may hold, in UTF-16 units.
-const MAX_GLYPH_TEXT = 256;
 
 // Soft hyphens, joiners, direction controls and variation selectors.
 const INVISIBLE: readonly (readonly [number, number])[] = [
@@ -66,40 +39,60 @@ function hasInvisible(text: string): boolean {
   });
 }
 
-function fillOperator(color: PdfColor): string {
-  checkColor(color);
-  return `${color.map(formatNumber).join(' ')} rg\n`;
+const numbers = (...values: number[]) => values.map(formatNumber).join(' ');
+
+function pathOperators({ segments }: PathData, height: number): string {
+  return segments
+    .map((segment) => {
+      switch (segment[0]) {
+        case 'M':
+          return `${numbers(segment[1], height - segment[2])} m\n`;
+        case 'L':
+          return `${numbers(segment[1], height - segment[2])} l\n`;
+        case 'C': {
+          const [, x1, y1, x2, y2, x, y] = segment;
+          return `${numbers(x1, height - y1, x2, height - y2, x, height - y)} c\n`;
+        }
+        default:
+          return 'h\n';
+      }
+    })
+    .join('');
+}
+
+const CAPS = { butt: 0, round: 1, square: 2 };
+const JOINS = { miter: 0, round: 1, bevel: 2 };
+
+function strokeOperators({ paint, width, dash = [], cap = 'butt', join = 'miter' }: Stroke) {
+  const state = `${numbers(width)} w ${CAPS[cap]} J ${JOINS[join]} j [${numbers(...dash)}] 0 d`;
+  return `${numbers(...solidColor(paint))} RG\n${state}\n`;
 }
 
 /** `known` is the use of each font on earlier pages; it is not changed. */
 export function pageContent(
-  { width, height, items }: PdfPage,
+  list: DisplayList,
   fonts: ReadonlyMap<string, FontSlot>,
   known: ReadonlyMap<string, FontUse>,
 ): { content: string; used: Map<string, FontUse> } {
-  checkPageSize(width, height);
+  checkDisplayList(list);
+  const { height } = list.pageSize;
   const used = new Map<string, FontUse>();
   let content = '';
-  for (const item of items) {
-    if (item.type === 'rect') {
-      const box = [item.x, height - item.y - item.height, item.width, item.height];
-      content += `${fillOperator(item.fill)}${box.map(formatNumber).join(' ')} re\nf\n`;
-      continue;
-    }
-    const font = fonts.get(item.fontId);
-    if (!font) throw new PdfError(`unknown font: ${item.fontId}`);
-    checkFontSize(item.size);
-    if (item.glyphs.length === 0) continue;
 
-    let use = used.get(item.fontId);
+  const text = (run: GlyphRun) => {
+    const font = fonts.get(run.fontId);
+    if (!font) throw new PdfError(`unknown font: ${run.fontId}`);
+    if (run.glyphs.length === 0) return;
+
+    let use = used.get(run.fontId);
     if (!use) {
       use = { glyphs: new Set(), unicode: new Map(), fallback: new Map() };
-      used.set(item.fontId, use);
+      used.set(run.fontId, use);
     }
-    content += `${fillOperator(item.fill)}BT\n/${font.name} ${formatNumber(item.size)} Tf\n`;
+    content += `${numbers(...solidColor(run.color))} rg\nBT\n/${font.name} ${formatNumber(run.size)} Tf\n`;
 
     // One TJ array per baseline. The pen follows the numbers as written, so rounding never adds up.
-    const unit = Number(formatNumber(item.size)) / 1000;
+    const unit = Number(formatNumber(run.size)) / 1000;
     let baseline: string | undefined;
     let pen = 0;
     let shown: string[] = [];
@@ -115,26 +108,28 @@ export function pageContent(
       content += 'EMC\n';
       marked = false;
     };
-    for (const [index, { id, x, y, text }] of item.glyphs.entries()) {
-      checkGlyph(item.fontId, id, font.info.glyphCount);
-      if (text) {
+    const texts = glyphTexts(run);
+    for (const [index, id] of run.glyphs.entries()) {
+      checkGlyph(run.fontId, id, font.info.glyphCount);
+      const cluster = texts[index];
+      if (cluster) {
         endMark();
-        if (text.length > MAX_GLYPH_TEXT) throw new PdfError('too much text for one glyph');
-        const hex = utf16Hex(text); // also rejects lone surrogates
-        const next = item.glyphs[index + 1];
+        const hex = utf16Hex(cluster);
         // Text with invisible characters must not become what the glyph stands for elsewhere.
-        const alone = (!next || Boolean(next.text)) && !hasInvisible(text);
-        const mapped = known.get(item.fontId)?.unicode.get(id) ?? use.unicode.get(id);
-        if (alone && mapped === undefined) use.unicode.set(id, text);
-        if (!alone && !use.fallback.has(id)) use.fallback.set(id, text);
+        const single = index + 1 === texts.length || texts[index + 1] !== undefined;
+        const alone = single && !hasInvisible(cluster);
+        const mapped = known.get(run.fontId)?.unicode.get(id) ?? use.unicode.get(id);
+        if (alone && mapped === undefined) use.unicode.set(id, cluster);
+        if (!alone && !use.fallback.has(id)) use.fallback.set(id, cluster);
         // One map entry per glyph cannot describe these, so the page states the text itself.
-        if (!alone || (mapped !== undefined && mapped !== text)) {
+        if (!alone || (mapped !== undefined && mapped !== cluster)) {
           flush();
           content += `/Span << /ActualText <FEFF${hex}> >> BDC\n`;
           marked = true;
         }
       }
-      const line = formatNumber(height - y);
+      const x = run.x[index] as number;
+      const line = formatNumber(height - (run.y[index] as number));
       const at = formatNumber(x);
       if (line !== baseline) {
         flush();
@@ -156,6 +151,22 @@ export function pageContent(
     endMark();
     flush();
     content += 'ET\n';
+  };
+
+  for (const command of list.commands) {
+    if (command.op === 'save') content += 'q\n';
+    else if (command.op === 'restore') content += 'Q\n';
+    else if (command.op === 'text') text(command.run);
+    else if (command.op === 'path') {
+      const { path, fill, stroke } = command;
+      const evenOdd = path.rule === 'evenodd' ? '*' : '';
+      if (fill) content += `${numbers(...solidColor(fill))} rg\n`;
+      // The stroke settings must not reach later commands.
+      if (stroke) content += `q\n${strokeOperators(stroke)}`;
+      const paint = !stroke ? `f${evenOdd}` : fill ? `B${evenOdd}` : 'S';
+      content += `${pathOperators(path, height)}${paint}\n`;
+      if (stroke) content += 'Q\n';
+    }
   }
   return { content, used };
 }

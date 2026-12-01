@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import type { PdfPage } from '../packages/pdf/src/index';
+import type { Color, DisplayCommand, DisplayList, Paint } from '../packages/display-list/src/index';
+import { checkRun } from '../packages/pdf/src/index';
 import {
   COLOUR_LIMIT,
   changeGlyph,
@@ -10,71 +11,73 @@ import {
   tint,
 } from './canvas-check';
 import { readResources } from './spike-scripts';
-import { loadFonts } from './spike-scripts-doc';
+import { loadFonts, rect } from './spike-scripts-doc';
 
-const page: PdfPage = {
-  width: 10,
-  height: 10,
-  items: [
-    { type: 'rect', x: 0, y: 0, width: 1, height: 1, fill: [1, 1, 0] },
-    {
-      type: 'text',
-      fontId: 'a',
-      size: 1,
-      fill: [0, 0, 0],
-      glyphs: [
-        { id: 3, x: 1, y: 1, text: ' ' },
-        { id: 4, x: 2, y: 1, text: 'a' },
-      ],
-    },
-  ],
+const solid = (color: Color): Paint => ({ kind: 'solid', color });
+
+const text = (fontId: string, size: number, glyphs: number[], x: number[]): DisplayCommand => ({
+  op: 'text',
+  run: {
+    fontId,
+    size,
+    color: solid([0, 0, 0]),
+    text: ' ab'.slice(0, glyphs.length),
+    glyphs: Uint16Array.from(glyphs),
+    x: Float32Array.from(x),
+    y: new Float32Array(glyphs.length).fill(1),
+    clusters: Uint32Array.from(glyphs, (_, i) => i),
+    direction: 'ltr',
+    script: 'Latn',
+  },
+});
+
+const sheet = (...commands: DisplayCommand[]): DisplayList => ({
+  pageSize: { width: 10, height: 10 },
+  commands,
+  resources: { fonts: [], images: [] },
+});
+
+const page = sheet(rect(0, 0, 1, 1, [1, 1, 0]), text('a', 1, [3, 4], [1, 2]));
+const run = (p: DisplayList, index = 1) => {
+  const command = p.commands[index];
+  if (command?.op !== 'text') throw new Error('not text');
+  return command.run;
 };
 
 test('moves one visible glyph and leaves the original alone', () => {
   const moved = moveGlyph(page, 1, 0);
-  const xs = (p: PdfPage) =>
-    p.items.flatMap((item) => (item.type === 'text' ? item.glyphs.map((glyph) => glyph.x) : []));
-  expect(xs(moved)).toEqual([1, 3]);
-  expect(xs(page)).toEqual([1, 2]);
-  expect(() => moveGlyph({ ...page, items: [] }, 1, 0)).toThrow('no text');
+  expect([...run(moved).x]).toEqual([1, 3]);
+  expect([...run(page).x]).toEqual([1, 2]);
+  expect(() => moveGlyph(sheet(), 1, 0)).toThrow('no text');
 });
 
-test('tints rectangles, or text if there are none', () => {
-  const [rect, text] = tint(page).items;
-  expect(rect?.fill[0]).toBeLessThan(1);
-  expect(rect?.fill[2]).toBeGreaterThan(0);
-  expect(text?.fill).toEqual([0, 0, 0]);
-  const plain = tint({ ...page, items: page.items.slice(1) });
-  expect(plain.items[0]?.fill[0]).toBeGreaterThan(0);
+test('tints filled paths, or text if there are none', () => {
+  const [box] = tint(page).commands;
+  const fill = box?.op === 'path' && box.fill?.kind === 'solid' ? box.fill.color : [];
+  expect(fill[0]).toBeLessThan(1);
+  expect(fill[2]).toBeGreaterThan(0);
+  expect(run(tint(page)).color).toEqual(solid([0, 0, 0]));
+  const plain = run(tint(sheet(...page.commands.slice(1))), 0).color;
+  expect(plain.kind === 'solid' && plain.color[0]).toBeGreaterThan(0);
 });
 
-test('removes or moves one chosen glyph', () => {
-  const at = { item: 1, glyph: 1 };
-  const glyphs = (p: PdfPage) => (p.items[1]?.type === 'text' ? p.items[1].glyphs : []);
-  expect(glyphs(changeGlyph(page, at))).toHaveLength(1);
-  expect(glyphs(changeGlyph(page, at, 1))[1]?.x).toBe(3);
-  expect(glyphs(page)).toHaveLength(2);
+test('removes or moves one chosen glyph, keeping the run drawable', () => {
+  const at = { item: 1, glyph: 0 };
+  const removed = changeGlyph(page, at);
+  expect([...run(removed).glyphs]).toEqual([4]);
+  expect(() => checkRun(run(removed))).not.toThrow();
+  expect(run(changeGlyph(page, at, 1)).x[0]).toBe(2);
+  expect(run(page).glyphs).toHaveLength(2);
   expect(() => changeGlyph(page, { item: 0, glyph: 0 })).toThrow('no such glyph');
 });
 
 test('picks the smallest visible glyphs first', async () => {
   const fonts = loadFonts((await readResources()).fonts);
   const [latin] = fonts;
-  const glyphs = [...' W.'].map((char, i) => ({
-    id: latin?.font.nominalGlyph(char.codePointAt(0) as number) as number,
-    x: i,
-    y: 0,
-  }));
-  const items = [
-    {
-      type: 'text' as const,
-      fontId: latin?.id ?? '',
-      size: 10,
-      fill: [0, 0, 0] as [0, 0, 0],
-      glyphs,
-    },
-  ];
-  const found = smallestGlyphs({ width: 10, height: 10, items }, fonts, 5);
+  const ids = [...' W.'].map(
+    (char) => latin?.font.nominalGlyph(char.codePointAt(0) as number) as number,
+  );
+  const found = smallestGlyphs(sheet(text(latin?.id ?? '', 10, ids, [0, 1, 2])), fonts, 5);
   // The space has no outline.
   expect(found.map((glyph) => glyph.glyph)).toEqual([2, 1]);
 });

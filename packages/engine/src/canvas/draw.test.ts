@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import type { DisplayCommand, DisplayList, GlyphRun, Paint } from '@pageloom/display-list';
 import { loadFont } from '../text/shape';
 import { type CanvasSurface, drawPage } from './draw';
 
@@ -14,17 +15,28 @@ function record() {
     (name: string) =>
     (...values: unknown[]) =>
       void calls.push(`${name} ${values.join(' ')}`.trim());
-  const surface: CanvasSurface<string> = {
-    set fillStyle(value: unknown) {
-      calls.push(`fillStyle ${value}`);
-    },
+  const set = (name: string) => (value: unknown) => void calls.push(`${name} ${value}`);
+  const surface = {
     save: log('save'),
     restore: log('restore'),
     translate: log('translate'),
     scale: log('scale'),
     fillRect: log('fillRect'),
     fill: log('fill'),
-  };
+    stroke: log('stroke'),
+    setLineDash: set('dash'),
+  } as unknown as CanvasSurface<string>;
+  for (const name of [
+    'fillStyle',
+    'strokeStyle',
+    'lineWidth',
+    'lineCap',
+    'lineJoin',
+    'miterLimit',
+    'lineDashOffset',
+  ]) {
+    Object.defineProperty(surface, name, { set: set(name) });
+  }
   const createPath = (data: string) => {
     paths.push(data);
     return `path${paths.length}`;
@@ -32,30 +44,38 @@ function record() {
   return { calls, paths, options: { fonts: [font], scale: 2, createPath }, surface };
 }
 
+const solid = (r: number, g: number, b: number): Paint => ({ kind: 'solid', color: [r, g, b] });
+const run = (ids: number[], xs: number[], change: Partial<GlyphRun> = {}): DisplayCommand => ({
+  op: 'text',
+  run: {
+    fontId: 'latin',
+    size: 10,
+    color: solid(0, 0, 0),
+    text: 'A'.repeat(ids.length),
+    glyphs: Uint16Array.from(ids),
+    x: Float32Array.from(xs),
+    y: new Float32Array(ids.length).fill(20),
+    clusters: Uint32Array.from(ids, (_, i) => i),
+    direction: 'ltr',
+    script: 'Latn',
+    ...change,
+  },
+});
+const page = (...commands: DisplayCommand[]): DisplayList => ({
+  pageSize: { width: 100, height: 50 },
+  commands,
+  resources: { fonts: [], images: [] },
+});
+const box: DisplayCommand = {
+  op: 'path',
+  path: { segments: [['M', 1, 2], ['L', 4, 2], ['C', 4, 3, 4, 4, 4, 6], ['Z']] },
+  fill: solid(1, 0.5, 0),
+};
+
 describe('drawPage', () => {
-  test('draws a white page, then rectangles and glyph outlines in order', () => {
+  test('draws a white page, then paths and glyph outlines in order', () => {
     const { calls, paths, options, surface } = record();
-    drawPage(
-      surface,
-      {
-        width: 100,
-        height: 50,
-        items: [
-          { type: 'rect', x: 1, y: 2, width: 3, height: 4, fill: [1, 0.5, 0] },
-          {
-            type: 'text',
-            fontId: 'latin',
-            size: 10,
-            fill: [0, 0, 0],
-            glyphs: [
-              { id: glyph, x: 10, y: 20 },
-              { id: glyph, x: 17, y: 20 },
-            ],
-          },
-        ],
-      },
-      options,
-    );
+    drawPage(surface, page(box, run([glyph, glyph], [10, 17])), options);
     const unit = 10 / font.unitsPerEm;
     expect(calls).toEqual([
       'save',
@@ -63,55 +83,86 @@ describe('drawPage', () => {
       'fillStyle rgb(255, 255, 255)',
       'fillRect 0 0 100 50',
       'fillStyle rgb(255, 128, 0)',
-      'fillRect 1 2 3 4',
+      'fill path1 nonzero',
       'fillStyle rgb(0, 0, 0)',
       'save',
       'translate 10 20',
       `scale ${unit} ${-unit}`,
-      'fill path1',
+      'fill path2',
       'restore',
       'save',
       'translate 17 20',
       `scale ${unit} ${-unit}`,
-      'fill path1',
+      'fill path2',
       'restore',
       'restore',
     ]);
+    expect(paths[0]).toBe('M 1 2 L 4 2 C 4 3 4 4 4 6 Z');
     // One outline for the repeated glyph, as SVG path data.
-    expect(paths).toHaveLength(1);
-    expect(paths[0]).toStartWith('M');
+    expect(paths).toHaveLength(2);
+    expect(paths[1]).toStartWith('M');
   });
 
-  test('rejects what the PDF writer rejects, and restores the canvas', () => {
-    const rect = { type: 'rect' as const, x: 0, y: 0, width: 1, height: 1 };
-    const text = { type: 'text' as const, fontId: 'latin', size: 10, glyphs: [] };
-    const black: [number, number, number] = [0, 0, 0];
-    const at = (id: number, x = 0) => ({ ...text, fill: black, glyphs: [{ id, x, y: 0 }] });
-    const bad = [
-      { width: 0, height: 1, items: [] },
-      { width: 1, height: 20_000, items: [] },
-      { width: 1, height: 1, items: [{ ...rect, fill: [2, 0, 0] as [number, number, number] }] },
-      { width: 1, height: 1, items: [{ ...rect, fill: black, x: Number.NaN }] },
-      { width: 1, height: 1, items: [{ ...text, size: 0, fill: black }] },
-      { width: 1, height: 1, items: [at(999_999)] },
-      { width: 1, height: 1, items: [at(font.glyphCount)] },
-      { width: 1, height: 1, items: [at(glyph, Number.POSITIVE_INFINITY)] },
-    ];
-    for (const page of bad) {
-      const { calls, options, surface } = record();
-      expect(() => drawPage(surface, page, options)).toThrow();
-      const count = (name: string) => calls.filter((call) => call === name).length;
-      expect(count('restore')).toBe(count('save'));
-    }
+  test('strokes paths and follows saves', () => {
+    const { calls, options, surface } = record();
+    const line: DisplayCommand = {
+      op: 'path',
+      path: {
+        segments: [
+          ['M', 0, 0],
+          ['L', 9, 9],
+        ],
+      },
+      stroke: { paint: solid(0, 0, 1), width: 2, dash: [3, 1], cap: 'round' },
+    };
+    drawPage(surface, page({ op: 'save' }, line, { op: 'restore' }), options);
+    expect(calls.slice(4)).toEqual([
+      'save',
+      'strokeStyle rgb(0, 0, 255)',
+      'lineWidth 2',
+      'lineCap round',
+      'lineJoin miter',
+      'miterLimit 10',
+      'dash 3,1',
+      'lineDashOffset 0',
+      'stroke path1',
+      'restore',
+      'restore',
+    ]);
+  });
+
+  test('fills by the rule of the path', () => {
+    const { calls, options, surface } = record();
+    const path = { ...(box as Extract<DisplayCommand, { op: 'path' }>).path, rule: 'evenodd' };
+    drawPage(surface, page({ ...box, path } as DisplayCommand), options);
+    expect(calls).toContain('fill path1 evenodd');
   });
 
   test('rejects an unknown font', () => {
     const { options, surface } = record();
-    const items = [
-      { type: 'text' as const, fontId: 'none', size: 10, fill: [0, 0, 0] as [0, 0, 0], glyphs: [] },
+    const list = page(run([glyph], [0], { fontId: 'none' }));
+    expect(() => drawPage(surface, list, options)).toThrow('unknown font');
+  });
+
+  test('rejects what the PDF writer rejects, and restores the canvas', () => {
+    const bad: DisplayList[] = [
+      { ...page(), pageSize: { width: 0, height: 1 } },
+      { ...page(), pageSize: { width: 1, height: 20_000 } },
+      page({ ...box, fill: solid(2, 0, 0) }),
+      page({ op: 'restore' }),
+      page({ op: 'save' }),
+      page({ op: 'opacity', value: 0.5 }),
+      page(run([glyph], [0], { size: 0 })),
+      page(run([999_999], [0])),
+      page(run([font.glyphCount], [0])),
+      page({ op: 'save' }, run([font.glyphCount], [0]), { op: 'restore' }),
+      page(run([glyph], [Number.POSITIVE_INFINITY])),
     ];
-    expect(() => drawPage(surface, { width: 1, height: 1, items }, options)).toThrow(
-      'unknown font',
-    );
+    for (const list of bad) {
+      const { calls, options, surface } = record();
+      expect(() => drawPage(surface, list, options)).toThrow();
+      const count = (name: string) => calls.filter((call) => call === name).length;
+      expect(count('restore')).toBe(count('save'));
+    }
   });
 });

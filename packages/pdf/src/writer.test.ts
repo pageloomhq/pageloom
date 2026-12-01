@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
+import type { DisplayCommand, DisplayList, GlyphRun, Paint } from '@pageloom/display-list';
 import { concat, latin1, readPdf } from './test-pdf';
-import { createPdfWriter, type PdfGlyph, type PdfPage, type PdfResources } from './writer';
+import { createPdfWriter, type PdfResources } from './writer';
 
 const root = `${import.meta.dir}/../../..`;
 let resources: PdfResources;
@@ -16,26 +17,69 @@ beforeAll(async () => {
   };
 });
 
-const page: PdfPage = {
-  width: 200,
-  height: 100,
-  items: [
-    { type: 'rect', x: 10, y: 20, width: 30, height: 40, fill: [1, 0, 0] },
-    {
-      type: 'text',
+const black: Paint = { kind: 'solid', color: [0, 0, 0] };
+
+interface Glyph {
+  id: number;
+  x: number;
+  y: number;
+  /** On the first glyph of a cluster. */
+  text?: string;
+}
+
+/** A text command from glyphs, with the cluster text joined into the run's text. */
+function textCommand(glyphs: Glyph[], change: Partial<GlyphRun> = {}): DisplayCommand {
+  let text = '';
+  let cluster = 0;
+  const clusters = glyphs.map((glyph) => {
+    if (glyph.text !== undefined) {
+      cluster = text.length;
+      text += glyph.text;
+    }
+    return cluster;
+  });
+  return {
+    op: 'text',
+    run: {
       fontId: 'sans',
       size: 10,
-      fill: [0, 0, 0],
-      glyphs: [
-        { id: 36, x: 10, y: 80, text: 'A' },
-        { id: 37, x: 30, y: 80, text: 'B' },
-        { id: 36, x: 10, y: 90, text: 'A' },
-      ],
+      color: black,
+      text: text || 'A',
+      glyphs: Uint16Array.from(glyphs, (glyph) => glyph.id),
+      x: Float32Array.from(glyphs, (glyph) => glyph.x),
+      y: Float32Array.from(glyphs, (glyph) => glyph.y),
+      clusters: Uint32Array.from(clusters),
+      direction: 'ltr',
+      script: 'Latn',
+      ...change,
     },
-  ],
+  };
+}
+
+const sheet = (width: number, height: number, ...commands: DisplayCommand[]): DisplayList => ({
+  pageSize: { width, height },
+  commands,
+  resources: { fonts: ['sans'], images: [] },
+});
+
+const rect: DisplayCommand = {
+  op: 'path',
+  path: { segments: [['M', 10, 20], ['L', 40, 20], ['L', 40, 60], ['L', 10, 60], ['Z']] },
+  fill: { kind: 'solid', color: [1, 0, 0] },
 };
 
-async function write(pages: PdfPage[]): Promise<Uint8Array> {
+const page = sheet(
+  200,
+  100,
+  rect,
+  textCommand([
+    { id: 36, x: 10, y: 80, text: 'A' },
+    { id: 37, x: 30, y: 80, text: 'B' },
+    { id: 36, x: 10, y: 90, text: 'A' },
+  ]),
+);
+
+async function write(pages: DisplayList[]): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   const writer = createPdfWriter((chunk) => void chunks.push(chunk), resources);
   for (const p of pages) await writer.addPage(p);
@@ -59,7 +103,7 @@ describe('createPdfWriter', () => {
 
   test('converts to the bottom-left origin', async () => {
     const content = latin1(dicts(await write([page])).find((o) => o.stream)?.stream as Uint8Array);
-    expect(content).toContain('1 0 0 rg\n10 40 30 40 re\nf\n');
+    expect(content).toContain('1 0 0 rg\n10 80 m\n40 80 l\n40 40 l\n10 40 l\nh\nf\n');
     expect(content).toContain('/F0 10 Tf\n1 0 0 1 10 20 Tm\n');
     expect(content).toContain('1 0 0 1 10 10 Tm\n');
   });
@@ -90,12 +134,8 @@ describe('createPdfWriter', () => {
   });
 
   describe('text extraction', () => {
-    const run = (glyphs: PdfGlyph[]): PdfPage => ({
-      width: 100,
-      height: 100,
-      items: [{ type: 'text', fontId: 'sans', size: 10, fill: [0, 0, 0], glyphs }],
-    });
-    const parts = async (pages: PdfPage[]) => {
+    const run = (glyphs: Glyph[]) => sheet(100, 100, textCommand(glyphs));
+    const parts = async (pages: DisplayList[]) => {
       const streams = dicts(await write(pages)).flatMap((o) =>
         o.stream && !o.dict.includes('/Length1') ? [latin1(o.stream)] : [],
       );
@@ -157,8 +197,40 @@ describe('createPdfWriter', () => {
     });
   });
 
+  test('strokes paths without changing the state of later ones', async () => {
+    const stroked: DisplayCommand = {
+      op: 'path',
+      path: {
+        segments: [
+          ['M', 0, 0],
+          ['C', 1, 1, 2, 2, 3, 3],
+        ],
+        rule: 'evenodd',
+      },
+      fill: { kind: 'solid', color: [0, 1, 0] },
+      stroke: { paint: black, width: 2, dash: [3, 1], cap: 'round', join: 'bevel' },
+    };
+    const pdf = await write([sheet(10, 10, { op: 'save' }, stroked, { op: 'restore' })]);
+    const content = latin1(dicts(pdf).find((o) => o.stream)?.stream as Uint8Array);
+    expect(content).toBe(
+      'q\n0 1 0 rg\nq\n0 0 0 RG\n2 w 1 J 2 j [3 1] 0 d\n0 10 m\n1 9 2 8 3 7 c\nB*\nQ\nQ\n',
+    );
+  });
+
+  test('accepts tags, anchors and links without drawing them', async () => {
+    const extra = sheet(
+      10,
+      10,
+      { op: 'beginTag', role: 'P' },
+      { op: 'anchor', blockId: 'a', x: 0, y: 0 },
+      { op: 'link', rect: { x: 0, y: 0, width: 1, height: 1 }, target: { blockId: 'a' } },
+      { op: 'endTag' },
+    );
+    expect(await write([extra])).toEqual(await write([sheet(10, 10)]));
+  });
+
   test('leaves unused fonts out', async () => {
-    const pdf = await write([{ width: 10, height: 10, items: [] }]);
+    const pdf = await write([sheet(10, 10)]);
     expect(latin1(pdf)).not.toContain('/Type0');
   });
 
@@ -188,36 +260,53 @@ describe('createPdfWriter', () => {
 
   test('gives a different ID to different content', async () => {
     const id = (pdf: Uint8Array) => /\/ID \[<(\w+)>/.exec(readPdf(pdf).trailer)?.[1];
-    expect(id(await write([page]))).not.toBe(id(await write([{ ...page, width: 201 }])));
+    expect(id(await write([page]))).not.toBe(
+      id(await write([{ ...page, pageSize: { width: 201, height: 100 } }])),
+    );
   });
 
   test('rejects a bad page without writing it, and stays usable', async () => {
     const chunks: Uint8Array[] = [];
     const writer = createPdfWriter((chunk) => void chunks.push(chunk), resources);
-    const text = (change: object): PdfPage => ({
-      width: 10,
-      height: 10,
-      items: [
-        {
-          type: 'text',
-          fontId: 'sans',
-          size: 10,
-          fill: [0, 0, 0],
-          glyphs: [{ id: 36, x: 0, y: 0, text: 'A' }],
-          ...change,
-        },
-      ],
-    });
-    const bad: PdfPage[] = [
-      { width: 0, height: 10, items: [] },
-      { width: 10, height: 20000, items: [] },
+    const text = (change: Partial<GlyphRun>, glyph: Partial<Glyph> = {}) =>
+      sheet(10, 10, textCommand([{ id: 36, x: 0, y: 0, text: 'A', ...glyph }], change));
+    const line = (change: object) => sheet(10, 10, { ...rect, ...change } as DisplayCommand);
+    const bad: DisplayList[] = [
+      sheet(0, 10),
+      sheet(10, 20000),
       text({ fontId: 'missing' }),
       text({ size: 0 }),
-      text({ fill: [0, 2, 0] }),
-      text({ glyphs: [{ id: 65535, x: 0, y: 0 }] }),
-      text({ glyphs: [{ id: 1.5, x: 0, y: 0 }] }),
-      text({ glyphs: [{ id: 36, x: Number.NaN, y: 0 }] }),
-      text({ glyphs: [{ id: 36, x: 0, y: 0, text: '\ud800' }] }),
+      text({ color: { kind: 'solid', color: [0, 2, 0] } }),
+      text({ color: { kind: 'solid', color: [0, 0, 0], opacity: 0.5 } }),
+      text({}, { id: 65535 }),
+      text({}, { x: Number.NaN }),
+      text({}, { text: '\ud800' }),
+      text({ clusters: Uint32Array.of(1) }),
+      text({ clusters: Uint32Array.of(0, 0) }),
+      text({}, { text: 'a'.repeat(257) }),
+      text({ size: 1e-6 }),
+      sheet(
+        10,
+        10,
+        textCommand(
+          [
+            { id: 36, x: 0, y: 0, text: 'A' },
+            { id: 36, x: 1, y: 0, text: 'B' },
+            { id: 36, x: 2, y: 0 },
+          ],
+          { clusters: Uint32Array.of(0, 1, 0) },
+        ),
+      ),
+      line({ stroke: { paint: black, width: 1e-6 } }),
+      line({ stroke: { paint: black, width: 1, dash: [1e-6] } }),
+      text({ text: '\u{1f600}x', clusters: Uint32Array.of(1) }),
+      line({ fill: undefined }),
+      line({ path: { segments: [['L', 1, 1]] } }),
+      line({ stroke: { paint: black, width: 0 } }),
+      line({ stroke: { paint: black, width: 1, dash: [0] } }),
+      sheet(10, 10, { op: 'save' }),
+      sheet(10, 10, { op: 'restore' }),
+      sheet(10, 10, { op: 'transform', m: [1, 0, 0, 1, 0, 0] }),
     ];
     for (const p of bad) await expect(writer.addPage(p)).rejects.toThrow();
     expect(chunks).toHaveLength(0);

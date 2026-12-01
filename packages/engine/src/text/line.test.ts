@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
+import type { GlyphRun } from '@pageloom/display-list';
+import { checkRun, glyphTexts } from '@pageloom/pdf';
 import fc from 'fast-check';
 import { embeddingLevels, visualOrder } from './bidi';
 import { TextError } from './error';
@@ -22,8 +24,12 @@ const parts = (text: string, direction: 'ltr' | 'rtl' = 'ltr') =>
     run.fontId,
     run.level,
   ]);
-const shaped = (text: string) =>
-  shapeLine(text, { fonts, size: 10, x: 0, y: 0 }).runs.flatMap((run) => run.glyphs);
+const glyphsOf = (runs: GlyphRun[]) =>
+  runs.flatMap((run) => {
+    const texts = glyphTexts(run);
+    return Array.from(run.glyphs, (id, i) => ({ id, text: texts[i] }));
+  });
+const shaped = (text: string) => glyphsOf(shapeLine(text, { fonts, size: 10, x: 0, y: 0 }).runs);
 const nominal = (fontIndex: number, char: string) =>
   fonts[fontIndex]?.font.nominalGlyph(char.codePointAt(0) ?? 0);
 
@@ -146,13 +152,13 @@ describe('shapeLine', () => {
 
   test('mirrors brackets in right-to-left text', () => {
     const line = shapeLine('(a)', { fonts, size: 10, x: 0, y: 0, direction: 'rtl' });
-    const ids = line.runs.flatMap((run) => run.glyphs.map((glyph) => glyph.id));
+    const ids = glyphsOf(line.runs).map((glyph) => glyph.id);
     expect(ids).toEqual(['(', 'a', ')'].map((char) => nominal(0, char) as number));
   });
 
   test('places runs one after another', () => {
     const line = shapeLine('ab مرحبا cd', { fonts, size: 10, x: 50, y: 20 });
-    const xs = line.runs.map((run) => run.glyphs[0]?.x ?? 0);
+    const xs = line.runs.map((run) => run.x[0] ?? 0);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
     expect(xs[0]).toBe(50);
     expect(line.width).toBeGreaterThan(30);
@@ -165,6 +171,19 @@ describe('shapeLine', () => {
       expect(glyphs.map((glyph) => glyph.text ?? '').join('')).toBe(text);
     }
     expect(shaped('\u00ad')).toEqual([]);
+  });
+
+  test('returns runs that meet the display list contract', () => {
+    const text = '\u00adab नमस्ते مرحبا 12';
+    const { runs } = shapeLine(text, { fonts, size: 10, x: 0, y: 0 });
+    for (const run of runs) expect(() => checkRun(run)).not.toThrow();
+    // From left to right: the digits read before the Arabic word, so they are drawn left of it.
+    expect(runs.map((run) => [run.script, run.direction])).toEqual([
+      ['Latn', 'ltr'],
+      ['Deva', 'ltr'],
+      ['Arab', 'ltr'],
+      ['Arab', 'rtl'],
+    ]);
   });
 
   test('rejects a cluster too long for the PDF writer', () => {

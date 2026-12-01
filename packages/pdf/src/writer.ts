@@ -1,12 +1,11 @@
-import { type FontSlot, type FontUse, type PdfPage, pageContent } from './content';
+import type { DisplayList } from '@pageloom/display-list';
+import { type FontSlot, type FontUse, pageContent } from './content';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
 import { sha256 } from './hash';
 import { encodeObject, type ObjectBody } from './object';
 import { formatNumber, hexByte } from './syntax';
-
-export type { PdfColor, PdfGlyph, PdfItem, PdfPage } from './content';
 
 /** Receives the file in order. A returned promise is awaited before the next chunk. */
 export type PdfSink = (chunk: Uint8Array) => void | Promise<void>;
@@ -19,7 +18,8 @@ export interface PdfResources {
 }
 
 export interface PdfWriter {
-  addPage(page: PdfPage): Promise<void>;
+  /** Writes one page. A list that cannot be drawn is rejected before anything is written. */
+  addPage(page: DisplayList): Promise<void>;
   finish(): Promise<void>;
 }
 
@@ -92,7 +92,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       assertReady();
       // Everything that can reject the page happens before the first byte.
       const { content, used: pageUse } = pageContent(page, fonts, used);
-      const size = `[0 0 ${formatNumber(page.width)} ${formatNumber(page.height)}]`;
+      const { width, height } = page.pageSize;
+      const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
       await run(async () => {
         for (const [id, use] of pageUse) {
           const total = used.get(id);

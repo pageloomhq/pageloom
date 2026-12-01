@@ -1,4 +1,6 @@
 // Item 0.8 spike: stacks and rows of real text, built the same way in Bun and in a browser.
+
+import type { Color, DisplayCommand, DisplayList } from '../packages/display-list/src/index';
 import {
   type Box,
   type Direction,
@@ -6,8 +8,7 @@ import {
   type LayoutNode,
   layoutTree,
 } from '../packages/engine/src/index';
-import type { PdfColor, PdfItem, PdfPage } from '../packages/pdf/src/index';
-import { loadFonts, type SpikeResources, writePdf } from './spike-scripts-doc';
+import { a4, loadFonts, rect, type SpikeResources, writePdf } from './spike-scripts-doc';
 
 const PAGE = { width: 595.28, height: 841.89 };
 const MARGIN = 56;
@@ -81,18 +82,17 @@ const TREE: LayoutNode = {
 };
 
 // Boxes are shaded by depth, so the layout can be checked by eye.
-const SHADES: PdfColor[] = [
+const SHADES: Color[] = [
   [0.96, 0.96, 0.96],
   [0.88, 0.92, 0.98],
   [0.8, 0.86, 0.96],
   [0.98, 0.94, 0.84],
 ];
 
-function shade(box: Box, depth: number): PdfItem[] {
-  const fill = SHADES[Math.min(depth, SHADES.length - 1)] as PdfColor;
-  const { x, y, width, height } = box;
+function shade(box: Box, depth: number): DisplayCommand[] {
+  const color = SHADES[Math.min(depth, SHADES.length - 1)] as Color;
   return [
-    { type: 'rect', x, y, width, height, fill },
+    rect(box.x, box.y, box.width, box.height, color),
     ...box.children.flatMap((child) => shade(child, depth + 1)),
   ];
 }
@@ -102,7 +102,7 @@ export interface LayoutSpikeResources extends SpikeResources {
   taffy: Uint8Array;
 }
 
-export function layoutPage(resources: LayoutSpikeResources): PdfPage {
+export function layoutPage(resources: LayoutSpikeResources): DisplayList {
   initLayout(resources.taffy);
   const { root, text: runs } = layoutTree(TREE, {
     fonts: loadFonts(resources.fonts),
@@ -110,11 +110,11 @@ export function layoutPage(resources: LayoutSpikeResources): PdfPage {
     y: MARGIN,
     width: PAGE.width - 2 * MARGIN,
   });
-  const items: PdfItem[] = [
+  const color = { kind: 'solid' as const, color: [0.1, 0.1, 0.1] as Color };
+  return a4([
     ...shade(root, 0),
-    ...runs.map((run) => ({ type: 'text' as const, fill: [0.1, 0.1, 0.1] as PdfColor, ...run })),
-  ];
-  return { ...PAGE, items };
+    ...runs.map((run): DisplayCommand => ({ op: 'text', run: { ...run, color } })),
+  ]);
 }
 
 export const buildLayoutPdf = (resources: LayoutSpikeResources): Promise<Uint8Array> =>

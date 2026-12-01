@@ -172,9 +172,9 @@ describe('layoutTree', () => {
       children: [text('a', 'Left'), text('b', 'مرحبا', { direction: 'rtl' })],
     });
     const [left, right] = result.text;
-    expect(left?.glyphs[0]?.x).toBe(20);
-    near(left?.glyphs[0]?.y ?? 0, 30 + paragraph('a').baseline);
-    expect(right?.glyphs[0]?.x).toBeCloseTo(320 - paragraph('مرحبا').maxWidth, 1);
+    expect(left?.x[0]).toBe(20);
+    near(left?.y[0] ?? 0, 30 + paragraph('a').baseline);
+    expect(right?.x[0]).toBeCloseTo(320 - paragraph('مرحبا').maxWidth, 1);
   });
 
   test('rejects text that no font covers', () => {

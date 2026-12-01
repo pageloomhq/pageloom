@@ -1,5 +1,6 @@
 // The golden cases. Until templates render (0.11), each builds its page in code.
-import type { PdfPage } from '../packages/pdf/src/index';
+import type { DisplayList } from '../packages/display-list/src/index';
+import { drawingPage } from './drawing-doc';
 import { taffyPath } from './spike-layout';
 import { layoutPage } from './spike-layout-doc';
 import { readResources } from './spike-scripts';
@@ -8,13 +9,13 @@ import { scriptsPage, writePdf } from './spike-scripts-doc';
 export interface GoldenCase {
   /** Also the folder name under tests/golden. */
   name: string;
-  /** The page as drawing items and as the PDF made from them. */
-  build(): Promise<{ page: PdfPage; fonts: Uint8Array[]; pdf: Uint8Array }>;
+  /** The page as a display list and as the PDF made from it. */
+  build(): Promise<{ page: DisplayList; fonts: Uint8Array[]; pdf: Uint8Array }>;
 }
 
 const goldenCase = (
   name: string,
-  page: (resources: Awaited<ReturnType<typeof readResources>>) => Promise<PdfPage>,
+  page: (resources: Awaited<ReturnType<typeof readResources>>) => Promise<DisplayList>,
 ): GoldenCase => ({
   name,
   async build() {
@@ -29,4 +30,10 @@ export const CASES: GoldenCase[] = [
   goldenCase('stack-and-row', async (resources) =>
     layoutPage({ ...resources, taffy: await Bun.file(taffyPath()).bytes() }),
   ),
+];
+
+/** Compared between canvas and PDF only; they have no approved snapshots. */
+export const CANVAS_CASES: GoldenCase[] = [
+  ...CASES,
+  goldenCase('drawing', async (resources) => drawingPage(resources.fonts)),
 ];
