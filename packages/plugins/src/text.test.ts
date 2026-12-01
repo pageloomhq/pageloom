@@ -58,9 +58,23 @@ describe('paragraph and heading', () => {
     await expect(render([paragraph('a'.repeat(80), { id: 'p' })])).rejects.toThrow('render.text');
   });
 
+  test('space and indent a paragraph', async () => {
+    const heights = async (settings: object) => {
+      const result = await render([paragraph('a', { id: 'p', paragraph: settings })]);
+      return result.pages[0]?.content[0]?.box;
+    };
+    const plain = await heights({});
+    const spaced = await heights({ spaceBefore: 4, spaceAfter: 2, indent: { start: 9 } });
+    expect(spaced?.height).toBeCloseTo((plain?.height ?? 0) + 6, 6);
+    expect(spaced?.lines?.[0]?.runs[0]?.x[0]).toBeCloseTo(9, 4);
+  });
+
   test('reject what they do not set yet', async () => {
-    const spaced = paragraph('a', { id: 'p', paragraph: { spaceBefore: 4 } });
-    await expect(render([spaced])).rejects.toThrow('p.paragraph.spaceBefore');
+    const tabbed = paragraph('a', {
+      id: 'p',
+      paragraph: { tabStops: [], list: { kind: 'bullet', level: 0 } },
+    });
+    await expect(render([tabbed])).rejects.toThrow('p.paragraph.list');
     const underlined = paragraph([text('a', { underline: true })], { id: 'p' });
     await expect(render([underlined])).rejects.toThrow('underline');
   });

@@ -4,6 +4,7 @@ import {
   BufferFlag,
   Direction,
   Face,
+  Feature,
   Font,
   GlyphFlag,
   Blob as HbBlob,
@@ -126,12 +127,28 @@ export interface Glyph {
 export const isUnsafeToBreak = ({ flags }: Glyph): boolean =>
   (flags & GlyphFlag.UNSAFE_TO_BREAK) !== 0;
 
-/** Shapes one run. Glyphs are in the order drawn, from left to right. */
+// Scripts whose letters join: spacing them would pull words apart.
+const JOINED = new Set<Script>(
+  'Adlm Arab Chrs Mand Mani Mong Nkoo Ougr Phag Phlp Rohg Sogd Syrc'.split(' '),
+);
+
+/** The letter spacing a run is set with, given that of its style. */
+export const spacingOf = ({ script }: TextRun, letterSpacing: number): number =>
+  script && JOINED.has(script) ? 0 : letterSpacing;
+
+// The ligatures a font offers but the script does not need.
+const NO_LIGATURES = ['liga', 'clig', 'dlig', 'hlig'].map((tag) => new Feature(tag, 0));
+
+/**
+ * Shapes one run. Glyphs are in the order drawn, from left to right. Spaced letters are not joined
+ * into ligatures.
+ */
 export function shapeGlyphs(
   text: string,
   run: TextRun,
   loaded: LoadedFont,
   lang?: string,
+  spaced = false,
 ): Glyph[] {
   buffer.reset();
   // The text around the run is passed too, so letters at its edges still see their neighbours.
@@ -141,7 +158,7 @@ export function shapeGlyphs(
   buffer.setLanguage(lang ?? ((run.script && LANGUAGES[run.script]) || 'und'));
   // Invisible characters get no glyph; their text joins a neighbouring cluster.
   buffer.setFlags(BufferFlag.REMOVE_DEFAULT_IGNORABLES);
-  shape(loaded.font, buffer);
+  shape(loaded.font, buffer, spaced ? NO_LIGATURES : undefined);
   const glyphs = buffer.getGlyphInfosAndPositions().map(
     (glyph): Glyph => ({
       codepoint: glyph.codepoint,

@@ -16,6 +16,9 @@ const SUPPORTED = new Set<string>([
   'letterSpacing',
   'align',
   'direction',
+  'spaceBefore',
+  'spaceAfter',
+  'indent',
   'lang',
   'fallback',
 ]);
@@ -74,8 +77,6 @@ export function resolveStyle(
   if (!found) throw renderError('render.unsupported', path, 'The style does not exist.');
   const unknown = Object.keys(found).find((key) => !SUPPORTED.has(key));
   if (unknown) throw renderError('render.unsupported', `${path}.${unknown}`);
-  if (found.letterSpacing) throw renderError('render.unsupported', `${path}.letterSpacing`);
-  if (found.align === 'justify') throw renderError('render.unsupported', `${path}.align`);
   if (found.lang !== undefined && !isLanguageTag(found.lang)) {
     throw renderError('template.lang', `${path}.lang`);
   }
@@ -89,8 +90,12 @@ export function resolveStyle(
       ? { kind: 'solid', color: parseColor(found.color, `${path}.color`) }
       : base.color,
     lineHeight: found.lineHeight ?? base.lineHeight,
+    letterSpacing: found.letterSpacing ?? base.letterSpacing,
     align: found.align ?? base.align,
     direction: found.direction ?? base.direction,
+    ...(found.spaceBefore !== undefined && { spaceBefore: found.spaceBefore }),
+    ...(found.spaceAfter !== undefined && { spaceAfter: found.spaceAfter }),
+    ...(found.indent !== undefined && { indent: found.indent }),
     ...(found.lang !== undefined && { lang: found.lang }),
     ...(found.fallback !== undefined && { fallback: found.fallback }),
   };

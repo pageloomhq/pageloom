@@ -4,8 +4,8 @@ import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { LineBox } from './layout';
 
 /**
- * A style after names, inheritance and conditions are resolved. Decorations, indents, tab stops and
- * lists are added by items 1.2 and 1.3.
+ * A style after names, inheritance and conditions are resolved. Decorations, tab stops and lists are
+ * added by items 1.2 and 1.3.
  */
 export interface ResolvedStyle {
   /** ID of a template font. */
@@ -16,9 +16,14 @@ export interface ResolvedStyle {
   color: Paint;
   /** A multiple of the font's line height. */
   lineHeight: number;
+  /** Points added between letters; joined scripts such as Arabic take none. */
   letterSpacing: number;
   align: NonNullable<ParagraphFormat['align']>;
   direction: NonNullable<ParagraphFormat['direction']>;
+  /** Points of empty space above and below a paragraph, inside its box (adr/0021). */
+  spaceBefore?: number;
+  spaceAfter?: number;
+  indent?: NonNullable<ParagraphFormat['indent']>;
   lang?: string;
   /** Font families tried, in order, for characters the font does not have. */
   fallback?: readonly string[];

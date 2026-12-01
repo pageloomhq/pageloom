@@ -1,14 +1,22 @@
 // A paragraph is itemized and shaped once. Lines are cut from it where Unicode allows a break, and
 // a piece is shaped again only where cutting it out would change its shapes. Text is shaped apart
-// only where font, size or language change: colour is applied to the glyphs afterwards.
-// Justification and tab stops are later parts of item 1.2.
+// only where font, size, spacing or language change: colour is applied to the glyphs afterwards.
+// Letter spacing is part of a glyph's advance from the start, so that measured and placed widths
+// agree; justification widens spaces when a line is placed. Tab stops are a later part of item 1.2.
 import type { GlyphRun, Paint } from '@pageloom/display-list';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
 import { TextError } from './error';
 import { itemize, type TextRun } from './itemize';
 import { isIgnorable } from './script';
-import { type Glyph, isUnsafeToBreak, type LoadedFont, placeGlyphs, shapeGlyphs } from './shape';
+import {
+  type Glyph,
+  isUnsafeToBreak,
+  type LoadedFont,
+  placeGlyphs,
+  shapeGlyphs,
+  spacingOf,
+} from './shape';
 
 export interface ParagraphStyle {
   /** Fallback chain, most preferred first. */
@@ -16,6 +24,10 @@ export interface ParagraphStyle {
   size: number;
   direction?: Direction;
   lang?: string;
+  /** Widen the spaces of every line but the last before a forced break, to fill the width. */
+  justify?: boolean;
+  /** Room the first line leaves empty at its start; negative where it starts before the others. */
+  firstIndent?: number;
   /**
    * Parts of the text with their own settings, in order, each from the end of the one before. The
    * settings above are those of the paragraph: its first font counts for the height of every line.
@@ -29,6 +41,8 @@ export interface ParagraphSpan {
   fonts: readonly LoadedFont[];
   size: number;
   lang?: string;
+  /** Added after each cluster but the last of a line, in points. Joined scripts take none. */
+  letterSpacing?: number;
   /** By default the colour the line is placed in. */
   color?: Paint;
 }
@@ -47,7 +61,7 @@ export interface TextLine {
 }
 
 export interface Paragraph {
-  /** Width of the widest part that cannot be broken. */
+  /** Width of the widest part that cannot be broken. Both widths count the first line's indent. */
   minWidth: number;
   /** Width of the widest line when only newlines break it. */
   maxWidth: number;
@@ -55,7 +69,7 @@ export interface Paragraph {
   height(width: number): number;
   /** The text of the lines at this width. A part wider than it stands alone on a line. */
   lines(width: number): readonly string[];
-  /** The lines at this width. */
+  /** The lines at this width. A justified line is that wide, less the first line's indent. */
   spans(width: number): readonly TextLine[];
   /**
    * The glyphs of a line of `spans`, from left to right, with its left end at `x`. Text without a
@@ -75,10 +89,22 @@ const REACH = 10;
 
 const SOFT_HYPHEN = '\u00ad';
 
+/** The spaces justification widens. */
+const isStretchable = (code: number) => code === 0x20 || code === 0xa0;
+/** Any space, which shows nothing: those justification widens and those of a set width. */
+const isSpace = (code: number) =>
+  isStretchable(code) ||
+  (code >= 0x2000 && code <= 0x200a) ||
+  code === 0x1680 ||
+  code === 0x202f ||
+  code === 0x205f ||
+  code === 0x3000;
+
 /** The settings besides the font that decide how text is shaped. */
 interface Shaping {
   size: number;
   lang: string | undefined;
+  letterSpacing: number;
 }
 
 interface ShapedRun extends Shaping {
@@ -101,6 +127,11 @@ interface Segment {
   safe: Uint8Array;
   /** Offsets a line may end before, with the trailing space left out. */
   breaks: { next: number; end: number }[];
+  /**
+   * For each run that reads against the paragraph, the first of the unbroken stretch of such runs
+   * it is in.
+   */
+  against: Int32Array;
 }
 
 /**
@@ -124,6 +155,17 @@ function firstIndex<T>(items: readonly T[], test: (item: T) => boolean): number 
     else low = middle + 1;
   }
   return low;
+}
+
+/** The offset of the cluster a character was shaped into. */
+function clusterOf({ run, glyphs }: ShapedRun, at: number): number {
+  // Clusters rise from left to right, and fall in text that reads from right to left.
+  const found =
+    run.level % 2 === 1
+      ? glyphs[firstIndex(glyphs, (glyph) => glyph.cluster <= at)]
+      : glyphs[firstIndex(glyphs, (glyph) => glyph.cluster > at) - 1];
+  // Characters before the first cluster belong to it.
+  return found?.cluster ?? run.start;
 }
 
 /** The glyphs of the clusters from one offset to another. */
@@ -153,6 +195,49 @@ function turned(glyphs: readonly Glyph[]): Glyph[] {
     end = i;
   }
   return result;
+}
+
+/** The offset of the first visible character from `from`, or `to` if there is none before it. */
+function firstVisible(text: string, from: number, to: number): number {
+  let at = from;
+  while (at < to) {
+    const code = text.codePointAt(at) as number;
+    if (!isIgnorable(code)) break;
+    at += code > 0xffff ? 2 : 1;
+  }
+  return at;
+}
+
+/** The offset of the last visible character before `to`, or -1 if there is none from `from`. */
+function lastVisible(text: string, from: number, to: number): number {
+  for (let at = to - 1; at >= from; at--) {
+    if (isLowSurrogate(text.charCodeAt(at))) continue;
+    if (!isIgnorable(text.codePointAt(at) as number)) return at;
+  }
+  return -1;
+}
+
+/** Glyphs by cluster, from left to right. */
+function clusters(glyphs: readonly Glyph[]): Glyph[][] {
+  const result: Glyph[][] = [];
+  for (const glyph of glyphs) {
+    const last = result.at(-1);
+    if (last?.[0]?.cluster === glyph.cluster) last.push(glyph);
+    else result.push([glyph]);
+  }
+  return result;
+}
+
+/**
+ * Adds room beside each cluster, in font units: on its left or on its right. A negative amount takes
+ * it away.
+ */
+function addSpacing(glyphs: readonly Glyph[], units: number, onLeft: boolean): void {
+  for (const cluster of clusters(glyphs)) {
+    const glyph = cluster[onLeft ? 0 : cluster.length - 1] as Glyph;
+    glyph.xAdvance += units;
+    if (onLeft) glyph.xOffset += units;
+  }
 }
 
 /**
@@ -196,7 +281,8 @@ function shapeBetween(
   font: LoadedFont,
   [from, to]: [number, number],
   [low, high]: [number, number],
-  lang: string | undefined,
+  { size, lang, letterSpacing }: Shaping,
+  base: number,
 ): Glyph[] {
   let first = Math.max(low, from - REACH);
   let last = Math.min(high, to + REACH);
@@ -204,8 +290,12 @@ function shapeBetween(
   if (first > low && isLowSurrogate(text.charCodeAt(first))) first--;
   if (last < high && isLowSurrogate(text.charCodeAt(last))) last++;
   const part = { ...run, start: from - first, end: to - first };
-  const glyphs = shapeGlyphs(text.slice(first, last), part, font, lang);
+  const spacing = spacingOf(run, letterSpacing);
+  const glyphs = shapeGlyphs(text.slice(first, last), part, font, lang, spacing !== 0);
   for (const glyph of glyphs) glyph.cluster += first;
+  if (spacing !== 0) {
+    addSpacing(glyphs, (spacing * font.unitsPerEm) / size, base === 1);
+  }
   return glyphs;
 }
 
@@ -273,10 +363,9 @@ function split(text: string): [from: number, to: number][] {
   return parts;
 }
 
-export function createParagraph(
-  text: string,
-  { fonts, size, direction = 'ltr', lang, spans: parts }: ParagraphStyle,
-): Paragraph {
+export function createParagraph(text: string, settings: ParagraphStyle): Paragraph {
+  const { fonts, size, direction = 'ltr', lang, spans: parts } = settings;
+  const { justify = false, firstIndent = 0 } = settings;
   const whole = { end: text.length, fonts, size, ...(lang !== undefined && { lang }) };
   const styles: readonly ParagraphSpan[] = parts?.length ? parts : [whole];
   if ((styles.at(-1)?.end as number) < text.length) {
@@ -295,9 +384,9 @@ export function createParagraph(
   // One number for all styles that shape text alike, and the settings it stands for.
   const numbers = new Map<string, number>();
   const shapings: Shaping[] = [];
-  const shaping = styles.map(({ size, lang }) => {
-    const key = JSON.stringify([size, lang]);
-    const number = numbers.get(key) ?? shapings.push({ size, lang }) - 1;
+  const shaping = styles.map(({ size, lang, letterSpacing = 0 }) => {
+    const key = JSON.stringify([size, lang, letterSpacing]);
+    const number = numbers.get(key) ?? shapings.push({ size, lang, letterSpacing }) - 1;
     numbers.set(key, number);
     return number;
   });
@@ -317,11 +406,11 @@ export function createParagraph(
     };
     const runs = itemize(normal, styled, direction).map((run): ShapedRun => {
       // Not those at `run.start`, which may be an invisible character before the first letter.
-      const { size, lang } = shapings[run.style as number] as Shaping;
+      const settings = shapings[run.style as number] as Shaping;
       const font = byId.get(run.fontId) as LoadedFont;
       const all: [number, number] = [0, normal.length];
-      const glyphs = shapeBetween(normal, run, font, [run.start, run.end], all, lang);
-      const shaped = { run, font, size, lang, glyphs };
+      const glyphs = shapeBetween(normal, run, font, [run.start, run.end], all, settings, base);
+      const shaped = { ...settings, run, font, glyphs };
       for (const glyph of glyphs) {
         const after = glyph.cluster + 1;
         before[after] = (before[after] as number) + scaled(shaped, glyph.xAdvance);
@@ -336,7 +425,13 @@ export function createParagraph(
     const breaks = breakPoints(normal)
       .filter(({ at }) => at === normal.length || normal[at - 1] !== SOFT_HYPHEN)
       .map(({ at }) => ({ next: at, end: normal[at - 1] === ' ' ? at - 1 : at }));
-    return { text: normal, origin, from, runs, before, safe, breaks };
+    const against = new Int32Array(runs.length);
+    for (const [i, { run }] of runs.entries()) {
+      const before = runs[i - 1]?.run;
+      against[i] =
+        before && before.level > base && run.level > base ? (against[i - 1] as number) : i;
+    }
+    return { text: normal, origin, from, runs, before, safe, breaks, against };
   };
   const empty = text.split(' ').every((part) => part === '');
   const segments = empty ? [] : split(text).map(shapeSegment);
@@ -349,16 +444,76 @@ export function createParagraph(
 
   const reshape = (
     segment: Segment,
-    { run, font, lang }: ShapedRun,
+    shaped: ShapedRun,
     part: [number, number],
     line: [number, number],
-  ) => shapeBetween(segment.text, run, font, part, line, lang);
+  ) => shapeBetween(segment.text, shaped.run, shaped.font, part, line, shaped, base);
+
+  const spaced = shapings.some(({ letterSpacing }) => letterSpacing !== 0);
+
+  /**
+   * Of a stretch of runs that read against the paragraph, the one drawn at the line's end. Each
+   * level reverses the stretch's parts once more, so the side looked for changes with each.
+   */
+  const outermost = ({ runs }: Segment, from: number, to: number): number => {
+    const level = (i: number) => (runs[i] as ShapedRun).run.level;
+    let low = from;
+    let high = to;
+    let first = true;
+    for (let k = base + 1; low < high; k++, first = !first) {
+      if (level(first ? low : high) === k) return first ? low : high;
+      if (first) {
+        let end = low;
+        while (end < high && level(end + 1) > k) end++;
+        high = end;
+      } else {
+        let start = high;
+        while (start > low && level(start - 1) > k) start--;
+        low = start;
+      }
+    }
+    return low;
+  };
+
+  /**
+   * The cluster at the end of a line, on the right where the paragraph reads from the left, which no
+   * spacing follows: an offset in it, and the spacing its run would give it.
+   */
+  const lineEnd = (segment: Segment, from: number, to: number) => {
+    const none = { at: from, spacing: 0 };
+    if (!spaced) return none;
+    const { text, runs, against } = segment;
+    const last = lastVisible(text, from, to);
+    if (last < 0) return none;
+    const index = within(segment, last, last + 1)[0];
+    let shaped = runs[index] as ShapedRun;
+    let at = last;
+    // What trails the line is at its end, as is a run that reads as the paragraph does. Otherwise
+    // the order of the stretch it is in decides.
+    const trails = () => clusterOf(shaped, last) >= trailingStart(text, from, to);
+    if (shaped.run.level > base && !trails()) {
+      let low = Math.max(against[index] as number, within(segment, from, to)[0]);
+      const shown = ({ run }: ShapedRun) =>
+        firstVisible(text, Math.max(run.start, from), run.end) < Math.min(run.end, to);
+      while (low < index && !shown(runs[low] as ShapedRun)) low++;
+      shaped = runs[outermost(segment, low, index)] as ShapedRun;
+      const start = Math.max(shaped.run.start, from);
+      const end = Math.min(shaped.run.end, to);
+      // Its last cluster is at the line's end if it reads as the paragraph does, else its first.
+      at =
+        shaped.run.level % 2 === base
+          ? lastVisible(text, start, end)
+          : firstVisible(text, start, end);
+      if (at < start || at >= end) return none;
+    }
+    return { at, spacing: spacingOf(shaped.run, shaped.letterSpacing) };
+  };
 
   /** The width of a line: as first shaped, corrected for what is shaped again near its ends. */
   const widthOf = (segment: Segment, from: number, to: number): number => {
     const { before, runs } = segment;
     const between = (a: number, b: number) => (before[b] as number) - (before[a] as number);
-    let width = between(from, to);
+    let width = between(from, to) - lineEnd(segment, from, to).spacing;
     const [first, last] = within(segment, from, to);
     for (let i = first; i < last; i++) {
       const shaped = runs[i] as ShapedRun;
@@ -405,6 +560,65 @@ export function createParagraph(
       return resetTrailing(segment.text, piece, trailing, base);
     });
   };
+
+  /** Takes away the spacing after the last cluster of a line, changing copies of its glyphs. */
+  const trimEnd = (segment: Segment, line: ShapedRun[], from: number, to: number) => {
+    const { at, spacing } = lineEnd(segment, from, to);
+    if (spacing === 0) return line;
+    return line.map((piece) => {
+      const { run, font, size } = piece;
+      if (at < run.start || at >= run.end) return piece;
+      let cluster = -1;
+      for (const glyph of piece.glyphs) {
+        if (glyph.cluster <= at) cluster = Math.max(cluster, glyph.cluster);
+      }
+      // Characters before the first cluster belong to it.
+      if (cluster < 0) cluster = Math.min(...piece.glyphs.map((glyph) => glyph.cluster));
+      const glyphs = piece.glyphs.map((glyph) => ({ ...glyph }));
+      const own = glyphs.filter((glyph) => glyph.cluster === cluster);
+      addSpacing(own, (-spacing * font.unitsPerEm) / size, base === 1);
+      return { ...piece, glyphs };
+    });
+  };
+
+  /**
+   * The offsets of the clusters of a line that justification widens: its spaces, but for those drawn
+   * at either end, where widening them would leave a gap at the edge. The order is that of drawing,
+   * as bidi may take a space from the middle of the text to an end. A cluster's offset may be that
+   * of an invisible character before its space.
+   */
+  const stretched = ({ text }: Segment, line: ShapedRun[], to: number) => {
+    const ordered = visualOrder(line.map((piece) => ({ piece, level: piece.run.level })));
+    // The character each cluster shows, from left to right.
+    const drawn = ordered.flatMap(({ piece }) =>
+      clusters(piece.glyphs).map((cluster) => {
+        const { cluster: offset } = cluster[0] as Glyph;
+        return { offset, code: text.charCodeAt(firstVisible(text, offset, to)) };
+      }),
+    );
+    const first = drawn.findIndex(({ code }) => !isSpace(code));
+    if (first < 0) return new Set<number>();
+    let last = drawn.length - 1;
+    while (isSpace((drawn[last] as (typeof drawn)[number]).code)) last--;
+    const between = drawn.slice(first, last).filter(({ code }) => isStretchable(code));
+    return new Set(between.map(({ offset }) => offset));
+  };
+
+  /** Shares `room` points between the spaces of a line, changing copies of their glyphs. */
+  const widen = (line: ShapedRun[], spaces: ReadonlySet<number>, room: number) =>
+    line.map((piece) => {
+      const units = ((room / spaces.size) * piece.font.unitsPerEm) / piece.size;
+      const glyphs = clusters(piece.glyphs).flatMap((cluster) => {
+        if (!spaces.has((cluster[0] as Glyph).cluster)) return cluster;
+        const last = cluster.at(-1) as Glyph;
+        return [...cluster.slice(0, -1), { ...last, xAdvance: last.xAdvance + units }];
+      });
+      return { ...piece, glyphs };
+    });
+
+  /** The runs of a line with the glyphs they are drawn with, but for justification. */
+  const shown = (segment: Segment, from: number, to: number) =>
+    trimEnd(segment, pieces(segment, from, to), from, to);
 
   const paints = styles.map(({ color }) => color && JSON.stringify(color));
 
@@ -478,8 +692,14 @@ export function createParagraph(
     return [...found];
   };
 
-  // Where each line of `spans` came from, to place it.
-  const sources = new WeakMap<TextLine, { segment: Segment; from: number; to: number }>();
+  // Where each line of `spans` came from, to place it, and the room its spaces are to take up.
+  interface Source {
+    segment: Segment;
+    from: number;
+    to: number;
+    room: number;
+  }
+  const sources = new WeakMap<TextLine, Source>();
   const cache = new Map<number, TextLine[]>();
   function spans(width: number): TextLine[] {
     let result = cache.get(width);
@@ -487,32 +707,40 @@ export function createParagraph(
     const found: TextLine[] = [];
     let y = 0;
     for (const segment of segments) {
-      const add = (from: number, to: number) => {
+      // The width of the line that comes next.
+      const room = () => (found.length === 0 ? width - firstIndent : width);
+      const add = (from: number, to: number, full: boolean) => {
         const { origin } = segment;
         const size = lineSize(segment, from, to);
+        const natural = widthOf(segment, from, to);
+        let extra = 0;
+        if (full && justify && natural < room()) {
+          const line = pieces(segment, from, to);
+          if (stretched(segment, line, to).size > 0) extra = room() - natural;
+        }
         const line = {
           start: origin[from] as number,
           end: origin[to] as number,
-          width: widthOf(segment, from, to),
+          width: extra ? room() : natural,
           y,
           height: (ascent + descent) * size,
           baseline: ascent * size,
           text: segment.text.slice(from, to),
         };
         y += line.height;
-        sources.set(line, { segment, from, to });
+        sources.set(line, { segment, from, to, room: extra });
         found.push(line);
       };
       let start = 0;
       let last: Segment['breaks'][number] | undefined;
       for (const next of segment.breaks) {
-        if (last && widthOf(segment, start, next.end) > width + TOLERANCE) {
-          add(start, last.end);
+        if (last && widthOf(segment, start, next.end) > room() + TOLERANCE) {
+          add(start, last.end, true);
           start = last.next;
         }
         last = next;
       }
-      add(start, last?.end ?? 0);
+      add(start, last?.end ?? 0, false);
     }
     result = found;
     cache.set(width, result);
@@ -525,8 +753,17 @@ export function createParagraph(
   const ascent = highest('ascender');
   const descent = highest('descender');
 
+  // The first width of the first segment is that of the first line, which only text can indent.
   const widest = (widths: (segment: Segment) => number[]) =>
-    roundUp(segments.reduce((most, segment) => Math.max(most, ...widths(segment)), 0));
+    roundUp(
+      segments.reduce((most, segment, i) => {
+        const found = widths(segment);
+        if (i === 0 && segment.text !== '' && found.length > 0) {
+          found[0] = (found[0] as number) + firstIndent;
+        }
+        return Math.max(most, ...found);
+      }, 0),
+    );
 
   return {
     minWidth: widest((segment) => {
@@ -547,9 +784,11 @@ export function createParagraph(
     place(line, { x, y, color }) {
       const source = sources.get(line);
       if (!source) throw new TextError('the line is not one of this paragraph');
-      const { segment, from, to } = source;
+      const { segment, from, to, room } = source;
       let pen = x;
-      const ordered = pieces(segment, from, to).map((piece) => ({
+      let drawn = shown(segment, from, to);
+      if (room > 0) drawn = widen(drawn, stretched(segment, drawn, to), room);
+      const ordered = drawn.map((piece) => ({
         ...piece,
         level: piece.run.level,
       }));
