@@ -1,26 +1,18 @@
-// The limits on a page's items. Every backend applies them, so a preview never draws a page that
-// cannot be written.
+// The limits on a display list and what the backends can draw of it. Every backend applies them,
+// so a preview never draws a page that cannot be written.
+import type { Color, DisplayList, GlyphRun, Paint, PathData, Stroke } from '@pageloom/display-list';
 import { PdfError } from './error';
 import { formatNumber } from './syntax';
 
 // The page size limit of PDF 1.7.
 const MAX_PAGE = 14400;
+// Longest destination string a ToUnicode entry may hold, in UTF-16 units.
+const MAX_GLYPH_TEXT = 256;
 
 export function checkPageSize(width: number, height: number): void {
   for (const side of [width, height]) {
     if (!(side > 0 && side <= MAX_PAGE)) throw new PdfError(`invalid page size: ${side}`);
   }
-}
-
-export function checkColor(color: readonly number[]): void {
-  if (color.length !== 3 || !color.every((c) => c >= 0 && c <= 1)) {
-    throw new PdfError('colour components must be from 0 to 1');
-  }
-}
-
-export function checkFontSize(size: number): void {
-  if (!(size > 0)) throw new PdfError(`invalid font size: ${size}`);
-  formatNumber(size);
 }
 
 export function checkGlyph(fontId: string, id: number, glyphCount: number): void {
@@ -32,4 +24,116 @@ export function checkGlyph(fontId: string, id: number, glyphCount: number): void
 /** Positions and lengths must be numbers the file can hold. */
 export function checkNumbers(...values: number[]): void {
   for (const value of values) formatNumber(value);
+}
+
+/** The colour of a paint. Gradients and transparency arrive with extension X.1. */
+export function solidColor(paint: Paint): Color {
+  if (paint.kind !== 'solid') throw new PdfError(`${paint.kind} paint is not supported yet`);
+  if (paint.opacity !== undefined && paint.opacity !== 1) {
+    throw new PdfError('transparent paint is not supported yet');
+  }
+  const { color } = paint;
+  if (color.length !== 3 || !color.every((part) => part >= 0 && part <= 1)) {
+    throw new PdfError('colour components must be from 0 to 1');
+  }
+  return color;
+}
+
+/** Whether a value is still above zero when written to the file. */
+const positive = (value: number) => Number(formatNumber(value)) > 0;
+
+export function checkRun(run: GlyphRun): void {
+  const { size, text, glyphs, x, y, clusters } = run;
+  if (!positive(size)) throw new PdfError(`invalid font size: ${size}`);
+  solidColor(run.color);
+  const count = glyphs.length;
+  if (x.length !== count || y.length !== count || clusters.length !== count) {
+    throw new PdfError('the arrays of a glyph run differ in length');
+  }
+  for (let i = 0; i < count; i++) checkNumbers(x[i] as number, y[i] as number);
+  for (const char of text) {
+    const code = char.codePointAt(0) as number;
+    if (code >= 0xd800 && code <= 0xdfff) throw new PdfError('text contains a lone surrogate');
+  }
+  const seen = new Set<number>();
+  for (const [i, cluster] of clusters.entries()) {
+    // The second half of a surrogate pair would split a character.
+    const code = text.charCodeAt(cluster);
+    if (cluster >= text.length || (code >= 0xdc00 && code <= 0xdfff)) {
+      throw new PdfError(`invalid cluster: ${cluster}`);
+    }
+    if (cluster !== clusters[i - 1] && seen.has(cluster)) {
+      throw new PdfError('the glyphs of a cluster must be next to each other');
+    }
+    seen.add(cluster);
+  }
+  if (count > 0 && !seen.has(0)) {
+    throw new PdfError('no cluster starts at the beginning of the text');
+  }
+  if (glyphTexts(run).some((cluster) => cluster && cluster.length > MAX_GLYPH_TEXT)) {
+    throw new PdfError('too much text for one glyph');
+  }
+}
+
+/**
+ * For each glyph of a checked run, the characters of its cluster if it is the first glyph drawn
+ * for that cluster.
+ */
+export function glyphTexts({ text, clusters }: GlyphRun): (string | undefined)[] {
+  const starts = [...new Set(clusters)].sort((a, b) => a - b);
+  const texts = new Map(starts.map((start, i) => [start, text.slice(start, starts[i + 1])]));
+  return Array.from(clusters, (cluster, i) =>
+    cluster === clusters[i - 1] ? undefined : texts.get(cluster),
+  );
+}
+
+function checkPath({ segments }: PathData): void {
+  if (segments[0]?.[0] !== 'M') throw new PdfError('a path must start with a move');
+  for (const [, ...values] of segments) checkNumbers(...values);
+}
+
+function checkStroke({ paint, width, dash = [] }: Stroke): void {
+  solidColor(paint);
+  if (!positive(width)) throw new PdfError(`invalid stroke width: ${width}`);
+  checkNumbers(...dash);
+  if (dash.some((length) => length < 0) || (dash.length > 0 && !dash.some(positive))) {
+    throw new PdfError('dash lengths must not be negative or all zero');
+  }
+}
+
+/**
+ * Checks everything about a page that does not need fonts. Tags, anchors and links are accepted
+ * and not drawn until item 1.8.
+ */
+export function checkDisplayList({ pageSize, commands }: DisplayList): void {
+  checkPageSize(pageSize.width, pageSize.height);
+  let saved = 0;
+  for (const command of commands) {
+    switch (command.op) {
+      case 'save':
+        saved++;
+        break;
+      case 'restore':
+        if (saved === 0) throw new PdfError('restore without save');
+        saved--;
+        break;
+      case 'text':
+        checkRun(command.run);
+        break;
+      case 'path':
+        if (!command.fill && !command.stroke) throw new PdfError('a path needs a fill or a stroke');
+        checkPath(command.path);
+        if (command.fill) solidColor(command.fill);
+        if (command.stroke) checkStroke(command.stroke);
+        break;
+      case 'beginTag':
+      case 'endTag':
+      case 'anchor':
+      case 'link':
+        break;
+      default:
+        throw new PdfError(`${command.op} is not supported yet`);
+    }
+  }
+  if (saved > 0) throw new PdfError('save without restore');
 }

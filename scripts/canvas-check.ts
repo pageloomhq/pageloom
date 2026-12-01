@@ -1,13 +1,20 @@
 // Compares the canvas backend in Chromium with mupdf's rendering of the PDF.
 // bun run check:canvas [--report]
 import { join } from 'node:path';
+import {
+  type Color,
+  type DisplayList,
+  encodeDisplayList,
+  type GlyphRun,
+  type Paint,
+} from '../packages/display-list/src/index';
 import type { LoadedFont } from '../packages/engine/src/text/shape';
-import type { PdfPage } from '../packages/pdf/src/index';
+import { glyphTexts } from '../packages/pdf/src/index';
 import { withPage } from '../packages/testing/src/browser';
 import { type Comparison, compareRasters } from '../packages/testing/src/compare';
 import { decodePng, downsample, encodePng } from '../packages/testing/src/image';
 import { rasterizePdf } from '../packages/testing/src/raster';
-import { CASES } from './golden-cases';
+import { CANVAS_CASES } from './golden-cases';
 import { fontPath, wasmPath } from './spike-scripts';
 import { FONT_FILES, loadFonts } from './spike-scripts-doc';
 
@@ -27,16 +34,34 @@ export const COLOUR_LIMIT = 6;
 export const matches = (result: Comparison) =>
   result.worstTile <= TILE_LIMIT && result.worstColour <= COLOUR_LIMIT;
 
-/** The page with one visible glyph moved by `distance` points: a difference to be caught. */
-export function moveGlyph(page: PdfPage, distance: number, pick: number): PdfPage {
-  const copy = structuredClone(page);
-  const glyphs = copy.items.flatMap((item) =>
-    item.type === 'text' ? item.glyphs.filter((glyph) => glyph.text?.trim()) : [],
+const textRuns = (page: DisplayList) =>
+  page.commands.flatMap((command, index) =>
+    command.op === 'text' ? [{ index, run: command.run }] : [],
   );
-  const glyph = glyphs[Math.floor(pick * (glyphs.length - 1))];
-  if (!glyph) throw new Error('the page has no text to move');
-  glyph.x += distance;
-  return copy;
+
+/** The run of the command at `index`, which must hold the glyph. */
+function runAt(page: DisplayList, { item, glyph }: GlyphPlace): GlyphRun {
+  const command = page.commands[item];
+  if (command?.op !== 'text' || glyph >= command.run.glyphs.length) {
+    throw new Error('no such glyph');
+  }
+  return command.run;
+}
+
+export interface GlyphPlace {
+  /** Index of the text command. */
+  item: number;
+  glyph: number;
+}
+
+/** The page with one visible glyph moved by `distance` points: a difference to be caught. */
+export function moveGlyph(page: DisplayList, distance: number, pick: number): DisplayList {
+  const visible = textRuns(page).flatMap(({ index, run }) =>
+    glyphTexts(run).flatMap((text, glyph) => (text?.trim() ? [{ item: index, glyph }] : [])),
+  );
+  const place = visible[Math.floor(pick * (visible.length - 1))];
+  if (!place) throw new Error('the page has no text to move');
+  return changeGlyph(page, place, distance);
 }
 
 async function bundle(): Promise<string> {
@@ -56,46 +81,52 @@ async function bundle(): Promise<string> {
  * The `count` glyphs with the smallest outlines, such as the dots that tell Arabic letters apart:
  * the hardest differences to find.
  */
-export function smallestGlyphs(page: PdfPage, fonts: readonly LoadedFont[], count: number) {
-  const found: { item: number; glyph: number; area: number }[] = [];
-  for (const [index, item] of page.items.entries()) {
-    if (item.type !== 'text') continue;
-    const font = fonts.find((candidate) => candidate.id === item.fontId);
-    if (!font) throw new Error(`unknown font: ${item.fontId}`);
-    for (const [position, { id }] of item.glyphs.entries()) {
+export function smallestGlyphs(page: DisplayList, fonts: readonly LoadedFont[], count: number) {
+  const found: (GlyphPlace & { area: number })[] = [];
+  for (const { index, run } of textRuns(page)) {
+    const font = fonts.find((candidate) => candidate.id === run.fontId);
+    if (!font) throw new Error(`unknown font: ${run.fontId}`);
+    for (const [glyph, id] of run.glyphs.entries()) {
       const extents = font.font.glyphExtents(id);
-      const unit = item.size / font.unitsPerEm;
+      const unit = run.size / font.unitsPerEm;
       const area = Math.abs((extents?.width ?? 0) * (extents?.height ?? 0)) * unit * unit;
-      if (area > 0) found.push({ item: index, glyph: position, area });
+      if (area > 0) found.push({ item: index, glyph, area });
     }
   }
   return found.sort((a, b) => a.area - b.area).slice(0, count);
 }
 
 /** The page without one glyph, or with it moved by `shift` points. */
-export function changeGlyph(
-  page: PdfPage,
-  { item, glyph }: { item: number; glyph: number },
-  shift?: number,
-): PdfPage {
+export function changeGlyph(page: DisplayList, place: GlyphPlace, shift?: number): DisplayList {
   const copy = structuredClone(page);
-  const target = copy.items[item];
-  const found = target?.type === 'text' ? target.glyphs[glyph] : undefined;
-  if (target?.type !== 'text' || !found) throw new Error('no such glyph');
-  if (shift === undefined) target.glyphs.splice(glyph, 1);
-  else found.x += shift;
+  const run = runAt(copy, place);
+  const { glyph } = place;
+  if (shift !== undefined) {
+    run.x[glyph] = (run.x[glyph] as number) + shift;
+    return copy;
+  }
+  const keep = <T>(_: T, i: number) => i !== glyph;
+  run.glyphs = run.glyphs.filter(keep);
+  run.x = run.x.filter(keep);
+  run.y = run.y.filter(keep);
+  run.clusters = run.clusters.filter(keep);
+  // A run with glyphs needs a cluster at the start of its text.
+  const first = Math.min(...run.clusters);
+  run.clusters = run.clusters.map((cluster) => (cluster === first ? 0 : cluster));
   return copy;
 }
 
-/** The page with its rectangles, or else its text, in a slightly different colour. */
-export function tint(page: PdfPage): PdfPage {
+/** The page with its filled paths, or else its text, in a slightly different colour. */
+export function tint(page: DisplayList): DisplayList {
   const copy = structuredClone(page);
-  const rects = copy.items.filter((item) => item.type === 'rect');
-  for (const item of rects.length > 0 ? rects : copy.items) {
-    item.fill = item.fill.map((part) =>
-      part > 0.5 ? part - TINT : part + TINT,
-    ) as typeof item.fill;
-  }
+  const change = (paint: Paint) => {
+    if (paint.kind !== 'solid') return;
+    paint.color = paint.color.map((part) => (part > 0.5 ? part - TINT : part + TINT)) as Color;
+  };
+  const fills = copy.commands.flatMap((c) => (c.op === 'path' && c.fill ? [c.fill] : []));
+  // Runs may share one paint object, which must change once.
+  const paints = new Set(fills.length > 0 ? fills : textRuns(copy).map(({ run }) => run.color));
+  for (const paint of paints) change(paint);
   return copy;
 }
 // 40 levels of 255. Thin text covers little of a tile, so smaller changes to it can pass.
@@ -127,20 +158,21 @@ async function main(report: boolean): Promise<number> {
 
   return withPage(files, async (tab) => {
     await tab.waitForFunction('typeof window.drawPageloomPage === "function"');
-    const canvas = async (page: PdfPage) => {
+    const canvas = async (page: DisplayList) => {
+      const encoded = Buffer.from(encodeDisplayList(page)).toString('base64');
       const url = await tab.evaluate(
         ([p, scale, ids]) =>
           (
             window as unknown as { drawPageloomPage: (...a: unknown[]) => Promise<string> }
           ).drawPageloomPage(p, scale, ids),
-        [page, SCALE, FONT_FILES] as const,
+        [encoded, SCALE, FONT_FILES] as const,
       );
       const png = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
       return downsample(decodePng(png), FACTOR);
     };
 
     let failed = false;
-    for (const golden of CASES) {
+    for (const golden of CANVAS_CASES) {
       const { page, pdf, fonts } = await golden.build();
       const [rendered, ...more] = rasterizePdf(pdf, SCALE);
       // Only one page can be drawn from a case, so others would go unchecked.
@@ -159,13 +191,13 @@ async function main(report: boolean): Promise<number> {
       failed ||= !matches(result);
 
       // The check proves it can fail: on glyphs missing or out of place, and on a wrong colour.
-      const wrong: [string, PdfPage][] = [
-        ...PICKS.map((pick): [string, PdfPage] => [
+      const wrong: [string, DisplayList][] = [
+        ...PICKS.map((pick): [string, DisplayList] => [
           `a glyph moved by 1 pt (${pick})`,
           moveGlyph(page, 1, pick),
         ]),
         ...smallestGlyphs(page, loadFonts(fonts), SMALL).flatMap(
-          (small, i): [string, PdfPage][] => [
+          (small, i): [string, DisplayList][] => [
             [`small glyph ${i + 1} removed`, changeGlyph(page, small)],
             [`small glyph ${i + 1} moved by 1 pt`, changeGlyph(page, small, 1)],
           ],

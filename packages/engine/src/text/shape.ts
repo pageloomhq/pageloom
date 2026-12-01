@@ -1,5 +1,5 @@
 // Shaping with HarfBuzz. Every glyph comes from here, never from a code point.
-import type { PdfGlyph } from '@pageloom/pdf';
+import type { GlyphRun, Paint } from '@pageloom/display-list';
 import {
   BufferFlag,
   Direction,
@@ -55,16 +55,21 @@ const MAX_CLUSTER = 256;
 // Reused for every run: buffers are only freed between tasks, so new ones would pile up.
 const buffer = new HbBuffer();
 
-/**
- * Shapes one run and places its glyphs from `x` on the baseline `y`. Glyphs are returned from
- * left to right, and the first one drawn for a cluster carries the cluster's characters.
- */
+export interface ShapeOptions {
+  size: number;
+  /** Left end of the run on its baseline. */
+  x: number;
+  y: number;
+  color: Paint;
+}
+
+/** Shapes one run of a line. Glyphs are placed and returned from left to right. */
 export function shapeRun(
   text: string,
   run: TextRun,
   loaded: LoadedFont,
-  { size, x, y }: { size: number; x: number; y: number },
-): { glyphs: PdfGlyph[]; width: number } {
+  { size, x, y, color }: ShapeOptions,
+): { glyphs: GlyphRun; width: number } {
   buffer.reset();
   // The whole line is passed, so letters at a run's edge still see their neighbours.
   buffer.addText(text, run.start, run.end - run.start);
@@ -76,30 +81,45 @@ export function shapeRun(
   shape(loaded.font, buffer);
   const shaped = buffer.getGlyphInfosAndPositions();
 
-  // A cluster's text ends where the next cluster in reading order starts.
+  // A cluster's text ends where the next one in reading order starts. The first takes any
+  // characters before it, so that none are lost.
   const starts = [...new Set(shaped.map((glyph) => glyph.cluster))].sort((a, b) => a - b);
+  const offsets = new Map(starts.map((start, i) => [start, i === 0 ? 0 : start - run.start]));
+  const own = text.slice(run.start, run.end);
   const texts = new Map(
-    starts.map((start, i) => [start, text.slice(start, starts[i + 1] ?? run.end)]),
+    starts.map((start, i) => {
+      const next = starts[i + 1];
+      const end = next === undefined ? own.length : next - run.start;
+      return [start, own.slice(offsets.get(start), end)];
+    }),
   );
   if ([...texts.values()].some((cluster) => cluster.length > MAX_CLUSTER)) {
     throw new TextError(`more than ${MAX_CLUSTER} characters in one cluster`);
   }
 
+  const glyphs: GlyphRun = {
+    fontId: loaded.id,
+    size,
+    color,
+    text: own,
+    glyphs: new Uint16Array(shaped.length),
+    x: new Float32Array(shaped.length),
+    y: new Float32Array(shaped.length),
+    clusters: new Uint32Array(shaped.length),
+    direction: run.level % 2 === 1 ? 'rtl' : 'ltr',
+    script: run.script ?? 'Zyyy',
+  };
   const scale = size / loaded.unitsPerEm;
   let pen = x;
-  const glyphs = shaped.map((glyph, i) => {
+  for (const [i, glyph] of shaped.entries()) {
     if (glyph.codepoint === 0) {
       throw new TextError(`font ${loaded.id} has no glyph for "${texts.get(glyph.cluster)}"`);
     }
-    const placed: PdfGlyph = {
-      id: glyph.codepoint,
-      x: pen + (glyph.xOffset ?? 0) * scale,
-      y: y - (glyph.yOffset ?? 0) * scale,
-    };
-    const cluster = texts.get(glyph.cluster);
-    if (cluster && shaped[i - 1]?.cluster !== glyph.cluster) placed.text = cluster;
+    glyphs.glyphs[i] = glyph.codepoint;
+    glyphs.x[i] = pen + (glyph.xOffset ?? 0) * scale;
+    glyphs.y[i] = y - (glyph.yOffset ?? 0) * scale;
+    glyphs.clusters[i] = offsets.get(glyph.cluster) ?? 0;
     pen += (glyph.xAdvance ?? 0) * scale;
-    return placed;
-  });
+  }
   return { glyphs, width: pen - x };
 }

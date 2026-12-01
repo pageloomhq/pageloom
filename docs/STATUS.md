@@ -3,10 +3,10 @@
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
 - **Last item worked on:** 0.10 Core contracts in code
-- **State:** in progress. On `feat/0.10-core-contracts` (`a9d7d98`, `c703175`, `91a758f`, `f0b56ec`, the last not
-  reviewed); local checks, golden and canvas pass. Remaining: push, PR, CI, merge. Unrecorded:
-  0.9 AGPL decision (merged, PR #11), 0.8 `out/layout.pdf` check, 0.7 native Hindi and Arabic readers, 0.6 review
-- **Next item:** 0.11 End-to-end slice through every contract, the Phase 0 gate (after 0.10 is merged)
+- **State:** done. Merged to `main` (PR #12, `bd3462f`); CI passed. Last contract commit (`f0b56ec`) not reviewed.
+  Unrecorded for the Phase 0 gate: 0.7 native Hindi and Arabic readers (that item's check), 0.8 `out/layout.pdf`
+  check, 0.9 AGPL decision, 0.6 review and PDF reader check
+- **Next item:** 0.11 End-to-end slice through every contract, the Phase 0 gate
 - **Open problems:**
   - Contracts are unused until 0.11; conventions are only written down: field and page-number runs replaced
     before plugins, text resources requested, repeat rows, box origins, `@group` (`docs/design/contracts.md`)
