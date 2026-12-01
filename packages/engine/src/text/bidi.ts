@@ -19,6 +19,30 @@ function rejectUnsupported(text: string): void {
   }
 }
 
+// What rule L1 moves to the paragraph's level at the end of a line: spaces, isolates, and the
+// invisible characters the algorithm ignores.
+const TRAILING = new Set([
+  'WS',
+  'BN',
+  'FSI',
+  'LRI',
+  'RLI',
+  'PDI',
+  'LRE',
+  'RLE',
+  'LRO',
+  'RLO',
+  'PDF',
+]);
+
+/** Where the characters that rule L1 resets at the end of a line start. */
+export function trailingStart(text: string, from: number, to: number): number {
+  let start = to;
+  // All of them are single UTF-16 units, apart from some invisible ones that stay where they are.
+  while (start > from && TRAILING.has(bidi.getBidiCharTypeName(text[start - 1] as string))) start--;
+  return start;
+}
+
 /** One embedding level per UTF-16 unit. Odd levels read right to left. */
 export function embeddingLevels(text: string, direction: Direction): Uint8Array {
   rejectUnsupported(text);

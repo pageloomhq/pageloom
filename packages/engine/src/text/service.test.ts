@@ -88,29 +88,29 @@ describe('createTextService', () => {
     expect(tallFirst.layout(content('abc'), 200).height).toBeCloseTo(of(arabic, latin), 6);
   });
 
-  test('counts every font a wrapped line is set in', () => {
-    // The full stop stays in the font before it within a line, but not at the start of one.
-    const font = (id: string, base: (typeof fonts)[number], has: string, serves?: string) => ({
-      ...base,
-      id,
-      covers: (code: number) => has.includes(String.fromCodePoint(code)),
-      ...(serves && { serves: new Map([[serves, 0]]) }),
-    });
-    const [latin, arabic] = fonts;
+  test('measures line height from every font used, on any line', () => {
+    const [latin, arabic] = [fonts[0], fonts.find((font) => /arabic/i.test(font.id))];
     if (!latin || !arabic) throw new Error('no fonts');
-    const chain = [
-      font('first', latin, ' a'),
-      font('other', latin, ' W.', 'Grek'),
-      font('tall', arabic, '.', 'Latn'),
-    ];
-    const paragraph = createParagraph('W . a', { fonts: chain, size: 10 });
-    const height = (value: typeof latin) =>
-      ((value.ascender + value.descender) * 10) / value.unitsPerEm;
-    // Wide enough for ". a" and not for "W .".
-    const width = createParagraph('. a', { fonts: chain, size: 10 }).maxWidth;
-    expect(paragraph.lines(width)).toEqual(['W', '. a']);
-    expect(paragraph.metrics(width).lineHeight).toBeCloseTo(height(arabic), 6);
-    expect(paragraph.metrics(1000).lineHeight).toBeCloseTo(height(latin), 6);
+    const used = createParagraph('abc\nمرحبا', { fonts, size: 10 }).metrics(100);
+    const height = (key: 'ascender' | 'descender') =>
+      Math.max(...[latin, arabic].map((font) => (font[key] * 10) / font.unitsPerEm));
+    expect(used.baseline).toBeCloseTo(height('ascender'), 6);
+    expect(used.lineHeight).toBeCloseTo(height('ascender') + height('descender'), 6);
+    const alone = createParagraph('abc', { fonts, size: 10 }).metrics(100);
+    expect(used.lineHeight).toBeGreaterThan(alone.lineHeight);
+  });
+
+  test('starts a new line after a newline, with offsets into the text', () => {
+    const text = 'ab  cd\n\nef\r\n';
+    const { lines, height } = service.layout(content(text), 200);
+    expect(lines.map((line) => text.slice(line.start, line.end))).toEqual(['ab  cd', '', 'ef', '']);
+    expect(lines.map((line) => line.runs.map((run) => run.text).join(''))).toEqual([
+      'ab cd',
+      '',
+      'ef',
+      '',
+    ]);
+    expect(height).toBeCloseTo((lines[0]?.height ?? 0) * 4, 6);
   });
 
   test('rejects a word wider than the space', () => {

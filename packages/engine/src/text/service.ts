@@ -5,7 +5,6 @@ import type { ResolvedStyle, TextContent, TextService } from '../contracts/text'
 import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
 import { TextError } from './error';
-import { shapeLine } from './line';
 import { createParagraph } from './paragraph';
 import type { LoadedFont } from './shape';
 
@@ -38,7 +37,7 @@ export function createTextService(chain: FontChain): TextService {
     const { size, lang } = own;
     const language = lang === undefined ? {} : { lang };
     const paragraph = createParagraph(text, { fonts, size, direction, ...language });
-    return { text, own, fonts, direction, paragraph, language };
+    return { own, direction, paragraph };
   };
 
   return {
@@ -48,7 +47,7 @@ export function createTextService(chain: FontChain): TextService {
     },
 
     layout(content, width) {
-      const { text, own, fonts, direction, paragraph, language } = prepare(content);
+      const { own, direction, paragraph } = prepare(content);
       if (paragraph.minWidth > width + OVERHANG) {
         throw new TextError('a word is wider than the space for it');
       }
@@ -57,26 +56,13 @@ export function createTextService(chain: FontChain): TextService {
       // Extra line height is shared above and below the text.
       const baseline = natural.baseline + (height - natural.lineHeight) / 2;
       const { align } = content.style;
-      let at = 0;
-      const lines = paragraph.lines(width).map((line, index): LineBox => {
-        const start = text.indexOf(line.split(' ', 1)[0] as string, at);
-        for (const word of line.split(' ')) at = text.indexOf(word, at) + word.length;
-        const options = {
-          ...language,
-          fonts,
-          size: own.size,
-          direction,
-          color: own.color,
-          y: baseline,
-        };
-        let shaped = shapeLine(line, { ...options, x: 0 });
-        const fromRight = align === (direction === 'rtl' ? 'start' : 'end');
-        const share = align === 'center' ? 0.5 : fromRight ? 1 : 0;
-        if (share > 0) {
-          shaped = shapeLine(line, { ...options, x: (width - shaped.width) * share });
-        }
-        const { runs } = shaped;
-        return { y: index * height, height, baseline, runs, start, end: at };
+      const fromRight = align === (direction === 'rtl' ? 'start' : 'end');
+      const share = align === 'center' ? 0.5 : fromRight ? 1 : 0;
+      const lines = paragraph.spans(width).map((line, index): LineBox => {
+        const x = (width - line.width) * share;
+        const runs = paragraph.place(line, { x, y: baseline, color: own.color });
+        const { start, end } = line;
+        return { y: index * height, height, baseline, runs, start, end };
       });
       return { lines, height: lines.length * height };
     },

@@ -5,6 +5,7 @@ import {
   Direction,
   Face,
   Font,
+  GlyphFlag,
   Blob as HbBlob,
   Buffer as HbBuffer,
   shape,
@@ -111,6 +112,62 @@ const MAX_CLUSTER = 256;
 // Reused for every run: buffers are only freed between tasks, so new ones would pile up.
 const buffer = new HbBuffer();
 
+/** A glyph as HarfBuzz gives it: lengths in font units, `cluster` the offset in the text shaped. */
+export interface Glyph {
+  codepoint: number;
+  cluster: number;
+  flags: number;
+  xAdvance: number;
+  xOffset: number;
+  yOffset: number;
+}
+
+/** Cutting the run before this glyph's cluster would change how either side is shaped. */
+export const isUnsafeToBreak = ({ flags }: Glyph): boolean =>
+  (flags & GlyphFlag.UNSAFE_TO_BREAK) !== 0;
+
+/** Shapes one run. Glyphs are in the order drawn, from left to right. */
+export function shapeGlyphs(
+  text: string,
+  run: TextRun,
+  loaded: LoadedFont,
+  lang?: string,
+): Glyph[] {
+  buffer.reset();
+  // The text around the run is passed too, so letters at its edges still see their neighbours.
+  buffer.addText(text, run.start, run.end - run.start);
+  buffer.setDirection(run.level % 2 === 1 ? Direction.RTL : Direction.LTR);
+  buffer.setScript(run.script ?? 'Zyyy');
+  buffer.setLanguage(lang ?? ((run.script && LANGUAGES[run.script]) || 'und'));
+  // Invisible characters get no glyph; their text joins a neighbouring cluster.
+  buffer.setFlags(BufferFlag.REMOVE_DEFAULT_IGNORABLES);
+  shape(loaded.font, buffer);
+  const glyphs = buffer.getGlyphInfosAndPositions().map(
+    (glyph): Glyph => ({
+      codepoint: glyph.codepoint,
+      cluster: glyph.cluster,
+      flags: glyph.flags,
+      xAdvance: glyph.xAdvance ?? 0,
+      xOffset: glyph.xOffset ?? 0,
+      yOffset: glyph.yOffset ?? 0,
+    }),
+  );
+
+  // A cluster's text ends where the next one in reading order starts.
+  const starts = [...new Set(glyphs.map((glyph) => glyph.cluster))].sort((a, b) => a - b);
+  const clusterText = (i: number) =>
+    text.slice(i === 0 ? run.start : starts[i], starts[i + 1] ?? run.end);
+  if (starts.some((_, i) => clusterText(i).length > MAX_CLUSTER)) {
+    throw new TextError(`more than ${MAX_CLUSTER} characters in one cluster`);
+  }
+  const missing = glyphs.find((glyph) => glyph.codepoint === 0);
+  if (missing) {
+    const found = clusterText(starts.indexOf(missing.cluster));
+    throw new TextError(`font ${loaded.id} has no glyph for "${found}"`);
+  }
+  return glyphs;
+}
+
 export interface ShapeOptions {
   size: number;
   /** Left end of the run on its baseline. */
@@ -121,64 +178,53 @@ export interface ShapeOptions {
   lang?: string;
 }
 
-/** Shapes one run of a line. Glyphs are placed and returned from left to right. */
-export function shapeRun(
+/**
+ * Places the glyphs of a run, or of a part of one that is safe to cut out: `run` says which text
+ * they belong to.
+ */
+export function placeGlyphs(
+  glyphs: readonly Glyph[],
   text: string,
   run: TextRun,
   loaded: LoadedFont,
   { size, x, y, color, lang }: ShapeOptions,
 ): { glyphs: GlyphRun; width: number } {
-  buffer.reset();
-  // The whole line is passed, so letters at a run's edge still see their neighbours.
-  buffer.addText(text, run.start, run.end - run.start);
-  buffer.setDirection(run.level % 2 === 1 ? Direction.RTL : Direction.LTR);
-  buffer.setScript(run.script ?? 'Zyyy');
-  buffer.setLanguage(lang ?? ((run.script && LANGUAGES[run.script]) || 'und'));
-  // Invisible characters get no glyph; their text joins a neighbouring cluster.
-  buffer.setFlags(BufferFlag.REMOVE_DEFAULT_IGNORABLES);
-  shape(loaded.font, buffer);
-  const shaped = buffer.getGlyphInfosAndPositions();
-
-  // A cluster's text ends where the next one in reading order starts. The first takes any
-  // characters before it, so that none are lost.
-  const starts = [...new Set(shaped.map((glyph) => glyph.cluster))].sort((a, b) => a - b);
-  const offsets = new Map(starts.map((start, i) => [start, i === 0 ? 0 : start - run.start]));
   const own = text.slice(run.start, run.end);
-  const texts = new Map(
-    starts.map((start, i) => {
-      const next = starts[i + 1];
-      const end = next === undefined ? own.length : next - run.start;
-      return [start, own.slice(offsets.get(start), end)];
-    }),
-  );
-  if ([...texts.values()].some((cluster) => cluster.length > MAX_CLUSTER)) {
-    throw new TextError(`more than ${MAX_CLUSTER} characters in one cluster`);
-  }
+  // The first cluster takes any characters before it, so that none are lost.
+  let first = Number.POSITIVE_INFINITY;
+  for (const { cluster } of glyphs) first = Math.min(first, cluster);
 
-  const glyphs: GlyphRun = {
+  const placed: GlyphRun = {
     fontId: loaded.id,
     size,
     color,
     text: own,
-    glyphs: new Uint16Array(shaped.length),
-    x: new Float32Array(shaped.length),
-    y: new Float32Array(shaped.length),
-    clusters: new Uint32Array(shaped.length),
+    glyphs: new Uint16Array(glyphs.length),
+    x: new Float32Array(glyphs.length),
+    y: new Float32Array(glyphs.length),
+    clusters: new Uint32Array(glyphs.length),
     direction: run.level % 2 === 1 ? 'rtl' : 'ltr',
     script: run.script ?? 'Zyyy',
     ...(lang !== undefined && { lang }),
   };
   const scale = size / loaded.unitsPerEm;
   let pen = x;
-  for (const [i, glyph] of shaped.entries()) {
-    if (glyph.codepoint === 0) {
-      throw new TextError(`font ${loaded.id} has no glyph for "${texts.get(glyph.cluster)}"`);
-    }
-    glyphs.glyphs[i] = glyph.codepoint;
-    glyphs.x[i] = pen + (glyph.xOffset ?? 0) * scale;
-    glyphs.y[i] = y - (glyph.yOffset ?? 0) * scale;
-    glyphs.clusters[i] = offsets.get(glyph.cluster) ?? 0;
-    pen += (glyph.xAdvance ?? 0) * scale;
+  for (const [i, glyph] of glyphs.entries()) {
+    placed.glyphs[i] = glyph.codepoint;
+    placed.x[i] = pen + glyph.xOffset * scale;
+    placed.y[i] = y - glyph.yOffset * scale;
+    placed.clusters[i] = glyph.cluster === first ? 0 : glyph.cluster - run.start;
+    pen += glyph.xAdvance * scale;
   }
-  return { glyphs, width: pen - x };
+  return { glyphs: placed, width: pen - x };
+}
+
+/** Shapes one run of a line and places it. */
+export function shapeRun(
+  text: string,
+  run: TextRun,
+  loaded: LoadedFont,
+  options: ShapeOptions,
+): { glyphs: GlyphRun; width: number } {
+  return placeGlyphs(shapeGlyphs(text, run, loaded, options.lang), text, run, loaded, options);
 }
