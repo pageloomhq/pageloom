@@ -1,0 +1,157 @@
+import { type FontSlot, type FontUse, type PdfPage, pageContent } from './content';
+import { PdfError } from './error';
+import { fontObjects } from './font/embed';
+import { parseFont } from './font/sfnt';
+import { sha256 } from './hash';
+import { encodeObject, type ObjectBody } from './object';
+import { formatNumber, hexByte } from './syntax';
+
+export type { PdfColor, PdfGlyph, PdfItem, PdfPage } from './content';
+
+/** Receives the file in order. A returned promise is awaited before the next chunk. */
+export type PdfSink = (chunk: Uint8Array) => void | Promise<void>;
+
+export interface PdfResources {
+  /** Static TrueType fonts. */
+  fonts: { id: string; data: Uint8Array }[];
+  /** The content of `harfbuzzjs/dist/harfbuzz-subset.wasm`. */
+  subsetter: Uint8Array;
+}
+
+export interface PdfWriter {
+  addPage(page: PdfPage): Promise<void>;
+  finish(): Promise<void>;
+}
+
+// Objects written at the end, with numbers reserved so pages can point at them.
+const CATALOG = 1;
+const PAGES = 2;
+const RESOURCES = 3;
+// The comment of high bytes marks the file as binary.
+const HEADER = Uint8Array.from([
+  ...new TextEncoder().encode('%PDF-1.7\n%'),
+  0xe2,
+  0xe3,
+  0xcf,
+  0xd3,
+  0x0a,
+]);
+// xref offsets have ten digits.
+const MAX_OFFSET = 9_999_999_999;
+
+const reference = (id: number) => `${id} 0 R`;
+
+export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWriter {
+  const fonts = new Map<string, FontSlot & { data: Uint8Array }>();
+  for (const { id, data } of resources.fonts) {
+    if (fonts.has(id)) throw new PdfError(`duplicate font: ${id}`);
+    fonts.set(id, { name: `F${fonts.size}`, info: parseFont(data), data });
+  }
+
+  const used = new Map<string, FontUse>();
+  const pages: number[] = [];
+  const offsets: number[] = [];
+  const digests: Uint8Array[] = [];
+  let nextId = RESOURCES + 1;
+  let length = 0;
+  let state: 'ready' | 'busy' | 'finished' | 'failed' = 'ready';
+
+  async function emit(chunk: Uint8Array): Promise<void> {
+    // Taken before the sink runs, because the sink may take over the buffer.
+    digests.push(await sha256(chunk));
+    length += chunk.length;
+    await sink(chunk);
+  }
+
+  async function writeObject(id: number, body: ObjectBody): Promise<void> {
+    if (length === 0) await emit(HEADER.slice());
+    if (length > MAX_OFFSET) throw new PdfError('document is too large');
+    offsets[id] = length;
+    for (const chunk of encodeObject(id, body)) await emit(chunk);
+  }
+
+  async function run(task: () => Promise<void>, after: 'ready' | 'finished'): Promise<void> {
+    state = 'busy';
+    try {
+      await task();
+      state = after;
+    } catch (error) {
+      // Part of the file may be written, so the document cannot be completed.
+      state = 'failed';
+      throw error;
+    }
+  }
+
+  function assertReady(): void {
+    if (state === 'busy') throw new PdfError('another write is in progress');
+    if (state !== 'ready') throw new PdfError(`the writer has ${state}`);
+  }
+
+  return {
+    async addPage(page) {
+      assertReady();
+      // Everything that can reject the page happens before the first byte.
+      const { content, used: pageUse } = pageContent(page, fonts, used);
+      const size = `[0 0 ${formatNumber(page.width)} ${formatNumber(page.height)}]`;
+      await run(async () => {
+        for (const [id, use] of pageUse) {
+          const total = used.get(id);
+          if (!total) {
+            used.set(id, use);
+            continue;
+          }
+          for (const glyph of use.glyphs) total.glyphs.add(glyph);
+          // `use.unicode` only holds glyphs that had no entry yet.
+          for (const [glyph, text] of use.unicode) total.unicode.set(glyph, text);
+          for (const [glyph, text] of use.fallback) {
+            if (!total.fallback.has(glyph)) total.fallback.set(glyph, text);
+          }
+        }
+        const contentId = nextId++;
+        const pageId = nextId++;
+        await writeObject(contentId, { dict: '', stream: new TextEncoder().encode(content) });
+        await writeObject(pageId, {
+          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}`,
+        });
+        pages.push(pageId);
+      }, 'ready');
+    },
+
+    async finish() {
+      assertReady();
+      if (pages.length === 0) throw new PdfError('the document has no pages');
+      await run(async () => {
+        const entries: string[] = [];
+        // Resource order, not first use, so object numbers are stable.
+        for (const [id, font] of fonts) {
+          const use = used.get(id);
+          if (!use) continue;
+          const first = nextId;
+          const objects = await fontObjects(resources.subsetter, { ...font, ...use }, (i) =>
+            reference(first + i),
+          );
+          for (const body of objects) await writeObject(nextId++, body);
+          entries.push(`/${font.name} ${reference(first)}`);
+        }
+        await writeObject(RESOURCES, { dict: `/Font << ${entries.join(' ')} >>` });
+        await writeObject(PAGES, {
+          dict: `/Type /Pages /Count ${pages.length} /Kids [${pages.map(reference).join(' ')}]`,
+        });
+        await writeObject(CATALOG, { dict: `/Type /Catalog /Pages ${reference(PAGES)}` });
+
+        // The file ID is the hash of the chunk hashes, so the file is never held in memory.
+        const all = new Uint8Array(digests.length * 32);
+        for (const [i, digest] of digests.entries()) all.set(digest, i * 32);
+        const fileId = [...(await sha256(all)).subarray(0, 16)].map(hexByte).join('');
+
+        const table = Array.from(
+          { length: nextId - 1 },
+          (_, i) => `${String(offsets[i + 1]).padStart(10, '0')} 00000 n \n`,
+        );
+        const xref = `xref\n0 ${nextId}\n0000000000 65535 f \n${table.join('')}`;
+        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /ID [<${fileId}> <${fileId}>] >>\n`;
+        await emit(new TextEncoder().encode(`${xref}${trailer}startxref\n${length}\n%%EOF\n`));
+      }, 'finished');
+    },
+  };
+}
