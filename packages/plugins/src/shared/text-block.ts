@@ -6,12 +6,12 @@ import { textContent, textRequests } from './runs';
 
 export type TextBlock = Extract<BuiltInBlock, { t: 'paragraph' | 'heading' }>;
 
-// Paragraph settings that need item 1.2 or 1.3.
-const NOT_YET: readonly (keyof ParagraphFormat)[] = ['tabStops', 'list'];
+// Paragraph settings that need item 1.3.
+const NOT_YET: readonly (keyof ParagraphFormat)[] = ['list'];
 
 function content(block: TextBlock, ctx: MeasureContext) {
   // What `validate` rejects is left out.
-  const { tabStops: _, list: __, ...format } = block.paragraph ?? {};
+  const { list: _, ...format } = block.paragraph ?? {};
   const style = ctx.resolveStyle(format, ctx.style);
   return textContent(block.runs, style, ctx, block.id);
 }

@@ -196,7 +196,8 @@ requests each paragraph style it sets text with, even without text of its own, s
 counts for every line (adr/0020).
 
 The text service applies a style's alignment, justification, line height, letter spacing, indents and the space
-before and after a paragraph; all of that space is inside the box the plugin makes (adr/0021).
+before and after a paragraph; all of that space is inside the box the plugin makes (adr/0021). Tab characters
+take the text to the style's tab stops, measured from the start of that box (adr/0022).
 
 The engine validates blocks held inside other blocks and requests their resources, and copies each block's flow
 options into its box's keep rules. Text that cannot be set, including a word wider than its space, is an error.

@@ -19,6 +19,7 @@ const SUPPORTED = new Set<string>([
   'spaceBefore',
   'spaceAfter',
   'indent',
+  'tabStops',
   'lang',
   'fallback',
 ]);
@@ -28,6 +29,9 @@ function parseColor(value: string, path: string): Color {
   if (!hex) throw renderError('render.unsupported', path, `The colour "${value}".`);
   return [1, 2, 3].map((i) => Number.parseInt(hex[i] as string, 16) / 255) as Color;
 }
+
+// As many as word processors take. Every tab on a line looks through them.
+const MAX_TAB_STOPS = 64;
 
 // The longest tag BCP 47 asks implementations to accept.
 const MAX_TAG = 35;
@@ -80,6 +84,24 @@ export function resolveStyle(
   if (found.lang !== undefined && !isLanguageTag(found.lang)) {
     throw renderError('template.lang', `${path}.lang`);
   }
+  if ((found.tabStops?.length ?? 0) > MAX_TAB_STOPS) {
+    throw renderError(
+      'render.unsupported',
+      `${path}.tabStops`,
+      `More than ${MAX_TAB_STOPS} tab stops.`,
+    );
+  }
+  // The other alignments and leaders are the next part of item 1.2.
+  const later = found.tabStops?.findIndex(
+    ({ kind, leader = 'none' }) => kind !== 'left' || leader !== 'none',
+  );
+  if (later !== undefined && later >= 0) {
+    throw renderError(
+      'render.unsupported',
+      `${path}.tabStops.${later}`,
+      'Only left tab stops without leaders.',
+    );
+  }
   return {
     ...base,
     font: found.font ?? base.font,
@@ -96,6 +118,7 @@ export function resolveStyle(
     ...(found.spaceBefore !== undefined && { spaceBefore: found.spaceBefore }),
     ...(found.spaceAfter !== undefined && { spaceAfter: found.spaceAfter }),
     ...(found.indent !== undefined && { indent: found.indent }),
+    ...(found.tabStops !== undefined && { tabStops: found.tabStops }),
     ...(found.lang !== undefined && { lang: found.lang }),
     ...(found.fallback !== undefined && { fallback: found.fallback }),
   };

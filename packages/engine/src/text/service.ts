@@ -24,6 +24,10 @@ function indents({ indent = {} }: ResolvedStyle) {
 // Letters closed up by more than this share of their size run into each other, or go backwards.
 const TIGHTEST = 0.25;
 
+/** The positions of a style's tab stops, rising. */
+const tabStops = ({ tabStops = [] }: ResolvedStyle) =>
+  tabStops.map(({ position }) => position).sort((a, b) => a - b);
+
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
 
@@ -60,6 +64,7 @@ export function createTextService(chain: FontChain): TextService {
       spans,
       justify: style.align === 'justify',
       firstIndent: indent.first,
+      tabs: { stops: tabStops(style), origin: indent.start },
       ...language,
     });
     return { own, direction, paragraph, indent };

@@ -1,0 +1,220 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "defaults",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Default\tstops\tevery\t36\tpoints\n\tOne tab\n\t\tTwo tabs"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "columns",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Item\tQuantity\tUnit\nPaper, A4\t12\tream\nA name that runs past the first stop\t3\tbox\n"
+            },
+            {
+              "r": "text",
+              "text": "Bold\t",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "18 pt",
+              "marks": {
+                "size": 18
+              }
+            },
+            {
+              "r": "text",
+              "text": "\tcolour",
+              "marks": {
+                "color": "#1d4ed8"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "tabStops": [
+              {
+                "position": 150,
+                "kind": "left"
+              },
+              {
+                "position": 260,
+                "kind": "left"
+              }
+            ]
+          }
+        },
+        {
+          "id": "indented",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "1.\tA list written by hand, with a hanging indent: the lines that wrap start under the text after the tab."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "indent": {
+              "start": 36,
+              "hanging": 36
+            }
+          }
+        },
+        {
+          "id": "justified",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note:\tonly the spaces after the last tab are stretched when a line is justified, so the text before it stays where the stop puts it."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "align": "justify",
+            "tabStops": [
+              {
+                "position": 60,
+                "kind": "left"
+              }
+            ]
+          }
+        },
+        {
+          "id": "centred",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Left\tand\tright\nof a centred line"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "align": "center"
+          }
+        },
+        {
+          "id": "scripts",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "हिन्दी\tEnglish\tעברית\tالعربية\nदो\ttwo\tשתיים\tاثنان"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "tabStops": [
+              {
+                "position": 100,
+                "kind": "left"
+              },
+              {
+                "position": 200,
+                "kind": "left"
+              },
+              {
+                "position": 300,
+                "kind": "left"
+              }
+            ]
+          }
+        },
+        {
+          "id": "wrapping",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Held at the end:\tthe stop is beyond the line, so this starts on the next one."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "tabStops": [
+              {
+                "position": 600,
+                "kind": "left"
+              }
+            ]
+          }
+        },
+        {
+          "id": "spaced",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "AB\tCD\tEF",
+              "marks": {
+                "letterSpacing": 3
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8,
+            "tabStops": [
+              {
+                "position": 72,
+                "kind": "left"
+              },
+              {
+                "position": 144,
+                "kind": "left"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}
