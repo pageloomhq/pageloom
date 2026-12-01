@@ -1,6 +1,6 @@
 # 0015. Missing fonts and faces
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context
