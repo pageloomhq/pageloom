@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Item 0.7 spike: builds the same page in a browser and compares its bytes with Bun's.
+// Items 0.7 and 0.8: builds the sample pages in a browser and compares their bytes with Bun's.
+import { buildLayoutPdf } from './spike-layout-doc';
 import { buildScriptsPdf, FONT_FILES, sha256Hex } from './spike-scripts-doc';
 
 async function get(url: string): Promise<Response> {
@@ -16,19 +17,27 @@ function show(id: string, text: string): void {
 }
 
 try {
-  const pdf = await buildScriptsPdf({
+  const resources = {
     fonts: await Promise.all(FONT_FILES.map((file) => bytes(`/fonts/${file}`))),
     subsetter: await bytes('/harfbuzz-subset.wasm'),
-  });
-  const hash = await sha256Hex(pdf);
-  const expected = await (await get('/expected')).text();
-  show('browser', hash);
-  show('bun', expected);
-  show('result', hash === expected ? 'IDENTICAL' : 'DIFFERENT');
+    taffy: await bytes('/taffy.wasm'),
+  };
+  const expected: Record<string, string> = await (await get('/expected')).json();
+  const samples = { scripts: buildScriptsPdf, layout: buildLayoutPdf };
 
-  const link = document.getElementById('download') as HTMLAnchorElement;
-  link.href = URL.createObjectURL(new Blob([pdf.slice()], { type: 'application/pdf' }));
-  link.hidden = false;
+  let identical = true;
+  for (const [name, build] of Object.entries(samples)) {
+    const pdf = await build(resources);
+    const hash = await sha256Hex(pdf);
+    identical &&= hash === expected[name];
+    show(`${name}-browser`, hash);
+    show(`${name}-bun`, expected[name] ?? '');
+
+    const link = document.getElementById(`${name}-download`) as HTMLAnchorElement;
+    link.href = URL.createObjectURL(new Blob([pdf.slice()], { type: 'application/pdf' }));
+    link.hidden = false;
+  }
+  show('result', identical ? 'IDENTICAL' : 'DIFFERENT');
 } catch (error) {
   show('result', `FAILED: ${error}`);
 }
