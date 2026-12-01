@@ -24,7 +24,8 @@ Item 0.6 had to show that our own writer can stream deterministic PDF files with
 
 ## Consequences
 
-- The writer's input types are local to `pdf` until 0.10 moves them into `display-list`.
+- The writer's input types are local to `pdf`. 0.10 defines the display list, and 0.11 moves the writer to it
+  (ADR 0012).
 - `/ActualText` depends on the viewer. Poppler reads it, but adds a space after a combining mark placed by
   offset (`q̂ )`). Viewers that ignore it fall back to ToUnicode. 0.7 must check Hindi and Arabic extraction
   in real readers.

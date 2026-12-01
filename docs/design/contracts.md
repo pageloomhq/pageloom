@@ -44,14 +44,20 @@ interface LayoutBox {
   source: { blockId: string; path: string };   // for inspection and hit testing
 }
 interface LineBox { y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number; }
+// GlyphRun is defined in @pageloom/display-list
 interface GlyphRun {
   fontId: string; size: number; color: Paint;
-  glyphs: Uint16Array;         // glyph ids
+  text: string;                // the characters drawn, in reading order
+  glyphs: Uint16Array;         // glyph ids, in drawing order
   x: Float32Array; y: Float32Array;   // positions, struct-of-arrays
-  clusters: Uint32Array;       // map back to text offsets (selection, ToUnicode)
+  clusters: Uint32Array;       // UTF-16 offset into text per glyph (selection, ToUnicode)
   direction: 'ltr' | 'rtl'; script: string; lang?: string;
 }
 ```
+
+Glyph positions in a layout tree are relative: x from the left of the box that holds the line, y from the top
+of the line. In a display list they are from the top-left of the page. A cluster's text runs from its offset to
+the next larger offset in the run.
 
 ## 3. Fragment contract (pagination)
 
@@ -101,6 +107,19 @@ interface DisplayList { pageSize: Size; commands: DisplayCommand[]; resources: {
 Rules: positions in points, top-left origin (the PDF writer converts); no layout information beyond final
 positions; deterministic order; a compact binary encoding for transfer between worker and main thread.
 
+Paints are resolved values, in page coordinates: colours are sRGB components from 0 to 1.
+
+```ts
+type Paint =
+  | { kind: 'solid'; color: Color; opacity?: number }
+  | { kind: 'linear'; from: Point; to: Point; stops: ColorStop[] }
+  | { kind: 'radial'; center: Point; radius: number; stops: ColorStop[] };
+```
+
+Pattern fills are not in format version 1. The binary form starts with a magic number and a version; adding or
+reordering commands or fields raises the version. The decoder rejects anything that is not a whole list with
+values in range. Neither direction checks that saves, groups and tags are balanced.
+
 ## 5. Plugin lifecycle
 
 ```ts
@@ -115,15 +134,18 @@ interface BlockPlugin<P> {
   draw(box: LayoutBox, ctx: DrawContext): void;                              // emits DisplayCommands only
   tags(block: Block<P>): StructureRole;
   lint?(block: Block<P>, doc: TemplateDocument): LintIssue[];
-  fromHtml?(el: HtmlElement, ctx: HtmlCtx): Block<P> | null;
+  fromHtml?(element: HtmlElement, ctx: HtmlContext): Block<P> | null;
 }
 ```
+
+`Block<P>` is `PluginBlockOf<P>` in code. `schema` is a TypeBox schema. `HtmlElement` and `HtmlContext` are the
+small shapes the engine declares itself, because it cannot depend on `html`.
 
 ## 6. Resource provider
 
 ```ts
 interface ResourceProvider {
-  font(ref: FontRef): Promise<FontData>;        // parsed once, cached by content hash
+  font(ref: FontRef, face: { weight: number; style: 'normal' | 'italic' }): Promise<FontData>;   // cached by hash
   fallbackFonts(script: string, lang?: string): Promise<FontData[]>;
   image(ref: ImageSource): Promise<PreparedImage>;   // already cleaned and normalized by the platform
   pdfPage(ref: PdfPageRef): Promise<PdfPageData>;

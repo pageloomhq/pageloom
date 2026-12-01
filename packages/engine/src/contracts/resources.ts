@@ -1,0 +1,47 @@
+// Fonts, images and PDF pages come only through this interface: the engine never fetches
+// (docs/design/contracts.md, section 6).
+import type { FontRef, ImageSource, PdfPageRef } from '@pageloom/core';
+import type { FontData } from '../text/shape';
+
+/** Which face of a font family is wanted. */
+export interface FontFace {
+  /** From 1 to 1000, such as 400 or 700. */
+  weight: number;
+  style: 'normal' | 'italic';
+}
+
+/** An image the platform has already cleaned and normalized. */
+export interface PreparedImage {
+  assetId: string;
+  format: 'jpeg' | 'png' | 'svg';
+  /** In pixels; for SVG, the size of its view box. */
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
+/** A page of an uploaded PDF, used as a background. */
+export interface PdfPageData {
+  assetId: string;
+  /** From 1. */
+  page: number;
+  /** In points. */
+  width: number;
+  height: number;
+  /** The whole file the page belongs to. */
+  data: Uint8Array;
+}
+
+/**
+ * Methods reject with an error carrying a catalog code, such as `resource.font_missing` or
+ * `image.not_found`.
+ */
+export interface ResourceProvider {
+  /** Parsed once and cached by content hash. */
+  font(ref: FontRef, face: FontFace): Promise<FontData>;
+  fallbackFonts(script: string, lang?: string): Promise<FontData[]>;
+  image(ref: ImageSource): Promise<PreparedImage>;
+  pdfPage(ref: PdfPageRef): Promise<PdfPageData>;
+  /** Identifies the exact set of resources, for determinism and repro bundles. */
+  hash(): string;
+}
