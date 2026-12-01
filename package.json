@@ -19,7 +19,9 @@
     "build": "turbo run build",
     "bench": "turbo run bench --filter=@pageloom/engine",
     "check:deps": "bun run scripts/check-deps.ts",
-    "check:size": "bun run scripts/check-size.ts"
+    "check:size": "bun run scripts/check-size.ts",
+    "golden": "bun run scripts/golden.ts",
+    "golden:approve": "bun run scripts/golden.ts --approve"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

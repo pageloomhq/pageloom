@@ -68,6 +68,29 @@ describe('dependency direction', () => {
   });
 });
 
+describe('test-only dependencies', () => {
+  test.each(['packages/engine', 'packages/pdf', 'apps/api'])('%s may not use mupdf', (dir) => {
+    const name = `@pageloom/${dir.split('/')[1]}`;
+    for (const field of ['dependencies', 'devDependencies']) {
+      const manifest = { name, [field]: { mupdf: '1.28.6' } };
+      expect(check(dir, { manifest })).toHaveLength(1);
+    }
+    for (const path of ['src/index.ts', 'src/a.test.ts']) {
+      expect(check(dir, source("import 'mupdf';", path))).toHaveLength(1);
+    }
+  });
+
+  test('testing may use mupdf', () => {
+    const manifest = { name: '@pageloom/testing', dependencies: { mupdf: '1.28.6' } };
+    expect(check('packages/testing', { manifest, ...source("import 'mupdf';") })).toEqual([]);
+  });
+
+  test('apps may not ship testing', () => {
+    const manifest = dependsOn('@pageloom/api', '@pageloom/testing');
+    expect(check('apps/api', { manifest })).toHaveLength(1);
+  });
+});
+
 describe('db', () => {
   test.each(['apps/api', 'apps/worker'])('%s may use db', (dir) => {
     const manifest = dependsOn(`@pageloom/${dir.split('/')[1]}`, '@pageloom/db');

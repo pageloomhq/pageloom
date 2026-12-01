@@ -33,6 +33,8 @@ const ALLOWED: Record<string, string[]> = {
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
+// mupdf is AGPL and used for tests only, so nothing that ships may reach it.
+const TEST_ONLY = /^mupdf(\/|$)/;
 const PORTABLE = new Set(['core', 'display-list', 'pdf', 'engine', 'html', 'plugins']);
 
 const TEST_FILE = /\.test\.tsx?$/;
@@ -55,13 +57,20 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
       return;
     }
     const allowed = ALLOWED[self];
-    if (!allowed || allowed.includes(target) || (target === 'testing' && devOnly)) return;
+    if (target === 'testing') {
+      if (!devOnly) violations.push(`${where}: ${SCOPE}testing is for tests only`);
+      return;
+    }
+    if (!allowed || allowed.includes(target)) return;
     violations.push(`${where}: ${manifest.name} must not depend on ${SCOPE}${target}`);
   };
 
   for (const field of FIELDS) {
     for (const dep of Object.keys(manifest[field] ?? {})) {
       const where = `${dir}/package.json (${field})`;
+      if (self !== 'testing' && TEST_ONLY.test(dep)) {
+        violations.push(`${where}: only ${SCOPE}testing may depend on ${dep}`);
+      }
       if (dep.startsWith(SCOPE)) {
         checkInternal(dep.slice(SCOPE.length), field === 'devDependencies', where);
       } else if (PORTABLE.has(self) && self !== 'plugins' && REACT.test(dep)) {
@@ -81,6 +90,8 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
         }
       } else if (spec.startsWith(SCOPE)) {
         checkInternal(spec.slice(SCOPE.length).split('/')[0] ?? '', isTest, where);
+      } else if (self !== 'testing' && TEST_ONLY.test(spec)) {
+        violations.push(`${where}: only ${SCOPE}testing may import "${spec}"`);
       } else if (PORTABLE.has(self) && !isTest) {
         const panel = self === 'plugins' && PANEL_FILE.test(path);
         if (isRuntimeModule(spec) || (REACT.test(spec) && !panel)) {

@@ -33,7 +33,7 @@ export interface SpikeResources {
 export const loadFonts = (fonts: Uint8Array[]) =>
   FONT_FILES.map((id, i) => loadFont({ id, data: fonts[i] ?? new Uint8Array() }));
 
-export async function buildScriptsPdf({ fonts, subsetter }: SpikeResources): Promise<Uint8Array> {
+export function scriptsPage(fonts: Uint8Array[]): PdfPage {
   const chain = loadFonts(fonts);
 
   const items: PdfItem[] = [];
@@ -49,8 +49,11 @@ export async function buildScriptsPdf({ fonts, subsetter }: SpikeResources): Pro
     }
   }
 
-  return writePdf({ ...PAGE, items }, { fonts, subsetter });
+  return { ...PAGE, items };
 }
+
+export const buildScriptsPdf = (resources: SpikeResources): Promise<Uint8Array> =>
+  writePdf(scriptsPage(resources.fonts), resources);
 
 /** A one-page PDF in memory, with `FONT_FILES` as its font IDs. */
 export async function writePdf(

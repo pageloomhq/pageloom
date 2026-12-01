@@ -8,5 +8,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "mupdf": "1.28.6",
+    "pixelmatch": "8.0.0",
+    "playwright-core": "1.65.1"
   }
 }
