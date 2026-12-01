@@ -16,7 +16,13 @@ export function overBudget(
 }
 
 async function bundleSize(entry: string): Promise<number> {
-  const result = await Bun.build({ entrypoints: [entry], target: 'browser', minify: true });
+  const result = await Bun.build({
+    entrypoints: [entry],
+    target: 'browser',
+    minify: true,
+    // harfbuzzjs imports it only when it runs on Node.
+    external: ['module'],
+  });
   let size = 0;
   for (const output of result.outputs) size += Bun.gzipSync(await output.arrayBuffer()).length;
   return size;

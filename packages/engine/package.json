@@ -22,6 +22,11 @@
   "dependencies": {
     "@pageloom/core": "workspace:*",
     "@pageloom/display-list": "workspace:*",
-    "@pageloom/pdf": "workspace:*"
+    "@pageloom/pdf": "workspace:*",
+    "bidi-js": "1.1.0",
+    "harfbuzzjs": "1.6.4"
+  },
+  "devDependencies": {
+    "fast-check": "4.10.2"
   }
 }
