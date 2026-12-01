@@ -163,10 +163,18 @@ describe('createPaginator', () => {
     expect(() => paginate([rowsBox('t', 3, false, { keepWithNext: true })], section(99))).toThrow(
       'keepWithNext',
     );
-    expect(() => paginate([rowsBox('t', MAX_PAGES + 1, false)], section(ROW))).toThrow(
-      'render.page_limit',
-    );
-  }, 30_000);
+  });
+
+  test('allows as many pages as the limit and no more', () => {
+    // One box a page: dividing one box of that many rows takes the test far longer.
+    const pages = (count: number) =>
+      paginate(
+        Array.from({ length: count }, (_, i) => rowsBox(`b${i}`, 1, false)),
+        section(ROW),
+      ).pages;
+    expect(pages(MAX_PAGES)).toHaveLength(MAX_PAGES);
+    expect(() => pages(MAX_PAGES + 1)).toThrow('render.page_limit');
+  });
 
   test('never loses, repeats or reorders a row, and fills no page beyond its room', () => {
     const counts = fc.array(fc.integer({ min: 1, max: 30 }), { minLength: 1, maxLength: 5 });
