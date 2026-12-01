@@ -1,4 +1,5 @@
 import { PdfError } from '../error';
+import { type Embedding, embeddingPermission } from './permission';
 
 /** What the PDF font objects need from a TrueType font. Lengths are in font units. */
 export interface FontInfo {
@@ -11,6 +12,7 @@ export interface FontInfo {
   capHeight: number;
   italicAngle: number;
   fixedPitch: boolean;
+  embedding: Embedding;
   advanceWidth(glyphId: number): number;
   /** Bytes of outline data; 0 for blank or removed glyphs. */
   glyphLength(glyphId: number): number;
@@ -83,6 +85,7 @@ function read(data: Uint8Array): FontInfo {
     capHeight: os2 && os2.getUint16(0) >= 2 ? os2.getInt16(88) : ascent,
     italicAngle: post ? post.getInt32(4) / 65536 : 0,
     fixedPitch: post ? post.getUint32(12) !== 0 : false,
+    embedding: embeddingPermission(data),
     advanceWidth: (glyphId) => hmtx.getUint16(Math.min(glyphId, metricCount - 1) * 4),
     glyphLength: (glyphId) => offsetOf(glyphId + 1) - offsetOf(glyphId),
   };

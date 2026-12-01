@@ -58,8 +58,11 @@ export async function fontObjects(
   ref: (index: number) => string,
 ): Promise<ObjectBody[]> {
   const used = [...glyphs].sort((a, b) => a - b);
-  const subset = await subsetFont(subsetter, data, used);
-  const name = formatName(`${await subsetTag(subset)}+${info.postScriptName}`);
+  // A font that may not be subset goes in whole, under its own name. Glyph numbers are the same.
+  const whole = !info.embedding.subset;
+  const file = whole ? data : await subsetFont(subsetter, data, used);
+  const tag = whole ? '' : `${await subsetTag(file)}+`;
+  const name = formatName(`${tag}${info.postScriptName}`);
   const scale = (value: number) => formatNumber((value * 1000) / info.unitsPerEm);
 
   // /W lists runs of consecutive glyph IDs: first [width width ...].
@@ -85,7 +88,7 @@ export async function fontObjects(
     {
       dict: `/Type /FontDescriptor /FontName ${name} /Flags ${flags} /FontBBox [${info.bbox.map(scale).join(' ')}] /ItalicAngle ${formatNumber(info.italicAngle)} /Ascent ${scale(info.ascent)} /Descent ${scale(info.descent)} /CapHeight ${scale(info.capHeight)} /StemV ${STEM_V} /FontFile2 ${ref(3)}`,
     },
-    { dict: `/Length1 ${subset.length}`, stream: subset },
+    { dict: `/Length1 ${file.length}`, stream: file },
     {
       dict: '',
       stream: new TextEncoder().encode(toUnicodeCMap(new Map([...fallback, ...unicode]))),
