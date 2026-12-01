@@ -1,0 +1,213 @@
+import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
+import { type Block, build, type TemplateDocument } from '@pageloom/core';
+import { encodeDisplayList, type GlyphRun } from '@pageloom/display-list';
+import { createMemoryResources } from '../resources/memory';
+import { testPlugins } from '../testing/plugins';
+import type { Script } from '../text/script';
+import { generatePdf, layoutDocument, type PdfOptions } from './document';
+import { RenderError } from './error';
+
+const assets = join(import.meta.dir, '../../../../assets/fonts');
+const font = async (id: string, family: string, file: string, scripts: Script[]) => ({
+  id,
+  family,
+  weight: 400,
+  style: 'normal' as const,
+  scripts,
+  data: await Bun.file(join(assets, file)).bytes(),
+});
+const resources = await createMemoryResources([
+  await font('latin', 'Noto Sans', 'NotoSans-Regular.ttf', ['Latn']),
+  await font('devanagari', 'Noto Sans Devanagari', 'NotoSansDevanagari-Regular.ttf', ['Deva']),
+  await font('arabic', 'Noto Sans Arabic', 'NotoSansArabic-Regular.ttf', ['Arab']),
+]);
+const options: PdfOptions = {
+  resources,
+  plugins: testPlugins,
+  subsetter: await Bun.file(
+    Bun.resolveSync('harfbuzzjs/dist/harfbuzz-subset.wasm', import.meta.dir),
+  ).bytes(),
+};
+
+const { paragraph, text, field, pageNumber, pageCount, section } = build;
+
+const rows = (count: number) => Array.from({ length: count }, () => [null]);
+
+const BODY: Block[] = [
+  paragraph([text('Hello '), field('customer.name')], { id: 'hello' }),
+  build.block({ t: 'table', id: 'table', columns: [{}], rows: rows(60) }),
+];
+
+function template(
+  change: Partial<TemplateDocument['sections'][number]> = {},
+  body: Block[] = BODY,
+) {
+  return build.template(
+    [
+      section(body, {
+        header: { default: [paragraph('Header', { id: 'head' })] },
+        footer: {
+          default: [
+            paragraph([text('Page '), pageNumber(), text(' of '), pageCount()], { id: 'foot' }),
+          ],
+        },
+        ...change,
+      }),
+    ],
+    { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }] },
+  );
+}
+
+const data = { customer: { name: 'नमस्ते مرحبا' } };
+
+const textOf = (runs: GlyphRun[]) => runs.map((run) => run.text).join('');
+
+describe('layoutDocument', () => {
+  test('fills in data and page numbers and breaks into pages', async () => {
+    const result = await layoutDocument(template(), data, options);
+    expect(result.pages).toHaveLength(2);
+    const runs = result.displayLists.map((list) =>
+      list.commands.flatMap((command) => (command.op === 'text' ? [command.run] : [])),
+    );
+    expect(textOf(runs[0] ?? [])).toBe('HeaderHello नमस्ते مرحباPage 1 of 2');
+    expect(textOf(runs[1] ?? [])).toBe('HeaderPage 2 of 2');
+    expect(result.displayLists[0]?.resources.fonts).toEqual(['latin', 'devanagari', 'arabic']);
+    expect(result.trace.map((d) => [d.page, d.boxId, d.reason])).toEqual([
+      [0, 'table', 'overflow'],
+    ]);
+    // The header at its distance and the footer ending at its distance, both at the left margin.
+    const [page] = result.pages;
+    expect(page?.header).toMatchObject({ x: 56.69, y: 36 });
+    const footer = page?.footer;
+    expect((footer?.y ?? 0) + (footer?.height ?? 0)).toBeCloseTo(841.89 - 36, 6);
+    const [, header] = runs[0] ?? [];
+    expect(header?.x[0]).toBeCloseTo(56.69, 4);
+  });
+
+  test('tags content in reading order and marks the rest as artifacts', async () => {
+    const [list] = (await layoutDocument(template(), data, options)).displayLists;
+    const roles = list?.commands.flatMap((c) => (c.op === 'beginTag' ? [c.role] : []));
+    expect(roles).toEqual(['Artifact', 'P', 'Table', 'Artifact']);
+    const count = (op: string) => list?.commands.filter((c) => c.op === op).length;
+    expect(count('endTag')).toBe(count('beginTag') as number);
+  });
+
+  test('counts pages across sections, and within one', async () => {
+    const footer = [
+      paragraph(
+        [pageNumber({ scope: 'section' }), text('/'), pageCount({ scope: 'section' }), pageCount()],
+        { id: 'foot2' },
+      ),
+    ];
+    const built = template();
+    built.sections.push({
+      ...(built.sections[0] as TemplateDocument['sections'][number]),
+      id: 'second',
+      header: {},
+      footer: { default: footer },
+      linkToPrevious: false,
+      body: [paragraph('End', { id: 'end' })],
+      numbering: 'section',
+    });
+    const result = await layoutDocument(built, data, options);
+    expect(result.pages.map((page) => page.index)).toEqual([0, 1, 2]);
+    expect(result.pages[2]?.numbering).toEqual({ number: 1, label: '1', scope: 'section' });
+    const last = result.displayLists[2]?.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []));
+    expect(textOf(last ?? [])).toBe('End1/13');
+  });
+
+  test('gives identical display lists and PDF bytes twice', async () => {
+    const [first, second] = await Promise.all(
+      [1, 2].map(async () => {
+        const { displayLists } = await layoutDocument(template(), data, options);
+        const pdf = await generatePdf(template(), data, options);
+        return { lists: displayLists.map(encodeDisplayList), pdf };
+      }),
+    );
+    expect(first).toEqual(second as NonNullable<typeof second>);
+    expect(first?.pdf.length).toBeGreaterThan(1000);
+  });
+
+  test('loads the fonts of blocks inside blocks', async () => {
+    const inner = paragraph([field('customer.name')], { id: 'inner' });
+    const body = [build.stack([build.stack([inner], { id: 'b' })], { id: 'a' })];
+    const result = await layoutDocument(template({ header: {}, footer: {} }, body), data, options);
+    expect(result.displayLists[0]?.resources.fonts).toEqual(['devanagari', 'arabic']);
+    const nested = [build.stack([{ ...inner, breakBefore: 'page' }], { id: 'a' })];
+    await expect(layoutDocument(template({}, nested), data, options)).rejects.toThrow(
+      'inner.breakBefore',
+    );
+  });
+
+  test('follows the flow options of a block', async () => {
+    const body = [
+      paragraph('a', { id: 'a', breakAfter: 'page' }),
+      paragraph('b', { id: 'b' }),
+      paragraph('c', { id: 'c', breakBefore: 'page' }),
+    ];
+    const result = await layoutDocument(template({}, body), data, options);
+    expect(result.pages).toHaveLength(3);
+    expect(result.trace.map((d) => d.reason)).toEqual(['break-after', 'break-before']);
+  });
+
+  test('reports what it would otherwise leave out', async () => {
+    const linked = template();
+    linked.sections.push({
+      ...(linked.sections[0] as TemplateDocument['sections'][number]),
+      id: 'second',
+      header: {},
+      footer: {},
+      body: [],
+    });
+    const cases: [unknown, string][] = [
+      [linked, 'sections[1].header'],
+      [{ ...template(), computed: { total: '1' } }, 'computed'],
+      [{ ...template(), dataSchema: {} }, 'dataSchema'],
+      [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
+      [template({}, [paragraph('a', { id: 'a', orphans: 2 })]), 'orphans'],
+      [template({}, [paragraph('a', { id: 'a', keepWithNext: true })]), 'keepWithNext'],
+      [template({}, [build.block({ t: 'x-acme/thing', id: 'x' })]), 'Third-party'],
+    ];
+    for (const [input, reason] of cases) {
+      await expect(layoutDocument(input, data, options)).rejects.toThrow(reason);
+    }
+  });
+
+  test('names what is wrong with a code', async () => {
+    const code = async (input: unknown, values: object = data) => {
+      try {
+        await layoutDocument(input, values as never, options);
+      } catch (error) {
+        return error instanceof RenderError ? error.errors[0]?.code : String(error);
+      }
+      return 'rendered';
+    };
+    expect(await code({})).toBe('template.schema');
+    expect(await code(template(), {})).toBe('data.required');
+    expect(await code(template(), { customer: { name: [] } })).toBe('data.type');
+    const withBody = (block: Block) => template({}, [block]);
+    expect(await code(withBody(build.block({ t: 'pageBreak', id: 'p' })))).toBe(
+      'template.block_type',
+    );
+    expect(await code(template({ when: 'true' }))).toBe('render.unsupported');
+    expect(await code(withBody(paragraph([pageNumber()], { id: 'n' })))).toBe('render.unsupported');
+    for (const name of ['two\nlines', '漢']) {
+      expect(await code(template(), { customer: { name } })).toBe('render.text');
+    }
+    const unknownFont = template();
+    unknownFont.fonts = [{ id: 'body', family: 'Missing', source: 'builtin' }];
+    expect(await code(unknownFont)).toBe('resource.font_missing');
+  });
+
+  test('rejects a footer whose height changes with the page number', async () => {
+    // Room for "Page 1" on one line, but not for the "Page 999" its height is first found with.
+    const page = {
+      size: { width: 58, height: 400 },
+      margins: { top: 60, right: 10, bottom: 60, left: 10 },
+    };
+    const footer = [paragraph([text('Page '), pageNumber()], { id: 'foot' })];
+    const built = template({ page, header: {}, footer: { default: footer } }, []);
+    await expect(layoutDocument(built, data, options)).rejects.toThrow('render.running_height');
+  });
+});

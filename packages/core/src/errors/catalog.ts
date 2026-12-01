@@ -12,6 +12,7 @@ export const ERROR_CODES = {
   'template.string_length': 'A string is too long.',
   'template.key_length': 'A property name is too long.',
   'template.sample_data_size': 'The sample data is too large.',
+  'template.block_type': 'The block type is not supported.',
   'lint.duplicate_id': 'An ID is used more than once.',
   'lint.unknown_style': 'The named style does not exist.',
   'lint.unknown_font': 'The font is not listed in the template.',
@@ -64,10 +65,15 @@ export const ERROR_CODES = {
   'convert.pdfme_unknown_type': 'The field type is unknown and becomes a placeholder block.',
   'data.required': 'A required value is missing.',
   'data.pattern': 'A value does not have the required form.',
+  'data.type': 'A value does not have the expected type.',
   'expr.syntax': 'An expression cannot be read.',
   'resource.font_missing': 'A font is not available.',
   'image.not_found': 'An image is not available.',
   'render.page_limit': 'The document has more pages than allowed.',
+  'render.unsupported': 'The engine cannot render this yet.',
+  'render.text': 'The text cannot be set.',
+  'render.block_too_tall': 'Part of a block is taller than a page.',
+  'render.running_height': 'A header or footer changes its height between pages.',
   'html.unsupported': 'Part of the HTML is not supported and is left out.',
 } as const;
 

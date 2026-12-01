@@ -1,0 +1,201 @@
+import { describe, expect, test } from 'bun:test';
+import fc from 'fast-check';
+import type { LayoutBox } from '../contracts/layout';
+import type { BreakDecision, RunningBox, SectionSetup } from '../contracts/pagination';
+import { ROW, rowsBox, splitRows } from '../testing/plugins';
+import { createPaginator, MAX_PAGES } from './paginator';
+
+const running = (height: number): RunningBox => ({
+  height,
+  layout: () => rowsBox('running', 0),
+});
+
+/** A page with room for `height` points of content. */
+const section = (height: number, change: Partial<SectionSetup> = {}): SectionSetup => ({
+  id: 's',
+  size: { width: 200, height: height + 20 },
+  margins: { top: 10, right: 10, bottom: 10, left: 10 },
+  mirrored: false,
+  continuous: false,
+  headerDistance: 5,
+  footerDistance: 5,
+  header: {},
+  footer: {},
+  underlay: [],
+  overlay: [],
+  numbering: 'document',
+  ...change,
+});
+
+function paginate(tree: LayoutBox[], setup: SectionSetup, firstPage = 0) {
+  const trace: BreakDecision[] = [];
+  const pages = createPaginator().paginate(tree, setup, {
+    firstPage,
+    record: (decision) => trace.push(decision),
+    split: (box, at) => splitRows(box, at.at),
+  });
+  return { pages, trace };
+}
+
+/** The IDs of the rows on each page, repeated rows first. */
+const rows = ({ pages }: ReturnType<typeof paginate>) =>
+  pages.map((page) =>
+    page.content.flatMap(({ box, repeat = [] }) =>
+      [...repeat, ...box.children].map((row) => row.id),
+    ),
+  );
+
+describe('createPaginator', () => {
+  test('keeps what fits exactly on one page', () => {
+    const result = paginate([rowsBox('t', 5)], section(5 * ROW));
+    expect(result.pages).toHaveLength(1);
+    expect(result.trace).toEqual([]);
+    expect(result.pages[0]?.content[0]).toMatchObject({
+      continues: false,
+      box: { x: 10, y: 10 },
+    });
+  });
+
+  test('splits between rows and repeats the header on later parts', () => {
+    const result = paginate([rowsBox('t', 8)], section(5 * ROW));
+    expect(rows(result)).toEqual([
+      ['t.0', 't.1', 't.2', 't.3', 't.4'],
+      ['t.0', 't.5', 't.6', 't.7'],
+    ]);
+    const [first, second] = result.pages.map((page) => page.content[0]);
+    expect(first?.continues).toBe(true);
+    expect(second?.repeat?.[0]).toMatchObject({ x: 10, y: 10 });
+    expect(second?.box.y).toBe(10 + ROW);
+    expect(result.trace).toEqual([
+      {
+        page: 0,
+        boxId: 't',
+        reason: 'overflow',
+        at: { at: 5 * ROW, cost: 0, kind: 'between-rows' },
+      },
+    ]);
+  });
+
+  test('leaves the minimum rows on both sides of a break', () => {
+    const parts = (keep: object) =>
+      rows(paginate([rowsBox('t', 10, false, keep)], section(9 * ROW))).map((page) => page.length);
+    // One row would be left for the next page, so more move with it, as many as its top needs.
+    expect(parts({ minRowsTop: 3, minRowsBottom: 2 })).toEqual([7, 3]);
+    expect(parts({ minRowsTop: 2, minRowsBottom: 3 })).toEqual([8, 2]);
+    // Two body rows would fit below the first table: too few for this page, so it moves.
+    const keep = { minRowsTop: 2, minRowsBottom: 3 };
+    const moved = paginate([rowsBox('a', 3), rowsBox('t', 6, true, keep)], section(6 * ROW));
+    expect(rows(moved)).toEqual([
+      ['a.0', 'a.1', 'a.2'],
+      ['t.0', 't.1', 't.2', 't.3', 't.4', 't.5'],
+    ]);
+    expect(moved.trace.map((d) => [d.boxId, d.reason])).toEqual([['t', 'min-rows']]);
+  });
+
+  test('moves on to a page with more room before dividing or failing', () => {
+    const setup = section(6 * ROW, {
+      header: { first: running(3 * ROW + 5), default: running(0) },
+    });
+    for (const keep of [{ keepTogether: true }, { allowSplit: false }]) {
+      const result = paginate([rowsBox('t', 5, false, keep)], setup);
+      expect(result.pages.map((page) => page.content.length)).toEqual([0, 1]);
+      expect(result.trace.map((d) => d.reason)).toEqual(['keep-together']);
+    }
+    const solid = { ...rowsBox('t', 5, false), breaks: [] };
+    expect(paginate([solid], setup).pages).toHaveLength(2);
+  });
+
+  test('takes even pages from the document, not the section', () => {
+    const setup = section(8 * ROW, { header: { even: running(3 * ROW + 5) } });
+    const result = paginate([rowsBox('t', 12, false)], setup, 1);
+    expect(rows(result).map((page) => page.length)).toEqual([5, 7]);
+  });
+
+  test('moves a box that cannot be split, and one that is kept together', () => {
+    const solid = { ...rowsBox('b', 3, false), breaks: [] };
+    for (const box of [solid, rowsBox('b', 3, false, { keepTogether: true })]) {
+      const result = paginate([rowsBox('a', 3), box], section(5 * ROW));
+      expect(result.pages.map((page) => page.content.map((f) => f.box.id))).toEqual([['a'], ['b']]);
+      expect(result.trace).toHaveLength(1);
+    }
+  });
+
+  test('splits a kept box that no page can hold', () => {
+    const result = paginate([rowsBox('t', 8, false, { keepTogether: true })], section(5 * ROW));
+    expect(result.pages).toHaveLength(2);
+  });
+
+  test('breaks before and after where asked, without blank pages', () => {
+    const tree = [
+      rowsBox('a', 1, false, { breakBefore: 'page' }),
+      rowsBox('b', 1, false, { breakBefore: 'page', breakAfter: 'page' }),
+      rowsBox('c', 1, false, { breakAfter: 'page' }),
+    ];
+    const result = paginate(tree, section(5 * ROW));
+    expect(result.pages.map((page) => page.content.map((f) => f.box.id))).toEqual([
+      ['a'],
+      ['b'],
+      ['c'],
+    ]);
+    expect(result.trace.map((d) => d.reason)).toEqual(['break-before', 'break-after']);
+  });
+
+  test('takes room for the header and footer of each kind of page', () => {
+    const setup = section(8 * ROW, {
+      header: { first: running(3 * ROW + 5), default: running(0) },
+      footer: { even: running(2 * ROW + 5) },
+    });
+    const result = paginate([rowsBox('t', 20, false)], setup);
+    expect(rows(result).map((page) => page.length)).toEqual([5, 6, 8, 1]);
+    expect(result.pages[0]?.content[0]?.box.y).toBe(3 * ROW + 10);
+  });
+
+  test('numbers pages from the section start and gives an empty section one page', () => {
+    const { pages } = paginate([], section(100), 4);
+    expect(pages.map((page) => [page.index, page.numbering.number])).toEqual([[4, 5]]);
+  });
+
+  test('rejects what it cannot place', () => {
+    const solid = { ...rowsBox('b', 3, false), breaks: [] };
+    expect(() => paginate([solid], section(2 * ROW))).toThrow('render.block_too_tall');
+    // The repeated header leaves no room for another row.
+    expect(() => paginate([rowsBox('t', 3)], section(ROW * 1.5))).toThrow('block_too_tall');
+    expect(() => paginate([rowsBox('t', 3, false, { keepWithNext: true })], section(99))).toThrow(
+      'keepWithNext',
+    );
+    expect(() => paginate([rowsBox('t', MAX_PAGES + 1, false)], section(ROW))).toThrow(
+      'render.page_limit',
+    );
+  }, 30_000);
+
+  test('never loses, repeats or reorders a row, and fills no page beyond its room', () => {
+    const counts = fc.array(fc.integer({ min: 1, max: 30 }), { minLength: 1, maxLength: 5 });
+    fc.assert(
+      fc.property(
+        counts,
+        fc.integer({ min: 2, max: 12 }),
+        fc.boolean(),
+        fc.integer({ min: 1, max: 3 }),
+        (sizes, room, header, minimum) => {
+          const keep = { minRowsTop: minimum, minRowsBottom: minimum };
+          const tree = sizes.map((count, i) => rowsBox(`t${i}`, count, header, keep));
+          const result = paginate(tree, section(room * ROW));
+          const seen = result.pages.flatMap((page) =>
+            page.content.flatMap(({ box }) => box.children.map((row) => row.id)),
+          );
+          expect(seen).toEqual(tree.flatMap((box) => box.children.map((row) => row.id)));
+          for (const page of result.pages) {
+            expect(page.content.length).toBeGreaterThan(0);
+            for (const { box, repeat = [] } of page.content) {
+              expect(box.y + box.height).toBeLessThanOrEqual(10 + room * ROW);
+              const continued = box.children[0]?.id !== `${box.id}.0`;
+              expect(repeat.map((row) => row.id)).toEqual(
+                continued && header ? [`${box.id}.0`] : [],
+              );
+            }
+          }
+        },
+      ),
+    );
+  });
+});
