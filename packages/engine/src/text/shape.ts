@@ -16,6 +16,8 @@ import type { Script } from './script';
 export interface FontData {
   id: string;
   data: Uint8Array;
+  /** SHA-256 of `data` in hex, if the provider knows it: a font cache then need not work it out. */
+  sha256?: string;
   /** The face the file holds, if it is not the one that was asked for. */
   substitute?: { weight: number; style: 'normal' | 'italic' };
 }
@@ -29,18 +31,43 @@ export interface LoadedFont extends Coverage {
   font: Font;
 }
 
+/**
+ * The number of glyphs, from the `maxp` table, read from the bytes themselves: harfbuzzjs keeps
+ * the whole file in memory for good once a table is asked of it. Undefined if there is none.
+ */
+function glyphCountOf(data: Uint8Array): number | undefined {
+  try {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    // A collection ("ttcf") starts with the places of its fonts; the first one is used.
+    const start = view.getUint32(0) === 0x74746366 ? view.getUint32(12) : 0;
+    for (let i = 0; i < view.getUint16(start + 4); i++) {
+      const record = start + 12 + i * 16;
+      // "maxp"; the count follows its four bytes of version.
+      if (view.getUint32(record) !== 0x6d617870) continue;
+      const offset = view.getUint32(record + 8);
+      const length = view.getUint32(record + 12);
+      // The shortest table, of version 0.5, is six bytes.
+      if (length < 6 || offset + length > data.length) return undefined;
+      return view.getUint16(offset + 4);
+    }
+  } catch (error) {
+    // A read past the end of the file.
+    if (!(error instanceof RangeError)) throw error;
+  }
+  return undefined;
+}
+
 export function loadFont({ id, data }: FontData): LoadedFont {
-  const face = new Face(new HbBlob(data));
   // HarfBuzz accepts any bytes and gives an empty face for those that are not a font.
-  const maxp = face.referenceTable('maxp');
-  if (!maxp) throw new TextError(`font ${id} is not a font file`);
+  const glyphCount = glyphCountOf(data);
+  const face = new Face(new HbBlob(data));
+  if (!glyphCount) throw new TextError(`font ${id} is not a font file`);
   const font = new Font(face);
   const extents = font.hExtents();
   return {
     id,
     unitsPerEm: face.upem,
-    // Bytes 4 and 5 of the table, big-endian.
-    glyphCount: ((maxp[4] ?? 0) << 8) | (maxp[5] ?? 0),
+    glyphCount,
     ascender: extents.ascender,
     descender: -extents.descender,
     font,

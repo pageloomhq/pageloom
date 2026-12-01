@@ -4,6 +4,7 @@ import { type Embedding, embeddingPermission, PdfError } from '@pageloom/pdf';
 import type { FontFace, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
+import type { FontCache } from '../text/font-cache';
 import type { Coverage } from '../text/itemize';
 import {
   byPreference,
@@ -15,6 +16,7 @@ import {
 } from '../text/script';
 import type { FontChain } from '../text/service';
 import { type FontData, type LoadedFont, loadFont } from '../text/shape';
+import { nextTurn } from '../text/turn';
 import { createWarnings, type Warnings } from './warnings';
 
 export interface TextNeed {
@@ -138,6 +140,7 @@ export async function loadFonts(
   template: TemplateDocument,
   provider: ResourceProvider,
   needs: readonly TextNeed[],
+  cache?: FontCache,
 ): Promise<DocumentFonts> {
   const faces = new Map<string, { style: ResolvedStyle; codes: Set<number> }>();
   for (const { text, style } of needs) {
@@ -147,20 +150,27 @@ export async function loadFonts(
     for (const char of text) face.codes.add(char.codePointAt(0) as number);
   }
 
+  // Each font is parsed once for the document, and by a cache once for as long as it keeps it.
   const parsed = new Map<string, LoadedFont>();
-  const parse = (file: FontData) => {
+  const parse = async (file: FontData) => {
     let font = parsed.get(file.id);
     if (!font) {
-      font = loadFont(file);
+      font = cache ? await cache.font(file) : loadFont(file);
       parsed.set(file.id, font);
     }
     return font;
   };
-  // Only the fonts that end up in a chain are handed to the PDF writer.
+  // One after another, so that fonts enter a cache in the same order every time.
+  const parseAll = async (files: readonly FontData[]) => {
+    const fonts: LoadedFont[] = [];
+    for (const file of files) fonts.push(await parse(file));
+    return fonts;
+  };
+
   const warnings = createWarnings();
   const used = new Map<string, FontData>();
-  const use = (file: FontData) => {
-    const font = parse(file);
+  const use = async (file: FontData) => {
+    const font = await parse(file);
     checkEmbedding(file, warnings);
     used.set(file.id, file);
     return font;
@@ -187,8 +197,10 @@ export async function loadFonts(
 
     // The fonts for the scripts of the letters first.
     const scripts = new Set([...codes].flatMap((code) => scriptOf(code) ?? []));
-    const covering = asked.map(parse);
-    for (const script of order(scripts)) covering.push(...(await fallback(script)).map(parse));
+    const covering = await parseAll(asked);
+    for (const script of order(scripts)) {
+      covering.push(...(await parseAll(await fallback(script))));
+    }
 
     // Then, for each shared character none of those has, the first font found among its users. In
     // code order, so that the chain does not depend on the order of the text.
@@ -196,7 +208,7 @@ export async function loadFonts(
       if (scriptOf(code) || isIgnorable(code)) continue;
       if (covering.some((font) => font.covers(code))) continue;
       for (const script of usersOf(code)) {
-        const found = (await fallback(script)).map(parse);
+        const found = await parseAll(await fallback(script));
         if (!found.some((font) => font.covers(code))) continue;
         scripts.add(script);
         covering.push(...found);
@@ -206,13 +218,14 @@ export async function loadFonts(
 
     // Each font once, at its first place, with the scripts it was added as a fallback for.
     const chain = new Map<string, ChainFont>();
-    for (const file of asked) chain.set(file.id, use(file));
+    for (const file of asked) chain.set(file.id, await use(file));
     for (const script of order(scripts)) {
       for (const [place, file] of (await fallback(script)).entries()) {
         warnOfFace(file, face, warnings);
         const present = chain.get(file.id);
-        if (!present) chain.set(file.id, { ...use(file), serves: new Map([[script, place]]) });
-        else if (present.serves) {
+        if (!present) {
+          chain.set(file.id, { ...(await use(file)), serves: new Map([[script, place]]) });
+        } else if (present.serves) {
           const serves = new Map([...present.serves, [script, place]]);
           chain.set(file.id, { ...present, serves });
         }
@@ -220,6 +233,9 @@ export async function loadFonts(
     }
     chains.set(key, [...chain.values()]);
   }
+
+  // Without a cache every font was parsed for this document, and earlier ones can be freed.
+  if (!cache && parsed.size > 0) await nextTurn();
 
   return {
     chain(style) {

@@ -23,5 +23,6 @@ export { readPath, textOf } from './resolve/data';
 export { createMemoryResources, type MemoryFont } from './resources/memory';
 export type { Direction } from './text/bidi';
 export { TextError } from './text/error';
+export { createFontCache, type FontCache } from './text/font-cache';
 export { type Line, type LineOptions, shapeLine } from './text/line';
 export { type FontData, type LoadedFont, loadFont } from './text/shape';

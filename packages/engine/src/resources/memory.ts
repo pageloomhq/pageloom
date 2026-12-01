@@ -34,11 +34,14 @@ export async function createMemoryResources(
     fonts.map(async ({ data, ...font }) => ({ ...font, sha256: await digest(data) })),
   );
   const hash = await digest(new TextEncoder().encode(JSON.stringify(entries)));
+  const digests = new Map(entries.map(({ id, sha256 }) => [id, sha256]));
   /** The file, saying which face it is if that is not the one wanted. */
-  const data = ({ id, data, weight, style }: MemoryFont, wanted: FontFace) =>
-    weight === wanted.weight && style === wanted.style
-      ? { id, data }
-      : { id, data, substitute: { weight, style } };
+  const data = ({ id, data, weight, style }: MemoryFont, wanted: FontFace) => {
+    const file = { id, data, sha256: digests.get(id) as string };
+    return weight === wanted.weight && style === wanted.style
+      ? file
+      : { ...file, substitute: { weight, style } };
+  };
   /** The files of a family's nearest face: one, or several split by script or language. */
   const nearestOf = (family: string, wanted: FontFace): MemoryFont[] => {
     const own = fonts.filter((font) => font.family === family);

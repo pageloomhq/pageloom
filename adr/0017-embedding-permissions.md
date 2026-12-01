@@ -1,6 +1,6 @@
 # 0017. Font embedding permissions
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context
