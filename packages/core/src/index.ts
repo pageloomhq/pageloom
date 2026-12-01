@@ -1,3 +1,25 @@
+export * as build from './builder';
+export {
+  type InsertBlockArgs,
+  insertBlock,
+  type MoveBlockArgs,
+  moveBlock,
+  type UpdateBlockArgs,
+  updateBlock,
+  type WrapInStackArgs,
+  wrapInStack,
+} from './commands/blocks';
+export { CommandError, type CommandErrorCode } from './commands/error';
+export {
+  type InsertFieldArgs,
+  insertField,
+  type MarksPatch,
+  type SetRunMarksArgs,
+  setRunMarks,
+  type TextTarget,
+} from './commands/inline';
+export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
+export { textLength } from './commands/text';
 export {
   ERROR_CODES,
   type ErrorCode,
