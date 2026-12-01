@@ -8,22 +8,23 @@ import {
   type GlyphRun,
   type Paint,
 } from '../packages/display-list/src/index';
-import type { LoadedFont } from '../packages/engine/src/text/shape';
+import { type LoadedFont, loadFont } from '../packages/engine/src/text/shape';
 import { glyphTexts } from '../packages/pdf/src/index';
 import { withPage } from '../packages/testing/src/browser';
 import { type Comparison, compareRasters } from '../packages/testing/src/compare';
 import { decodePng, downsample, encodePng } from '../packages/testing/src/image';
 import { rasterizePdf } from '../packages/testing/src/raster';
+import { MANIFEST } from './fonts';
 import { CANVAS_CASES } from './golden-cases';
 import { fontPath, wasmPath } from './spike-scripts';
-import { FONT_FILES, loadFonts } from './spike-scripts-doc';
 
 const root = join(import.meta.dir, '..');
 
 // Both sides are drawn at three times the compared size and scaled down, which evens out the
 // different ways the two renderers smooth edges and place small glyphs between pixels (adr/0013).
+// A case may ask for a finer scale.
 const SCALE = 6;
-const FACTOR = 3;
+const COMPARED_SCALE = 2;
 // How far apart two pixel colours may be, from 0 to 1.
 export const OPTIONS = { threshold: 0.3 };
 // The most differing pixels allowed in any 16 pixel tile.
@@ -152,40 +153,45 @@ async function main(report: boolean): Promise<number> {
       { type: 'application/wasm', body: await Bun.file(wasmPath('harfbuzz.wasm')).bytes() },
     ],
   ]);
-  for (const id of FONT_FILES) {
+  for (const { file: id } of MANIFEST) {
     files.set(`/fonts/${id}`, { type: 'font/ttf', body: await Bun.file(fontPath(id)).bytes() });
   }
 
   return withPage(files, async (tab) => {
     await tab.waitForFunction('typeof window.drawPageloomPage === "function"');
-    const canvas = async (page: DisplayList) => {
+    const canvas = async (page: DisplayList, fontIds: string[], scale: number) => {
       const encoded = Buffer.from(encodeDisplayList(page)).toString('base64');
       const url = await tab.evaluate(
         ([p, scale, ids]) =>
           (
             window as unknown as { drawPageloomPage: (...a: unknown[]) => Promise<string> }
           ).drawPageloomPage(p, scale, ids),
-        [encoded, SCALE, FONT_FILES] as const,
+        [encoded, scale, fontIds] as const,
       );
       const png = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-      return downsample(decodePng(png), FACTOR);
+      return downsample(decodePng(png), scale / COMPARED_SCALE);
     };
 
     let failed = false;
     for (const golden of CANVAS_CASES) {
       const { pages, pdf, fonts } = await golden.build();
-      const rendered = rasterizePdf(pdf, SCALE);
+      const scale = golden.canvasScale ?? SCALE;
+      const rendered = rasterizePdf(pdf, scale);
       // A page on one side only would go unchecked.
       if (rendered.length !== pages.length) {
         throw new Error(
           `${golden.name}: the PDF has ${rendered.length} pages, not ${pages.length}`,
         );
       }
-      const loaded = loadFonts(fonts);
+      const ids = fonts.map((font) => font.id);
+      const loaded = fonts.map(loadFont);
       for (const [index, page] of pages.entries()) {
         const name = pages.length > 1 ? `${golden.name} page ${index + 1}` : golden.name;
-        const expected = downsample(rendered[index] as (typeof rendered)[number], FACTOR);
-        const actual = await canvas(page);
+        const expected = downsample(
+          rendered[index] as (typeof rendered)[number],
+          scale / COMPARED_SCALE,
+        );
+        const actual = await canvas(page, ids, scale);
         const result = compareRasters(expected, actual, OPTIONS);
         console.log(`${matches(result) ? '✓' : '✗'} ${name}: ${measured(result)}`);
 
@@ -208,7 +214,7 @@ async function main(report: boolean): Promise<number> {
           ['a wrong colour', tint(page)],
         ];
         for (const [change, other] of wrong) {
-          const comparison = compareRasters(expected, await canvas(other), OPTIONS);
+          const comparison = compareRasters(expected, await canvas(other, ids, scale), OPTIONS);
           if (report) console.log(`  ${change}: ${measured(comparison)}`);
           if (matches(comparison)) {
             console.log(`✗ ${name}: ${change} went unnoticed`);

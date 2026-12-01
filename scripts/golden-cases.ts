@@ -2,17 +2,29 @@
 import type { DisplayList } from '../packages/display-list/src/index';
 import { drawingPage } from './drawing-doc';
 import { readSlice } from './identity-check';
-import { renderDocument } from './slice-doc';
+import { renderScripts } from './scripts-doc';
+import { renderDocument, sliceOptions } from './slice-doc';
 import { taffyPath } from './spike-layout';
 import { layoutPage } from './spike-layout-doc';
 import { readResources } from './spike-scripts';
-import { scriptsPage, writePdf } from './spike-scripts-doc';
+import { FONT_FILES, scriptsPage, writePdf } from './spike-scripts-doc';
+
+export interface FontFile {
+  /** The file's name in assets/fonts, which glyph runs refer to. */
+  id: string;
+  data: Uint8Array;
+}
+
+const spikeFonts = (fonts: Uint8Array[]): FontFile[] =>
+  FONT_FILES.map((id, i) => ({ id, data: fonts[i] as Uint8Array }));
 
 export interface GoldenCase {
   /** Also the folder name under tests/golden. */
   name: string;
-  /** The pages as display lists and as the PDF made from them. */
-  build(): Promise<{ pages: DisplayList[]; fonts: Uint8Array[]; pdf: Uint8Array }>;
+  /** Pixels per point both sides of the canvas comparison are drawn at, if not the usual. */
+  canvasScale?: number;
+  /** The pages as display lists and as the PDF made from them, with the fonts they use. */
+  build(): Promise<{ pages: DisplayList[]; fonts: FontFile[]; pdf: Uint8Array }>;
 }
 
 /** A case of one page, built in code. */
@@ -24,7 +36,8 @@ const goldenCase = (
   async build() {
     const resources = await readResources();
     const built = await page(resources);
-    return { pages: [built], fonts: resources.fonts, pdf: await writePdf(built, resources) };
+    const pdf = await writePdf(built, resources);
+    return { pages: [built], fonts: spikeFonts(resources.fonts), pdf };
   },
 });
 
@@ -33,8 +46,19 @@ const slice: GoldenCase = {
   async build() {
     const resources = await readResources();
     const { template, data } = await readSlice();
-    const { displayLists, pdf } = await renderDocument(resources, template, data);
-    return { pages: displayLists, fonts: resources.fonts, pdf };
+    const options = await sliceOptions(resources);
+    const { displayLists, pdf } = await renderDocument(options, template, data);
+    return { pages: displayLists, fonts: spikeFonts(resources.fonts), pdf };
+  },
+};
+
+const scripts: GoldenCase = {
+  name: 'scripts',
+  // Many small glyphs, which the renderers place between pixels differently (adr/0016).
+  canvasScale: 8,
+  async build() {
+    const { displayLists, fonts, pdf } = await renderScripts();
+    return { pages: displayLists, fonts, pdf };
   },
 };
 
@@ -44,6 +68,7 @@ export const CASES: GoldenCase[] = [
     layoutPage({ ...resources, taffy: await Bun.file(taffyPath()).bytes() }),
   ),
   slice,
+  scripts,
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */

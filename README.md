@@ -44,7 +44,7 @@ pageloom-claude-kit/
    ```bash
    mkdir -p ~/Projects/pageloom && cp -R pageloom-claude-kit/. ~/Projects/pageloom/
    ```
-3. Add the fonts listed in `assets/fonts/README.md`.
+3. The fonts are included (`assets/fonts/README.md`).
 4. Open the project in Claude Code and run `/next-step` (starts with item 0.1).
 5. Read `docs/how-to-use-claude.md` for the daily rhythm and ready-made prompts.
 

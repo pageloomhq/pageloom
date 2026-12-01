@@ -2,7 +2,7 @@
 // the PDFs of the earlier spikes.
 import type { JsonValue } from '../packages/core/src/index';
 import { encodeDisplayList } from '../packages/display-list/src/index';
-import { renderDocument } from './slice-doc';
+import { renderDocument, sliceOptions } from './slice-doc';
 import { buildLayoutPdf, type LayoutSpikeResources } from './spike-layout-doc';
 import { buildScriptsPdf, sha256Hex } from './spike-scripts-doc';
 
@@ -16,7 +16,7 @@ export async function digests(
   resources: LayoutSpikeResources,
   { template, data }: Slice,
 ): Promise<Record<string, string>> {
-  const slice = await renderDocument(resources, template, data);
+  const slice = await renderDocument(await sliceOptions(resources), template, data);
   const outputs: [string, Uint8Array][] = [
     ...slice.displayLists.map((list, i): [string, Uint8Array] => [
       `slice page ${i + 1}`,
