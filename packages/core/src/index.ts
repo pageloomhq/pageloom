@@ -1,3 +1,4 @@
+export * as build from './builder';
 export {
   type InsertBlockArgs,
   insertBlock,
