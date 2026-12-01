@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import type { DisplayCommand, DisplayList, GlyphRun, Paint } from '@pageloom/display-list';
+import { withFlags } from './test-font';
 import { concat, latin1, readPdf } from './test-pdf';
 import { createPdfWriter, type PdfResources } from './writer';
 
@@ -227,6 +228,46 @@ describe('createPdfWriter', () => {
       { op: 'endTag' },
     );
     expect(await write([extra])).toEqual(await write([sheet(10, 10)]));
+  });
+
+  const withFont = async (flags: number, list: DisplayList) => {
+    const [font] = resources.fonts;
+    if (!font) throw new Error('no font');
+    const chunks: Uint8Array[] = [];
+    const writer = createPdfWriter((chunk) => void chunks.push(chunk), {
+      ...resources,
+      fonts: [{ id: font.id, data: withFlags(font.data, flags) }],
+    });
+    await writer.addPage(list);
+    await writer.finish();
+    return { pdf: concat(chunks), data: withFlags(font.data, flags) };
+  };
+
+  test('embeds a font that may not be subset whole, under its own name', async () => {
+    const { pdf, data } = await withFont(0x100, page);
+    const objects = dicts(pdf);
+    const file = objects.find((o) => o.dict.includes('/Length1 '));
+    expect(file?.stream).toEqual(data);
+    const type0 = objects.find((o) => o.dict.includes('/Type0'))?.dict;
+    expect(type0).toContain('/BaseFont /NotoSans-Regular ');
+  });
+
+  test('refuses a font that may not be embedded, before writing anything', async () => {
+    const [font] = resources.fonts;
+    if (!font) throw new Error('no font');
+    for (const flags of [0x2, 0x200]) {
+      const chunks: Uint8Array[] = [];
+      const writer = createPdfWriter((chunk) => void chunks.push(chunk), {
+        ...resources,
+        fonts: [{ id: font.id, data: withFlags(font.data, flags) }],
+      });
+      await expect(writer.addPage(page)).rejects.toThrow('does not allow embedding');
+      expect(chunks).toHaveLength(0);
+      // A page that sets nothing in it can still be written.
+      await writer.addPage(sheet(10, 10));
+      await writer.finish();
+      expect(latin1(concat(chunks))).not.toContain('/Type0');
+    }
   });
 
   test('leaves unused fonts out', async () => {

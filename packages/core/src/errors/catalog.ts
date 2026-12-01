@@ -70,6 +70,11 @@ export const ERROR_CODES = {
   'expr.syntax': 'An expression cannot be read.',
   'resource.font_missing': 'A font is not available.',
   'resource.face_substituted': 'Another weight or style of a font is used.',
+  'resource.font_invalid': 'A font file cannot be read.',
+  'resource.font_forbidden': 'A font does not allow itself to be embedded.',
+  'resource.font_preview_only':
+    'A font allows embedding only for viewing and printing the document.',
+  'resource.font_whole': 'A font may not be subset, so the document holds all of it.',
   'image.not_found': 'An image is not available.',
   'render.page_limit': 'The document has more pages than allowed.',
   'render.unsupported': 'The engine cannot render this yet.',

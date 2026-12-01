@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import type { ResourceProvider } from '../contracts/resources';
 import { renderError } from '../render/error';
+import { withFlags } from '../testing/fonts';
 import { byPreference, extensionsOf } from '../text/script';
 import { readPath, textOf } from './data';
 import { loadFonts } from './fonts';
@@ -225,6 +226,55 @@ describe('loadFonts', () => {
       },
     } as unknown as ResourceProvider;
     await expect(loadFonts(template, broken, needs)).rejects.toThrow('disk failed');
+  });
+
+  /** A provider whose style font or Devanagari fallback has other embedding flags. */
+  const flagged = (style: number, hindi = 0) =>
+    ({
+      font: async () => {
+        const found = await file('NotoSans');
+        return { ...found, data: withFlags(found.data, style) };
+      },
+      fallbackFonts: async (script: string) => {
+        if (script !== 'Deva') return [];
+        const found = await file('NotoSansDevanagari');
+        return [{ ...found, data: withFlags(found.data, hindi) }];
+      },
+    }) as unknown as ResourceProvider;
+  const loadFlagged = (provider: ResourceProvider, text = 'a क') =>
+    loadFonts(template, provider, [{ text, style: resolveStyle(template, undefined) }]);
+
+  test('rejects a font that may not be embedded, wherever it is in the chain', async () => {
+    for (const provider of [flagged(0x2), flagged(0, 0x2), flagged(0x200)]) {
+      await expect(loadFlagged(provider)).rejects.toThrow('resource.font_forbidden');
+    }
+    // A font no chain needs is not asked about.
+    await expect(loadFlagged(flagged(0, 0x2), 'a')).resolves.toBeDefined();
+  });
+
+  test('names a font whose permissions cannot be read', async () => {
+    const provider = {
+      font: async () => {
+        const found = await file('NotoSans');
+        // HarfBuzz still reads a font whose permission table says it is too short.
+        const data = found.data.slice();
+        const view = new DataView(data.buffer);
+        for (let record = 12; record < 12 + view.getUint16(4) * 16; record += 16) {
+          if (view.getUint32(record) === 0x4f532f32) view.setUint32(record + 12, 9);
+        }
+        return { ...found, data };
+      },
+      fallbackFonts: async () => [],
+    } as unknown as ResourceProvider;
+    await expect(loadFlagged(provider, 'a')).rejects.toThrow('resource.font_invalid');
+  });
+
+  test('warns of the conditions a font sets', async () => {
+    const fonts = await loadFlagged(flagged(0x4, 0x100));
+    expect(fonts.warnings.map(({ code, path }) => [code, path])).toEqual([
+      ['resource.font_preview_only', 'NotoSans'],
+      ['resource.font_whole', 'NotoSansDevanagari'],
+    ]);
   });
 
   test('does not depend on the order of the text', async () => {

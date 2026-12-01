@@ -83,6 +83,9 @@ export function pageContent(
     const font = fonts.get(run.fontId);
     if (!font) throw new PdfError(`unknown font: ${run.fontId}`);
     if (run.glyphs.length === 0) return;
+    if (!font.info.embedding.allowed) {
+      throw new PdfError(`font ${run.fontId} does not allow embedding`);
+    }
 
     let use = used.get(run.fontId);
     if (!use) {

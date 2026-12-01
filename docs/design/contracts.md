@@ -224,6 +224,10 @@ A provider gives the nearest face of a family it has, marking it with `FontData.
 fallback families, fails if none is there, and lists both cases in the laid-out document's `warnings`. No bold
 or italic is synthesized.
 
+A font whose `fsType` flags forbid embedding its outlines fails the render (`resource.font_forbidden`). One for
+preview and print only, or one that may not be subset (embedded whole), is listed in the warnings. A file whose
+flags cannot be read, such as a collection, fails with `resource.font_invalid`.
+
 Implementations: browser (workspace assets over HTTP, cached), Bun worker (object storage and local cache),
 self-hosted (local disk or the customer's storage), partner apps (provided by the host). The engine never
 fetches anything itself.

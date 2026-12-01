@@ -1,5 +1,6 @@
 // Loads every font a document needs before anything is measured, from the text it will set.
 import type { FontRef, PageloomError, TemplateDocument } from '@pageloom/core';
+import { type Embedding, embeddingPermission, PdfError } from '@pageloom/pdf';
 import type { FontFace, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
@@ -28,7 +29,7 @@ export interface DocumentFonts {
   chain: FontChain;
   /** The files of the loaded fonts, for the PDF writer. */
   data: FontData[];
-  /** Fonts and faces used in place of those asked for. */
+  /** Fonts and faces used in place of those asked for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
 
@@ -111,6 +112,24 @@ function warnOfFace({ id, substitute }: FontData, wanted: FontFace, warnings: Wa
   warnings.add('resource.face_substituted', id, detail);
 }
 
+/**
+ * Rejects a font that may not be embedded, before anything is laid out with it, and warns of the
+ * conditions a font sets.
+ */
+function checkEmbedding({ id, data }: FontData, warnings: Warnings): void {
+  let permission: Embedding;
+  try {
+    permission = embeddingPermission(data);
+  } catch (error) {
+    if (!(error instanceof PdfError)) throw error;
+    throw renderError('resource.font_invalid', id, error.message);
+  }
+  const { allowed, previewOnly, subset } = permission;
+  if (!allowed) throw renderError('resource.font_forbidden', id);
+  if (previewOnly) warnings.add('resource.font_preview_only', id, `"${id}".`);
+  if (!subset) warnings.add('resource.font_whole', id, `"${id}".`);
+}
+
 // Everything that decides which fonts a text is set in.
 const faceKey = ({ font, weight, italic, lang, fallback }: ResolvedStyle) =>
   JSON.stringify([font, weight, italic, lang, fallback]);
@@ -138,13 +157,15 @@ export async function loadFonts(
     return font;
   };
   // Only the fonts that end up in a chain are handed to the PDF writer.
+  const warnings = createWarnings();
   const used = new Map<string, FontData>();
   const use = (file: FontData) => {
+    const font = parse(file);
+    checkEmbedding(file, warnings);
     used.set(file.id, file);
-    return parse(file);
+    return font;
   };
 
-  const warnings = createWarnings();
   const chains = new Map<string, ChainFont[]>();
   for (const [key, { style, codes }] of faces) {
     const ref = template.fonts?.find((font) => font.id === style.font);

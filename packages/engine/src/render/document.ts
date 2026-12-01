@@ -51,7 +51,7 @@ export interface LaidOutDocument {
   /** The pagination trace. */
   trace: BreakDecision[];
   fonts: DocumentFonts['data'];
-  /** What was used in place of what the template asks for. */
+  /** What was used in place of what the template asks for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
 
