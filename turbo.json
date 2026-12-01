@@ -23,12 +23,10 @@
       "cache": false
     },
     "//#typecheck:scripts": {
-      "inputs": ["scripts/**"],
-      "outputs": []
+      "cache": false
     },
     "//#test:scripts": {
-      "inputs": ["scripts/**"],
-      "outputs": []
+      "cache": false
     }
   }
 }

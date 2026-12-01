@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { checkPackage, type PackageInput } from './check-deps';
+import { checkPackage, checkRoot, type PackageInput } from './check-deps';
 
 function check(dir: string, extra: Partial<PackageInput> = {}) {
   const name = `@pageloom/${dir.split('/')[1]}`;
@@ -83,6 +83,14 @@ describe('test-only dependencies', () => {
   test('testing may use mupdf', () => {
     const manifest = { name: '@pageloom/testing', dependencies: { mupdf: '1.28.6' } };
     expect(check('packages/testing', { manifest, ...source("import 'mupdf';") })).toEqual([]);
+  });
+
+  test('an alias or the root manifest does not get past the rule', () => {
+    const aliased = { name: '@pageloom/api', dependencies: { reader: 'npm:mupdf@1.28.6' } };
+    expect(check('apps/api', { manifest: aliased })).toHaveLength(1);
+    expect(checkRoot({ devDependencies: { mupdf: '1.28.6' } })).toHaveLength(1);
+    expect(checkRoot({ dependencies: { reader: 'npm:mupdf@1.28.6' } })).toHaveLength(1);
+    expect(checkRoot({ devDependencies: { turbo: '2.11.11' } })).toEqual([]);
   });
 
   test('apps may not ship testing', () => {

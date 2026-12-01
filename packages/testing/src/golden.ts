@@ -50,6 +50,7 @@ function approved(dir: string): number[] {
 /** Any differing pixel fails: the same bytes always rasterize to the same image. */
 export function checkCase(name: string, pages: Raster[], paths: GoldenPaths): CaseResult {
   checkName(name);
+  if (pages.length === 0) throw new Error(`golden case ${name} has no pages`);
   const dir = snapshotDir(paths.root, name);
   const output = join(paths.output, name);
   // Old failure images would suggest failures that are gone.
@@ -77,6 +78,14 @@ export function checkCase(name: string, pages: Raster[], paths: GoldenPaths): Ca
     if (page > pages.length) results.push({ page, status: 'extra' });
   }
   return { name, passed: results.every((result) => result.status === 'ok'), pages: results };
+}
+
+/** Folders with snapshots that none of `names` would check. */
+export function orphanedCases(root: string, names: readonly string[]): string[] {
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .filter((name) => !names.includes(name) && approved(snapshotDir(root, name)).length > 0)
+    .sort();
 }
 
 /** Replaces the case's snapshots. Only a person who has looked at the pages should run this. */

@@ -11,7 +11,10 @@ export interface CompareOptions {
 export interface Comparison {
   /** Pixels that differ. All of them if the sizes differ. */
   differing: number;
-  /** The most differing pixels in any square tile of `TILE` pixels. */
+  /**
+   * The most differing pixels in any square tile of `TILE` pixels. Tiles overlap by half, so a
+   * small difference on a boundary is not shared out between them.
+   */
   worstTile: number;
   /**
    * The largest difference between the average colours of a tile, in levels of 255. It finds
@@ -38,22 +41,38 @@ export function compareRasters(
   const options = { threshold, includeAA: !ignoreAntialiasing, diffMask: true };
   const differing = pixelmatch(expected.data, actual.data, diff.data, width, height, options);
 
-  // With a mask, only differing and smoothing pixels are drawn: differing ones are pure red.
-  const tiles = new Map<number, number>();
-  const across = Math.ceil(width / TILE);
-  for (let i = 0; i < width * height; i++) {
-    const at = i * 4;
-    if (diff.data[at] !== 255 || diff.data[at + 1] !== 0 || diff.data[at + 3] === 0) continue;
-    const tile = Math.floor(Math.floor(i / width) / TILE) * across + Math.floor((i % width) / TILE);
-    tiles.set(tile, (tiles.get(tile) ?? 0) + 1);
-  }
-  const worstTile = [...tiles.values()].reduce((most, count) => Math.max(most, count), 0);
+  const worst = worstTile(diff);
 
   // On white, so the image can be saved without transparency.
   for (let at = 0; at < diff.data.length; at += 4) {
     if (diff.data[at + 3] === 0) diff.data.fill(255, at, at + 4);
   }
-  return { differing, worstTile, worstColour: worstColour(expected, actual), diff };
+  return { differing, worstTile: worst, worstColour: worstColour(expected, actual), diff };
+}
+
+const STEP = TILE / 2;
+
+/** Counts in squares of half a tile, then adds each two by two block of them. */
+function worstTile({ width, height, data }: Raster): number {
+  const across = Math.ceil(width / STEP) + 1;
+  const cells = new Uint32Array(across * (Math.ceil(height / STEP) + 1));
+  for (let i = 0; i < width * height; i++) {
+    const at = i * 4;
+    // With a mask, only differing and smoothing pixels are drawn: differing ones are pure red.
+    if (data[at] !== 255 || data[at + 1] !== 0 || data[at + 3] === 0) continue;
+    const cell = Math.floor(Math.floor(i / width) / STEP) * across + Math.floor((i % width) / STEP);
+    cells[cell] = (cells[cell] ?? 0) + 1;
+  }
+  let worst = 0;
+  for (let i = 0; i + across + 1 < cells.length; i++) {
+    const sum =
+      (cells[i] ?? 0) +
+      (cells[i + 1] ?? 0) +
+      (cells[i + across] ?? 0) +
+      (cells[i + across + 1] ?? 0);
+    worst = Math.max(worst, sum);
+  }
+  return worst;
 }
 
 function worstColour({ width, height, data }: Raster, actual: Raster): number {

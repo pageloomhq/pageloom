@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 import type { PdfPage } from '../packages/pdf/src/index';
-import { COLOUR_LIMIT, matches, moveGlyph, TILE_LIMIT, tint } from './canvas-check';
+import {
+  COLOUR_LIMIT,
+  changeGlyph,
+  matches,
+  moveGlyph,
+  smallestGlyphs,
+  TILE_LIMIT,
+  tint,
+} from './canvas-check';
+import { readResources } from './spike-scripts';
+import { loadFonts } from './spike-scripts-doc';
 
 const page: PdfPage = {
   width: 10,
@@ -36,6 +46,37 @@ test('tints rectangles, or text if there are none', () => {
   expect(text?.fill).toEqual([0, 0, 0]);
   const plain = tint({ ...page, items: page.items.slice(1) });
   expect(plain.items[0]?.fill[0]).toBeGreaterThan(0);
+});
+
+test('removes or moves one chosen glyph', () => {
+  const at = { item: 1, glyph: 1 };
+  const glyphs = (p: PdfPage) => (p.items[1]?.type === 'text' ? p.items[1].glyphs : []);
+  expect(glyphs(changeGlyph(page, at))).toHaveLength(1);
+  expect(glyphs(changeGlyph(page, at, 1))[1]?.x).toBe(3);
+  expect(glyphs(page)).toHaveLength(2);
+  expect(() => changeGlyph(page, { item: 0, glyph: 0 })).toThrow('no such glyph');
+});
+
+test('picks the smallest visible glyphs first', async () => {
+  const fonts = loadFonts((await readResources()).fonts);
+  const [latin] = fonts;
+  const glyphs = [...' W.'].map((char, i) => ({
+    id: latin?.font.nominalGlyph(char.codePointAt(0) as number) as number,
+    x: i,
+    y: 0,
+  }));
+  const items = [
+    {
+      type: 'text' as const,
+      fontId: latin?.id ?? '',
+      size: 10,
+      fill: [0, 0, 0] as [0, 0, 0],
+      glyphs,
+    },
+  ];
+  const found = smallestGlyphs({ width: 10, height: 10, items }, fonts, 5);
+  // The space has no outline.
+  expect(found.map((glyph) => glyph.glyph)).toEqual([2, 1]);
 });
 
 test('fails on either limit', () => {

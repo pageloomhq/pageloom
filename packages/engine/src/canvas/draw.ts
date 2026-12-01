@@ -1,6 +1,14 @@
 // The canvas backend: draws a page's items without measuring or laying anything out. Glyphs are
 // filled from HarfBuzz outlines, so no font has to be installed where the canvas is.
-import type { PdfColor, PdfPage } from '@pageloom/pdf';
+import {
+  checkColor,
+  checkFontSize,
+  checkGlyph,
+  checkNumbers,
+  checkPageSize,
+  type PdfColor,
+  type PdfPage,
+} from '@pageloom/pdf';
 import { TextError } from '../text/error';
 import type { LoadedFont } from '../text/shape';
 
@@ -46,27 +54,37 @@ export function drawPage<P>(
     return path;
   };
 
+  checkPageSize(width, height);
   surface.save();
-  surface.scale(scale, scale);
-  surface.fillStyle = 'rgb(255, 255, 255)';
-  surface.fillRect(0, 0, width, height);
-  for (const item of items) {
-    surface.fillStyle = css(item.fill);
-    if (item.type === 'rect') {
-      surface.fillRect(item.x, item.y, item.width, item.height);
-      continue;
+  try {
+    surface.scale(scale, scale);
+    surface.fillStyle = 'rgb(255, 255, 255)';
+    surface.fillRect(0, 0, width, height);
+    for (const item of items) {
+      checkColor(item.fill);
+      surface.fillStyle = css(item.fill);
+      if (item.type === 'rect') {
+        checkNumbers(item.x, item.y, item.width, item.height);
+        surface.fillRect(item.x, item.y, item.width, item.height);
+        continue;
+      }
+      const font = fonts.find((candidate) => candidate.id === item.fontId);
+      if (!font) throw new TextError(`unknown font: ${item.fontId}`);
+      checkFontSize(item.size);
+      const unit = item.size / font.unitsPerEm;
+      for (const { id, x, y } of item.glyphs) {
+        checkGlyph(item.fontId, id, font.glyphCount);
+        checkNumbers(x, y);
+        const path = outline(font, id);
+        surface.save();
+        surface.translate(x, y);
+        // Outlines are in font units with y upwards.
+        surface.scale(unit, -unit);
+        surface.fill(path);
+        surface.restore();
+      }
     }
-    const font = fonts.find((candidate) => candidate.id === item.fontId);
-    if (!font) throw new TextError(`unknown font: ${item.fontId}`);
-    const unit = item.size / font.unitsPerEm;
-    for (const { id, x, y } of item.glyphs) {
-      surface.save();
-      surface.translate(x, y);
-      // Outlines are in font units with y upwards.
-      surface.scale(unit, -unit);
-      surface.fill(outline(font, id));
-      surface.restore();
-    }
+  } finally {
+    surface.restore();
   }
-  surface.restore();
 }

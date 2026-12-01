@@ -10,11 +10,35 @@ export interface RasterPage extends Raster {
   size: { width: number; height: number };
 }
 
-/** Every page on a white background. */
+/**
+ * Every page on a white background. mupdf repairs damaged files and carries on, so anything it
+ * reports, or any repair, is an error here.
+ */
 export function rasterizePdf(pdf: Uint8Array, scale = RASTER_SCALE): RasterPage[] {
+  const reports: string[] = [];
+  const report = (message: string) => void reports.push(message);
+  const rejected = (cause?: unknown) =>
+    new Error(`mupdf rejects the PDF: ${reports.join('; ')}`, { cause });
+  mupdf.setLog({ error: report, warning: report });
+  try {
+    let result: ReturnType<typeof rasterize>;
+    try {
+      result = rasterize(pdf, scale);
+    } catch (error) {
+      throw reports.length > 0 ? rejected(error) : error;
+    }
+    if (result.repaired) reports.unshift('the file had to be repaired');
+    if (reports.length > 0) throw rejected();
+    return result.pages;
+  } finally {
+    mupdf.setLog(null);
+  }
+}
+
+function rasterize(pdf: Uint8Array, scale: number): { pages: RasterPage[]; repaired: boolean } {
   const document = mupdf.Document.openDocument(pdf, 'application/pdf');
   try {
-    return Array.from({ length: document.countPages() }, (_, index) => {
+    const pages = Array.from({ length: document.countPages() }, (_, index) => {
       const page = document.loadPage(index);
       try {
         const [left, top, right, bottom] = page.getBounds();
@@ -30,6 +54,7 @@ export function rasterizePdf(pdf: Uint8Array, scale = RASTER_SCALE): RasterPage[
         page.destroy();
       }
     });
+    return { pages, repaired: document.asPDF()?.wasRepaired() ?? false };
   } finally {
     document.destroy();
   }

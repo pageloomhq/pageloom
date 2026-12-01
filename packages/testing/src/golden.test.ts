@@ -1,9 +1,17 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { compareRasters, TILE } from './compare';
-import { approveCase, checkCase } from './golden';
+import { approveCase, checkCase, orphanedCases } from './golden';
 import { decodePng, downsample, encodePng, type Raster } from './image';
 import { rasterizePdf } from './raster';
 
@@ -44,6 +52,16 @@ describe('compareRasters', () => {
     expect(compareRasters(image(), image())).toMatchObject({ differing: 0, worstTile: 0 });
   });
 
+  test('counts a difference that straddles tiles as one', () => {
+    const around: [number, number][] = [
+      [15, 15],
+      [16, 15],
+      [15, 16],
+      [16, 16],
+    ];
+    expect(compareRasters(image(40, 40), image(40, 40, around)).worstTile).toBe(4);
+  });
+
   test('counts changed pixels and the most in one tile', () => {
     const changed = image(40, 20, [
       [1, 1],
@@ -75,6 +93,10 @@ describe('golden cases', () => {
     expect(existsSync(result.pages[0]?.actual ?? '')).toBe(true);
   });
 
+  test('fails a case that rendered no pages', () => {
+    expect(() => checkCase('a', [], paths())).toThrow('no pages');
+  });
+
   test('passes after approval and removes old failure images', () => {
     const where = paths();
     checkCase('a', [image()], where);
@@ -97,6 +119,15 @@ describe('golden cases', () => {
     expect(checkCase('a', [image()], where).pages[1]).toEqual({ page: 2, status: 'extra' });
     const added = checkCase('a', [image(), image(), image()], where);
     expect(added.pages[2]?.status).toBe('missing');
+  });
+
+  test('finds approved snapshots that no case checks', () => {
+    const where = paths();
+    approveCase('kept', [image()], where.root);
+    approveCase('removed', [image()], where.root);
+    mkdirSync(join(where.root, 'data-only'), { recursive: true });
+    expect(orphanedCases(where.root, ['kept'])).toEqual(['removed']);
+    expect(orphanedCases(join(where.root, 'none'), [])).toEqual([]);
   });
 
   test('approves only the named case and drops its old pages', () => {
@@ -156,6 +187,21 @@ describe('rasterizePdf', () => {
     ];
     expect(pixel(2, 2)).toEqual([0, 0, 0, 255]);
     expect(pixel(30, 15)).toEqual([255, 255, 255, 255]);
+  });
+
+  test('rejects a damaged file that mupdf could repair', () => {
+    const text = new TextDecoder().decode(pdf);
+    const damaged = [
+      text.replace(/startxref\n\d+/, 'startxref\n7'),
+      text.slice(0, text.indexOf('xref\n')),
+      // The same width, so every offset stays right.
+      text.replace('/Length 16', '/Length 3 '),
+    ];
+    for (const file of damaged) {
+      expect(file).not.toBe(text);
+      expect(() => rasterizePdf(new TextEncoder().encode(file))).toThrow('mupdf rejects');
+    }
+    expect(rasterizePdf(pdf)).toHaveLength(1);
   });
 
   test('gives the same pixels every time', () => {

@@ -27,6 +27,14 @@ test('two runs rasterize to identical pixels', async () => {
   }
   const results = await runGolden(CASES, where);
   expect(results.map((result) => result.passed)).toEqual(CASES.map(() => true));
+}, 30_000);
+
+test('golden cannot approve', async () => {
+  const run = Bun.spawn(
+    [process.execPath, join(import.meta.dir, 'golden.ts'), '--approve', 'mixed-script'],
+    { stdout: 'ignore', stderr: 'ignore' },
+  );
+  expect(await run.exited).not.toBe(0);
 });
 
 test('a mistyped filter fails instead of passing', async () => {

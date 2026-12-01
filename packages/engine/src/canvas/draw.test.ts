@@ -82,6 +82,29 @@ describe('drawPage', () => {
     expect(paths[0]).toStartWith('M');
   });
 
+  test('rejects what the PDF writer rejects, and restores the canvas', () => {
+    const rect = { type: 'rect' as const, x: 0, y: 0, width: 1, height: 1 };
+    const text = { type: 'text' as const, fontId: 'latin', size: 10, glyphs: [] };
+    const black: [number, number, number] = [0, 0, 0];
+    const at = (id: number, x = 0) => ({ ...text, fill: black, glyphs: [{ id, x, y: 0 }] });
+    const bad = [
+      { width: 0, height: 1, items: [] },
+      { width: 1, height: 20_000, items: [] },
+      { width: 1, height: 1, items: [{ ...rect, fill: [2, 0, 0] as [number, number, number] }] },
+      { width: 1, height: 1, items: [{ ...rect, fill: black, x: Number.NaN }] },
+      { width: 1, height: 1, items: [{ ...text, size: 0, fill: black }] },
+      { width: 1, height: 1, items: [at(999_999)] },
+      { width: 1, height: 1, items: [at(font.glyphCount)] },
+      { width: 1, height: 1, items: [at(glyph, Number.POSITIVE_INFINITY)] },
+    ];
+    for (const page of bad) {
+      const { calls, options, surface } = record();
+      expect(() => drawPage(surface, page, options)).toThrow();
+      const count = (name: string) => calls.filter((call) => call === name).length;
+      expect(count('restore')).toBe(count('save'));
+    }
+  });
+
   test('rejects an unknown font', () => {
     const { options, surface } = record();
     const items = [
