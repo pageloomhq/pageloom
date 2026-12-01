@@ -5,6 +5,7 @@ import {
   type FlowOptions,
   type JsonValue,
   lintTemplate,
+  type PageloomError,
   type Section,
   type TemplateDocument,
   validateTemplate,
@@ -50,6 +51,8 @@ export interface LaidOutDocument {
   /** The pagination trace. */
   trace: BreakDecision[];
   fonts: DocumentFonts['data'];
+  /** What was used in place of what the template asks for. */
+  warnings: PageloomError[];
 }
 
 // Numbers used to find the height of a header or footer before the pages are counted.
@@ -365,6 +368,7 @@ export async function layoutDocument(
     displayLists: pages.map((page) => drawPage(page, sources)),
     trace,
     fonts: fonts.data,
+    warnings: fonts.warnings,
   };
 }
 

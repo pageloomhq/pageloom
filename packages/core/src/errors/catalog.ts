@@ -69,6 +69,7 @@ export const ERROR_CODES = {
   'data.type': 'A value does not have the expected type.',
   'expr.syntax': 'An expression cannot be read.',
   'resource.font_missing': 'A font is not available.',
+  'resource.face_substituted': 'Another weight or style of a font is used.',
   'image.not_found': 'An image is not available.',
   'render.page_limit': 'The document has more pages than allowed.',
   'render.unsupported': 'The engine cannot render this yet.',

@@ -1,6 +1,6 @@
 // Loads every font a document needs before anything is measured, from the text it will set.
-import type { FontRef, TemplateDocument } from '@pageloom/core';
-import type { ResourceProvider } from '../contracts/resources';
+import type { FontRef, PageloomError, TemplateDocument } from '@pageloom/core';
+import type { FontFace, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
 import type { Coverage } from '../text/itemize';
@@ -14,6 +14,7 @@ import {
 } from '../text/script';
 import type { FontChain } from '../text/service';
 import { type FontData, type LoadedFont, loadFont } from '../text/shape';
+import { createWarnings, type Warnings } from './warnings';
 
 export interface TextNeed {
   text: string;
@@ -27,6 +28,8 @@ export interface DocumentFonts {
   chain: FontChain;
   /** The files of the loaded fonts, for the PDF writer. */
   data: FontData[];
+  /** Fonts and faces used in place of those asked for. */
+  warnings: PageloomError[];
 }
 
 // A fixed order, so that the chain does not depend on which text comes first: Latin, whose fonts
@@ -55,6 +58,57 @@ function builtin(template: TemplateDocument, family: string): FontRef {
   let id = `fallback:${family}`;
   while (template.fonts?.some((font) => font.id === id)) id += '_';
   return { id, family, source: 'builtin' };
+}
+
+// A provider's error carries its catalog code itself, or as the engine's errors do.
+function missing(error: unknown): boolean {
+  const { code, errors } = (error ?? {}) as { code?: unknown; errors?: { code?: unknown }[] };
+  return (code ?? errors?.[0]?.code) === 'resource.font_missing';
+}
+
+/**
+ * The style's font and its fallback families, in the order given. A family the template does not
+ * list is a built-in one. A missing one is left out with a warning, unless none is left.
+ */
+async function styleFonts(
+  template: TemplateDocument,
+  provider: ResourceProvider,
+  ref: FontRef,
+  fallback: readonly string[],
+  face: FontFace,
+  warnings: Warnings,
+): Promise<FontData[]> {
+  const refs = [
+    ref,
+    ...fallback.map(
+      (family) =>
+        template.fonts?.find((font) => font.family === family) ?? builtin(template, family),
+    ),
+  ];
+  const found: FontData[] = [];
+  const absent: { ref: FontRef; error: unknown }[] = [];
+  for (const wanted of refs) {
+    try {
+      found.push(await provider.font(wanted, face));
+    } catch (error) {
+      if (!missing(error)) throw error;
+      absent.push({ ref: wanted, error });
+    }
+  }
+  const [first] = absent;
+  if (found.length === 0 && first) throw first.error;
+  for (const { ref } of absent) {
+    warnings.add('resource.font_missing', ref.id, `"${ref.family}" is left out.`);
+  }
+  return found;
+}
+
+/** Says which font of a chain is not the face that was asked for. */
+function warnOfFace({ id, substitute }: FontData, wanted: FontFace, warnings: Warnings): void {
+  if (!substitute) return;
+  const name = ({ weight, style }: FontFace) => `${weight} ${style}`;
+  const detail = `"${id}" is ${name(substitute)} where ${name(wanted)} is asked for.`;
+  warnings.add('resource.face_substituted', id, detail);
 }
 
 // Everything that decides which fonts a text is set in.
@@ -90,18 +144,15 @@ export async function loadFonts(
     return parse(file);
   };
 
+  const warnings = createWarnings();
   const chains = new Map<string, ChainFont[]>();
   for (const [key, { style, codes }] of faces) {
     const ref = template.fonts?.find((font) => font.id === style.font);
     if (!ref) throw renderError('resource.font_missing', 'fonts', `No font "${style.font}".`);
     const face = { weight: style.weight, style: style.italic ? 'italic' : 'normal' } as const;
-    // The style's font and its fallback families, in the order given. A family the template does
-    // not list is a built-in one.
-    const asked = [await provider.font(ref, face)];
-    for (const family of style.fallback ?? []) {
-      const listed = template.fonts?.find((font) => font.family === family);
-      asked.push(await provider.font(listed ?? builtin(template, family), face));
-    }
+    const wanted = style.fallback ?? [];
+    const asked = await styleFonts(template, provider, ref, wanted, face, warnings);
+    for (const file of asked) warnOfFace(file, face, warnings);
 
     const fallbacks = new Map<Script, FontData[]>();
     const fallback = async (script: Script) => {
@@ -137,6 +188,7 @@ export async function loadFonts(
     for (const file of asked) chain.set(file.id, use(file));
     for (const script of order(scripts)) {
       for (const [place, file] of (await fallback(script)).entries()) {
+        warnOfFace(file, face, warnings);
         const present = chain.get(file.id);
         if (!present) chain.set(file.id, { ...use(file), serves: new Map([[script, place]]) });
         else if (present.serves) {
@@ -157,5 +209,6 @@ export async function loadFonts(
       return chain;
     },
     data: [...used.values()],
+    warnings: warnings.list(),
   };
 }

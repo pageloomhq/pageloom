@@ -53,7 +53,10 @@ export interface PreparedResources {
  * `image.not_found`.
  */
 export interface ResourceProvider {
-  /** Parsed once and cached by content hash. */
+  /**
+   * The face asked for, or else the nearest of the family, marked with `substitute`. Rejects with
+   * `resource.font_missing` only for a family it lacks. Parsed once and cached by content hash.
+   */
   font(ref: FontRef, face: FontFace): Promise<FontData>;
   fallbackFonts(script: string, face: FontFace, lang?: string): Promise<FontData[]>;
   image(ref: ImageSource): Promise<PreparedImage>;

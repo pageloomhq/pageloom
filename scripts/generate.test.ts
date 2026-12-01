@@ -38,6 +38,20 @@ test('writes the slice, the same in two processes, with a summary and trace', as
   expect(first.trace).toMatchObject([{ page: 1, block: 'lines', reason: 'overflow' }]);
 }, 30_000);
 
+test('reports what it used in place of what was asked for', async () => {
+  const template = await Bun.file(join(slice, 'template.json')).json();
+  template.styles.title.weight = 700;
+  const changed = join(dir, 'bold.json');
+  await Bun.write(changed, JSON.stringify(template));
+  const files = [changed, join(slice, 'data.json'), join(dir, 'e.pdf')];
+  const summary = JSON.parse((await generate(...files, '--json')).out);
+  expect(summary.warnings).toMatchObject([
+    { code: 'resource.face_substituted', path: 'NotoSans-Regular.ttf' },
+  ]);
+  const plain = await generate(...files);
+  expect(plain.out).toContain('warning resource.face_substituted');
+}, 30_000);
+
 test('says on which side of a block a page ended', async () => {
   const template = await Bun.file(join(slice, 'template.json')).json();
   template.sections[0].body[0].breakAfter = 'page';
