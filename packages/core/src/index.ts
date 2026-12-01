@@ -20,6 +20,8 @@ export {
 } from './commands/inline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
 export { textLength } from './commands/text';
+export type { PdfmeAsset } from './convert/pdfme/context';
+export { convertPdfme, type PdfmeOptions, type PdfmeResult } from './convert/pdfme/convert';
 export {
   ERROR_CODES,
   type ErrorCode,

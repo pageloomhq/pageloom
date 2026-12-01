@@ -28,6 +28,40 @@ export const ERROR_CODES = {
   'command.frame_not_allowed': 'Only a block placed on a canvas has a frame.',
   'command.invalid_value': 'The command value does not match the schema.',
   'command.invalid_range': 'The text offset or range is not valid.',
+  'convert.pdfme_invalid': 'This is not a pdfme template.',
+  'convert.pdfme_too_large': 'The pdfme template has too many pages or fields.',
+  'convert.pdfme_base_pdf':
+    'A template on an existing PDF needs that PDF and the size of each page.',
+  'convert.pdfme_padding': 'Page padding is not kept.',
+  'convert.pdfme_unnamed': 'A field without a name is left out, as pdfme does not draw it.',
+  'convert.pdfme_renamed': 'The field name cannot be used as a data name and was changed.',
+  'convert.pdfme_expression': 'The expression is too complex and stays as text.',
+  'convert.pdfme_embedded': 'Embedded file content in a value is replaced by an asset reference.',
+  'convert.pdfme_content': 'The field content cannot be used.',
+  'convert.pdfme_color': 'The colour is not valid and is left out.',
+  'convert.pdfme_opacity': 'Transparency is only kept for images.',
+  'convert.pdfme_size': 'A negative size is set to zero.',
+  'convert.pdfme_font': 'The font file has to be uploaded.',
+  'convert.pdfme_vertical_align':
+    'Vertical text alignment is not supported; text starts at the top.',
+  'convert.pdfme_auto_size': 'Automatic font sizing is not supported.',
+  'convert.pdfme_markdown': 'Markdown formatting stays as text.',
+  'convert.pdfme_select': 'A select field becomes plain text; its options are kept as metadata.',
+  'convert.pdfme_date_format': 'The date pattern is replaced by the locale date format.',
+  'convert.pdfme_svg': 'SVG graphics become image assets.',
+  'convert.pdfme_radius': 'Corner radius is not supported for shapes.',
+  'convert.pdfme_barcode_style': 'Barcode colours are not kept.',
+  'convert.pdfme_fixed_choice': 'A fixed check box or radio button becomes a form field.',
+  'convert.pdfme_table_style':
+    'Table borders, padding, cell colours, and header alignment and line height are not kept.',
+  'convert.pdfme_table_header_color':
+    'The light header text is darkened, as its background is not kept.',
+  'convert.pdfme_table_size': 'The fixed table has too many cells and is left out.',
+  'convert.pdfme_table_images': 'Image cells in tables stay as text.',
+  'convert.pdfme_list_size': 'The fixed list has too many items and is left out.',
+  'convert.pdfme_list_spacing': 'List marker and item spacing are not kept.',
+  'convert.pdfme_list_levels': 'Levels of a list filled from data are not kept.',
+  'convert.pdfme_unknown_type': 'The field type is unknown and becomes a placeholder block.',
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;

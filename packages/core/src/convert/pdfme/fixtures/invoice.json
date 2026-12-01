@@ -1,0 +1,84 @@
+{
+  "pdfmeVersion": "5.0.0",
+  "basePdf": { "width": 210, "height": 297, "padding": [10, 10, 10, 10] },
+  "schemas": [
+    [
+      {
+        "name": "logo",
+        "type": "image",
+        "position": { "x": 15, "y": 15 },
+        "width": 40,
+        "height": 20,
+        "readOnly": true,
+        "content": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="
+      },
+      {
+        "name": "invoice number",
+        "type": "text",
+        "position": { "x": 120, "y": 15 },
+        "width": 75,
+        "height": 10,
+        "content": "INV-001",
+        "alignment": "right",
+        "verticalAlignment": "middle",
+        "fontSize": 16,
+        "fontName": "NotoSans",
+        "fontColor": "#333333",
+        "backgroundColor": ""
+      },
+      {
+        "name": "billedTo",
+        "type": "multiVariableText",
+        "position": { "x": 15, "y": 45 },
+        "width": 90,
+        "height": 20,
+        "text": "Bill to: {company}\n{city}",
+        "variables": ["company", "city"],
+        "content": "{\"company\":\"Example Ltd\",\"city\":\"Kochi\"}",
+        "fontSize": 11
+      },
+      {
+        "name": "divider",
+        "type": "line",
+        "position": { "x": 15, "y": 70 },
+        "width": 180,
+        "height": 0.5,
+        "color": "#000000",
+        "readOnly": true
+      },
+      {
+        "name": "items",
+        "type": "table",
+        "position": { "x": 15, "y": 75 },
+        "width": 180,
+        "height": 30,
+        "content": "[[\"Paper\",\"2\",\"10.00\"],[\"Ink\",\"1\",\"25.00\"]]",
+        "showHead": true,
+        "repeatHead": true,
+        "head": ["Item", "Qty", "Amount"],
+        "headWidthPercentages": [60, 15, 25],
+        "tableStyles": { "borderColor": "#000000", "borderWidth": 0.3 },
+        "headStyles": { "fontSize": 12, "fontColor": "#ffffff", "backgroundColor": "#2980ba" },
+        "bodyStyles": { "fontSize": 10, "alignment": "left" },
+        "columnStyles": { "alignment": { "1": "right", "2": "right" } }
+      },
+      {
+        "name": "thanks",
+        "type": "text",
+        "position": { "x": 15, "y": 110 },
+        "width": 180,
+        "height": 8,
+        "readOnly": true,
+        "content": "Thank you for invoice {invoice number}. Page {currentPage} of {totalPages}."
+      },
+      {
+        "name": "payment",
+        "type": "qrcode",
+        "position": { "x": 165, "y": 125 },
+        "width": 30,
+        "height": 30,
+        "content": "https://example.com/pay/INV-001"
+      }
+    ]
+  ]
+}

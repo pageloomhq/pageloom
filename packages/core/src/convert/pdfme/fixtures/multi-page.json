@@ -1,0 +1,72 @@
+{
+  "basePdf": {
+    "width": 148,
+    "height": 210,
+    "padding": [0, 0, 0, 0],
+    "staticSchema": [
+      {
+        "name": "pageNo",
+        "type": "text",
+        "position": { "x": 10, "y": 200 },
+        "width": 128,
+        "height": 6,
+        "readOnly": true,
+        "content": "{currentPage} / {totalPages}",
+        "alignment": "center",
+        "fontSize": 9
+      }
+    ]
+  },
+  "schemas": [
+    [
+      {
+        "name": "title",
+        "type": "text",
+        "position": { "x": 10, "y": 10 },
+        "width": 128,
+        "height": 12,
+        "content": "Report",
+        "fontSize": 20,
+        "rotate": 90,
+        "required": true,
+        "backgroundColor": "#eeeeee",
+        "borderColor": "#000000",
+        "borderWidth": { "bottom": 1 },
+        "padding": { "left": 2 }
+      },
+      {
+        "name": "box",
+        "type": "rectangle",
+        "position": { "x": 10, "y": 30 },
+        "width": 60,
+        "height": 40,
+        "borderWidth": 2,
+        "borderColor": "#ff0000",
+        "color": "#fafafa",
+        "radius": 3
+      }
+    ],
+    [
+      {
+        "name": "points",
+        "type": "list",
+        "position": { "x": 10, "y": 10 },
+        "width": 128,
+        "height": 40,
+        "content": "[\"First\",\"\\tNested\",\"Second\"]",
+        "readOnly": true,
+        "listStyle": "ordered",
+        "fontSize": 12
+      },
+      {
+        "name": "tags",
+        "type": "list",
+        "position": { "x": 10, "y": 60 },
+        "width": 128,
+        "height": 20,
+        "content": "[\"Export\",\"Priority\"]",
+        "listStyle": "bullet"
+      }
+    ]
+  ]
+}

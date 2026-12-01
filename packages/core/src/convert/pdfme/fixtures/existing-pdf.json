@@ -1,0 +1,15 @@
+{
+  "basePdf": "data:application/pdf;base64,JVBERi0xLjcK",
+  "schemas": [
+    [
+      {
+        "name": "applicant",
+        "type": "text",
+        "position": { "x": 52.5, "y": 61 },
+        "width": 80,
+        "height": 6,
+        "content": ""
+      }
+    ]
+  ]
+}
