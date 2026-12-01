@@ -37,7 +37,7 @@ Flow: web → api; api → PostgreSQL (data) and queue (jobs); worker pulls jobs
 |---|---|
 | Runtime and tooling | Bun, TypeScript strict, Turborepo, Biome |
 | Backend | Elysia, Eden Treaty, TypeBox, OpenAPI, Better Auth (organizations, two-factor, API keys, admin), Drizzle on PostgreSQL, BullMQ on Redis, S3-compatible storage |
-| Engine | HarfBuzz (WebAssembly) shaping and subsetting, Taffy (WebAssembly) layout, bidi-js, linebreak, hyphen, fflate, bwip-js, jsep, re2js; own PDF writer and parser |
+| Engine | HarfBuzz (WebAssembly) shaping and subsetting, Taffy (WebAssembly) layout, bidi-js, own line breaking (UAX #14, adr/0019), hyphen, fflate, bwip-js, jsep, re2js; own PDF writer and parser |
 | HTML | parse5 and css-tree feeding the shared engine |
 | Frontend | React, Vite, TanStack Router and Query, Tailwind and shadcn, Zustand and Immer |
 | Testing | bun test, fast-check, mupdf and pixelmatch golden tests, Playwright, Storybook with Vitest browser mode, Testcontainers, veraPDF in CI |

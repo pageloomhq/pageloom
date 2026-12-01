@@ -30,7 +30,7 @@ resolve → measure → layout + paginate → display list → backend (pdf | ca
 2. Order with bidi-js (UAX #9).
 3. Shape each run with harfbuzzjs → glyph IDs + advances + offsets. Never place characters
    by Unicode code point; always use shaped glyphs.
-4. Break lines with `linebreak` (UAX #14); optional hyphenation with `hyphen`.
+4. Break lines with `text/break.ts` (our UAX #14, adr/0019); optional hyphenation with `hyphen`.
 5. Fit: alignment, justify, line height, letter spacing, vertical align; auto-shrink by binary
    search on font size between template min and max.
 
