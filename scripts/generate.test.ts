@@ -40,8 +40,8 @@ test('writes the slice, the same in two processes, with a summary and trace', as
 
 test('reports what it used in place of what was asked for', async () => {
   const template = await Bun.file(join(slice, 'template.json')).json();
-  template.styles.title.weight = 700;
-  const changed = join(dir, 'bold.json');
+  template.styles.title.italic = true;
+  const changed = join(dir, 'italic.json');
   await Bun.write(changed, JSON.stringify(template));
   const files = [changed, join(slice, 'data.json'), join(dir, 'e.pdf')];
   const summary = JSON.parse((await generate(...files, '--json')).out);

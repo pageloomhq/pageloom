@@ -33,10 +33,15 @@ const template = build.template([build.section([], { id: 's' })], {
 const style = resolveStyle(template, undefined);
 
 /** Sets a sample as a document would: its fonts are loaded for its characters. */
-async function set(text: string) {
-  const fonts = (await loadFonts(template, resources, [{ text, style }])).chain(style);
-  return shapeLine(text, { fonts, size: 10, x: 0, y: 0, direction: firstStrong(text) });
+async function set(text: string, own = style) {
+  const loaded = await loadFonts(template, resources, [{ text, style: own }]);
+  const fonts = loaded.chain(own);
+  const line = shapeLine(text, { fonts, size: 10, x: 0, y: 0, direction: firstStrong(text) });
+  return { ...line, warnings: loaded.warnings };
 }
+
+// The scripts whose fonts have a bold face.
+const BOLD = ['Arab', 'Cyrl', 'Deva', 'Grek', 'Latn'];
 
 const directory = join(root, 'tests/corpus/text');
 const samples = await Promise.all(
@@ -68,6 +73,18 @@ describe('corpus', () => {
     // Nothing of the text is left out.
     const length = runs.reduce((sum, run) => sum + run.text.length, 0);
     expect(length).toBe(text.length);
+  });
+
+  const bold = samples.filter((sample) => BOLD.includes(sample.name));
+
+  test.each(bold)('$name has a glyph for every character in bold', async ({ text }) => {
+    const { runs, warnings } = await set(text, { ...style, weight: 700 });
+    expect(warnings).toEqual([]);
+    for (const run of runs) expect(run.fontId).toContain('-Bold');
+  });
+
+  test('has a sample for each script with a bold face', () => {
+    expect(bold.map((sample) => sample.name)).toEqual(BOLD);
   });
 
   test('lists only samples that exist', () => {
