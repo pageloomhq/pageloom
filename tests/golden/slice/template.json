@@ -1,0 +1,128 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "heading",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Delivery note"
+            }
+          ],
+          "style": "title",
+          "level": 1
+        },
+        {
+          "id": "intro",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This delivery covers the items below. नमस्ते, आपका सामान भेज दिया गया है। مرحباً، تم شحن طلبكم اليوم. Please check each line when it arrives."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "lines",
+          "t": "table",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "item"
+            },
+            {
+              "width": 80,
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Quantity"
+                }
+              ],
+              "path": "quantity",
+              "align": "end"
+            },
+            {
+              "width": 90,
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Amount"
+                }
+              ],
+              "path": "amount",
+              "align": "end"
+            }
+          ],
+          "binding": "lines"
+        }
+      ],
+      "footer": {
+        "default": [
+          {
+            "id": "page-of",
+            "t": "paragraph",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Page "
+              },
+              {
+                "r": "pageNumber"
+              },
+              {
+                "r": "text",
+                "text": " of "
+              },
+              {
+                "r": "pageCount"
+              }
+            ],
+            "style": "footer"
+          }
+        ]
+      }
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.5
+    },
+    "footer": {
+      "size": 9,
+      "color": "#555555",
+      "align": "center"
+    },
+    "title": {
+      "size": 22,
+      "color": "#1f4e99",
+      "lineHeight": 1.6
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

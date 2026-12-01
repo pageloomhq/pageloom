@@ -115,6 +115,10 @@ does not count them towards minimum rows. The paginator fills `Page.content`; af
 counted, the engine sets headers (at the header distance), footers (ending at the footer distance), both at the
 left margin, and underlays and overlays where their boxes say.
 
+`even` headers and footers are for pages with an even number in the document; `first` is for the section's first
+page. If a box fits no page as the current one is, but the section's next page has more room and holds it, the
+paginator moves it there, which can leave a page without body content.
+
 ## 4. Display list
 
 ```ts
@@ -149,7 +153,7 @@ type Paint =
   | { kind: 'radial'; center: Point; radius: number; stops: ColorStop[] };
 ```
 
-Pattern fills are not in format version 1. The binary form starts with a magic number and a version; adding or
+The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 1. The binary form starts with a magic number and a version; adding or
 reordering commands or fields raises the version. The decoder rejects anything that is not a whole list with
 values in range. Neither direction checks that saves, groups and tags are balanced.
 
@@ -187,7 +191,11 @@ type ResourceRequest =
 Before calling a plugin, the engine replaces `field`, `pageNumber` and `pageCount` runs with text runs (page
 numbers anew for each page of running content, with provisional numbers when finding its height). A custom
 block's own properties therefore cannot show page numbers. A plugin requests, as `text` resources, every string
-it will set, including text from data and formatted values, so that fonts for all of it are loaded.
+it will set, including text from data and formatted values, so that fonts for all of it are loaded. It also
+requests its own style when it has no text, since empty text is laid out in it.
+
+The engine validates blocks held inside other blocks and requests their resources, and copies each block's flow
+options into its box's keep rules. Text that cannot be set, including a word wider than its space, is an error.
 
 `draw` paints a box's own backgrounds, shapes and images; the engine then draws its text lines, then its child
 boxes. `schema` is a TypeBox schema. Plugins never load fonts or shape text. `HtmlElement` and `HtmlContext` are

@@ -6,7 +6,8 @@ export interface ServedFile {
   body: string | Uint8Array;
 }
 
-const ORIGIN = 'http://pageloom.test';
+// HTTPS, so that the page is a secure context and has `crypto.subtle`.
+const ORIGIN = 'https://pageloom.test';
 
 /**
  * Opens `/` of an origin that exists only in the browser. Requests for anything else fail, so no

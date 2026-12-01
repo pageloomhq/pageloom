@@ -1,6 +1,6 @@
 # 0011. Golden snapshots with mupdf, and canvas compared with the PDF
 
-- Status: accepted
+- Status: accepted; rasterizing scale and the one-page rule changed by 0013
 - Date: 2026-12-01
 
 ## Context

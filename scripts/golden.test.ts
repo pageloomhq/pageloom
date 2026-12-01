@@ -10,15 +10,18 @@ import { CASES } from './golden-cases';
 const dir = mkdtempSync(join(tmpdir(), 'pageloom-cases-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-test('an independent reader opens every case as one A4 page with ink on it', async () => {
+test('an independent reader opens every case as A4 pages with ink on them', async () => {
   for (const golden of CASES) {
-    const pages = rasterizePdf((await golden.build()).pdf);
-    expect(pages).toHaveLength(1);
-    expect(pages[0]?.size.width).toBeCloseTo(595.28, 2);
-    expect(pages[0]?.size.height).toBeCloseTo(841.89, 2);
-    expect(pages[0]?.data.some((value) => value < 128)).toBe(true);
+    const { pdf, pages: lists } = await golden.build();
+    const pages = rasterizePdf(pdf);
+    expect(pages).toHaveLength(lists.length);
+    for (const page of pages) {
+      expect(page.size.width).toBeCloseTo(595.28, 2);
+      expect(page.size.height).toBeCloseTo(841.89, 2);
+      expect(page.data.some((value) => value < 128)).toBe(true);
+    }
   }
-});
+}, 30_000);
 
 test('two runs rasterize to identical pixels', async () => {
   const where = { root: join(dir, 'root'), output: join(dir, 'out') };

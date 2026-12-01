@@ -105,7 +105,7 @@ server.registerTool(
   'render',
   {
     description:
-      'Render a template with data to out/. Returns page count, timings per stage, output hash, warnings and file paths; never the PDF itself.',
+      'Render a template with data to out/. Returns page count, total time, output hash and file paths; never the PDF itself.',
     inputSchema: { template: z.string(), data: z.string(), png: z.boolean().optional() },
   },
   async ({ template, data, png }) => {
