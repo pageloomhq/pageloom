@@ -145,6 +145,16 @@ describe('createPdfWriter', () => {
       );
       expect(cmap).toContain('<0003> <0020>');
     });
+
+    test('keeps invisible characters out of what a glyph usually stands for', async () => {
+      const { contents, cmap } = await parts([
+        run([{ id: 36, x: 10, y: 10, text: '­A' }]),
+        run([{ id: 36, x: 10, y: 10, text: 'A' }]),
+      ]);
+      expect(contents[0]).toContain('/ActualText <FEFF00AD0041>');
+      expect(contents[1]).not.toContain('ActualText');
+      expect(cmap).toContain('<0024> <0041>');
+    });
   });
 
   test('leaves unused fonts out', async () => {

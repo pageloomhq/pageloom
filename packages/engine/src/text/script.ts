@@ -65,6 +65,25 @@ const ATTACHED: readonly Range[] = [
   [0xfe00, 0xfe0f],
 ];
 
+// Default ignorable characters: HarfBuzz hides them, so no font needs a glyph for them. The Hangul
+// fillers are left out because fonts draw them.
+const IGNORABLE: readonly Range[] = [
+  [0xad, 0xad],
+  [0x34f, 0x34f],
+  [0x61c, 0x61c],
+  [0x17b4, 0x17b5],
+  [0x180b, 0x180f],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x206f],
+  [0xfe00, 0xfe0f],
+  [0xfeff, 0xfeff],
+  [0xfff0, 0xfff8],
+  [0x1bca0, 0x1bca3],
+  [0x1d173, 0x1d17a],
+  [0xe0000, 0xe0fff],
+];
+
 const within = (ranges: readonly Range[], code: number) =>
   ranges.some(([from, to]) => code >= from && code <= to);
 
@@ -74,3 +93,5 @@ export function scriptOf(code: number): Script | undefined {
 }
 
 export const isAttached = (code: number): boolean => within(ATTACHED, code);
+
+export const isIgnorable = (code: number): boolean => within(IGNORABLE, code);

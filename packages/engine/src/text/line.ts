@@ -28,6 +28,9 @@ export interface Line {
 }
 
 export function shapeLine(text: string, { fonts, size, x, y, direction }: LineOptions): Line {
+  if (new Set(fonts.map((font) => font.id)).size !== fonts.length) {
+    throw new TextError('two fonts have the same ID');
+  }
   let pen = x;
   const runs = visualOrder(itemize(text, fonts, direction)).map((run) => {
     const font = fonts.find((candidate) => candidate.id === run.fontId);

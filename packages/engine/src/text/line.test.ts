@@ -59,6 +59,27 @@ describe('itemize', () => {
     ]);
   });
 
+  test('needs no glyph for invisible characters and keeps them with their neighbours', () => {
+    expect(parts('a\ufe0f \u0915\ufe0f\u{e0100}')).toEqual([
+      ['a\ufe0f ', 'latin', 0],
+      ['\u0915\ufe0f\u{e0100}', 'devanagari', 0],
+    ]);
+    const arabic = fonts.slice(2);
+    for (const text of ['\u0645\u202c', '\u2067\u0645\u2069']) {
+      expect(itemize(text, arabic).map((run) => [run.start, run.end])).toEqual([[0, text.length]]);
+    }
+  });
+
+  test('rejects a mark from another font in right-to-left text', () => {
+    expect(() => itemize('\u0627\u0301', fonts)).toThrow('right-to-left text needs');
+  });
+
+  test('rejects right-to-left characters above U+FFFF', () => {
+    for (const text of ['a\u{10800}b', '\u{1ee00}', '\u{10e60}']) {
+      expect(() => itemize(text, fonts)).toThrow('not supported yet');
+    }
+  });
+
   test('rejects text that no font covers, control characters and lone surrogates', () => {
     expect(() => itemize('a 漢', fonts)).toThrow('no font covers U+6F22');
     expect(() => itemize('a\nb', fonts)).toThrow(TextError);
@@ -73,8 +94,13 @@ describe('itemize', () => {
         fc.constantFrom('ltr' as const, 'rtl' as const),
         (chars, direction) => {
           const text = chars.join('');
-          const runs = itemize(text, fonts, direction);
-          expect(runs.map((run) => text.slice(run.start, run.end)).join('')).toBe(text);
+          try {
+            const runs = itemize(text, fonts, direction);
+            expect(runs.map((run) => text.slice(run.start, run.end)).join('')).toBe(text);
+          } catch (error) {
+            // A mark whose base is in another font cannot be drawn from right to left.
+            expect(String(error)).toContain('right-to-left text needs');
+          }
         },
       ),
     );
@@ -130,6 +156,29 @@ describe('shapeLine', () => {
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
     expect(xs[0]).toBe(50);
     expect(line.width).toBeGreaterThan(30);
+  });
+
+  test('draws nothing for invisible characters but keeps them in the text', () => {
+    for (const text of ['\u00adab', 'a\u00adb', 'ab\u00ad', '\u0915\u094d\u200c\u0937']) {
+      const glyphs = shaped(text);
+      expect(glyphs.map((glyph) => glyph.id)).not.toContain(nominal(0, ' ') as number);
+      expect(glyphs.map((glyph) => glyph.text ?? '').join('')).toBe(text);
+    }
+    expect(shaped('\u00ad')).toEqual([]);
+  });
+
+  test('rejects a cluster too long for the PDF writer', () => {
+    expect(() => shaped(`a${'\u0301'.repeat(300)}`)).toThrow(TextError);
+  });
+
+  test('rejects duplicate font IDs and bytes that are not a font', () => {
+    const [latin] = fonts;
+    if (!latin) throw new Error('no font');
+    const options = { fonts: [latin, latin], size: 10, x: 0, y: 0 };
+    expect(() => shapeLine('a', options)).toThrow('same ID');
+    for (const data of [new Uint8Array(), new Uint8Array(100)]) {
+      expect(() => loadFont({ id: 'bad', data })).toThrow('not a font file');
+    }
   });
 
   test('returns nothing for an empty line', () => {

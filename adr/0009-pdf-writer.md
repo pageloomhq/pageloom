@@ -18,6 +18,8 @@ Item 0.6 had to show that our own writer can stream deterministic PDF files with
   caller passes the WebAssembly bytes. Glyph IDs are retained, so the CID is the glyph ID.
 - ToUnicode holds one string per glyph, preferring text the glyph stands for alone. A cluster of several
   glyphs, or a glyph standing for other text than before, is wrapped in a `/Span` with `/ActualText`.
+  Text with invisible characters (soft hyphens, joiners, direction controls) is treated like a cluster, so it
+  never becomes what the glyph usually stands for (added in 0.7).
 - Only static TrueType-outline fonts are accepted.
 
 ## Consequences

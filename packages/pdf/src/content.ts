@@ -47,6 +47,26 @@ const MAX_PAGE = 14400;
 // Longest destination string a ToUnicode entry may hold, in UTF-16 units.
 const MAX_GLYPH_TEXT = 256;
 
+// Soft hyphens, joiners, direction controls and variation selectors.
+const INVISIBLE: readonly (readonly [number, number])[] = [
+  [0xad, 0xad],
+  [0x34f, 0x34f],
+  [0x61c, 0x61c],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2060, 0x206f],
+  [0xfe00, 0xfe0f],
+  [0xfeff, 0xfeff],
+  [0xe0000, 0xe0fff],
+];
+
+function hasInvisible(text: string): boolean {
+  return [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return INVISIBLE.some(([from, to]) => code >= from && code <= to);
+  });
+}
+
 function fillOperator(color: PdfColor): string {
   if (color.length !== 3 || !color.every((c) => c >= 0 && c <= 1)) {
     throw new PdfError('colour components must be from 0 to 1');
@@ -109,7 +129,8 @@ export function pageContent(
         if (text.length > MAX_GLYPH_TEXT) throw new PdfError('too much text for one glyph');
         const hex = utf16Hex(text); // also rejects lone surrogates
         const next = item.glyphs[index + 1];
-        const alone = !next || Boolean(next.text);
+        // Text with invisible characters must not become what the glyph stands for elsewhere.
+        const alone = (!next || Boolean(next.text)) && !hasInvisible(text);
         const mapped = known.get(item.fontId)?.unicode.get(id) ?? use.unicode.get(id);
         if (alone && mapped === undefined) use.unicode.set(id, text);
         if (!alone && !use.fallback.has(id)) use.fallback.set(id, text);

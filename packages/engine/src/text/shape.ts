@@ -1,6 +1,14 @@
 // Shaping with HarfBuzz. Every glyph comes from here, never from a code point.
 import type { PdfGlyph } from '@pageloom/pdf';
-import { Direction, Face, Font, Blob as HbBlob, Buffer as HbBuffer, shape } from 'harfbuzzjs';
+import {
+  BufferFlag,
+  Direction,
+  Face,
+  Font,
+  Blob as HbBlob,
+  Buffer as HbBuffer,
+  shape,
+} from 'harfbuzzjs';
 import { TextError } from './error';
 import type { Coverage, TextRun } from './itemize';
 import type { Script } from './script';
@@ -17,6 +25,8 @@ export interface LoadedFont extends Coverage {
 
 export function loadFont({ id, data }: FontData): LoadedFont {
   const face = new Face(new HbBlob(data));
+  // HarfBuzz accepts any bytes and gives an empty face for those that are not a font.
+  if (!face.referenceTable('maxp')) throw new TextError(`font ${id} is not a font file`);
   const font = new Font(face);
   return {
     id,
@@ -29,6 +39,12 @@ export function loadFont({ id, data }: FontData): LoadedFont {
 // Set on every buffer: HarfBuzz's own default language depends on the machine.
 const LANGUAGES: Record<Script, string> = { Latn: 'en', Deva: 'hi', Arab: 'ar' };
 
+// The most UTF-16 units the PDF writer accepts for one glyph.
+const MAX_CLUSTER = 256;
+
+// Reused for every run: buffers are only freed between tasks, so new ones would pile up.
+const buffer = new HbBuffer();
+
 /**
  * Shapes one run and places its glyphs from `x` on the baseline `y`. Glyphs are returned from
  * left to right, and the first one drawn for a cluster carries the cluster's characters.
@@ -39,12 +55,14 @@ export function shapeRun(
   loaded: LoadedFont,
   { size, x, y }: { size: number; x: number; y: number },
 ): { glyphs: PdfGlyph[]; width: number } {
-  const buffer = new HbBuffer();
+  buffer.reset();
   // The whole line is passed, so letters at a run's edge still see their neighbours.
   buffer.addText(text, run.start, run.end - run.start);
   buffer.setDirection(run.level % 2 === 1 ? Direction.RTL : Direction.LTR);
   buffer.setScript(run.script ?? 'Zyyy');
   buffer.setLanguage(run.script ? LANGUAGES[run.script] : 'und');
+  // Invisible characters get no glyph; their text joins a neighbouring cluster.
+  buffer.setFlags(BufferFlag.REMOVE_DEFAULT_IGNORABLES);
   shape(loaded.font, buffer);
   const shaped = buffer.getGlyphInfosAndPositions();
 
@@ -53,6 +71,9 @@ export function shapeRun(
   const texts = new Map(
     starts.map((start, i) => [start, text.slice(start, starts[i + 1] ?? run.end)]),
   );
+  if ([...texts.values()].some((cluster) => cluster.length > MAX_CLUSTER)) {
+    throw new TextError(`more than ${MAX_CLUSTER} characters in one cluster`);
+  }
 
   const scale = size / loaded.unitsPerEm;
   let pen = x;

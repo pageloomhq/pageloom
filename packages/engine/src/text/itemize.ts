@@ -1,7 +1,7 @@
 // Splits a line into runs of one direction, script and font.
 import { type Direction, embeddingLevels } from './bidi';
 import { TextError } from './error';
-import { isAttached, type Script, scriptOf } from './script';
+import { isAttached, isIgnorable, type Script, scriptOf } from './script';
 
 export interface Coverage {
   id: string;
@@ -18,42 +18,65 @@ export interface TextRun {
   fontId: string;
 }
 
-/** A character with the marks and joiners that follow it, kept in one font if one has them all. */
+/**
+ * A character with the marks and invisible characters that follow it, kept in one font if one has
+ * them all. Invisible characters at the start of a line join the character after them.
+ */
 interface Unit {
   start: number;
+  /** Offset of the first visible character, which decides the unit's direction. */
+  base: number;
   codes: number[];
 }
 
-function units(text: string): Unit[] {
-  const result: Unit[] = [];
+const hex = (code: number) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
+
+/** Adds a character to the last unit if it belongs there, and otherwise starts a unit. */
+function append(units: Unit[], code: number, start: number, attached: boolean): void {
+  const last = units.at(-1);
+  const invisible = last?.codes.every(isIgnorable);
+  if (last && (attached || invisible || isIgnorable(code))) {
+    if (invisible && !isIgnorable(code)) last.base = start;
+    last.codes.push(code);
+  } else {
+    units.push({ start, base: start, codes: [code] });
+  }
+}
+
+function toUnits(text: string): Unit[] {
+  const units: Unit[] = [];
   let start = 0;
   for (const char of text) {
     const code = char.codePointAt(0) ?? 0;
-    const hex = () => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
-    if (code >= 0xd800 && code <= 0xdfff) throw new TextError(`lone surrogate ${hex()}`);
+    if (code >= 0xd800 && code <= 0xdfff) throw new TextError(`lone surrogate ${hex(code)}`);
     // Line breaks and tabs belong to line breaking (1.2).
     if (code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029) {
-      throw new TextError(`control character ${hex()} in a line`);
+      throw new TextError(`control character ${hex(code)} in a line`);
     }
-    const last = result.at(-1);
-    if (last && isAttached(code)) last.codes.push(code);
-    else result.push({ start, codes: [code] });
+    append(units, code, start, isAttached(code));
     start += char.length;
   }
-  return result;
+  return units;
 }
 
-const covers = (font: Coverage, unit: Unit) => unit.codes.every((code) => font.covers(code));
+const covers = (font: Coverage, unit: Unit) =>
+  unit.codes.every((code) => isIgnorable(code) || font.covers(code));
 
-/** Splits a unit that no single font has into its characters. */
-function separate(unit: Unit, fonts: readonly Coverage[]): Unit[] {
+/** Splits a unit that no single font has into its visible characters. */
+function separate(unit: Unit, fonts: readonly Coverage[], level: number): Unit[] {
   if (fonts.some((font) => covers(font, unit))) return [unit];
+  const parts: Unit[] = [];
   let start = unit.start;
-  return unit.codes.map((code) => {
-    const single = { start, codes: [code] };
+  for (const code of unit.codes) {
+    append(parts, code, start, false);
     start += code > 0xffff ? 2 : 1;
-    return single;
-  });
+  }
+  // A mark in its own run is placed after its base, which is wrong from right to left.
+  if (parts.length > 1 && level % 2 === 1) {
+    const codes = unit.codes.map(hex).join(' ');
+    throw new TextError(`no single font has ${codes}, which right-to-left text needs`);
+  }
+  return parts;
 }
 
 /** `fonts` is the fallback chain, most preferred first. */
@@ -62,8 +85,9 @@ export function itemize(
   fonts: readonly Coverage[],
   direction: Direction = 'ltr',
 ): TextRun[] {
-  const all = units(text).flatMap((unit) => separate(unit, fonts));
+  const units = toUnits(text);
   const levels = embeddingLevels(text, direction);
+  const all = units.flatMap((unit) => separate(unit, fonts, levels[unit.base] ?? 0));
   const scripts = all.map((unit) => unit.codes.map(scriptOf).find((script) => script));
   // Shared characters join the script before them; at the start of a line, the one after.
   let script = scripts.find((found) => found);
@@ -79,12 +103,12 @@ export function itemize(
         ? previous
         : fonts.find((candidate) => covers(candidate, unit));
     if (!font) {
-      const codes = unit.codes.map((code) => `U+${code.toString(16).toUpperCase()}`);
+      const codes = unit.codes.filter((code) => !isIgnorable(code)).map(hex);
       throw new TextError(`no font covers ${codes.join(' ')}`);
     }
     previous = font;
 
-    const level = levels[unit.start] ?? 0;
+    const level = levels[unit.base] ?? 0;
     const end = all[index + 1]?.start ?? text.length;
     const run = runs.at(-1);
     if (run && run.level === level && run.script === script && run.fontId === font.id) {
