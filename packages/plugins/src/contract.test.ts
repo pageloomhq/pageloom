@@ -2,13 +2,14 @@
 import { expect, test } from 'bun:test';
 import type { BuiltInBlock } from '@pageloom/core';
 import type { DisplayCommand } from '@pageloom/display-list';
-import type {
-  BlockPlugin,
-  LayoutBox,
-  LayoutContext,
-  PluginRegistry,
-  StoredBlock,
-  TSchema,
+import {
+  type BlockPlugin,
+  GROUP_BOX_TYPE,
+  type LayoutBox,
+  type LayoutContext,
+  type PluginRegistry,
+  type StoredBlock,
+  type TSchema,
 } from '@pageloom/engine';
 
 type ImageBlock = Extract<BuiltInBlock, { t: 'image' }>;
@@ -91,4 +92,10 @@ test('draws an image from what layout put in the box', () => {
   // As the engine would: the box alone leads to the plugin and holds what it paints.
   registry.get(box.type)?.draw(box, { origin: { x: 5, y: 6 }, emit: (c) => commands.push(c) });
   expect(commands).toEqual([{ op: 'image', assetId: 'logo', x: 5, y: 6, width: 100, height: 50 }]);
+});
+
+test('no block type can be the engine box that holds others', () => {
+  const allowed: BuiltInBlock['t'][] = ['image', 'table'];
+  expect(allowed.some((type) => type.startsWith('@'))).toBe(false);
+  expect(GROUP_BOX_TYPE.startsWith('@')).toBe(true);
 });

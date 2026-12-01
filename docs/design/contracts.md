@@ -36,12 +36,13 @@ interface LayoutBox<C = unknown> {
   kind: 'block' | 'line' | 'row' | 'cell' | 'inline' | 'atomic';
   type: string;                // block type that made it: selects the plugin that splits and draws it
   content?: C;                 // prepared by layout, read by draw; plain data only
-  x: number; y: number;        // points, relative to parent content box
+  x: number; y: number;        // points, from the parent box's top-left (padding included)
   width: number; height: number;
   baseline?: number;           // for lines and atomic inline boxes
   children: LayoutBox[];
   lines?: LineBox[];           // text content
   breaks: BreakOpportunity[];  // where this box may be split
+  repeat?: LayoutBox[];        // rows shown again on later parts, such as table headers
   keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
   source: { blockId: string; path: string };   // for inspection and hit testing
 }
@@ -60,10 +61,14 @@ interface GlyphRun {
 }
 ```
 
+A box placed on a page (in a fragment, header, footer, underlay or overlay) is positioned from the page's
+top-left corner. The engine makes boxes of type `@group` to hold others, such as a header of several blocks;
+they paint nothing.
+
 Glyph positions in a layout tree are relative: x from the left of the box that holds the line, y from the top
 of the line. In a display list they are in the current user space (section 4). A cluster's text runs from its offset to
-the next larger offset in the run, or to the end of the text. Some glyph has offset 0, and no offset is inside a
-surrogate pair. Gradient points of a run in a layout tree are measured like its glyph positions.
+the next larger offset in the run, or to the end of the text. In a run with glyphs, one has offset 0, and no
+offset is inside a surrogate pair; a run may have no glyphs, such as one of invisible characters only. Gradient points of a run in a layout tree are measured like its glyph positions.
 
 ## 3. Fragment contract (pagination)
 
@@ -103,6 +108,12 @@ Every decision is recorded in the pagination trace.
 Headers, footers, underlays and overlays declare a height before pagination, so breaking pages does not depend on
 page numbers. They are laid out for each page once the pages are counted, and a box of another height is
 rejected. Page numbers in body text (cross-references, contents lists) are not covered here.
+
+A box's `repeat` rows are positioned from its top-left corner. `fragment` leaves them out of the children of
+later parts and keeps the list on them; the paginator copies them to `Fragment.repeat`, leaves room for them and
+does not count them towards minimum rows. The paginator fills `Page.content`; after all sections' pages are
+counted, the engine sets headers (at the header distance), footers (ending at the footer distance), both at the
+left margin, and underlays and overlays where their boxes say.
 
 ## 4. Display list
 
@@ -170,8 +181,13 @@ interface MeasureContext {
 interface LayoutContext extends MeasureContext { layoutChildren(blocks: readonly Block[], width: number): LayoutBox[]; }
 type ResourceRequest =
   | { kind: 'image'; source: ImageSource } | { kind: 'pdfPage'; ref: PdfPageRef }
-  | { kind: 'text'; text: string; style?: string | Style };              // text the plugin makes up
+  | { kind: 'text'; text: string; style?: string | Style };              // every string it will set
 ```
+
+Before calling a plugin, the engine replaces `field`, `pageNumber` and `pageCount` runs with text runs (page
+numbers anew for each page of running content, with provisional numbers when finding its height). A custom
+block's own properties therefore cannot show page numbers. A plugin requests, as `text` resources, every string
+it will set, including text from data and formatted values, so that fonts for all of it are loaded.
 
 `draw` paints a box's own backgrounds, shapes and images; the engine then draws its text lines, then its child
 boxes. `schema` is a TypeBox schema. Plugins never load fonts or shape text. `HtmlElement` and `HtmlContext` are

@@ -81,6 +81,10 @@ export interface HtmlContext {
 }
 
 /**
+ * Blocks reach a plugin with their `field`, `pageNumber` and `pageCount` runs already replaced by
+ * text runs, so only the engine reads data and page numbers into text. A custom block's own
+ * properties therefore cannot show page numbers.
+ *
  * `B` is the plugin's block and `C` what its boxes are drawn from. The resources that `resources`
  * asks for are loaded before measuring starts, so every method is synchronous.
  */

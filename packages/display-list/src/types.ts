@@ -83,8 +83,9 @@ export interface GlyphRun {
   y: Float32Array;
   /**
    * UTF-16 offset into `text` of the cluster each glyph belongs to. A cluster's text runs from its
-   * offset to the next larger offset in the run, or to the end of the text. Some glyph has offset
-   * 0, and no offset is inside a surrogate pair.
+   * offset to the next larger offset in the run, or to the end of the text. In a run with glyphs,
+   * one has offset 0, and no offset is inside a surrogate pair. A run may have no glyphs, such as
+   * one of invisible characters only.
    */
   clusters: Uint32Array;
   direction: 'ltr' | 'rtl';

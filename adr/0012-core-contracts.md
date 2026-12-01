@@ -1,6 +1,6 @@
 # 0012. Core contracts in code
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-01
 
 ## Context
@@ -39,6 +39,19 @@ A review of the first version found that plugins could not do their work. The co
 - Keep rules include all flow options and separate top and bottom row minimums; the trace can record
   `break-if-less-than`.
 - A run's first cluster starts at 0, and no cluster offset splits a character.
+
+### Added after a second review
+
+- The engine replaces `field`, `pageNumber` and `pageCount` runs with text before calling a plugin. Custom block
+  properties cannot show page numbers; passing numbers to plugins was rejected to keep one place that formats
+  them.
+- Plugins request every string they will set, so fonts for data in other scripts are loaded.
+- A layout box lists the rows to repeat. Its plugin leaves them out of later parts; the paginator copies and
+  places them.
+- Boxes are positioned from their parent's top-left corner, padding included, and boxes placed on a page from the
+  page's. The engine sets headers, footers, underlays and overlays after counting pages.
+- Boxes that only hold others have the reserved type `@group`.
+- A run may have no glyphs.
 
 **Binary form, version 1.** `PLDL`, a version byte, then fields in a fixed order, little-endian. Scalars are
 64-bit floats and glyph positions 32-bit, as the contract types them. Commands are numbered by their order.

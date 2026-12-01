@@ -40,25 +40,33 @@ The contract is defined in `docs/design/contracts.md` section 5 (and in code in 
 only the paginator decides where pages break.
 
 ```ts
-interface BlockPlugin<P> {
+// B is the block as stored (built-in blocks keep their properties beside `t`); C is what boxes are drawn from
+interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1; type: string; version: number;
-  schema: TSchema; defaults: P; migrate?(props: unknown, from: number): P;
-  validate(block, ctx): ValidationIssue[];
-  dataPaths(block): string[];
-  measure(block, ctx, constraints): { min: number; max: number; height?: number };
-  layout(block, ctx, width): LayoutBox;
-  fragment?(box, at: BreakOpportunity, ctx): [LayoutBox, LayoutBox];
-  draw(box, ctx): void;            // emits DisplayCommands only
-  tags(block): StructureRole;
-  lint?(block, doc): LintIssue[];
-  fromHtml?(el, ctx): Block<P> | null;
+  schema: TSchema; defaults: Omit<B, keyof BlockBase | 't'>; migrate?(block: unknown, from: number): B;
+  validate(block: B, ctx): ValidationIssue[];
+  dataPaths(block: B): string[];
+  resources?(block: B, data): ResourceRequest[];        // images, PDF pages and every string it will set
+  measure(block: B, ctx, constraints): { min: number; max: number; height?: number };
+  layout(block: B, ctx, width): LayoutBox<C>;
+  fragment?(box: LayoutBox<C>, at: BreakOpportunity, ctx): [LayoutBox<C>, LayoutBox<C>];
+  draw(box: LayoutBox<C>, ctx): void;                   // own graphics only, as DisplayCommands
+  tags(block: B): StructureRole;
+  lint?(block: B, doc): LintIssue[];
+  fromHtml?(element, ctx): B | null;
 }
 ```
+
+- `draw` sees only the box: `layout` puts what it paints in `content` (plain data). The engine draws text lines
+  and child boxes.
+- Methods are synchronous; resources are loaded from `resources()` first. Field and page-number runs arrive as
+  text runs.
+- Put rows to repeat on later pages in the box's `repeat`; `fragment` leaves them out of later parts.
 
 ## Rules
 
 - **Portable:** everything except `panel.tsx` must run in the browser worker and on the server: no React,
-  `node:*`, `bun:*`, network or file access. Fonts, images and data arrive through `ctx`.
+  `node:*`, `bun:*`, network or file access. Images, styles, text layout and data arrive through `ctx`.
 - **Deterministic:** no clock, randomness or unordered iteration; serial numbers and times come from the
   platform via `ctx`.
 - **Units in points;** money as integer minor units; text always measured and shaped by the text engine

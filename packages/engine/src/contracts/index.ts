@@ -1,4 +1,5 @@
 export type * from './layout';
+export { GROUP_BOX_TYPE } from './layout';
 export type * from './pagination';
 export type * from './plugin';
 export type * from './resources';

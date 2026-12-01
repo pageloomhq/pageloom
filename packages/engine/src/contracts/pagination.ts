@@ -5,11 +5,14 @@ import type { Size } from '@pageloom/display-list';
 import type { BreakOpportunity, LayoutBox } from './layout';
 
 export interface Fragment {
-  /** The part placed on this page. */
+  /** The part placed on this page, with `x` and `y` from the page's top-left corner. */
   box: LayoutBox;
   /** More of the block follows on the next page. */
   continues: boolean;
-  /** Content repeated at the top of the next fragment, such as table header rows. */
+  /**
+   * Copies of the box's `repeat` rows, drawn at the top of this fragment when it continues an
+   * earlier one. The paginator places them on the page and leaves room for them.
+   */
   repeat?: LayoutBox[];
 }
 
@@ -17,9 +20,9 @@ export interface Fragment {
 export type PageNumbers = Record<NumberScope, { number: number; count: number }>;
 
 /**
- * Content repeated on pages, which may show their numbers. Pages are broken using its height, and
- * `layout` is called for each page once the pages are counted. The engine rejects a box of another
- * height.
+ * Content repeated on pages, which may show their numbers. Pages are broken using its height, found
+ * with provisional numbers, and `layout` is called for each page once the pages are counted. The
+ * engine rejects a box of another height.
  */
 export interface RunningBox {
   height: number;
@@ -54,6 +57,12 @@ export interface SectionSetup {
   numbering: NumberScope;
 }
 
+/**
+ * The paginator fills `content`. After the pages of every section are counted, the engine lays out
+ * the running boxes and sets `header`, `footer`, `underlay` and `overlay`, all positioned from the
+ * page's top-left corner: a header at the header distance and a footer ending at the footer
+ * distance, both at the left margin, and underlays and overlays where their own boxes say.
+ */
 export interface Page {
   /** From 0, within the document. */
   index: number;

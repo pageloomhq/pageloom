@@ -215,8 +215,14 @@ const everything: DisplayList = {
       stroke: { paint: black, width: 1, dash: [2, 1], cap: 'square', join: 'bevel' },
     },
     { op: 'image', assetId: 'i', x: 1, y: 2, width: 3, height: 4, mask: 'm' },
-    { op: 'link', rect: { x: 0, y: 0, width: 1, height: 1 }, target: { url: 'https://a.test' } },
-    { op: 'link', rect: { x: 0, y: 0, width: 1, height: 1 }, target: { blockId: 'b' } },
+    // Different values in every field, so that reordering fields changes the bytes.
+    { op: 'link', rect: { x: 1, y: 2, width: 3, height: 4 }, target: { url: 'https://a.test' } },
+    { op: 'link', rect: { x: 5, y: 6, width: 7, height: 8 }, target: { blockId: 'b' } },
+    {
+      op: 'path',
+      path: { segments: [] },
+      fill: { kind: 'solid', color: [0.1, 0.2, 0.3], opacity: 0.4 },
+    },
     { op: 'beginTag', role: 'Figure', alt: 'Logo', lang: 'en' },
     { op: 'endTag' },
     { op: 'anchor', blockId: 'b', x: 3, y: 4 },
@@ -302,6 +308,19 @@ describe('binary form', () => {
     expect(decodeDisplayList(encodeDisplayList(value))).toStrictEqual(value);
   });
 
+  test('keeps a run without glyphs', () => {
+    const empty = {
+      ...sampleRun,
+      text: '\u00ad',
+      glyphs: new Uint16Array(),
+      x: new Float32Array(),
+      y: new Float32Array(),
+      clusters: new Uint32Array(),
+    };
+    const value = page({ op: 'text', run: empty });
+    expect(decodeDisplayList(encodeDisplayList(value))).toStrictEqual(value);
+  });
+
   test('has a fixed header', () => {
     // "PLDL", version 1, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
@@ -315,7 +334,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      'bf786fe86f6e704002fe3cc39895c708939e6504941fb7b03bb725f8ab755aeb',
+      '0294b3b677b51b4a62d790e61934a0d36038dcbe6b9b243509e07a58d72fa956',
     );
   });
 

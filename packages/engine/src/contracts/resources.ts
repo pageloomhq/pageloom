@@ -36,7 +36,10 @@ export interface PdfPageData {
 export type ResourceRequest =
   | { kind: 'image'; source: ImageSource }
   | { kind: 'pdfPage'; ref: PdfPageRef }
-  /** Text the plugin makes up itself, so that fonts for its characters are loaded. */
+  /**
+   * Text the plugin will set. A plugin asks for every string, including text from data and
+   * formatted values, so that fonts for all its characters are loaded.
+   */
   | { kind: 'text'; text: string; style?: string | Style };
 
 /** The resources already loaded. A resource that was not requested throws a catalog error. */
