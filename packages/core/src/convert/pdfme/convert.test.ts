@@ -40,6 +40,13 @@ function item(items: CanvasItem[], name: string): CanvasItem {
   return found;
 }
 
+function quickly(input: unknown) {
+  const start = performance.now();
+  const result = convertPdfme(input);
+  expect(performance.now() - start).toBeLessThan(2000);
+  return result;
+}
+
 const codes = (result: Extract<PdfmeResult, { ok: true }>) =>
   new Set<string>(result.warnings.map((w) => w.code));
 
@@ -263,6 +270,8 @@ describe('content and data', () => {
         data: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
       },
       { id: 'pdfme-asset-2', mediaType: 'image/jpeg', encoding: 'base64', data: '/9j/4AAQ' },
+      // The file in the unknown field's content.
+      { id: 'pdfme-asset-3', mediaType: 'text/plain', encoding: 'base64', data: 'aGk=' },
     ]);
     expect(result.template.sampleData?.photo).toBe('asset:pdfme-asset-2');
   });
@@ -288,6 +297,348 @@ describe('content and data', () => {
     // The buttons of a radio group share the group's value.
     expect(result.template.sampleData?.answer).toBe('no');
     expect(codes(result)).toContain('convert.pdfme_unknown_type');
+  });
+});
+
+describe('repeated fields', () => {
+  const base = { width: 100, height: 100, padding: [0, 0, 0, 0] };
+  const field = { name: 'a', type: 'text', position: { x: 0, y: 0 }, width: 9, height: 9 };
+  const repeated = (pages: number, ...statics: object[]) => ({
+    basePdf: { ...base, staticSchema: statics },
+    schemas: Array.from({ length: pages }, () => []),
+  });
+  const head = Array.from({ length: 200 }, () => 'a');
+
+  test.each([
+    ['text', { ...field, readOnly: true, content: 'a\n'.repeat(40_000) }],
+    ['table header', { ...field, type: 'table', readOnly: true, head, content: '[]' }],
+    ['list', { ...field, type: 'list', readOnly: true, content: 'a\n'.repeat(20_000) }],
+  ])('rejects a repeated %s that grows too large over the pages', (_name, schema) => {
+    expect(quickly(repeated(1000, schema))).toMatchObject({
+      ok: false,
+      errors: [{ code: 'convert.pdfme_too_large' }],
+    });
+  });
+
+  test('are expanded the same way on every page', () => {
+    const address = { ...field, name: 'addr', readOnly: true, content: 'x'.repeat(200) };
+    const footer = { ...field, name: 'footer', readOnly: true, content: '{addr}' };
+    const result = converted({
+      basePdf: { ...base, staticSchema: [footer] },
+      schemas: [[address], ...Array.from({ length: 599 }, () => [])],
+    });
+    expect(codes(result)).not.toContain('convert.pdfme_expression');
+    expect(result.template.sections[599]?.underlay?.[0]?.block).toMatchObject({
+      runs: [{ text: 'x'.repeat(200) }],
+    });
+  });
+
+  test('a long referenced value is checked once', () => {
+    const long = { ...field, name: 'b', readOnly: true, content: 'x'.repeat(10_000_000) };
+    const uses = { ...field, name: 'c', readOnly: true, content: '{b}'.repeat(30_000) };
+    quickly({ basePdf: base, schemas: [[long, uses]] });
+  });
+});
+
+describe('embedded files', () => {
+  const base = { width: 100, height: 100, padding: [0, 0, 0, 0] };
+  const field = { name: 'a', type: 'text', position: { x: 0, y: 0 }, width: 9, height: 9 };
+  const url = 'data:image/png;base64,SECRETBYTES';
+  const cells = JSON.stringify([[url]]);
+
+  test.each([
+    ['an editable image cell', [{ ...field, type: 'table', head: ['a'], content: cells }]],
+    ['a fixed image cell', [{ ...field, type: 'table', readOnly: true, content: cells }]],
+    ['editable text', [{ ...field, content: url }]],
+    ['fixed text', [{ ...field, readOnly: true, content: url }]],
+    ['wrapped text', [{ ...field, readOnly: true, content: `${url}\nSECRETBYTES` }]],
+    [
+      'an expression',
+      [
+        { ...field, name: 'logo', type: 'image', readOnly: true, content: url },
+        { ...field, readOnly: true, content: '{logo}' },
+      ],
+    ],
+    ['a list item', [{ ...field, type: 'list', content: JSON.stringify([url]) }]],
+    ['a code', [{ ...field, type: 'qrcode', content: url }]],
+    [
+      'a variable',
+      [{ ...field, type: 'multiVariableText', text: '{v}', content: JSON.stringify({ v: url }) }],
+    ],
+    ['an option', [{ ...field, type: 'select', options: [url] }]],
+    ['a spaced URL', [{ ...field, type: 'x', other: `  ${url}` }]],
+    ['an upper case URL', [{ ...field, type: 'x', other: url.replace('data', 'DATA') }]],
+    ['JSON in a string', [{ ...field, type: 'x', other: JSON.stringify({ img: url }) }]],
+    ['SVG markup', [{ ...field, type: 'x', other: '<svg>SECRETBYTES</svg>' }]],
+    ['a long unknown value', [{ ...field, type: 'x', other: 'SECRETBYTES'.repeat(200) }]],
+  ])('in %s stay out of the template', (_name, fields) => {
+    const result = converted({ basePdf: base, schemas: [fields] });
+    expect(JSON.stringify(result.template)).not.toContain('SECRETBYTES');
+  });
+
+  test('in a table cell become an asset', () => {
+    const table = { ...field, type: 'table', head: ['a'], content: cells };
+    const result = converted({ basePdf: base, schemas: [[table]] });
+    expect(result.template.sampleData?.a).toEqual([['asset:pdfme-asset-1']]);
+    expect(result.assets).toHaveLength(1);
+    expect(codes(result)).toContain('convert.pdfme_embedded');
+  });
+});
+
+describe('size limits', () => {
+  const base = { width: 100, height: 100, padding: [0, 0, 0, 0] };
+  const field = { name: 'a', type: 'text', position: { x: 0, y: 0 }, width: 9, height: 9 };
+  const table = { ...field, type: 'table' };
+
+  test.each([
+    ['columns', { ...table, head: Array.from({ length: 1_000_000 }, () => '') }],
+    ['empty rows', { ...table, readOnly: true, content: `[${'[],'.repeat(1_000_000)}[]]` }],
+  ])('leaves out a table with too many %s', (_name, schema) => {
+    const result = quickly({ basePdf: base, schemas: [[schema]] });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(codes(result)).toContain('convert.pdfme_table_size');
+  });
+
+  test.each([
+    ['line breaks', 'a\n'.repeat(49_999)],
+    ['expressions', '{date}'.repeat(16_000)],
+  ])('rejects too many %s over all fields', (_name, content) => {
+    const fields = Array.from({ length: 40 }, () => ({ ...field, readOnly: true, content }));
+    expect(quickly({ basePdf: base, schemas: [fields] })).toMatchObject({
+      ok: false,
+      errors: [{ code: 'convert.pdfme_too_large' }],
+    });
+  });
+
+  test('an oversized list or table does not take later ones with it', () => {
+    const fields = [
+      { ...field, type: 'list', readOnly: true, content: 'a\n'.repeat(60_000) },
+      { ...table, readOnly: true, head: ['a'], content: '[["x"]]' },
+      { ...field, type: 'list', readOnly: true, content: 'a' },
+    ];
+    const result = converted({ basePdf: base, schemas: [fields] });
+    expect(canvas(result.template).map((i) => i.block.t)).toEqual(['table', 'list']);
+  });
+});
+
+describe('telling files from text', () => {
+  const base = { width: 100, height: 100, padding: [0, 0, 0, 0] };
+  const field = { name: 'a', type: 'text', position: { x: 0, y: 0 }, width: 9, height: 9 };
+  const one = (schema: object) => converted({ basePdf: base, schemas: [[schema]] });
+
+  test.each([
+    'To inline an image write data:<type>;base64, followed by the bytes.',
+    'Data:input/output specification',
+    'data:application/json is rejected',
+    '<svg> files are not accepted. Send PNG.',
+    'Prefix the value with ;base64, then paste.',
+    'Meta data: a/b, c',
+  ])('keeps the text %p', (content) => {
+    for (const readOnly of [true, false]) {
+      const result = one({ ...field, readOnly, content });
+      expect(JSON.stringify(result.template)).toContain(content);
+      expect(codes(result)).not.toContain('convert.pdfme_embedded');
+    }
+  });
+
+  test.each([
+    '{"img":"data:image/svg+xml;utf8,<svg>SECRET</svg>"}',
+    'logo: data:image/svg+xml,%3Csvg%3ESECRET',
+    'see data:;base64,SECRET',
+    '<!-- made by x --><svg>SECRET</svg>',
+    '<!DOCTYPE svg><svg>SECRET</svg>',
+    'x\n<svg>\n<path d="SECRET"/>\n</svg>',
+    '<?xml version="1.0"?>\n<svg viewBox="0 0 1 1" data-x="SECRET"/>',
+  ])('removes the file in %p', (value) => {
+    for (const schema of [
+      { ...field, readOnly: true, content: value },
+      { ...field, content: value },
+      { ...field, type: 'table', readOnly: true, content: JSON.stringify([[value]]) },
+      { ...field, type: 'unknown', other: value },
+    ]) {
+      const result = one(schema);
+      expect(JSON.stringify(result.template)).not.toContain('SECRET');
+      expect(codes(result)).toContain('convert.pdfme_embedded');
+    }
+  });
+
+  test('an HTTPS URL stays a URL', () => {
+    const url = 'https://img.example.com/r?src=data:image/png;base64,AAAA';
+    for (const readOnly of [true, false]) {
+      const result = one({ ...field, type: 'image', readOnly, content: url });
+      expect(JSON.stringify(result.template)).toContain(url);
+    }
+  });
+
+  test('an unknown field does not warn about its position or empty settings', () => {
+    const result = one({ ...field, type: 'star', extra: null });
+    expect(codes(result)).not.toContain('convert.pdfme_content');
+  });
+
+  test('a header background warning points at the background', () => {
+    // The background only matters, and is only read, for light header text.
+    const headStyles = { fontColor: '#ffffff', backgroundColor: 'blue' };
+    const result = one({ ...field, type: 'table', head: ['a'], headStyles });
+    expect(result.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'convert.pdfme_color',
+        path: 'schemas[0][0].headStyles.backgroundColor',
+      }),
+    );
+  });
+
+  test.each([false, true])('leaves out a fixed list with too many items (repeated: %p)', (on) => {
+    const list = { ...field, type: 'list', readOnly: true, content: 'a\n'.repeat(2_000_000) };
+    const result = quickly({
+      basePdf: { ...base, staticSchema: on ? [list] : [] },
+      schemas: [on ? [] : [list]],
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(codes(result)).toContain('convert.pdfme_list_size');
+  });
+});
+
+describe('unusual values', () => {
+  const base = { width: 100, height: 100, padding: [0, 0, 0, 0] };
+  const field = { name: 'a', type: 'text', position: { x: 0, y: 0 }, width: 9, height: 9 };
+  const one = (...fields: object[]) => converted({ basePdf: base, schemas: [fields] });
+  const first = (result: ReturnType<typeof one>) => canvas(result.template)[0]?.block;
+
+  test.each([
+    { ...field, alignment: 'constructor' },
+    { ...field, type: 'image', objectPosition: 'constructor toString' },
+    { ...field, type: 'table', head: ['a'], columnStyles: { alignment: { 0: '__proto__' } } },
+  ])('names of object internals fall back to the default (%#)', (schema) => {
+    expect(convertPdfme({ basePdf: base, schemas: [[schema]] }).ok).toBe(true);
+  });
+
+  test('light header text is darkened when its background is dropped', () => {
+    const table = {
+      ...field,
+      type: 'table',
+      head: ['a'],
+      headStyles: { fontColor: '#ffffff', backgroundColor: '#2980ba' },
+      bodyStyles: { fontColor: '#222222' },
+    };
+    const result = one(table);
+    expect(first(result)).toMatchObject({
+      columns: [{ header: [{ marks: { color: '#222222' } }] }],
+    });
+    expect(codes(result)).toContain('convert.pdfme_table_header_color');
+  });
+
+  test('an unnamed field is not what empty braces mean', () => {
+    const result = converted({
+      basePdf: { ...base, staticSchema: [{ ...field, name: '', readOnly: true, content: 'LOGO' }] },
+      schemas: [[{ ...field, readOnly: true, content: 'set {} and { }' }]],
+    });
+    expect(first(result)).toMatchObject({ runs: [{ text: 'set {} and { }' }] });
+  });
+
+  test('variable text resolves page numbers and keeps unknown variables', () => {
+    const result = one({
+      ...field,
+      type: 'multiVariableText',
+      readOnly: true,
+      text: '{currentPage}/{totalPages} {missing}',
+      content: '{}',
+    });
+    expect(first(result)).toMatchObject({
+      runs: [{ r: 'pageNumber' }, { text: '/' }, { r: 'pageCount' }, { text: ' {missing}' }],
+    });
+    expect(codes(result)).toContain('convert.pdfme_expression');
+  });
+
+  test('variable values may be numbers', () => {
+    const result = one({ ...field, type: 'multiVariableText', text: '{n}', content: '{"n":5}' });
+    expect(result.template.sampleData?.a).toEqual({ n: '5' });
+  });
+
+  test('variable values that are not JSON are reported', () => {
+    const result = one({ ...field, type: 'multiVariableText', text: '{n}', content: 'oops' });
+    expect(codes(result)).toContain('convert.pdfme_content');
+  });
+
+  test.each([
+    ['qrcode', 'https://example.com/{id}'],
+    ['list', '["{date}"]'],
+    ['date', '{date}'],
+  ])('an expression left in a fixed %s is reported', (type, content) => {
+    expect(codes(one({ ...field, type, readOnly: true, content }))).toContain(
+      'convert.pdfme_expression',
+    );
+  });
+
+  test('long names are shortened', () => {
+    const names = ['n'.repeat(201), `${'n'.repeat(201)}!`];
+    const result = one(...names.map((name) => ({ ...field, name })));
+    const keys = Object.keys(result.template.sampleData ?? {});
+    expect(new Set(keys).size).toBe(2);
+    expect(keys.every((key) => key.length <= 200)).toBe(true);
+    expect(codes(result)).toContain('convert.pdfme_renamed');
+  });
+
+  test('a long variable name stays as text', () => {
+    const name = 'v'.repeat(201);
+    const result = one({ ...field, type: 'multiVariableText', text: `{${name}}`, content: '{}' });
+    expect(codes(result)).toContain('convert.pdfme_expression');
+  });
+
+  test('well formed fields with any settings always convert', () => {
+    const text = fc.constantFrom(
+      ...['', 'a', '{a}', '{}', 'constructor', '__proto__', '#fff', '#ffffff', 'a\nb'],
+      ...['[["x"]]', '{"a":1}', 'data:image/png;base64,SECRETBYTES', '<svg></svg>'],
+    );
+    const length = fc.integer({ min: -10, max: 300 });
+    const styles = fc.record(
+      { fontColor: text, backgroundColor: text, alignment: text, fontSize: length },
+      { requiredKeys: [] },
+    );
+    const schema = fc.record(
+      {
+        type: fc.constantFrom(
+          ...['text', 'multiVariableText', 'select', 'date', 'image', 'svg', 'signature'],
+          ...['line', 'rectangle', 'ellipse', 'checkbox', 'radioGroup', 'table', 'list'],
+          ...['qrcode', 'ean13', 'unknown'],
+        ),
+        name: text,
+        content: text,
+        text,
+        readOnly: fc.boolean(),
+        width: length,
+        height: length,
+        rotate: length,
+        alignment: text,
+        verticalAlignment: text,
+        objectPosition: text,
+        fontName: text,
+        fontColor: text,
+        locale: text,
+        group: text,
+        head: fc.array(text, { maxLength: 3 }),
+        headWidthPercentages: fc.array(length, { maxLength: 3 }),
+        headStyles: styles,
+        bodyStyles: styles,
+        columnStyles: fc.record({ alignment: fc.dictionary(fc.constantFrom('0', '1'), text) }),
+        options: fc.array(text, { maxLength: 2 }),
+      },
+      { requiredKeys: ['type'] },
+    );
+    const fields = fc.array(
+      schema.map((extra) => ({ ...field, ...extra })),
+      { maxLength: 5 },
+    );
+    fc.assert(
+      fc.property(fields, fields, (page, statics) => {
+        const result = converted({
+          basePdf: { ...base, staticSchema: statics },
+          schemas: [page, page],
+        });
+        expect(validateTemplate(result.template).ok).toBe(true);
+        expect(JSON.stringify(result.template)).not.toContain('SECRETBYTES');
+      }),
+      { numRuns: 1000 },
+    );
   });
 });
 
@@ -371,13 +722,6 @@ describe('untrusted input', () => {
     );
   });
 
-  const quickly = (input: unknown) => {
-    const start = performance.now();
-    const result = convertPdfme(input);
-    expect(performance.now() - start).toBeLessThan(2000);
-    return result;
-  };
-
   test('rejects repeated fields that would multiply past the block limit', () => {
     const input = {
       basePdf: { ...base, staticSchema: Array.from({ length: 1000 }, () => field) },
@@ -422,8 +766,8 @@ describe('untrusted input', () => {
     ],
   ])('stops copying repeated %s at a limit', (_name, fields) => {
     const result = quickly({ basePdf: base, schemas: [fields] });
+    expect(result.ok).toBe(true);
     if (result.ok) expect(codes(result)).toContain('convert.pdfme_expression');
-    else expect(result.errors.length).toBeGreaterThan(0);
   });
 
   test('rejects very long text quickly', () => {

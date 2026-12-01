@@ -21,19 +21,27 @@ warnings out. The format was checked against the pdfme source (commit `edb3663`)
   sizes; core does not read PDFs.
 - Editable fields bind to the field name, made safe for data paths, with their content as sample data.
   Read-only and repeated fields stay fixed.
-- Embedded images and SVG are returned as assets; the template and sample data hold only asset IDs.
+- Embedded images and SVG are returned as assets; the template and sample data hold only asset IDs. Any
+  other value holding a data URL (media type or `;base64`, a comma, content) or an SVG element (with its
+  closing tag, or self-closed) is replaced whole by an asset reference or a placeholder, with a warning.
+  `https:` URLs are kept. Other forms, such as base64 without a data URL prefix, cannot be told apart
+  from text; unknown field types keep only strings up to 1,000 characters.
 - Only names, page numbers, `date` and `dateTime` convert from expressions. Others stay as text.
 - Text settings become shared named styles, so that they also apply to page numbers.
 - Unknown field types become `x-pdfme/<type>` placeholder blocks.
 - On blank base PDFs, items below a table, list or expanding text get `pushDown`.
 - Everything lost or approximated is a `convert.*` warning with its path in the pdfme template.
-- Output is bounded, since repeated fields, fixed tables and expressions can multiply the input: past a
-  limit the conversion fails, or the table or expression is left out with a warning.
+- Output is bounded, since a small input can multiply. Repeated fields are converted once and rejected if
+  they exceed 5,000,000 characters over all pages; fixed tables and lists share a limit of 50,000 cells and
+  items; a table has at most 200 columns and 50,000 rows; line breaks and expressions are limited to
+  100,000 over all fields; expressions copy at most 100,000 characters. Past a limit the conversion fails,
+  or the table, list or expression is left out with a warning.
 
 ## Consequences
 
 - Lost, with a warning: vertical text alignment, automatic font size, inline Markdown, opacity except on
-  images, shape corner radius, barcode colours, table borders, padding and cell colours, image cells,
+  images, shape corner radius, barcode colours, table borders, padding, cell colours (light header text is
+  darkened), header alignment and line height, image cells,
   list spacing, levels of bound lists, date patterns, page padding.
 - A table on a canvas does not continue on a new page as pdfme's does. Authors who need that move it into
   a flowing body.

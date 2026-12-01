@@ -1,7 +1,16 @@
 // Images, signatures, shapes, barcodes, check boxes, radio buttons and unknown field types.
 import * as build from '../../builder';
+import { LIMITS } from '../../model/limits';
 import type { ImageSource, JsonValue, Stroke } from '../../model/types';
-import { type Context, type Converted, content, isFixed, readColor } from './context';
+import {
+  type Context,
+  type Converted,
+  content,
+  isEmbedded,
+  isFixed,
+  readColor,
+  warnExpression,
+} from './context';
 import { mm, num, type PdfmeField, str } from './input';
 
 /** An image kept in the template: an HTTPS URL, or embedded content turned into an asset. */
@@ -11,21 +20,21 @@ function fixedSource(context: Context, value: string): ImageSource | undefined {
   return assetId ? { kind: 'asset', assetId } : undefined;
 }
 
-const POSITION = {
-  left: 'start',
-  top: 'start',
-  center: 'center',
-  right: 'end',
-  bottom: 'end',
-} as const;
+const POSITION = new Map([
+  ['left', 'start'],
+  ['top', 'start'],
+  ['center', 'center'],
+  ['right', 'end'],
+  ['bottom', 'end'],
+] as const) as Map<string, 'start' | 'center' | 'end'>;
 
 function imageOptions(field: PdfmeField) {
   const { schema, name } = field;
   const [x = '', y = ''] = str(schema.objectPosition).split(' ');
   const opacity = num(schema.opacity, 1);
   const align = {
-    x: POSITION[x as keyof typeof POSITION] ?? 'center',
-    y: POSITION[y as keyof typeof POSITION] ?? 'center',
+    x: POSITION.get(x) ?? 'center',
+    y: POSITION.get(y) ?? 'center',
   };
   return {
     fit: schema.objectFit === 'cover' ? ('cover' as const) : ('contain' as const),
@@ -62,8 +71,8 @@ function addImageSample(context: Context, name: string, value: string, path: str
   if (value === '') return;
   const source = fixedSource(context, value);
   if (!source) context.warn('convert.pdfme_content', `${path}.content`);
-  else if (source.kind === 'asset') context.addSample(name, `asset:${source.assetId}`);
-  else if (source.kind === 'url') context.addSample(name, source.url);
+  else if (source.kind === 'asset') context.addSample(name, `asset:${source.assetId}`, path);
+  else if (source.kind === 'url') context.addSample(name, source.url, path);
 }
 
 export function convertSignature(context: Context, field: PdfmeField, repeated: boolean) {
@@ -118,9 +127,11 @@ export function convertBarcode(context: Context, field: PdfmeField, repeated: bo
   }
   const t = field.type === 'qrcode' ? 'qr' : 'barcode';
   let value: string | { binding: string } = content(field);
-  if (!isFixed(field, repeated)) {
+  if (isFixed(field, repeated)) {
+    warnExpression(context, field, content(field));
+  } else {
     const name = context.dataName(field.name, path);
-    context.addSample(name, content(field));
+    context.addSample(name, content(field), path);
     value = { binding: name };
   }
   return { block: build.block({ t, value, ...(t === 'barcode' && { symbology: field.type }) }) };
@@ -134,12 +145,14 @@ export function convertChoice(context: Context, field: PdfmeField, repeated: boo
   const name = context.dataName(group, path);
   const checked = content(field) === 'true';
   if (isFixed(field, repeated)) context.warn('convert.pdfme_fixed_choice', path);
-  else if (!radio) context.addSample(name, checked);
-  else if (checked) context.addSample(name, field.name);
+  else if (!radio) context.addSample(name, checked, path);
+  else if (checked) context.addSample(name, field.name, path);
   const block = build.block({ t: 'formField', kind: radio ? 'radio' : 'checkbox', field: name });
   block.meta = { pdfme: { value: field.name, checked } };
   return { block };
 }
+
+const MAX_PROP_LENGTH = 1000;
 
 /** A type without a v2 equivalent becomes a placeholder block that keeps its settings. */
 export function convertUnknown(context: Context, field: PdfmeField): Converted {
@@ -149,10 +162,16 @@ export function convertUnknown(context: Context, field: PdfmeField): Converted {
     .join('')
     .slice(0, 64);
   const props: Record<string, JsonValue> = {};
-  // Only plain values: embedded files are never copied into a template.
+  // Only short plain values: a long string of an unknown field may be a file.
   for (const [key, value] of Object.entries(field.schema)) {
-    if (typeof value === 'boolean' || Number.isFinite(value)) props[key] = value as JsonValue;
-    else if (typeof value === 'string' && !value.startsWith('data:')) props[key] = value;
+    // The position is in the frame, and an empty setting is nothing to lose.
+    if (key === 'position' || value === null) continue;
+    const kept =
+      typeof value === 'boolean' ||
+      Number.isFinite(value) ||
+      (typeof value === 'string' && value.length <= MAX_PROP_LENGTH);
+    if (kept && key.length <= LIMITS.keyLength && !isEmbedded(key)) props[key] = value as JsonValue;
+    else context.warn('convert.pdfme_content', `${field.path}.${key.slice(0, 40)}`);
   }
   return { block: build.block({ t: `x-pdfme/${type || 'unknown'}`, props }) };
 }

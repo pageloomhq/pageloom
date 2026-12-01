@@ -41,6 +41,70 @@ function toDataName(name: string): string {
   return isDataName(safe) ? safe : `_${safe}`;
 }
 
+const LETTERS_AND_DIGITS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const MEDIA_TYPE = `${LETTERS_AND_DIGITS}.+-/`;
+const PARAMETER = `${LETTERS_AND_DIGITS}.+-_=`;
+
+/** The end of the run of `alphabet` characters that begins at `from`. */
+function skip(value: string, from: number, alphabet: string): number {
+  let i = from;
+  while (i < value.length && alphabet.includes(value.charAt(i))) i += 1;
+  return i;
+}
+
+/**
+ * Whether a data URL begins at `start`: a media type or `;base64`, a comma and then content. Text that
+ * only mentions `data:` or `;base64,` does not have this shape.
+ */
+function isDataUrlAt(value: string, start: number): boolean {
+  const from = start + 'data:'.length;
+  let i = skip(value, from, MEDIA_TYPE);
+  const mediaType = value.slice(from, i);
+  const slash = mediaType.indexOf('/');
+  if (mediaType !== '' && (slash <= 0 || slash === mediaType.length - 1)) return false;
+  let base64 = false;
+  while (value[i] === ';') {
+    const end = skip(value, i + 1, PARAMETER);
+    base64 = value.slice(i + 1, end) === 'base64';
+    i = end;
+  }
+  if (mediaType === '' && !base64) return false;
+  return value[i] === ',' && value.charAt(i + 1).trim() !== '';
+}
+
+/** Whether a string has an SVG element: an opening tag, and a closing tag or a self-closed end. */
+function hasSvg(value: string): boolean {
+  for (let i = value.indexOf('<svg'); i >= 0; i = value.indexOf('<svg', i + 1)) {
+    if (' \t\r\n>/'.includes(value.charAt(i + 4))) {
+      return value.includes('</svg>') || value.trimEnd().endsWith('/>');
+    }
+  }
+  return false;
+}
+
+/** Whether a string holds file content: a data URL or SVG markup, alone or inside other text. */
+export function isEmbedded(value: string): boolean {
+  const lower = value.toLowerCase();
+  // A web address names a file; it does not hold one.
+  if (lower.startsWith('https://') && !lower.includes(' ') && !lower.includes('\n')) return false;
+  for (let i = lower.indexOf('data:'); i >= 0; i = lower.indexOf('data:', i + 1)) {
+    if (isDataUrlAt(lower, i)) return true;
+  }
+  return hasSvg(lower);
+}
+
+/** A pdfme value as text; anything but a string, number or boolean is empty. */
+export const scalarText = (value: unknown): string =>
+  typeof value === 'number' || typeof value === 'boolean' ? String(value) : str(value);
+
+/** Shortens a data name so that it, with a numbering suffix, fits in a property name. */
+function shorten(name: string): string {
+  const short = name.slice(0, LIMITS.keyLength - 10);
+  // Not through the middle of a surrogate pair.
+  const last = short.charCodeAt(short.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? short.slice(0, -1) : short;
+}
+
 export class Context {
   readonly warnings: PageloomError[] = [];
   readonly styles: Record<string, Style> = {};
@@ -51,8 +115,30 @@ export class Context {
   private readonly taken = new Set<string>();
   /** The next suffix to try for each name, so that many clashes stay fast. */
   private readonly suffixes = new Map<string, number>();
-  /** Cells that fixed tables may still create: columns times rows can far exceed the input. */
-  cellBudget: number = LIMITS.blocks;
+  /**
+   * Table cells and list items that fixed content may still create, checked before they are built:
+   * columns times rows can far exceed the input.
+   */
+  private blockBudget: number = LIMITS.blocks;
+  /** Line breaks and expressions that may still become runs, over all fields. */
+  private runBudget: number = 2 * LIMITS.blocks;
+
+  /** Takes `blocks` from the budget if they fit, so that one large field leaves room for others. */
+  canBuild(blocks: number): boolean {
+    if (blocks > this.blockBudget) return false;
+    this.blockBudget -= blocks;
+    return true;
+  }
+
+  /** Counts runs about to be built; false once there are too many, which fails the conversion. */
+  canAddRuns(count: number): boolean {
+    this.runBudget -= count;
+    return this.runBudget >= 0;
+  }
+
+  get tooManyRuns(): boolean {
+    return this.runBudget < 0;
+  }
   /** Characters that expressions may still copy: repeating one value can far exceed the input. */
   copyBudget: number = LIMITS.stringLength;
   private readonly styleIds = new Map<string, string>();
@@ -60,8 +146,22 @@ export class Context {
   private readonly assetIds = new Map<string, string>();
   /** The names of all fields, which expressions may use even if they are not data names. */
   readonly fieldNames = new Set<string>();
-  /** Read-only fields by pdfme name, whose content expressions may refer to. */
-  readonly fixed = new Map<string, string>();
+  /**
+   * Read-only fields by pdfme name, with the content an expression copies from them: `undefined`
+   * if it cannot be copied.
+   */
+  readonly fixed = new Map<string, string | undefined>();
+
+  /** Makes a field known to expressions. Its content is checked here, once. */
+  define(field: PdfmeField): void {
+    if (field.name === '') return;
+    this.fieldNames.add(field.name);
+    if (field.schema.readOnly !== true) return;
+    const value = content(field);
+    const copied =
+      value.length <= LIMITS.stringLength && !value.includes('{') && !isEmbedded(value);
+    this.fixed.set(field.name, copied ? value : undefined);
+  }
 
   warn(code: ErrorCode, path: string): void {
     this.warnings.push(templateError(code, path));
@@ -71,7 +171,8 @@ export class Context {
   dataName(name: string, path: string): string {
     const known = this.names.get(name);
     if (known !== undefined) return known;
-    const base = toDataName(name);
+    // A data name made from file content would still carry its bytes.
+    const base = shorten(toDataName(isEmbedded(name) ? 'field' : name));
     let result = base;
     let n = this.suffixes.get(base) ?? 2;
     for (; this.taken.has(result); n += 1) result = `${base}_${n}`;
@@ -89,8 +190,25 @@ export class Context {
   }
 
   /** Records sample data; the first value of a name wins. */
-  addSample(name: string, value: JsonValue): void {
-    if (!this.sample.has(name)) this.sample.set(name, value);
+  addSample(name: string, value: JsonValue, path: string): void {
+    if (!this.sample.has(name)) this.sample.set(name, this.scrub(value, path));
+  }
+
+  /**
+   * A copy of converted output without file content: a template names files only by asset ID.
+   * Everything taken from the pdfme template passes through here.
+   */
+  scrub<T>(value: T, path: string): T {
+    if (typeof value === 'string') {
+      if (!isEmbedded(value)) return value;
+      this.warn('convert.pdfme_embedded', path);
+      const id = this.asset(value.trim());
+      return (id ? `asset:${id}` : '[embedded file]') as T;
+    }
+    if (Array.isArray(value)) return value.map((item) => this.scrub(item, path)) as T;
+    if (typeof value !== 'object' || value === null) return value;
+    const entries = Object.entries(value).map(([key, child]) => [key, this.scrub(child, path)]);
+    return Object.fromEntries(entries) as T;
   }
 
   get sampleData(): Record<string, JsonValue> {
@@ -181,6 +299,14 @@ export const isFixed = (field: PdfmeField, repeated: boolean): boolean =>
   repeated || own(field.schema, 'readOnly') === true;
 
 export const content = (field: PdfmeField): string => str(own(field.schema, 'content'));
+
+/** pdfme evaluates expressions in read-only fields; only text fields convert them. */
+export function warnExpression(context: Context, field: PdfmeField, value: string): void {
+  const open = value.indexOf('{');
+  if (field.schema.readOnly === true && open >= 0 && value.indexOf('}', open) > open) {
+    context.warn('convert.pdfme_expression', `${field.path}.content`);
+  }
+}
 
 export const positive = (value: unknown, fallback: number): number =>
   num(value) > 0 ? num(value) : fallback;

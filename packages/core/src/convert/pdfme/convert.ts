@@ -6,7 +6,7 @@ import { BuilderError } from '../../builder/document';
 import { type PageloomError, templateError } from '../../errors/catalog';
 import { LIMITS } from '../../model/limits';
 import type { CanvasItem, PageSetup, TemplateDocument } from '../../model/types';
-import { Context, type Converted, content, type PdfmeAsset } from './context';
+import { Context, type Converted, type PdfmeAsset } from './context';
 import {
   convertBarcode,
   convertChoice,
@@ -40,6 +40,9 @@ export type PdfmeResult =
       warnings: PageloomError[];
     }
   | { ok: false; errors: PageloomError[] };
+
+/** Characters of repeated fields over all pages, as compact JSON. */
+const MAX_REPEATED_SIZE = 5_000_000;
 
 type Converter = (context: Context, field: PdfmeField, repeated: boolean) => Converted | undefined;
 
@@ -110,7 +113,7 @@ function convertField(context: Context, field: PdfmeField, repeated: boolean): P
     // Both measure degrees clockwise about the centre of the box.
     ...(rotation !== 0 && { rotation }),
   };
-  return { item: { frame, block }, grows };
+  return { item: { frame, block: context.scrub(block, path) }, grows };
 }
 
 function convertFields(context: Context, fields: PdfmeField[], repeated: boolean): Placed[] {
@@ -164,15 +167,17 @@ export function convertPdfme(input: unknown, options: PdfmeOptions = {}): PdfmeR
   if (statics.length * setups.length > LIMITS.blocks) {
     return fail('convert.pdfme_too_large', 'basePdf.staticSchema');
   }
-  for (const field of [...statics, ...pages.flat()]) {
-    context.fieldNames.add(field.name);
-    if (field.schema.readOnly === true) context.fixed.set(field.name, content(field));
+  for (const field of [...statics, ...pages.flat()]) context.define(field);
+
+  // Repeated fields are converted once. pdfme draws them first, under each page's own.
+  const underlay = convertFields(context, statics, true).map((p) => p.item);
+  const repeatedSize = underlay.length > 0 ? JSON.stringify(underlay).length : 0;
+  if (repeatedSize * setups.length > MAX_REPEATED_SIZE) {
+    return fail('convert.pdfme_too_large', 'basePdf.staticSchema');
   }
 
   const sections = setups.map((page, i) => {
     const fields = convertFields(context, pages[i] ?? [], false);
-    // pdfme draws repeated fields first, under the page's own.
-    const underlay = convertFields(context, statics, true).map((p) => p.item);
     const children = base.kind === 'blank' ? pushDown(fields) : fields.map((p) => p.item);
     return build.section([build.block({ t: 'canvas', height: 'page', children })], {
       page,
@@ -180,7 +185,9 @@ export function convertPdfme(input: unknown, options: PdfmeOptions = {}): PdfmeR
     });
   });
 
-  // Each page repeats the same fields, so their warnings repeat too.
+  if (context.tooManyRuns) return fail('convert.pdfme_too_large', 'schemas');
+
+  // A field can raise the same warning more than once.
   const warnings = new Map(
     context.warnings.map((warning) => [`${warning.code} ${warning.path}`, warning]),
   );

@@ -36,6 +36,7 @@ export const ERROR_CODES = {
   'convert.pdfme_unnamed': 'A field without a name is left out, as pdfme does not draw it.',
   'convert.pdfme_renamed': 'The field name cannot be used as a data name and was changed.',
   'convert.pdfme_expression': 'The expression is too complex and stays as text.',
+  'convert.pdfme_embedded': 'Embedded file content in a value is replaced by an asset reference.',
   'convert.pdfme_content': 'The field content cannot be used.',
   'convert.pdfme_color': 'The colour is not valid and is left out.',
   'convert.pdfme_opacity': 'Transparency is only kept for images.',
@@ -51,9 +52,13 @@ export const ERROR_CODES = {
   'convert.pdfme_radius': 'Corner radius is not supported for shapes.',
   'convert.pdfme_barcode_style': 'Barcode colours are not kept.',
   'convert.pdfme_fixed_choice': 'A fixed check box or radio button becomes a form field.',
-  'convert.pdfme_table_style': 'Table borders, padding and cell colours are not kept.',
+  'convert.pdfme_table_style':
+    'Table borders, padding, cell colours, and header alignment and line height are not kept.',
+  'convert.pdfme_table_header_color':
+    'The light header text is darkened, as its background is not kept.',
   'convert.pdfme_table_size': 'The fixed table has too many cells and is left out.',
   'convert.pdfme_table_images': 'Image cells in tables stay as text.',
+  'convert.pdfme_list_size': 'The fixed list has too many items and is left out.',
   'convert.pdfme_list_spacing': 'List marker and item spacing are not kept.',
   'convert.pdfme_list_levels': 'Levels of a list filled from data are not kept.',
   'convert.pdfme_unknown_type': 'The field type is unknown and becomes a placeholder block.',

@@ -7,16 +7,26 @@ import {
   type Converted,
   content,
   isDataName,
+  isEmbedded,
   isFixed,
   positive,
   readColor,
+  scalarText,
+  warnExpression,
 } from './context';
 import { isObject, mm, num, obj, own, type PdfmeField, parseJson, str } from './input';
 
-const ALIGN = { left: 'start', center: 'center', right: 'end', justify: 'justify' } as const;
+// A map, so that a value such as `constructor` finds nothing.
+const ALIGN = new Map([
+  ['left', 'start'],
+  ['center', 'center'],
+  ['right', 'end'],
+  ['justify', 'justify'],
+] as const);
 
-export const readAlign = (value: unknown) =>
-  ALIGN[str(value) as keyof typeof ALIGN] as (typeof ALIGN)[keyof typeof ALIGN] | undefined;
+export const readAlign = (value: unknown) => (ALIGN as Map<unknown, Align>).get(value);
+
+type Align = 'start' | 'center' | 'end' | 'justify';
 
 /** Text settings shared by pdfme text fields, table cells and lists, as a v2 style. */
 export function textStyle(context: Context, source: Record<string, unknown>, path: string): Style {
@@ -31,15 +41,25 @@ export function textStyle(context: Context, source: Record<string, unknown>, pat
   if (source.underline === true) style.underline = true;
   if (source.strikethrough === true) style.strike = true;
   const font = str(source.fontName);
-  if (font !== '') style.font = context.font(font, `${path}.fontName`);
+  if (font !== '' && !isEmbedded(font)) style.font = context.font(font, `${path}.fontName`);
   return style;
 }
 
+/** Text that is not taken apart. */
+const isWhole = (value: string) => value.length > LIMITS.stringLength || isEmbedded(value);
+
+const BUILT_INS = new Set(['currentPage', 'totalPages', 'date', 'dateTime']);
+
 /** Plain text, with line breaks as break runs. */
-export function textRuns(value: string): Run[] {
-  // Left whole, so that validation rejects it without first building a run for every line.
-  if (value.length > LIMITS.stringLength) return [build.text(value)];
-  const lines = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+export function textRuns(context: Context, value: string): Run[] {
+  // Left whole: validation rejects long text without a run for every line, and file content is
+  // recognised and removed only in one piece.
+  if (isWhole(value)) return [build.text(value)];
+  const text = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  let breaks = 0;
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) breaks += 1;
+  if (!context.canAddRuns(breaks)) return [build.text(value)];
+  const lines = text.split('\n');
   return lines.flatMap((line, i): Run[] => [
     ...(i > 0 ? [{ r: 'break' } as const] : []),
     ...(line ? [build.text(line)] : []),
@@ -71,10 +91,11 @@ function expressionRun(context: Context, expression: string, path: string): Run[
   if (name === 'currentPage') return [build.pageNumber()];
   if (name === 'totalPages') return [build.pageCount()];
   if (name === 'date' || name === 'dateTime') return [{ r: 'now', format: name }];
-  const fixed = context.fixed.get(name);
+  if (name === '') return undefined;
   // pdfme reads a read-only field's content, which is only copied when it is plain text.
-  if (fixed !== undefined) {
-    return fixed.includes('{') || !context.canCopy(fixed) ? undefined : textRuns(fixed);
+  if (context.fixed.has(name)) {
+    const fixed = context.fixed.get(name);
+    return fixed !== undefined && context.canCopy(fixed) ? textRuns(context, fixed) : undefined;
   }
   if (context.fieldNames.has(name)) return [build.field(context.dataName(name, path))];
   const [first = '', ...rest] = name.split('.');
@@ -84,19 +105,22 @@ function expressionRun(context: Context, expression: string, path: string): Run[
 
 /** Runs for read-only text, which may hold expressions. */
 export function expressionRuns(context: Context, value: string, path: string): Run[] {
+  if (isWhole(value)) return textRuns(context, value);
   // Collected in parts: spreading a long list into `push` would overflow the call stack.
   const parts: Run[][] = [];
   let done = 0;
   for (const { name, start, end } of placeholders(value)) {
+    // Each expression adds a run.
+    if (!context.canAddRuns(1)) break;
     const converted = expressionRun(context, name, path);
     if (!converted) {
       context.warn('convert.pdfme_expression', path);
       continue;
     }
-    parts.push(textRuns(value.slice(done, start)), converted);
+    parts.push(textRuns(context, value.slice(done, start)), converted);
     done = end;
   }
-  parts.push(textRuns(value.slice(done)));
+  parts.push(textRuns(context, value.slice(done)));
   return parts.flat();
 }
 
@@ -147,11 +171,11 @@ export function convertText(context: Context, field: PdfmeField, repeated: boole
     const runs =
       schema.readOnly === true
         ? expressionRuns(context, content(field), `${path}.content`)
-        : textRuns(content(field));
+        : textRuns(context, content(field));
     return textBlock(context, field, runs);
   }
   const name = context.dataName(field.name, path);
-  context.addSample(name, content(field));
+  context.addSample(name, content(field), path);
   return textBlock(context, field, [build.field(name)]);
 }
 
@@ -163,42 +187,49 @@ export function convertVariableText(
 ): Converted {
   const { schema, path } = field;
   if (schema.textFormat === 'inline-markdown') context.warn('convert.pdfme_markdown', path);
-  const parsed = obj(parseJson(content(field)));
-  const values = new Map(Object.entries(parsed).map(([key, value]) => [key, str(value)]));
   const text = str(schema.text);
   const fixed = isFixed(field, repeated);
 
   // Some tools store the finished text of a read-only field in `content`.
   if (fixed && schema.contentSnapshot === true) {
-    return textBlock(context, field, textRuns(content(field)));
+    return textBlock(context, field, textRuns(context, content(field)));
   }
+  const parsed = parseJson(content(field));
+  if (content(field) !== '' && !isObject(parsed)) {
+    context.warn('convert.pdfme_content', `${path}.content`);
+  }
+  const values = new Map(
+    Object.entries(obj(parsed)).map(([key, value]) => [key, scalarText(value)]),
+  );
+  if (isWhole(text)) return textBlock(context, field, textRuns(context, text));
 
   const parts: Run[][] = [];
   const sample = new Map<string, JsonValue>();
   const name = fixed ? '' : context.dataName(field.name, path);
   let done = 0;
   for (const place of placeholders(text)) {
-    let replacement: Run[];
+    if (!context.canAddRuns(1)) break;
+    let replacement: Run[] | undefined;
     if (fixed) {
-      const value = values.get(place.name) ?? '';
-      if (!context.canCopy(value)) {
-        context.warn('convert.pdfme_expression', `${path}.text`);
-        continue;
+      const value = values.get(place.name);
+      if (value !== undefined) {
+        replacement = context.canCopy(value) ? textRuns(context, value) : undefined;
+      } else if (BUILT_INS.has(place.name)) {
+        replacement = expressionRun(context, place.name, path);
       }
-      replacement = textRuns(value);
-    } else {
-      if (!isDataName(place.name)) {
-        context.warn('convert.pdfme_expression', `${path}.text`);
-        continue;
-      }
+    } else if (isDataName(place.name) && place.name.length <= LIMITS.keyLength) {
       sample.set(place.name, values.get(place.name) ?? '');
       replacement = [build.field(`${name}.${place.name}`)];
     }
-    parts.push(textRuns(text.slice(done, place.start)), replacement);
+    if (!replacement) {
+      context.warn('convert.pdfme_expression', `${path}.text`);
+      continue;
+    }
+    parts.push(textRuns(context, text.slice(done, place.start)), replacement);
     done = place.end;
   }
-  parts.push(textRuns(text.slice(done)));
-  if (!fixed) context.addSample(name, Object.fromEntries(sample));
+  parts.push(textRuns(context, text.slice(done)));
+  if (!fixed) context.addSample(name, Object.fromEntries(sample), path);
   return textBlock(context, field, parts.flat());
 }
 
@@ -219,9 +250,12 @@ export function convertDate(
   type: 'date' | 'time' | 'dateTime',
 ): Converted {
   const { schema, path } = field;
-  if (isFixed(field, repeated)) return textBlock(context, field, textRuns(content(field)));
+  if (isFixed(field, repeated)) {
+    warnExpression(context, field, content(field));
+    return textBlock(context, field, textRuns(context, content(field)));
+  }
   const name = context.dataName(field.name, path);
-  context.addSample(name, content(field));
+  context.addSample(name, content(field), path);
   const locale = str(schema.locale);
   const format: Format = locale ? { type, locale } : type;
   const pattern = str(schema.format);
