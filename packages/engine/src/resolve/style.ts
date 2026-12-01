@@ -1,0 +1,77 @@
+// Turns named styles and marks into the values text is set with. Only what the slice draws is
+// accepted: anything else is reported rather than left out.
+import type { Style, TemplateDocument } from '@pageloom/core';
+import type { Color } from '@pageloom/display-list';
+import type { ResolvedStyle } from '../contracts/text';
+import { renderError } from '../render/error';
+
+const SUPPORTED = new Set<string>([
+  'font',
+  'weight',
+  'bold',
+  'italic',
+  'size',
+  'color',
+  'lineHeight',
+  'letterSpacing',
+  'align',
+  'direction',
+  'lang',
+]);
+
+function parseColor(value: string, path: string): Color {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
+  if (!hex) throw renderError('render.unsupported', path, `The colour "${value}".`);
+  return [1, 2, 3].map((i) => Number.parseInt(hex[i] as string, 16) / 255) as Color;
+}
+
+export function defaultStyle(template: TemplateDocument): ResolvedStyle {
+  const font = template.fonts?.[0];
+  if (!font) throw renderError('resource.font_missing', 'fonts', 'The template lists no font.');
+  return {
+    font: font.id,
+    weight: 400,
+    italic: false,
+    size: 11,
+    color: { kind: 'solid', color: [0, 0, 0] },
+    lineHeight: 1,
+    letterSpacing: 0,
+    align: 'start',
+    direction: 'ltr',
+  };
+}
+
+/** Applies a style, or a named one, over a base. */
+export function resolveStyle(
+  template: TemplateDocument,
+  style: string | Style | undefined,
+  base: ResolvedStyle = defaultStyle(template),
+): ResolvedStyle {
+  if (style === undefined) return base;
+  const path = typeof style === 'string' ? `styles.${style}` : 'style';
+  const found =
+    typeof style === 'string'
+      ? Object.hasOwn(template.styles ?? {}, style)
+        ? template.styles?.[style]
+        : undefined
+      : style;
+  if (!found) throw renderError('render.unsupported', path, 'The style does not exist.');
+  const unknown = Object.keys(found).find((key) => !SUPPORTED.has(key));
+  if (unknown) throw renderError('render.unsupported', `${path}.${unknown}`);
+  if (found.letterSpacing) throw renderError('render.unsupported', `${path}.letterSpacing`);
+  if (found.align === 'justify') throw renderError('render.unsupported', `${path}.align`);
+  return {
+    ...base,
+    font: found.font ?? base.font,
+    weight: found.weight ?? (found.bold === undefined ? base.weight : found.bold ? 700 : 400),
+    italic: found.italic ?? base.italic,
+    size: found.size ?? base.size,
+    color: found.color
+      ? { kind: 'solid', color: parseColor(found.color, `${path}.color`) }
+      : base.color,
+    lineHeight: found.lineHeight ?? base.lineHeight,
+    align: found.align ?? base.align,
+    direction: found.direction ?? base.direction,
+    ...(found.lang !== undefined && { lang: found.lang }),
+  };
+}

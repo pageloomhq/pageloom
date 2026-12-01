@@ -1,0 +1,195 @@
+// Places boxes on pages. Only this module decides where pages break, and it records every
+// decision. Item 2.2 adds keep-with-next, orphans, widows and the other flow options.
+import type { BreakOpportunity, KeepRules, LayoutBox } from '../contracts/layout';
+import type {
+  BreakReason,
+  Fragment,
+  Page,
+  PageVariants,
+  Paginator,
+  RunningBox,
+  SectionSetup,
+} from '../contracts/pagination';
+import { renderError } from '../render/error';
+
+export const MAX_PAGES = 10_000;
+// Lengths are sums of fractions, which need not add up exactly.
+const SLACK = 0.001;
+
+/**
+ * The header or footer of a page. `index` counts from the section's first page; even pages are
+ * those with an even number in the document, which are the left-hand ones.
+ */
+export function variantFor(
+  variants: PageVariants,
+  index: number,
+  firstPage = 0,
+): RunningBox | undefined {
+  if (index === 0 && variants.first !== undefined) return variants.first ?? undefined;
+  // Pages are indexed from 0, so even-numbered pages have odd indexes.
+  if ((firstPage + index) % 2 === 1 && variants.even) return variants.even;
+  return variants.default;
+}
+
+/** The room for content on a page of the section. */
+export function contentArea(section: SectionSetup, index: number, firstPage = 0) {
+  const { size, margins, headerDistance, footerDistance } = section;
+  const header = variantFor(section.header, index, firstPage);
+  const footer = variantFor(section.footer, index, firstPage);
+  const top = Math.max(margins.top, header ? headerDistance + header.height : 0);
+  const bottom =
+    size.height - Math.max(margins.bottom, footer ? footerDistance + footer.height : 0);
+  return { top, bottom };
+}
+
+function checkKeep({ id, keep }: LayoutBox): void {
+  const unsupported = (name: keyof KeepRules) =>
+    renderError('render.unsupported', id, `"${name}" is not supported yet.`);
+  if (keep.keepWithNext) throw unsupported('keepWithNext');
+  if (keep.orphans !== undefined) throw unsupported('orphans');
+  if (keep.widows !== undefined) throw unsupported('widows');
+  if (keep.breakBeforeIfLessThan !== undefined) throw unsupported('breakBeforeIfLessThan');
+  if (keep.anchor && keep.anchor !== 'flow') throw unsupported('anchor');
+  for (const name of ['breakBefore', 'breakAfter'] as const) {
+    if (keep[name] && keep[name] !== 'page') throw unsupported(name);
+  }
+}
+
+const repeatHeight = (rows: readonly LayoutBox[] = []) =>
+  Math.max(0, ...rows.map((row) => row.y + row.height));
+
+/** Counts the values up to `limit` in a list sorted from low to high. */
+function countUpTo(sorted: readonly number[], limit: number): number {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((sorted[middle] as number) <= limit) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Whether a break at a height leaves enough rows on both sides. Repeated rows do not count. */
+function rowCheck({ children, repeat, keep }: LayoutBox): (at: number) => boolean {
+  const repeated = new Set(repeat?.map((row) => row.id));
+  const bottoms = children
+    .filter((child) => child.kind === 'row' && !repeated.has(child.id))
+    .map((row) => row.y + row.height)
+    .sort((a, b) => a - b);
+  if (bottoms.length === 0) return () => true;
+  const { minRowsTop = 1, minRowsBottom = 1 } = keep;
+  return (at) => {
+    const before = countUpTo(bottoms, at + SLACK);
+    return before >= minRowsBottom && bottoms.length - before >= minRowsTop;
+  };
+}
+
+/** The latest of the cheapest breaks that fit. `minimum` also asks for the minimum rows. */
+function chooseBreak(box: LayoutBox, room: number, minimum: boolean): BreakOpportunity | undefined {
+  const keepsRows = minimum ? rowCheck(box) : undefined;
+  let best: BreakOpportunity | undefined;
+  for (const found of box.breaks) {
+    const { at, cost } = found;
+    if (!(at > SLACK && at < box.height - SLACK && at <= room + SLACK)) continue;
+    if (keepsRows && !keepsRows(at)) continue;
+    if (!best || cost < best.cost || (cost === best.cost && at > best.at)) best = found;
+  }
+  return best;
+}
+
+export function createPaginator(): Paginator {
+  return {
+    paginate(tree, section, ctx) {
+      const { size, margins, numbering } = section;
+      const pages: Page[] = [];
+      let content: Fragment[] = [];
+      let area = contentArea(section, 0, ctx.firstPage);
+      let cursor = area.top;
+
+      const endPage = () => {
+        const index = ctx.firstPage + pages.length;
+        const number = index + 1;
+        pages.push({
+          index,
+          size,
+          content,
+          underlay: [],
+          overlay: [],
+          numbering: { number, label: String(number), scope: numbering },
+        });
+        if (index + 1 > MAX_PAGES) throw renderError('render.page_limit');
+        content = [];
+        area = contentArea(section, pages.length, ctx.firstPage);
+        cursor = area.top;
+      };
+      const breakPage = (boxId: string, reason: BreakReason, at?: BreakOpportunity) => {
+        ctx.record({ page: ctx.firstPage + pages.length, boxId, reason, ...(at && { at }) });
+        endPage();
+      };
+
+      const place = (box: LayoutBox, continued: boolean, continues: boolean) => {
+        const rows = continued ? box.repeat : undefined;
+        const left = margins.left + box.x;
+        const repeat = rows?.map((row) => ({ ...row, x: left + row.x, y: cursor + row.y }));
+        const y = cursor + repeatHeight(rows);
+        content.push({
+          box: { ...box, x: left, y },
+          continues,
+          ...(repeat && { repeat }),
+        });
+        cursor = y + box.height;
+      };
+
+      for (const [position, first] of tree.entries()) {
+        checkKeep(first);
+        if (first.keep.breakBefore && content.length > 0) breakPage(first.id, 'break-before');
+        let box = first;
+        let continued = false;
+        for (;;) {
+          const room = area.bottom - cursor - repeatHeight(continued ? box.repeat : undefined);
+          if (box.height <= room + SLACK) {
+            place(box, continued, false);
+            break;
+          }
+          const empty = content.length === 0;
+          const whole = box.keep.keepTogether === true || box.keep.allowSplit === false;
+          let at = whole ? undefined : chooseBreak(box, room, true);
+          if (!at && empty) {
+            // A later page may have more room, with a smaller header or footer.
+            const next = contentArea(section, pages.length + 1, ctx.firstPage);
+            const later = next.bottom - next.top;
+            const needed = box.height + repeatHeight(continued ? box.repeat : undefined);
+            if (later > area.bottom - area.top && needed <= later + SLACK) {
+              breakPage(box.id, whole ? 'keep-together' : 'overflow');
+              continue;
+            }
+            // No page holds it: it is divided even if it should stay whole or keep more rows.
+            at = chooseBreak(box, room, true) ?? chooseBreak(box, room, false);
+          }
+          if (at) {
+            const [head, tail] = ctx.split(box, at);
+            // Without this a plugin could make the same page for ever.
+            if (!(tail.height < box.height && head.height <= room + SLACK)) {
+              throw renderError('render.block_too_tall', box.id, 'The split made no progress.');
+            }
+            place(head, continued, true);
+            breakPage(box.id, 'overflow', at);
+            box = tail;
+            continued = true;
+          } else if (empty) {
+            throw renderError('render.block_too_tall', box.id);
+          } else if (whole) {
+            breakPage(box.id, 'keep-together');
+          } else {
+            // A break would fit if it did not have to keep the minimum rows.
+            breakPage(box.id, chooseBreak(box, room, false) ? 'min-rows' : 'overflow');
+          }
+        }
+        if (first.keep.breakAfter && position < tree.length - 1) breakPage(first.id, 'break-after');
+      }
+      if (content.length > 0 || pages.length === 0) endPage();
+      return pages;
+    },
+  };
+}

@@ -17,15 +17,12 @@ export const field = (path: string, options: Omit<Options<'field'>, 'path'> = {}
   path,
 });
 
-export const pageNumber = (options: Omit<Extract<Run, { r: 'pageNumber' }>, 'r'> = {}): Run => ({
-  ...options,
-  r: 'pageNumber',
-});
+// The two page runs are one member of `Run`, so neither can be picked out alone.
+type PageOptions = Omit<Extract<Run, { r: 'pageNumber' | 'pageCount' }>, 'r'>;
 
-export const pageCount = (options: Omit<Extract<Run, { r: 'pageCount' }>, 'r'> = {}): Run => ({
-  ...options,
-  r: 'pageCount',
-});
+export const pageNumber = (options: PageOptions = {}): Run => ({ ...options, r: 'pageNumber' });
+
+export const pageCount = (options: PageOptions = {}): Run => ({ ...options, r: 'pageCount' });
 
 export const runs = (content: Content): Run[] =>
   (typeof content === 'string' ? [content] : content).map((part) =>

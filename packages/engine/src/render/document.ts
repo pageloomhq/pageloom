@@ -1,0 +1,404 @@
+// The engine's entry points: template and data in, pages, display lists or a PDF out
+// (docs/design/engine.md, "Pipeline").
+import {
+  type Block,
+  type FlowOptions,
+  type JsonValue,
+  lintTemplate,
+  type Section,
+  type TemplateDocument,
+  validateTemplate,
+} from '@pageloom/core';
+import type { DisplayList } from '@pageloom/display-list';
+import { createPdfWriter, type PdfSink } from '@pageloom/pdf';
+import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
+import type {
+  BreakDecision,
+  Page,
+  PageNumbers,
+  PageVariants,
+  RunningBox,
+  SectionSetup,
+} from '../contracts/pagination';
+import type {
+  BlockPlugin,
+  LayoutContext,
+  Measurement,
+  PluginRegistry,
+  StoredBlock,
+} from '../contracts/plugin';
+import type { PreparedResources, ResourceProvider } from '../contracts/resources';
+import { drawPage } from '../draw/draw';
+import { createPaginator, variantFor } from '../paginate/paginator';
+import { blocksWithin } from '../resolve/blocks';
+import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
+import { type PageGeometry, pageGeometry } from '../resolve/page';
+import { replaceRuns } from '../resolve/runs';
+import { resolveStyle } from '../resolve/style';
+import { TextError } from '../text/error';
+import { createTextService } from '../text/service';
+import { RenderError, renderError } from './error';
+
+export interface RenderOptions {
+  plugins: PluginRegistry;
+  resources: ResourceProvider;
+}
+
+export interface LaidOutDocument {
+  pages: Page[];
+  displayLists: DisplayList[];
+  /** The pagination trace. */
+  trace: BreakDecision[];
+  fonts: DocumentFonts['data'];
+}
+
+// Numbers used to find the height of a header or footer before the pages are counted.
+const PROVISIONAL: PageNumbers = {
+  document: { number: 999, count: 999 },
+  section: { number: 999, count: 999 },
+  record: { number: 999, count: 999 },
+};
+
+function check(input: unknown): TemplateDocument {
+  const result = validateTemplate(input);
+  if (!result.ok) throw new RenderError(result.errors);
+  const errors = lintTemplate(result.template).filter((issue) => issue.severity === 'error');
+  if (errors.length > 0) throw new RenderError(errors);
+  for (const key of ['computed', 'dataSchema'] as const) {
+    if (result.template[key] !== undefined) throw renderError('render.unsupported', key);
+  }
+  result.template.sections.forEach((section, i) => {
+    checkLinked(section, result.template.sections[i - 1], `sections[${i}]`);
+  });
+  return result.template;
+}
+
+/** A linked section may not rely on the header or footer before it (item 2.3). */
+function checkLinked(section: Section, previous: Section | undefined, path: string): void {
+  if (!previous || section.linkToPrevious === false) return;
+  for (const key of ['header', 'footer'] as const) {
+    const inherited = Object.keys(previous[key] ?? {}).some(
+      (variant) => !Object.hasOwn(section[key] ?? {}, variant),
+    );
+    if (inherited) {
+      throw renderError('render.unsupported', `${path}.${key}`, 'Linked headers and footers.');
+    }
+  }
+}
+
+// What a block asks of the paginator.
+const FLOW = [
+  'keepTogether',
+  'keepWithNext',
+  'breakBefore',
+  'breakAfter',
+  'orphans',
+  'widows',
+  'allowSplit',
+  'anchor',
+  'breakBeforeIfLessThan',
+] as const satisfies readonly (keyof FlowOptions)[];
+
+const flowOptions = (block: Block): FlowOptions =>
+  Object.fromEntries(FLOW.flatMap((key) => (block[key] === undefined ? [] : [[key, block[key]]])));
+
+/** The header or footer blocks of each kind of page. */
+type Running = Partial<Record<'default' | 'first' | 'even', Block[] | null>>;
+
+interface PreparedSection {
+  section: Section;
+  geometry: PageGeometry;
+  body: Block[];
+  header: Running;
+  footer: Running;
+}
+
+function running(set: Section['header'], path: string): Running {
+  // Which page is last is known only after breaking (item 2.3).
+  if (set?.last) throw renderError('render.unsupported', `${path}.last`);
+  return set ?? {};
+}
+
+function prepare(section: Section, index: number): PreparedSection {
+  const path = `sections[${index}]`;
+  for (const key of [
+    'underlay',
+    'overlay',
+    'orderBinding',
+    'fitToPages',
+    'when',
+    'forEach',
+  ] as const) {
+    if (section[key] !== undefined) throw renderError('render.unsupported', `${path}.${key}`);
+  }
+  return {
+    section,
+    geometry: pageGeometry(section, path),
+    body: section.body,
+    header: running(section.header, `${path}.header`),
+    footer: running(section.footer, `${path}.footer`),
+  };
+}
+
+export async function layoutDocument(
+  input: unknown,
+  data: JsonValue,
+  { plugins, resources }: RenderOptions,
+): Promise<LaidOutDocument> {
+  const template = check(input);
+  const sections = template.sections.map(prepare);
+
+  const pluginFor = (block: Block): BlockPlugin<StoredBlock> => {
+    const plugin = plugins.get(block.t);
+    if (!plugin) throw renderError('template.block_type', block.id, block.t);
+    return plugin;
+  };
+  const styleOf = (block: Block) => {
+    if (block.styleWhen) throw renderError('render.unsupported', `${block.id}.styleWhen`);
+    return resolveStyle(template, block.style);
+  };
+
+  // Everything is checked and loaded before anything is measured.
+  const needs: TextNeed[] = [];
+  const collect = (block: Block) => {
+    if (block.t.startsWith('x-')) {
+      throw renderError('render.unsupported', block.id, 'Third-party blocks.');
+    }
+    for (const key of ['caption', 'bookmark', 'effects'] as const) {
+      if (block[key] !== undefined) {
+        throw renderError('render.unsupported', `${block.id}.${key}`);
+      }
+    }
+    const plugin = pluginFor(block);
+    const issues = [
+      ...plugin.validate(block, { data, path: block.id }),
+      ...(plugin.lint?.(block, template) ?? []),
+    ];
+    const errors = issues.filter((issue) => issue.severity === 'error');
+    if (errors.length > 0) throw new RenderError(errors);
+    for (const request of plugin.resources?.(block, data) ?? []) {
+      if (request.kind !== 'text') {
+        throw renderError('render.unsupported', block.id, 'Images and PDF pages.');
+      }
+      const base = styleOf(block);
+      needs.push({ text: request.text, style: resolveStyle(template, request.style, base) });
+    }
+  };
+  /** A block of the body, a header or a footer, and every block inside it. */
+  const collectAll = (top: Block) => {
+    collect(top);
+    for (const inner of blocksWithin(top)) {
+      // The paginator sees only the outer box, so a rule on an inner one would be lost.
+      const [rule] = Object.keys(flowOptions(inner));
+      if (rule) throw renderError('render.unsupported', `${inner.id}.${rule}`);
+      collect(inner);
+    }
+  };
+  for (const { body, header, footer } of sections) {
+    for (const block of body) collectAll(replaceRuns(block, { data }));
+    for (const blocks of [...Object.values(header), ...Object.values(footer)]) {
+      for (const block of blocks ?? []) {
+        collectAll(replaceRuns(block, { data, numbers: PROVISIONAL }));
+      }
+    }
+  }
+  const fonts = await loadFonts(template, resources, needs);
+  const text = createTextService(fonts.chain);
+
+  const none = (): never => {
+    throw renderError('image.not_found');
+  };
+  const prepared: PreparedResources = { image: none, pdfPage: none };
+
+  // The blocks as their plugins saw them, and the context each was laid out in.
+  const laidOut = new Map<string, { block: Block; ctx: LayoutContext }>();
+
+  const contextFor = (block: Block): LayoutContext => {
+    const style = styleOf(block);
+    return {
+      data,
+      style,
+      resolveStyle: (value, base = style) => resolveStyle(template, value, base),
+      text,
+      resources: prepared,
+      measureChildren(blocks, constraints) {
+        return blocks.reduce<Measurement>(
+          (total, child) => {
+            const size = pluginFor(child).measure(child, contextFor(child), constraints);
+            return { min: Math.max(total.min, size.min), max: Math.max(total.max, size.max) };
+          },
+          { min: 0, max: 0 },
+        );
+      },
+      layoutChildren: (blocks, width) => blocks.map((child) => layoutBlock(child, width)),
+    };
+  };
+  const layoutBlock = (block: Block, width: number): LayoutBox => {
+    const ctx = contextFor(block);
+    laidOut.set(block.id, { block, ctx });
+    try {
+      const box = pluginFor(block).layout(block, ctx, width);
+      return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
+    } catch (error) {
+      if (error instanceof TextError) throw renderError('render.text', block.id, error.message);
+      throw error;
+    }
+  };
+  /** Blocks one under another. */
+  const stack = (blocks: readonly Block[], width: number) => {
+    let height = 0;
+    const boxes = blocks.map((block) => {
+      const box = layoutBlock(block, width);
+      const placed = { ...box, x: 0, y: height };
+      height += box.height;
+      return placed;
+    });
+    return { boxes, height };
+  };
+
+  const trace: BreakDecision[] = [];
+  const paginator = createPaginator();
+  const results: { setup: SectionSetup; pages: Page[] }[] = [];
+  let pageCount = 0;
+  for (const { section, geometry, body, header, footer } of sections) {
+    const { size, margins } = geometry;
+    const width = size.width - margins.left - margins.right;
+
+    const runningBox = (blocks: Block[], id: string): RunningBox => {
+      const layout = (numbers: PageNumbers): LayoutBox => {
+        const { boxes, height } = stack(
+          blocks.map((block) => replaceRuns(block, { data, numbers })),
+          width,
+        );
+        return {
+          id,
+          kind: 'block',
+          type: GROUP_BOX_TYPE,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          children: boxes,
+          breaks: [],
+          keep: {},
+          source: { blockId: section.id, path: id },
+        };
+      };
+      return { height: layout(PROVISIONAL).height, layout };
+    };
+    const variants = (set: Running, id: string): PageVariants => ({
+      ...(set.default && { default: runningBox(set.default, `${id}.default`) }),
+      ...(set.first !== undefined && {
+        first: set.first && runningBox(set.first, `${id}.first`),
+      }),
+      ...(set.even && { even: runningBox(set.even, `${id}.even`) }),
+    });
+
+    const setup: SectionSetup = {
+      id: section.id,
+      ...geometry,
+      mirrored: false,
+      continuous: false,
+      header: variants(header, `${section.id}.header`),
+      footer: variants(footer, `${section.id}.footer`),
+      underlay: [],
+      overlay: [],
+      numbering: section.numbering ?? 'document',
+    };
+    const tree = body.length
+      ? stack(
+          body.map((block) => replaceRuns(block, { data })),
+          width,
+        ).boxes.map((box) => ({ ...box, y: 0 }))
+      : [];
+    const pages = paginator.paginate(tree, setup, {
+      firstPage: pageCount,
+      record: (decision) => trace.push(decision),
+      split(box, at) {
+        const found = laidOut.get(box.source.blockId);
+        const plugin = plugins.get(box.type);
+        if (!found || !plugin?.fragment) {
+          throw renderError('render.block_too_tall', box.id, 'The block cannot be split.');
+        }
+        return plugin.fragment(box, at, found.ctx);
+      },
+    });
+    pageCount += pages.length;
+    results.push({ setup, pages });
+  }
+
+  // Now that the pages are counted, headers and footers can show their numbers.
+  for (const { setup, pages } of results) {
+    for (const [index, page] of pages.entries()) {
+      const inSection = { number: index + 1, count: pages.length };
+      const numbers: PageNumbers = {
+        document: { number: page.index + 1, count: pageCount },
+        section: inSection,
+        record: inSection,
+      };
+      const { number } = numbers[setup.numbering];
+      page.numbering = { number, label: String(number), scope: setup.numbering };
+      const layout = (variants: PageVariants, top: (height: number) => number) => {
+        const found = variantFor(variants, index, pages[0]?.index);
+        if (!found) return undefined;
+        const box = found.layout(numbers);
+        if (Math.abs(box.height - found.height) > 0.001) {
+          throw renderError('render.running_height', box.id);
+        }
+        return { ...box, x: setup.margins.left, y: top(box.height) };
+      };
+      const header = layout(setup.header, () => setup.headerDistance);
+      const footer = layout(
+        setup.footer,
+        (height) => setup.size.height - setup.footerDistance - height,
+      );
+      if (header) page.header = header;
+      if (footer) page.footer = footer;
+    }
+  }
+
+  const pages = results.flatMap((result) => result.pages);
+  // Running blocks are laid out again for every page, so the last layout's block stands for all.
+  const sources = { plugins, block: (id: string) => laidOut.get(id)?.block };
+  return {
+    pages,
+    displayLists: pages.map((page) => drawPage(page, sources)),
+    trace,
+    fonts: fonts.data,
+  };
+}
+
+export interface PdfOptions extends RenderOptions {
+  /** The content of `harfbuzzjs/dist/harfbuzz-subset.wasm`. */
+  subsetter: Uint8Array;
+}
+
+/** Writes the document to `sink` as it goes. */
+export async function writeDocument(
+  sink: PdfSink,
+  template: unknown,
+  data: JsonValue,
+  options: PdfOptions,
+): Promise<LaidOutDocument> {
+  const document = await layoutDocument(template, data, options);
+  const writer = createPdfWriter(sink, { fonts: document.fonts, subsetter: options.subsetter });
+  for (const list of document.displayLists) await writer.addPage(list);
+  await writer.finish();
+  return document;
+}
+
+export async function generatePdf(
+  template: unknown,
+  data: JsonValue,
+  options: PdfOptions,
+): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  await writeDocument((chunk) => void chunks.push(chunk.slice()), template, data, options);
+  const file = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+  let at = 0;
+  for (const chunk of chunks) {
+    file.set(chunk, at);
+    at += chunk.length;
+  }
+  return file;
+}

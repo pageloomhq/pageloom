@@ -10,6 +10,17 @@ export {
   layoutTree,
 } from './layout/layout';
 export { initLayout } from './layout/taffy';
+export {
+  generatePdf,
+  type LaidOutDocument,
+  layoutDocument,
+  type PdfOptions,
+  type RenderOptions,
+  writeDocument,
+} from './render/document';
+export { RenderError, renderError } from './render/error';
+export { readPath, textOf } from './resolve/data';
+export { createMemoryResources, type MemoryFont } from './resources/memory';
 export type { Direction } from './text/bidi';
 export { TextError } from './text/error';
 export { type Line, type LineOptions, shapeLine } from './text/line';
