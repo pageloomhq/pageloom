@@ -23,6 +23,7 @@
     "@pageloom/core": "workspace:*",
     "@pageloom/display-list": "workspace:*",
     "@pageloom/pdf": "workspace:*",
+    "@sinclair/typebox": "0.34.52",
     "bidi-js": "1.1.0",
     "harfbuzzjs": "1.6.4",
     "taffy-layout": "4.0.0"
