@@ -203,6 +203,12 @@ function remember(seen: Before, unit: Unit, previous: Unit | undefined): Before 
   };
 }
 
+// Line feed to carriage return, next line, and the line and paragraph separators.
+const NEWLINES = new Set([0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029]);
+
+/** A character that ends its line. */
+export const isNewline = (code: number): boolean => NEWLINES.has(code);
+
 /** Every place the text may break, in order. A text that is not empty always ends in one. */
 export function breakPoints(text: string): BreakPoint[] {
   const { units, joined } = toUnits(text);

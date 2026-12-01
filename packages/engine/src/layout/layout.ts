@@ -1,7 +1,6 @@
 // Stacks, rows and text, laid out by Taffy and drawn with the text engine.
 import type { GlyphRun } from '@pageloom/display-list';
 import type { Direction } from '../text/bidi';
-import { shapeLine } from '../text/line';
 import { createParagraph } from '../text/paragraph';
 import type { LoadedFont } from '../text/shape';
 import { LayoutError } from './error';
@@ -121,15 +120,11 @@ export function layoutTree(tree: LayoutNode, { fonts, x, y, width }: LayoutOptio
       if (!paragraph) throw new LayoutError(`${node.id}: text was not measured`);
       const direction = node.direction ?? 'ltr';
       const metrics = paragraph.metrics(box.width);
-      for (const [index, line] of paragraph.lines(box.width).entries()) {
-        const baseline = box.y + index * metrics.lineHeight + metrics.baseline;
-        const options = { fonts, size: node.size, direction, y: baseline };
-        let shaped = shapeLine(line, { ...options, x: box.x });
+      for (const [index, line] of paragraph.spans(box.width).entries()) {
+        const y = box.y + index * metrics.lineHeight + metrics.baseline;
         // Right-to-left lines end at the right edge of their box.
-        if (direction === 'rtl') {
-          shaped = shapeLine(line, { ...options, x: box.x + box.width - shaped.width });
-        }
-        text.push(...shaped.runs);
+        const x = direction === 'rtl' ? box.x + box.width - line.width : box.x;
+        text.push(...paragraph.place(line, { x, y, color: { kind: 'solid', color: [0, 0, 0] } }));
       }
       return { ...box, children: [] };
     }

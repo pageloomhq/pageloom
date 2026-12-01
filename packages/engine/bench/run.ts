@@ -52,6 +52,8 @@ const known: Paragraph = {
   maxWidth: 90,
   metrics: () => ({ lineHeight: 15, baseline: 11 }),
   lines: () => ['x'],
+  spans: () => [],
+  place: () => [],
 };
 const flex = (
   direction: FlexNode['direction'],

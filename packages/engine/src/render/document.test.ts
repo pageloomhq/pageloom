@@ -218,7 +218,7 @@ describe('layoutDocument', () => {
     );
     expect(await code(template({ when: 'true' }))).toBe('render.unsupported');
     expect(await code(withBody(paragraph([pageNumber()], { id: 'n' })))).toBe('render.unsupported');
-    for (const name of ['two\nlines', '漢']) {
+    for (const name of ['a\ttab', '漢']) {
       expect(await code(template(), { customer: { name } })).toBe('render.text');
     }
     const unknownFont = template();

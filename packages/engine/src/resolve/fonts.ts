@@ -4,6 +4,7 @@ import { type Embedding, embeddingPermission, PdfError } from '@pageloom/pdf';
 import type { FontFace, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
+import { isNewline } from '../text/break';
 import type { FontCache } from '../text/font-cache';
 import type { Coverage } from '../text/itemize';
 import {
@@ -205,7 +206,7 @@ export async function loadFonts(
     // Then, for each shared character none of those has, the first font found among its users. In
     // code order, so that the chain does not depend on the order of the text.
     for (const code of [...codes].sort((a, b) => a - b)) {
-      if (scriptOf(code) || isIgnorable(code)) continue;
+      if (scriptOf(code) || isIgnorable(code) || isNewline(code)) continue;
       if (covering.some((font) => font.covers(code))) continue;
       for (const script of usersOf(code)) {
         const found = await parseAll(await fallback(script));
