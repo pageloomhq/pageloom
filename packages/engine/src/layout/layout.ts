@@ -5,7 +5,7 @@ import { shapeLine } from '../text/line';
 import { createParagraph } from '../text/paragraph';
 import type { LoadedFont } from '../text/shape';
 import { LayoutError } from './error';
-import { computeFlex, type FlexNode, type Positioned } from './taffy';
+import { computeFlex, type FlexNode, MAX_DEPTH, MAX_LENGTH, type Positioned } from './taffy';
 
 interface Sizing {
   id: string;
@@ -54,20 +54,42 @@ export interface LayoutResult {
   measureCalls: number;
 }
 
-function check(id: string, name: string, value: number | undefined): number {
+function check(id: string, name: string, value: number | undefined, min = 0): number {
   const result = value ?? 0;
-  if (!(Number.isFinite(result) && result >= 0)) {
-    throw new LayoutError(`${id}: ${name} must be zero or more`);
+  if (!(result >= min && result <= MAX_LENGTH)) {
+    throw new LayoutError(`${id}: ${name} must be from ${min} to ${MAX_LENGTH}`);
   }
   return result;
 }
 
-function toFlex(node: LayoutNode, fonts: readonly LoadedFont[]): FlexNode {
+function toFlex(
+  node: LayoutNode,
+  fonts: readonly LoadedFont[],
+  parent?: LayoutNode,
+  depth = 1,
+): FlexNode {
+  // Checked here too, so that a very deep tree cannot overflow the stack first.
+  if (depth > MAX_DEPTH) {
+    throw new LayoutError(`${node.id}: nested more than ${MAX_DEPTH} levels deep`);
+  }
   const sized = (name: 'width' | 'grow') =>
     node[name] === undefined ? undefined : check(node.id, name, node[name]);
   const common = { width: sized('width'), grow: sized('grow') };
+  if (!parent && (common.width !== undefined || common.grow !== undefined)) {
+    throw new LayoutError(`${node.id}: the root takes its width from the options and cannot grow`);
+  }
+  if (common.grow) {
+    if (parent?.type !== 'row') {
+      throw new LayoutError(`${node.id}: only a child of a row can grow`);
+    }
+    if (common.width !== undefined) {
+      throw new LayoutError(`${node.id}: set width or grow, not both`);
+    }
+  }
   if (node.type === 'text') {
-    if (!(node.size > 0)) throw new LayoutError(`${node.id}: size must be above zero`);
+    if (!(node.size > 0 && node.size <= MAX_LENGTH)) {
+      throw new LayoutError(`${node.id}: size must be above zero, up to ${MAX_LENGTH}`);
+    }
     const paragraph = createParagraph(node.text, {
       fonts,
       size: node.size,
@@ -80,12 +102,14 @@ function toFlex(node: LayoutNode, fonts: readonly LoadedFont[]): FlexNode {
     direction: node.type === 'row' ? 'row' : 'column',
     gap: check(node.id, 'gap', node.gap),
     padding: check(node.id, 'padding', node.padding),
-    children: node.children.map((child) => toFlex(child, fonts)),
+    children: node.children.map((child) => toFlex(child, fonts, node, depth + 1)),
   };
 }
 
 export function layoutTree(tree: LayoutNode, { fonts, x, y, width }: LayoutOptions): LayoutResult {
   check(tree.id, 'width', width);
+  check(tree.id, 'x', x, -MAX_LENGTH);
+  check(tree.id, 'y', y, -MAX_LENGTH);
   const flex = toFlex(tree, fonts);
   const computed = computeFlex(flex, width);
   const text: TextItem[] = [];

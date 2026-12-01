@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { createParagraph } from '../text/paragraph';
 import { loadFont } from '../text/shape';
 import { type Box, type LayoutNode, layoutTree } from './layout';
-import { computeFlex, type FlexNode, initLayout } from './taffy';
+import { computeFlex, type FlexNode, initLayout, MAX_DEPTH } from './taffy';
 
 const assets = join(import.meta.dir, '../../../../assets/fonts');
 const load = async (id: string, file: string) =>
@@ -80,6 +80,15 @@ describe('paragraph', () => {
     );
   });
 });
+
+const plain: FlexNode = {
+  direction: 'column',
+  gap: 0,
+  padding: 0,
+  width: undefined,
+  grow: undefined,
+  children: [],
+};
 
 describe('layoutTree', () => {
   test('stacks children with padding and gaps', () => {
@@ -179,22 +188,79 @@ describe('layoutTree', () => {
         throw new Error('cannot wrap');
       },
     };
-    const leaf: FlexNode = {
-      direction: 'column',
-      gap: 0,
-      padding: 0,
-      width: undefined,
-      grow: undefined,
-      children: [],
-      paragraph: broken,
-    };
-    expect(() => computeFlex(leaf, 100)).toThrow('cannot wrap');
+    expect(() => computeFlex({ ...plain, paragraph: broken }, 100)).toThrow('cannot wrap');
+  });
+
+  test('reports a measurement that is not a number', () => {
+    const broken = { ...paragraph('x'), lineHeight: Number.NaN };
+    expect(() => computeFlex({ ...plain, paragraph: broken }, 100)).toThrow('invalid text');
   });
 
   test('rejects impossible sizes', () => {
     expect(() => run({ id: 'root', type: 'stack', gap: -1, children: [] })).toThrow('root: gap');
-    expect(() => run(text('a', 'x', { size: 0 }))).toThrow('size');
-    expect(() => run(text('a', 'x'), Number.NaN)).toThrow('width');
+    for (const size of [0, Number.POSITIVE_INFINITY, 1e40]) {
+      expect(() => run(text('a', 'x', { size }))).toThrow('size');
+    }
+    for (const width of [Number.NaN, 1e39]) {
+      expect(() => run(text('a', 'x'), width)).toThrow('width');
+    }
+    expect(() => run({ id: 'root', type: 'stack', gap: 1e39, children: [] })).toThrow('gap');
+    const options = { fonts, x: Number.POSITIVE_INFINITY, y: 0, width: 10 };
+    expect(() => layoutTree(text('a', 'x'), options)).toThrow('x must be');
+  });
+
+  test('rejects sizing that would be ignored', () => {
+    const row = (child: LayoutNode): LayoutNode => ({ id: 'r', type: 'row', children: [child] });
+    const stack: LayoutNode = { id: 's', type: 'stack', children: [text('a', 'x', { grow: 1 })] };
+    expect(() => run(text('a', 'x', { width: 50 }))).toThrow('root');
+    expect(() => run(text('a', 'x', { grow: 0 }))).toThrow('root');
+    expect(() => run(row(text('a', 'x', { width: 50, grow: 1 })))).toThrow('not both');
+    expect(() => run(stack)).toThrow('only a child of a row');
+  });
+
+  test('treats a grow of zero like no grow', () => {
+    const widthWith = (rest: object) => {
+      const children = [text('a', 'Total amount', rest), text('b', 'x')];
+      return find(run({ id: 'root', type: 'row', children }).root, 'a').width;
+    };
+    expect(widthWith({ grow: 0 })).toBe(widthWith({}));
+  });
+
+  test('gives a text box room for every line drawn, also below its longest word', () => {
+    const value = 'किताब किताब a a word word longerword a word a of longerword';
+    const cases: [LayoutNode, number][] = [
+      [text('a', value), 52],
+      [{ id: 'root', type: 'stack', children: [text('a', value)] }, 52],
+      [{ id: 'root', type: 'row', children: [text('a', value, { width: 30 })] }, 200],
+    ];
+    for (const [tree, width] of cases) {
+      const box = find(run(tree, width).root, 'a');
+      near(box.height, paragraph(value).lines(box.width).length * LINE);
+    }
+  });
+
+  const nested = (levels: number): LayoutNode => {
+    let node = text('leaf', 'alpha beta gamma delta');
+    for (let level = levels - 1; level > 0; level--) {
+      const type = level % 2 === 0 ? 'row' : 'stack';
+      node = { id: `n${level}`, type, children: [node] };
+    }
+    return node;
+  };
+
+  test('lays out the deepest tree allowed and rejects deeper ones without harm', () => {
+    expect(run(nested(MAX_DEPTH)).text.length).toBeGreaterThan(0);
+    for (const levels of [MAX_DEPTH + 1, 600, 100_000]) {
+      expect(() => run(nested(levels))).toThrow('levels deep');
+    }
+    expect(run(text('a', 'x')).text).toHaveLength(1);
+  });
+
+  test('stops a tree that needs too many measurements', () => {
+    const leaf: FlexNode = { ...plain, paragraph: paragraph('a few words') };
+    const tree: FlexNode = { ...plain, direction: 'row', children: [leaf] };
+    expect(() => computeFlex(tree, 100, 1)).toThrow('too complex');
+    expect(computeFlex(tree, 100).measureCalls).toBeGreaterThan(1);
   });
 
   test('gives the same result every time', () => {
