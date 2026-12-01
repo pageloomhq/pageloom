@@ -3,14 +3,14 @@
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
 - **Last item worked on:** 1.2 Text engine, part B (mixed styles in one paragraph, right-to-left above U+FFFF)
-- **State:** 1.2 in progress; 1.1 and part A done. B is committed (`5303b3a`) on `feat/1.2-mixed-styles`, not pushed,
-  no PR. `mixed-styles` golden approved, golden check not re-run since. Review fixes were not reviewed again
-- **Next item:** merge B; fix PR for rule L1; then 1.2 C (justify, letter spacing, indents, paragraph spacing, tab
-  leaders), D (hyphenation, vertical align, auto-shrink, shaping cache if benchmarked). Per part: plan, PR, goldens
+- **State:** 1.2 in progress; 1.1 and parts A and B done. B (`5303b3a`) went to `main` without a PR, and its CI failed on
+  an unseeded property test whose expectation was wrong. The fix PR from `feat/1.2-mixed-styles` also fixes two line
+  end bugs. Its review findings are not reviewed by an agent
+- **Next item:** merge the fix PR; then 1.2 C (justify, letter spacing, indents, paragraph spacing, tab leaders), D
+  (hyphenation, vertical align, auto-shrink, shaping cache if benchmarked). Per part: plan, PR, goldens
 - **Open problems:**
-  - Rule L1: a trailing space can be drawn twice (`text/paragraph.ts:364`, `text/bidi.ts:51`); line width differs
-    from placed glyphs with isolates and invisibles (`text/paragraph.ts:315`); property test catches neither
-  - A huge RTL line is slow, then crashes (`text/bidi.ts:85`: fix or cap text length before outside input)
+  - A huge RTL line is slow, then crashes (`text/bidi.ts` `visualOrder`: fix or cap text length before outside input).
+    Property tests without a seed can fail on any run; no test compares measured and placed width for every line
   - Text: links (`text/service.ts:26`), decorations, sub/superscript rejected; RTL cluster split across fonts rejected
     (`text/itemize.ts:100`); RTL above U+FFFF never drawn (no font); no mixed-style benchmark
   - Line breaks: Thai, Lao, Khmer, Myanmar need dictionaries (own decision); tabs rejected (`text/itemize.ts:77`, C);
@@ -34,5 +34,5 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
 - **Decisions made this session:** ADR 0020 (line height per line by largest size; a cluster takes its first visible
   character's style; the paragraph style's font counts on every line, so plugins must request that style)
 - **Notes for next session:** fonts in `assets/fonts/manifest.json`; corpus in `tests/corpus`; ask before downloading;
-  the user approves goldens and pushes (use `push -u`: branch tracks `origin/main`); agent cannot read `out/`,
+  the user approves goldens and pushes; make branches with `--no-track`, so a push cannot reach `main`; agent cannot read `out/`,
   snapshots or `bidi-js` sources; prefix `PATH="$HOME/.bun/bin:$PATH"`; Bun 1.4.5, 1.4.4 pinned

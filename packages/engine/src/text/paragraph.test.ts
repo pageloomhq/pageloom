@@ -56,7 +56,15 @@ function compare(text: string, width: number, direction: Direction, chain: Loade
   const paragraph = createParagraph(text, { fonts: chain, size: SIZE, direction });
   for (const line of paragraph.spans(width)) {
     const alone = shapeLine(line.text, { fonts: chain, size: SIZE, x: 0, y: 0, direction });
-    expect(drawn(paragraph.place(line, { x: 0, y: 0, color: black }))).toEqual(drawn(alone.runs));
+    const placed = drawn(paragraph.place(line, { x: 0, y: 0, color: black }));
+    // What comes before a line's first letter keeps the font of the letter before it, which the line
+    // cannot see alone. Where two fonts of the chain are one file, only their names then differ.
+    const halved = new Set(chain.map(({ font }) => font)).size < chain.length;
+    const seen =
+      halved && !/^\p{L}/u.test(line.text)
+        ? (glyphs: unknown[][]) => glyphs.map(([, ...rest]) => rest)
+        : (glyphs: unknown[][]) => glyphs;
+    expect(seen(placed)).toEqual(seen(drawn(alone.runs)));
     expect(line.width).toBeCloseTo(alone.width, 3);
   }
   return paragraph;
@@ -157,9 +165,30 @@ describe('createParagraph', () => {
           }
         },
       ),
-      { numRuns: 500 },
+      // Lines that start with shared characters, after a letter of the second font.
+      {
+        numRuns: 500,
+        examples: [
+          [['\u0639\u064e', '\u200b', '\u200d', ' ', '\u200b', '\u0628'], 1],
+          [['\u0628', '\u0639\u064e', ' ', '\u00ad', ' ', '\u0628'], 13],
+        ],
+      },
     );
   }, 60_000);
+
+  // Rule L1 at the end of a line, where what trails it reads the other way.
+  test.each([
+    ['a space after an invisible character above U+FFFF', '\u0645\u{e0001} \u200b\u0644aa', 8],
+    ['a mark followed by invisible characters', 'a\u2067\u094d\u200c\u200b', 10],
+  ])('draws %s once, in the width it measures', (_, text, size) => {
+    const paragraph = createParagraph(text, { fonts, size });
+    for (const line of paragraph.spans(5)) {
+      const alone = shapeLine(line.text, { fonts, size, x: 0, y: 0 });
+      const placed = paragraph.place(line, { x: 0, y: 0, color: black });
+      expect(drawn(placed)).toEqual(drawn(alone.runs));
+      expect(line.width).toBeCloseTo(alone.width, 3);
+    }
+  });
 
   test('loses and repeats no text, at any width', () => {
     const words = ['a', 'bb', 'hyphen-ated', 'مرحبا', 'नमस्ते', 'שלום', '12,5', '(x)', '\n', '  '];

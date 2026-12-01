@@ -143,6 +143,49 @@ function slice({ run, glyphs }: ShapedRun, from: number, to: number): Glyph[] {
   return glyphs.slice(start, end);
 }
 
+/** The glyphs with their clusters in the opposite order. Those of one cluster keep theirs. */
+function turned(glyphs: readonly Glyph[]): Glyph[] {
+  const result: Glyph[] = [];
+  let end = glyphs.length;
+  for (let i = end - 1; i >= 0; i--) {
+    if (i > 0 && glyphs[i - 1]?.cluster === glyphs[i]?.cluster) continue;
+    result.push(...glyphs.slice(i, end));
+    end = i;
+  }
+  return result;
+}
+
+/**
+ * Rule L1: what trails a line takes the paragraph's direction. Splits a run's part on the line
+ * there. Its glyphs stay as shaped, so that the line stays as wide as measured.
+ */
+function resetTrailing(
+  text: string,
+  piece: ShapedRun,
+  trailing: number,
+  level: number,
+): ShapedRun[] {
+  const { run, glyphs } = piece;
+  if (run.end <= trailing || run.level === level) return [piece];
+  const since = Math.max(run.start, trailing);
+  // Moving invisible characters alone would show nothing.
+  const rest = Array.from(text.slice(since, run.end));
+  if (rest.every((char) => isIgnorable(char.codePointAt(0) as number))) return [piece];
+  // A cluster is not parted, so this may be after the first trailing character.
+  let middle = run.end;
+  for (const { cluster } of glyphs) if (cluster >= since) middle = Math.min(middle, cluster);
+  if (middle === run.end) return [piece];
+  const trail = glyphs.filter((glyph) => glyph.cluster >= middle);
+  const moved = {
+    ...piece,
+    run: { ...run, start: middle, level },
+    glyphs: run.level % 2 === level % 2 ? trail : turned(trail),
+  };
+  if (middle === run.start) return [moved];
+  const kept = glyphs.filter((glyph) => glyph.cluster < middle);
+  return [{ ...piece, run: { ...run, end: middle }, glyphs: kept }, moved];
+}
+
 /**
  * Shapes the part of a run from one offset to another, seeing nothing outside `low` to `high`.
  * Clusters are offsets in the whole text.
@@ -347,7 +390,7 @@ export function createParagraph(
   const pieces = (segment: Segment, from: number, to: number): ShapedRun[] => {
     const trailing = trailingStart(segment.text, from, to);
     return segment.runs.slice(...within(segment, from, to)).flatMap((shaped): ShapedRun[] => {
-      const { run, font } = shaped;
+      const { run } = shaped;
       const { start, end, head, tail } = cut(segment, run, from, to);
       const again = (a: number, b: number) =>
         a < b ? reshape(segment, shaped, [a, b], [from, to]) : [];
@@ -358,20 +401,8 @@ export function createParagraph(
         const parts = [again(start, head), slice(shaped, head, tail), again(tail, end)];
         glyphs = (run.level % 2 === 1 ? parts.reverse() : parts).flat();
       }
-      if (end <= trailing || run.level === base) {
-        return [{ ...shaped, run: { ...run, start, end }, glyphs }];
-      }
-      // Rule L1: what trails the line takes the paragraph's direction.
-      const middle = Math.max(start, trailing);
-      const moved = { ...run, start: middle, end, level: base };
-      const last = {
-        ...shaped,
-        run: moved,
-        glyphs: shapeBetween(segment.text, moved, font, [middle, end], [from, to], shaped.lang),
-      };
-      if (middle === start) return [last];
-      const kept = glyphs.filter((glyph) => glyph.cluster < middle);
-      return [{ ...shaped, run: { ...run, start, end: middle }, glyphs: kept }, last];
+      const piece = { ...shaped, run: { ...run, start, end }, glyphs };
+      return resetTrailing(segment.text, piece, trailing, base);
     });
   };
 
