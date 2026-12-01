@@ -3,9 +3,13 @@
 import type { LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextContent, TextService } from '../contracts/text';
 import { renderError } from '../render/error';
+import { TextError } from './error';
 import { shapeLine } from './line';
 import { createParagraph } from './paragraph';
 import type { LoadedFont } from './shape';
+
+// The longest word's width is rounded up to a sixty-fourth of a point.
+const OVERHANG = 1 / 32;
 
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
@@ -54,6 +58,9 @@ export function createTextService(chain: FontChain): TextService {
 
     layout(content, width) {
       const { text, own, fonts, direction, paragraph } = prepare(content);
+      if (paragraph.minWidth > width + OVERHANG) {
+        throw new TextError('a word is wider than the space for it');
+      }
       const height = paragraph.lineHeight * content.style.lineHeight;
       // Extra line height is shared above and below the text.
       const baseline = paragraph.baseline + (height - paragraph.lineHeight) / 2;

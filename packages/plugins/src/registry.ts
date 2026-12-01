@@ -1,0 +1,15 @@
+// The plugins that come with Pageloom, which hosts give to the engine at start-up.
+import type { BlockPlugin, PluginRegistry, StoredBlock } from '@pageloom/engine';
+import { heading } from './heading';
+import { paragraph } from './paragraph';
+import { table } from './table';
+
+// A registry holds plugins of every block type; each is only given blocks of its own.
+const PLUGINS = new Map(
+  ([paragraph, heading, table] as unknown as BlockPlugin<StoredBlock>[]).map((plugin) => [
+    plugin.type,
+    plugin,
+  ]),
+);
+
+export const builtinPlugins: PluginRegistry = { get: (type) => PLUGINS.get(type) };
