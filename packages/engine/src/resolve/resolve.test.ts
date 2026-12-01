@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
+import type { ResourceProvider } from '../contracts/resources';
+import { byPreference, extensionsOf } from '../text/script';
 import { readPath, textOf } from './data';
+import { loadFonts } from './fonts';
 import { pageGeometry } from './page';
 import { replaceRuns } from './runs';
 import { resolveStyle } from './style';
@@ -61,4 +64,63 @@ test('turns a page setup into points', () => {
     page: { margins: { top: 0, right: 300, bottom: 0, left: 300 } },
   });
   expect(() => pageGeometry(wide, 's')).toThrow('no room');
+});
+
+describe('loadFonts', () => {
+  const template = build.template([build.section([], { id: 's' })], {
+    fonts: [{ id: 'f', family: 'A', source: 'builtin' }],
+  });
+
+  const file = async (id: string) => ({
+    id,
+    data: await Bun.file(`${import.meta.dir}/../../../../assets/fonts/${id}-Regular.ttf`).bytes(),
+  });
+
+  /** Loads fonts for the texts from a provider with the given fallback for each script. */
+  async function load(texts: string[], fallbacks: Record<string, string> = {}) {
+    const asked: string[] = [];
+    const provider = {
+      font: () => file('NotoSans'),
+      fallbackFonts: async (script: string) => {
+        asked.push(script);
+        const id = fallbacks[script];
+        return id ? [await file(id)] : [];
+      },
+    } as unknown as ResourceProvider;
+    const style = resolveStyle(template, undefined);
+    const needs = texts.map((text) => ({ text, style }));
+    return { asked, fonts: await loadFonts(template, provider, needs) };
+  }
+
+  const asked = async (...texts: string[]) => (await load(texts)).asked;
+
+  test('asks for Latin first, then the other scripts by code', async () => {
+    expect(await asked('नमस्ते', 'مرحبا 12', 'abc', 'שלום')).toEqual([
+      'Latn',
+      'Arab',
+      'Deva',
+      'Hebr',
+    ]);
+  });
+
+  test('asks for more fonts only for characters that none loaded has', async () => {
+    // The primary font has these.
+    expect(await asked('1·2 + 3')).toEqual([]);
+    // The font of the letters has the danda.
+    const hindi = await load(['क।'], { Deva: 'NotoSansDevanagari' });
+    expect(hindi.asked).toEqual(['Deva']);
+    expect(await asked('॥')).toEqual(byPreference(extensionsOf(0x965) ?? []));
+    // A mark without a script or users of its own.
+    expect(await asked('a \u0953')).toEqual(['Latn', 'Deva']);
+  });
+
+  test('does not depend on the order of the text', async () => {
+    expect(await asked('।॑')).toEqual(await asked('॑।'));
+  });
+
+  test('stops at the first script whose font has the character', async () => {
+    const result = await load(['॥'], { Deva: 'NotoSansDevanagari', Beng: 'NotoSansArabic' });
+    expect(result.asked).toEqual(['Deva']);
+    expect(result.fonts.data.map((file) => file.id)).toEqual(['NotoSans', 'NotoSansDevanagari']);
+  });
 });

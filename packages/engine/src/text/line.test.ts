@@ -92,6 +92,57 @@ describe('itemize', () => {
     expect(() => itemize('a\ud800', fonts)).toThrow(TextError);
   });
 
+  // The text of each script, with runs that differ only in font or direction joined.
+  const scripts = (text: string) => {
+    const joined: [string, string | undefined][] = [];
+    for (const run of itemize(text, fonts)) {
+      const part = text.slice(run.start, run.end);
+      const last = joined.at(-1);
+      if (last && last[1] === run.script) last[0] += part;
+      else joined.push([part, run.script]);
+    }
+    return joined;
+  };
+
+  test('gives shared punctuation to a script that uses it', () => {
+    // The danda is used by Indic scripts and not by Latin, which comes before it.
+    expect(scripts('a।क')).toEqual([
+      ['a', 'Latn'],
+      ['।क', 'Deva'],
+    ]);
+    expect(scripts('क। a')).toEqual([
+      ['क। ', 'Deva'],
+      ['a', 'Latn'],
+    ]);
+    // With no script that uses it nearby, it takes a preferred one that does.
+    expect(scripts('a।b')).toEqual([
+      ['a', 'Latn'],
+      ['।', 'Deva'],
+      ['b', 'Latn'],
+    ]);
+  });
+
+  test('sets shared characters that stand alone as a preferred script that uses them', () => {
+    expect(scripts('॥')).toEqual([['॥', 'Deva']]);
+    expect(scripts('1·2')).toEqual([
+      ['1', undefined],
+      ['·2', 'Latn'],
+    ]);
+    expect(scripts('12ـ')).toEqual([
+      ['12', undefined],
+      ['ـ', 'Arab'],
+    ]);
+    expect(scripts('123')).toEqual([['123', undefined]]);
+  });
+
+  test('shapes a mark on a shared character as a script that has the mark', () => {
+    // A fatha on a space after Latin text.
+    expect(scripts('abc \u0640\u064e')).toEqual([
+      ['abc ', 'Latn'],
+      ['\u0640\u064e', 'Arab'],
+    ]);
+  });
+
   test('runs cover the text exactly once', () => {
     const alphabet = [...'ab 1(),.कि्षمرلاَ‍'];
     fc.assert(

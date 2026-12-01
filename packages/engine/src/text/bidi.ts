@@ -26,6 +26,26 @@ export function embeddingLevels(text: string, direction: Direction): Uint8Array 
   return bidi.getEmbeddingLevels(text, direction).levels;
 }
 
+const ISOLATES = new Set(['LRI', 'RLI', 'FSI']);
+
+/**
+ * The direction of the first letter, skipping isolated text (rules P2 and P3). Left to right if
+ * there is none.
+ */
+export function firstStrong(text: string): Direction {
+  let isolated = 0;
+  for (const char of text) {
+    const type = bidi.getBidiCharTypeName(char);
+    if (ISOLATES.has(type)) isolated++;
+    else if (type === 'PDI') isolated = Math.max(0, isolated - 1);
+    else if (isolated === 0) {
+      if (type === 'L') return 'ltr';
+      if (type === 'R' || type === 'AL') return 'rtl';
+    }
+  }
+  return 'ltr';
+}
+
 /** Rule L2: runs in logical order, returned from left to right. */
 export function visualOrder<T extends { level: number }>(runs: readonly T[]): T[] {
   const order = [...runs];

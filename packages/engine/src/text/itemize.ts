@@ -1,7 +1,14 @@
 // Splits a line into runs of one direction, script and font.
 import { type Direction, embeddingLevels } from './bidi';
 import { TextError } from './error';
-import { isAttached, isIgnorable, type Script, scriptOf } from './script';
+import {
+  byPreference,
+  extensionsOf,
+  isAttached,
+  isIgnorable,
+  type Script,
+  scriptOf,
+} from './script';
 
 export interface Coverage {
   id: string;
@@ -79,6 +86,34 @@ function separate(unit: Unit, fonts: readonly Coverage[], level: number): Unit[]
   return parts;
 }
 
+/**
+ * The script each unit is shaped as. A unit with characters of one script takes it. Shared ones
+ * stay with the script before them, or at the start of a line take the first that follows. Where
+ * Unicode lists the scripts that use one, it takes one of those: the one before, else the one
+ * after, else a preferred one.
+ */
+function resolveScripts(units: readonly Unit[]): (Script | undefined)[] {
+  const own = units.map((unit) => unit.codes.map(scriptOf).find((script) => script));
+  // The next unit's own script, for each place.
+  const following: (Script | undefined)[] = new Array(units.length);
+  let next: Script | undefined;
+  for (let i = units.length - 1; i >= 0; i--) {
+    following[i] = next;
+    next = own[i] ?? next;
+  }
+  let script: Script | undefined;
+  return units.map((unit, i) => {
+    const used = unit.codes.map(extensionsOf).find((list) => list);
+    const after = following[i];
+    let found = own[i] ?? script ?? after;
+    if (!own[i] && used && !(found && used.includes(found))) {
+      found = after && used.includes(after) ? after : byPreference(used)[0];
+    }
+    script = found;
+    return found;
+  });
+}
+
 /** `fonts` is the fallback chain, most preferred first. */
 export function itemize(
   text: string,
@@ -88,15 +123,13 @@ export function itemize(
   const units = toUnits(text);
   const levels = embeddingLevels(text, direction);
   const all = units.flatMap((unit) => separate(unit, fonts, levels[unit.base] ?? 0));
-  const scripts = all.map((unit) => unit.codes.map(scriptOf).find((script) => script));
-  // Shared characters join the script before them; at the start of a line, the one after.
-  let script = scripts.find((found) => found);
+  const scripts = resolveScripts(all);
 
   const runs: TextRun[] = [];
   let previous: Coverage | undefined;
   for (const [index, unit] of all.entries()) {
-    const own = scripts[index];
-    script = own ?? script;
+    const script = scripts[index];
+    const own = unit.codes.some(scriptOf);
     // Shared characters also stay in the font before them, if it has them.
     const font =
       !own && previous && covers(previous, unit)
