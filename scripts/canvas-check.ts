@@ -20,10 +20,10 @@ import { FONT_FILES, loadFonts } from './spike-scripts-doc';
 
 const root = join(import.meta.dir, '..');
 
-// Both sides are drawn at twice the compared size and scaled down, which evens out the different
-// ways the two renderers smooth edges and place glyphs between pixels (adr/0011).
-const SCALE = 4;
-const FACTOR = 2;
+// Both sides are drawn at three times the compared size and scaled down, which evens out the
+// different ways the two renderers smooth edges and place small glyphs between pixels (adr/0013).
+const SCALE = 6;
+const FACTOR = 3;
 // How far apart two pixel colours may be, from 0 to 1.
 export const OPTIONS = { threshold: 0.3 };
 // The most differing pixels allowed in any 16 pixel tile.
@@ -173,43 +173,47 @@ async function main(report: boolean): Promise<number> {
 
     let failed = false;
     for (const golden of CANVAS_CASES) {
-      const { page, pdf, fonts } = await golden.build();
-      const [rendered, ...more] = rasterizePdf(pdf, SCALE);
-      // Only one page can be drawn from a case, so others would go unchecked.
-      if (!rendered || more.length > 0) {
-        throw new Error(`${golden.name}: the PDF must have exactly one page`);
+      const { pages, pdf, fonts } = await golden.build();
+      const rendered = rasterizePdf(pdf, SCALE);
+      // A page on one side only would go unchecked.
+      if (rendered.length !== pages.length) {
+        throw new Error(
+          `${golden.name}: the PDF has ${rendered.length} pages, not ${pages.length}`,
+        );
       }
-      const expected = downsample(rendered, FACTOR);
-      const actual = await canvas(page);
-      const result = compareRasters(expected, actual, OPTIONS);
-      console.log(`${matches(result) ? '✓' : '✗'} ${golden.name}: ${measured(result)}`);
+      const loaded = loadFonts(fonts);
+      for (const [index, page] of pages.entries()) {
+        const name = pages.length > 1 ? `${golden.name} page ${index + 1}` : golden.name;
+        const expected = downsample(rendered[index] as (typeof rendered)[number], FACTOR);
+        const actual = await canvas(page);
+        const result = compareRasters(expected, actual, OPTIONS);
+        console.log(`${matches(result) ? '✓' : '✗'} ${name}: ${measured(result)}`);
 
-      const output = join(root, 'out/canvas', golden.name);
-      await Bun.write(join(output, 'pdf.png'), encodePng(expected));
-      await Bun.write(join(output, 'canvas.png'), encodePng(actual));
-      if (result.diff) await Bun.write(join(output, 'diff.png'), encodePng(result.diff));
-      failed ||= !matches(result);
+        const output = join(root, 'out/canvas', golden.name, `page-${index + 1}`);
+        await Bun.write(join(output, 'pdf.png'), encodePng(expected));
+        await Bun.write(join(output, 'canvas.png'), encodePng(actual));
+        if (result.diff) await Bun.write(join(output, 'diff.png'), encodePng(result.diff));
+        failed ||= !matches(result);
 
-      // The check proves it can fail: on glyphs missing or out of place, and on a wrong colour.
-      const wrong: [string, DisplayList][] = [
-        ...PICKS.map((pick): [string, DisplayList] => [
-          `a glyph moved by 1 pt (${pick})`,
-          moveGlyph(page, 1, pick),
-        ]),
-        ...smallestGlyphs(page, loadFonts(fonts), SMALL).flatMap(
-          (small, i): [string, DisplayList][] => [
+        // The check proves it can fail: on glyphs missing or out of place, and on a wrong colour.
+        const wrong: [string, DisplayList][] = [
+          ...PICKS.map((pick): [string, DisplayList] => [
+            `a glyph moved by 1 pt (${pick})`,
+            moveGlyph(page, 1, pick),
+          ]),
+          ...smallestGlyphs(page, loaded, SMALL).flatMap((small, i): [string, DisplayList][] => [
             [`small glyph ${i + 1} removed`, changeGlyph(page, small)],
             [`small glyph ${i + 1} moved by 1 pt`, changeGlyph(page, small, 1)],
-          ],
-        ),
-        ['a wrong colour', tint(page)],
-      ];
-      for (const [change, other] of wrong) {
-        const comparison = compareRasters(expected, await canvas(other), OPTIONS);
-        if (report) console.log(`  ${change}: ${measured(comparison)}`);
-        if (matches(comparison)) {
-          console.log(`✗ ${golden.name}: ${change} went unnoticed`);
-          failed = true;
+          ]),
+          ['a wrong colour', tint(page)],
+        ];
+        for (const [change, other] of wrong) {
+          const comparison = compareRasters(expected, await canvas(other), OPTIONS);
+          if (report) console.log(`  ${change}: ${measured(comparison)}`);
+          if (matches(comparison)) {
+            console.log(`✗ ${name}: ${change} went unnoticed`);
+            failed = true;
+          }
         }
       }
     }

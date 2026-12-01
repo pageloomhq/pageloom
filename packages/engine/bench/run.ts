@@ -1,5 +1,5 @@
-// Speed measurements. No budget is enforced yet: cases against it arrive in build items 0.11 and
-// 1.13. Budget from docs/design/engine.md: a typical one-page invoice well under 100 ms in a warm
+// Speed measurements. No budget is enforced yet: cases against it arrive in build item 1.13.
+// Budget from docs/design/engine.md: a typical one-page invoice well under 100 ms in a warm
 // worker.
 //
 // Layout (0.8, adr/0010-taffy-layout.md): a stack of rows, each row four texts of equal share.

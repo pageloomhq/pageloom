@@ -30,6 +30,7 @@ jobs:
       - run: bun run golden
       - run: bun run browser:install --with-deps
       - run: bun run check:canvas
+      - run: bun run check:identity
       - run: bun run build
       - run: bun run check:size
       - run: bun run bench
