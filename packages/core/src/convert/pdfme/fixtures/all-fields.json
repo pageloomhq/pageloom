@@ -1,0 +1,136 @@
+{
+  "basePdf": { "width": 210, "height": 297, "padding": [0, 0, 0, 0] },
+  "schemas": [
+    [
+      {
+        "name": "badge",
+        "type": "svg",
+        "position": { "x": 10, "y": 10 },
+        "width": 20,
+        "height": 20,
+        "readOnly": true,
+        "content": "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"
+      },
+      {
+        "name": "photo",
+        "type": "image",
+        "position": { "x": 40, "y": 10 },
+        "width": 20,
+        "height": 20,
+        "content": "data:image/jpeg;base64,/9j/4AAQ",
+        "opacity": 0.5,
+        "objectFit": "cover"
+      },
+      {
+        "name": "sign",
+        "type": "signature",
+        "position": { "x": 70, "y": 10 },
+        "width": 60,
+        "height": 30,
+        "content": ""
+      },
+      {
+        "name": "circle",
+        "type": "ellipse",
+        "position": { "x": 140, "y": 10 },
+        "width": 30,
+        "height": 30,
+        "color": "#0000ff80",
+        "borderWidth": 0,
+        "borderColor": "#000"
+      },
+      {
+        "name": "issued",
+        "type": "date",
+        "position": { "x": 10, "y": 50 },
+        "width": 40,
+        "height": 8,
+        "content": "2026-12-01",
+        "format": "dd/MM/yyyy",
+        "locale": "en"
+      },
+      {
+        "name": "at",
+        "type": "time",
+        "position": { "x": 60, "y": 50 },
+        "width": 40,
+        "height": 8,
+        "content": "10:30"
+      },
+      {
+        "name": "stamp",
+        "type": "dateTime",
+        "position": { "x": 110, "y": 50 },
+        "width": 60,
+        "height": 8,
+        "content": "2026-12-01 10:30"
+      },
+      {
+        "name": "size",
+        "type": "select",
+        "position": { "x": 10, "y": 65 },
+        "width": 40,
+        "height": 8,
+        "content": "M",
+        "options": ["S", "M", "L"]
+      },
+      {
+        "name": "agree",
+        "type": "checkbox",
+        "position": { "x": 60, "y": 65 },
+        "width": 8,
+        "height": 8,
+        "content": "true",
+        "color": "#000000"
+      },
+      {
+        "name": "yes",
+        "type": "radioGroup",
+        "group": "answer",
+        "position": { "x": 80, "y": 65 },
+        "width": 8,
+        "height": 8,
+        "content": "false"
+      },
+      {
+        "name": "no",
+        "type": "radioGroup",
+        "group": "answer",
+        "position": { "x": 95, "y": 65 },
+        "width": 8,
+        "height": 8,
+        "content": "true"
+      },
+      {
+        "name": "ean",
+        "type": "ean13",
+        "position": { "x": 10, "y": 80 },
+        "width": 50,
+        "height": 20,
+        "content": "4006381333931",
+        "barColor": "#112233"
+      },
+      {
+        "name": "terms",
+        "type": "table",
+        "position": { "x": 10, "y": 110 },
+        "width": 180,
+        "height": 20,
+        "readOnly": true,
+        "showHead": false,
+        "head": ["A", "B"],
+        "headWidthPercentages": [50, 50],
+        "content": "[[\"Net\",\"30 days\"]]"
+      },
+      {
+        "name": "custom",
+        "type": "Star Rating",
+        "position": { "x": 10, "y": 140 },
+        "width": 40,
+        "height": 8,
+        "stars": 4,
+        "content": "data:text/plain;base64,aGk="
+      }
+    ]
+  ]
+}

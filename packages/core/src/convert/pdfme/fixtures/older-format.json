@@ -1,0 +1,23 @@
+{
+  "basePdf": { "width": 210, "height": 297, "padding": [0, 0, 0, 0] },
+  "schemas": [
+    {
+      "name": {
+        "type": "text",
+        "position": { "x": 20, "y": 20 },
+        "width": 60,
+        "height": 10,
+        "content": "Asha"
+      },
+      "code": {
+        "type": "code128",
+        "position": { "x": 20, "y": 40 },
+        "width": 60,
+        "height": 20,
+        "content": "PL-42",
+        "barColor": "#000000",
+        "backgroundColor": "#ffffff"
+      }
+    }
+  ]
+}
