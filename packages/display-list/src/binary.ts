@@ -108,15 +108,23 @@ const runFields = struct<RunFields>({
 // A glyph's ID, position and cluster.
 const GLYPH_BYTES = 2 + 4 + 4 + 4;
 
-function checkCluster(cluster: number, text: string): number {
-  check(cluster < text.length, `cluster ${cluster} is outside the text`);
-  return cluster;
+function checkClusters(clusters: Uint32Array, text: string): void {
+  let first = clusters.length === 0;
+  for (const cluster of clusters) {
+    check(cluster < text.length, `cluster ${cluster} is outside the text`);
+    // The second half of a surrogate pair, which would split a character.
+    const code = text.charCodeAt(cluster);
+    check(code < 0xdc00 || code > 0xdfff, `cluster ${cluster} is inside a character`);
+    first ||= cluster === 0;
+  }
+  check(first, 'no cluster starts at the beginning of the text');
 }
 
 /** The arrays are stored one after another, with one count for all four. */
 const glyphRun: Codec<GlyphRun> = {
   min: runFields.min + 4,
   write(out, run) {
+    check(typeof run === 'object' && run !== null, 'a glyph run must be an object');
     const { glyphs, x, y, clusters } = run;
     check(
       glyphs instanceof Uint16Array &&
@@ -139,7 +147,8 @@ const glyphRun: Codec<GlyphRun> = {
         out.f32(value);
       }
     }
-    for (const cluster of clusters) out.u32(checkCluster(cluster, run.text));
+    checkClusters(clusters, run.text);
+    for (const cluster of clusters) out.u32(cluster);
   },
   read(from) {
     const fields = runFields.read(from);
@@ -152,7 +161,8 @@ const glyphRun: Codec<GlyphRun> = {
     const glyphs = new Uint16Array(count).map(() => from.u16());
     const x = new Float32Array(count).map(position);
     const y = new Float32Array(count).map(position);
-    const clusters = new Uint32Array(count).map(() => checkCluster(from.u32(), fields.text));
+    const clusters = new Uint32Array(count).map(() => from.u32());
+    checkClusters(clusters, fields.text);
     return { ...fields, glyphs, x, y, clusters };
   },
 };
@@ -169,6 +179,7 @@ const url = struct<{ url: string }>({ url: string });
 const blockId = struct<{ blockId: string }>({ blockId: string });
 const target = union<LinkTarget, 'url' | 'blockId'>(
   (value) => {
+    check(typeof value === 'object', 'a link target must be an object');
     check('url' in value !== 'blockId' in value, 'a link needs a URL or a block ID');
     return 'url' in value ? 'url' : 'blockId';
   },
@@ -194,7 +205,7 @@ const matrix = tuple<Matrix>(
   coordinate,
 );
 
-// The order gives each command its number: new commands go at the end.
+// The order gives each command its number. Any change to commands or fields changes the format.
 const displayCommand = union<DisplayCommand, Op>(
   (value) => value.op,
   [
@@ -222,7 +233,7 @@ const displayCommand = union<DisplayCommand, Op>(
       lang: optional(string),
     }),
     command('endTag', {}),
-    command('anchor', { blockId: string }),
+    command('anchor', { blockId: string, x: coordinate, y: coordinate }),
   ],
 );
 

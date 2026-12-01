@@ -31,19 +31,24 @@ The engine knows plugins only through the registry it is given at start-up; it n
 
 ```ts
 // @pageloom/engine: the result of measuring and laying out, before pagination
-interface LayoutBox {
+interface LayoutBox<C = unknown> {
   id: string;                  // block id, or block id + suffix for generated boxes (rows, list items)
   kind: 'block' | 'line' | 'row' | 'cell' | 'inline' | 'atomic';
+  type: string;                // block type that made it: selects the plugin that splits and draws it
+  content?: C;                 // prepared by layout, read by draw; plain data only
   x: number; y: number;        // points, relative to parent content box
   width: number; height: number;
   baseline?: number;           // for lines and atomic inline boxes
   children: LayoutBox[];
   lines?: LineBox[];           // text content
   breaks: BreakOpportunity[];  // where this box may be split
-  keep: KeepRules;             // keepTogether, keepWithNext, orphans, widows, minRows…
+  keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
   source: { blockId: string; path: string };   // for inspection and hit testing
 }
-interface LineBox { y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number; }
+interface LineBox {
+  y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number;
+  links?: { rect: Rect; target: LinkTarget }[];   // relative, like glyph positions
+}
 // GlyphRun is defined in @pageloom/display-list
 interface GlyphRun {
   fontId: string; size: number; color: Paint;
@@ -56,8 +61,9 @@ interface GlyphRun {
 ```
 
 Glyph positions in a layout tree are relative: x from the left of the box that holds the line, y from the top
-of the line. In a display list they are from the top-left of the page. A cluster's text runs from its offset to
-the next larger offset in the run.
+of the line. In a display list they are in the current user space (section 4). A cluster's text runs from its offset to
+the next larger offset in the run, or to the end of the text. Some glyph has offset 0, and no offset is inside a
+surrogate pair. Gradient points of a run in a layout tree are measured like its glyph positions.
 
 ## 3. Fragment contract (pagination)
 
@@ -75,6 +81,15 @@ interface Fragment {
 interface Paginator {
   paginate(tree: LayoutBox[], section: SectionSetup, ctx: PaginateContext): Page[];
 }
+interface PaginateContext {
+  firstPage: number;
+  record(decision: BreakDecision): void;                               // the pagination trace
+  split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox]; // by the box's plugin
+}
+type PageNumbers = Record<'document' | 'section' | 'record', { number: number; count: number }>;
+interface RunningBox { height: number; layout(numbers: PageNumbers): LayoutBox; }
+// SectionSetup holds header and footer variants (default, first, even, last), underlay and overlay
+// as RunningBox
 interface Page {
   index: number; size: Size; content: Fragment[];
   header?: LayoutBox; footer?: LayoutBox; underlay: LayoutBox[]; overlay: LayoutBox[];
@@ -84,6 +99,10 @@ interface Page {
 
 Plugins report boxes, break opportunities and keep rules; **only the paginator decides** where pages break.
 Every decision is recorded in the pagination trace.
+
+Headers, footers, underlays and overlays declare a height before pagination, so breaking pages does not depend on
+page numbers. They are laid out for each page once the pages are counted, and a box of another height is
+rejected. Page numbers in body text (cross-references, contents lists) are not covered here.
 
 ## 4. Display list
 
@@ -100,14 +119,17 @@ type DisplayCommand =
   | { op: 'image'; assetId: string; x: number; y: number; width: number; height: number; mask?: string }
   | { op: 'link'; rect: Rect; target: { url: string } | { blockId: string } }
   | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string } | { op: 'endTag' }
-  | { op: 'anchor'; blockId: string };               // destinations for links and bookmarks
+  | { op: 'anchor'; blockId: string; x: number; y: number }; // destinations for links and bookmarks
 interface DisplayList { pageSize: Size; commands: DisplayCommand[]; resources: { fonts: string[]; images: string[] } }
 ```
 
 Rules: positions in points, top-left origin (the PDF writer converts); no layout information beyond final
 positions; deterministic order; a compact binary encoding for transfer between worker and main thread.
 
-Paints are resolved values, in page coordinates: colours are sRGB components from 0 to 1.
+Every position, path, glyph and gradient point is in the current user space. It starts at the page's top-left
+with y downwards, and `transform` applies a matrix before those already in force, until the matching `restore`.
+
+Paints are resolved values: colours are sRGB components from 0 to 1.
 
 ```ts
 type Paint =
@@ -123,22 +145,36 @@ values in range. Neither direction checks that saves, groups and tags are balanc
 ## 5. Plugin lifecycle
 
 ```ts
-interface BlockPlugin<P> {
+// B is the block as stored (built-in blocks keep their properties beside `t`); C is what boxes are drawn from
+interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1; type: string; version: number;
-  schema: TSchema; defaults: P; migrate?(props: unknown, from: number): P;
-  validate(block: Block<P>, ctx: ValidationContext): ValidationIssue[];       // config and data checks
-  dataPaths(block: Block<P>): string[];
-  measure(block: Block<P>, ctx: MeasureContext, c: Constraints): { min: number; max: number; height?: number };
-  layout(block: Block<P>, ctx: LayoutContext, width: number): LayoutBox;     // boxes, breaks, keep rules
-  fragment?(box: LayoutBox, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox, LayoutBox];  // only if splittable
-  draw(box: LayoutBox, ctx: DrawContext): void;                              // emits DisplayCommands only
-  tags(block: Block<P>): StructureRole;
-  lint?(block: Block<P>, doc: TemplateDocument): LintIssue[];
-  fromHtml?(element: HtmlElement, ctx: HtmlContext): Block<P> | null;
+  schema: TSchema; defaults: Omit<B, keyof BlockBase | 't'>; migrate?(block: unknown, from: number): B;
+  validate(block: B, ctx: ValidationContext): ValidationIssue[];         // config and data checks
+  dataPaths(block: B): string[];
+  resources?(block: B, data: JsonValue): ResourceRequest[];              // loaded before measuring starts
+  measure(block: B, ctx: MeasureContext, c: Constraints): { min: number; max: number; height?: number };
+  layout(block: B, ctx: LayoutContext, width: number): LayoutBox<C>;     // boxes, breaks, keep rules
+  fragment?(box: LayoutBox<C>, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox<C>, LayoutBox<C>];
+  draw(box: LayoutBox<C>, ctx: DrawContext): void;                       // emits DisplayCommands only
+  tags(block: B): StructureRole;
+  lint?(block: B, doc: TemplateDocument): LintIssue[];
+  fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }
+interface MeasureContext {
+  data: JsonValue; style: ResolvedStyle;
+  resolveStyle(style: string | Style, base?: ResolvedStyle): ResolvedStyle;
+  text: TextService;                                                     // measures and lays out runs
+  resources: PreparedResources;                                          // synchronous, already loaded
+  measureChildren(blocks: readonly Block[], c: Constraints): Measurement;
+}
+interface LayoutContext extends MeasureContext { layoutChildren(blocks: readonly Block[], width: number): LayoutBox[]; }
+type ResourceRequest =
+  | { kind: 'image'; source: ImageSource } | { kind: 'pdfPage'; ref: PdfPageRef }
+  | { kind: 'text'; text: string; style?: string | Style };              // text the plugin makes up
 ```
 
-`Block<P>` is `PluginBlockOf<P>` in code. `schema` is a TypeBox schema. `HtmlElement` and `HtmlContext` are the
+`draw` paints a box's own backgrounds, shapes and images; the engine then draws its text lines, then its child
+boxes. `schema` is a TypeBox schema. Plugins never load fonts or shape text. `HtmlElement` and `HtmlContext` are
 small shapes the engine declares itself, because it cannot depend on `html`.
 
 ## 6. Resource provider
@@ -146,7 +182,7 @@ small shapes the engine declares itself, because it cannot depend on `html`.
 ```ts
 interface ResourceProvider {
   font(ref: FontRef, face: { weight: number; style: 'normal' | 'italic' }): Promise<FontData>;   // cached by hash
-  fallbackFonts(script: string, lang?: string): Promise<FontData[]>;
+  fallbackFonts(script: string, face: { weight: number; style: 'normal' | 'italic' }, lang?: string): Promise<FontData[]>;
   image(ref: ImageSource): Promise<PreparedImage>;   // already cleaned and normalized by the platform
   pdfPage(ref: PdfPageRef): Promise<PdfPageData>;
   hash(): string;                                // identifies the exact resource set (determinism, repro bundles)

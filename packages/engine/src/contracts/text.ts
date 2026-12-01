@@ -1,0 +1,35 @@
+// What plugins use to set text: they never load fonts or shape glyphs themselves.
+import type { ParagraphFormat } from '@pageloom/core';
+import type { LinkTarget, Paint } from '@pageloom/display-list';
+import type { LineBox } from './layout';
+
+/**
+ * A style after names, inheritance and conditions are resolved. Decorations, indents, tab stops and
+ * lists are added by items 1.2 and 1.3.
+ */
+export interface ResolvedStyle {
+  /** ID of a template font. */
+  font: string;
+  weight: number;
+  italic: boolean;
+  size: number;
+  color: Paint;
+  /** A multiple of the font's line height. */
+  lineHeight: number;
+  letterSpacing: number;
+  align: NonNullable<ParagraphFormat['align']>;
+  direction: NonNullable<ParagraphFormat['direction']>;
+  lang?: string;
+}
+
+export interface TextContent {
+  runs: { text: string; style: ResolvedStyle; link?: LinkTarget }[];
+  /** The paragraph's settings. */
+  style: ResolvedStyle;
+}
+
+export interface TextService {
+  /** Narrowest and widest useful widths. */
+  measure(text: TextContent): { min: number; max: number };
+  layout(text: TextContent, width: number): { lines: LineBox[]; height: number };
+}

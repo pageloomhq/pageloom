@@ -13,12 +13,25 @@ export interface Fragment {
   repeat?: LayoutBox[];
 }
 
-/** A header or footer for each kind of page, already laid out. `first: null` shows nothing. */
+/** For each numbering scope, a page's number from 1 and the number of pages. */
+export type PageNumbers = Record<NumberScope, { number: number; count: number }>;
+
+/**
+ * Content repeated on pages, which may show their numbers. Pages are broken using its height, and
+ * `layout` is called for each page once the pages are counted. The engine rejects a box of another
+ * height.
+ */
+export interface RunningBox {
+  height: number;
+  layout(numbers: PageNumbers): LayoutBox;
+}
+
+/** A header or footer for each kind of page. `first: null` shows nothing. */
 export interface PageVariants {
-  default?: LayoutBox;
-  first?: LayoutBox | null;
-  even?: LayoutBox;
-  last?: LayoutBox;
+  default?: RunningBox;
+  first?: RunningBox | null;
+  even?: RunningBox;
+  last?: RunningBox;
 }
 
 /** A section's page setup with every size in points. */
@@ -36,8 +49,8 @@ export interface SectionSetup {
   footerDistance: number;
   header: PageVariants;
   footer: PageVariants;
-  underlay: LayoutBox[];
-  overlay: LayoutBox[];
+  underlay: RunningBox[];
+  overlay: RunningBox[];
   numbering: NumberScope;
 }
 
@@ -57,6 +70,7 @@ export type BreakReason =
   | 'overflow'
   | 'break-before'
   | 'break-after'
+  | 'break-if-less-than'
   | 'keep-together'
   | 'keep-with-next'
   | 'orphans'
@@ -78,6 +92,8 @@ export interface PaginateContext {
   /** Index of the section's first page. */
   firstPage: number;
   record(decision: BreakDecision): void;
+  /** Divides a box at one of its opportunities, using the plugin of the box's type. */
+  split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox];
 }
 
 export interface Paginator {

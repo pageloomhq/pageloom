@@ -51,6 +51,13 @@ const path: fc.Arbitrary<PathData> = fc.record(
   },
   { requiredKeys: ['segments'] },
 );
+function characterStarts(value: string): number[] {
+  let offset = 0;
+  return [...value].map((char) => {
+    offset += char.length;
+    return offset - char.length;
+  });
+}
 const position = fc.float({ noNaN: true, noDefaultInfinity: true });
 const run: fc.Arbitrary<GlyphRun> = fc
   .tuple(
@@ -74,7 +81,10 @@ const run: fc.Arbitrary<GlyphRun> = fc
     glyphs: Uint16Array.from(glyphs, (g) => g[0]),
     x: Float32Array.from(glyphs, (g) => g[1]),
     y: Float32Array.from(glyphs, (g) => g[2]),
-    clusters: Uint32Array.from(glyphs, (g) => g[3] % value.length),
+    // Offsets of whole characters, the first of them 0.
+    clusters: Uint32Array.from(glyphs, (g, i) =>
+      i === 0 ? 0 : (characterStarts(value)[g[3] % [...value].length] ?? 0),
+    ),
   }));
 
 const op = <T extends string>(name: T) => fc.constant({ op: name });
@@ -141,7 +151,7 @@ const command: fc.Arbitrary<DisplayCommand> = fc.oneof(
     },
     { requiredKeys: ['op', 'role'] },
   ),
-  fc.record({ op: fc.constant('anchor' as const), blockId: text }),
+  fc.record({ op: fc.constant('anchor' as const), blockId: text, x: coordinate, y: coordinate }),
 ) as fc.Arbitrary<DisplayCommand>;
 
 const list: fc.Arbitrary<DisplayList> = fc.record({
@@ -209,7 +219,53 @@ const everything: DisplayList = {
     { op: 'link', rect: { x: 0, y: 0, width: 1, height: 1 }, target: { blockId: 'b' } },
     { op: 'beginTag', role: 'Figure', alt: 'Logo', lang: 'en' },
     { op: 'endTag' },
-    { op: 'anchor', blockId: 'b' },
+    { op: 'anchor', blockId: 'b', x: 3, y: 4 },
+    // Every value of every list is written out here, so that reordering one changes the bytes.
+    ...(
+      [
+        'Document',
+        'Sect',
+        'Div',
+        'H1',
+        'H2',
+        'H3',
+        'H4',
+        'H5',
+        'H6',
+        'P',
+        'L',
+        'LI',
+        'Lbl',
+        'LBody',
+        'Table',
+        'THead',
+        'TBody',
+        'TFoot',
+        'TR',
+        'TH',
+        'TD',
+        'Caption',
+        'Figure',
+        'Formula',
+        'Link',
+        'Span',
+        'Artifact',
+      ] as const
+    ).map((role) => ({ op: 'beginTag' as const, role })),
+    ...(['butt', 'round', 'square'] as const).map((cap) => ({
+      op: 'path' as const,
+      path: { segments: [], rule: 'nonzero' as const },
+      stroke: { paint: black, width: 1, cap },
+    })),
+    ...(['miter', 'round', 'bevel'] as const).map((join) => ({
+      op: 'path' as const,
+      path: { segments: [], rule: 'evenodd' as const },
+      stroke: { paint: black, width: 1, join },
+    })),
+    ...(['ltr', 'rtl'] as const).map((direction) => ({
+      op: 'text' as const,
+      run: { ...sampleRun, direction },
+    })),
     { op: 'restore' },
   ],
 };
@@ -242,7 +298,7 @@ describe('binary form', () => {
   });
 
   test('keeps a byte order mark at the start of a text', () => {
-    const value = page({ op: 'anchor', blockId: '﻿a' });
+    const value = page({ op: 'anchor', blockId: '\ufeffa', x: 0, y: 0 });
     expect(decodeDisplayList(encodeDisplayList(value))).toStrictEqual(value);
   });
 
@@ -259,7 +315,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '7c098827e4d2f54148518fdc046c234b5bb406f1dbda5f85dfa027d3d9fa8f92',
+      'bf786fe86f6e704002fe3cc39895c708939e6504941fb7b03bb725f8ab755aeb',
     );
   });
 
@@ -277,8 +333,11 @@ describe('binary form', () => {
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 2 : b)))).toThrow('version: 2');
   });
 
-  test('only ever throws its own error for changed or random bytes', () => {
-    const bytes = encodeDisplayList(sample);
+  test.each([
+    ['a small list', sample],
+    ['every command', everything],
+  ])('only ever throws its own error for changed or random bytes of %s', (_, value) => {
+    const bytes = encodeDisplayList(value);
     const read = (data: Uint8Array) => {
       try {
         decodeDisplayList(data);
@@ -293,8 +352,8 @@ describe('binary form', () => {
       { numRuns: 2000 },
     );
     fc.assert(
-      fc.property(fc.uint8Array({ maxLength: 200 }), (tail) => {
-        read(Uint8Array.of(...bytes.subarray(0, 25), ...tail));
+      fc.property(fc.nat(bytes.length), fc.uint8Array({ maxLength: 200 }), (cut, tail) => {
+        read(Uint8Array.of(...bytes.subarray(0, cut), ...tail));
       }),
       { numRuns: 1000 },
     );
@@ -336,7 +395,27 @@ describe('binary form', () => {
         run: { ...sampleRun, y: Float32Array.of(0, Number.POSITIVE_INFINITY) },
       }),
     ],
-    ['half a surrogate pair', page({ op: 'anchor', blockId: 'a\ud800' })],
+    ['half a surrogate pair', page({ op: 'anchor', blockId: 'a\ud800', x: 0, y: 0 })],
+    [
+      'a cluster inside a character',
+      page({
+        op: 'text',
+        run: { ...sampleRun, text: '\u{1f600}', clusters: Uint32Array.of(0, 1) },
+      }),
+    ],
+    [
+      'text before the first cluster',
+      page({ op: 'text', run: { ...sampleRun, clusters: Uint32Array.of(1, 1) } }),
+    ],
+    ['a missing command', page(undefined as never)],
+    ['a text command without a run', page({ op: 'text' } as never)],
+    ['a fill of null', page({ op: 'path', path: { segments: [] }, fill: null as never })],
+    ['commands that are not a list', { ...page(), commands: 3 as never }],
+    ['a matrix that is not a list', page({ op: 'transform', m: null as never })],
+    [
+      'a link target that is text',
+      page({ op: 'link', rect: { x: 0, y: 0, width: 1, height: 1 }, target: 'a' as never }),
+    ],
     ['an unknown command', page({ op: 'fill' } as never)],
     ['an unknown role', page({ op: 'beginTag', role: 'X' as never })],
     [

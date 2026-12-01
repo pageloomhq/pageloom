@@ -1,63 +1,94 @@
 // A plugin with the least behaviour, to prove the lifecycle can be implemented from this package.
 import { expect, test } from 'bun:test';
+import type { BuiltInBlock } from '@pageloom/core';
 import type { DisplayCommand } from '@pageloom/display-list';
-import type { BlockPlugin, LayoutBox, PluginRegistry, TSchema } from '@pageloom/engine';
+import type {
+  BlockPlugin,
+  LayoutBox,
+  LayoutContext,
+  PluginRegistry,
+  StoredBlock,
+  TSchema,
+} from '@pageloom/engine';
 
-interface GapProps {
-  height: number;
+type ImageBlock = Extract<BuiltInBlock, { t: 'image' }>;
+
+/** What the box is drawn from: only the layout step sees the block and the loaded image. */
+interface ImageContent {
+  assetId: string;
 }
 
-const gap: BlockPlugin<GapProps> = {
+const image: BlockPlugin<ImageBlock, ImageContent> = {
   apiVersion: 1,
-  type: 'x-example/gap',
+  type: 'image',
   version: 1,
   schema: { type: 'object' } as unknown as TSchema,
-  defaults: { height: 12 },
-  validate: (block, { path }) =>
-    block.props.height >= 0
-      ? []
-      : [
-          {
-            code: 'template.schema',
-            message: 'The height is negative.',
-            stage: 'template',
-            severity: 'error',
-            path,
-          },
-        ],
-  dataPaths: () => [],
-  measure: (block, _ctx, { maxWidth }) => ({ min: 0, max: maxWidth, height: block.props.height }),
-  layout: (block, _ctx, width): LayoutBox => ({
-    id: block.id,
-    kind: 'atomic',
-    x: 0,
-    y: 0,
-    width,
-    height: block.props.height,
-    children: [],
-    breaks: [],
-    keep: { keepTogether: true },
-    source: { blockId: block.id, path: '' },
-  }),
-  draw: (box, ctx) => ctx.emit({ op: 'anchor', blockId: box.source.blockId }),
-  tags: () => 'Artifact',
+  defaults: { source: { kind: 'asset', assetId: '' } },
+  validate: () => [],
+  dataPaths: (block) => (block.source.kind === 'binding' ? [block.source.path] : []),
+  resources: (block) => [{ kind: 'image', source: block.source }],
+  measure: (block, { resources }, { maxWidth }) => {
+    const { width } = resources.image(block.source);
+    return { min: 0, max: Math.min(width, maxWidth) };
+  },
+  layout: (block, { resources }, width) => {
+    const loaded = resources.image(block.source);
+    return {
+      id: block.id,
+      type: 'image',
+      kind: 'atomic',
+      x: 0,
+      y: 0,
+      width,
+      height: (width * loaded.height) / loaded.width,
+      content: { assetId: loaded.assetId },
+      children: [],
+      breaks: [],
+      keep: { keepTogether: true },
+      source: { blockId: block.id, path: '' },
+    };
+  },
+  draw: ({ content, width, height }, { origin, emit }) => {
+    if (content) emit({ op: 'image', assetId: content.assetId, ...origin, width, height });
+  },
+  tags: () => 'Figure',
 };
 
-test('a typed plugin goes into a registry of any plugin', () => {
+const context: LayoutContext = {
+  data: null,
+  style: {} as never,
+  resolveStyle: () => ({}) as never,
+  text: {} as never,
+  resources: {
+    image: () => ({
+      assetId: 'logo',
+      format: 'png',
+      width: 200,
+      height: 100,
+      data: new Uint8Array(),
+    }),
+    pdfPage: () => ({}) as never,
+  },
+  measureChildren: () => ({ min: 0, max: 0 }),
+  layoutChildren: () => [],
+};
+
+const block: ImageBlock = { id: 'i', t: 'image', source: { kind: 'asset', assetId: 'logo' } };
+
+test('a built-in block is a stored block, and its plugin goes into the registry', () => {
+  const stored: StoredBlock = block;
   const registry: PluginRegistry = {
-    get: (type) => (type === gap.type ? gap : undefined),
+    get: (type) => (type === image.type ? image : undefined),
   };
-  expect(registry.get('x-example/gap')?.version).toBe(1);
+  expect(registry.get(stored.t)?.version).toBe(1);
   expect(registry.get('x-example/other')).toBeUndefined();
 });
 
-test('draws with display commands only', () => {
+test('draws an image from what layout put in the box', () => {
+  const registry: PluginRegistry = { get: () => image };
+  const box: LayoutBox = image.layout(block, context, 100);
   const commands: DisplayCommand[] = [];
-  const box = gap.layout(
-    { id: 'g', t: gap.type, props: gap.defaults },
-    { data: null, resources: {} as never, layoutChildren: () => [] },
-    100,
-  );
-  gap.draw(box, { origin: { x: 0, y: 0 }, emit: (command) => commands.push(command) });
-  expect(commands).toEqual([{ op: 'anchor', blockId: 'g' }]);
+  // As the engine would: the box alone leads to the plugin and holds what it paints.
+  registry.get(box.type)?.draw(box, { origin: { x: 5, y: 6 }, emit: (c) => commands.push(c) });
+  expect(commands).toEqual([{ op: 'image', assetId: 'logo', x: 5, y: 6, width: 100, height: 50 }]);
 });

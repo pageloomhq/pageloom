@@ -1,6 +1,6 @@
 // Fonts, images and PDF pages come only through this interface: the engine never fetches
 // (docs/design/contracts.md, section 6).
-import type { FontRef, ImageSource, PdfPageRef } from '@pageloom/core';
+import type { FontRef, ImageSource, PdfPageRef, Style } from '@pageloom/core';
 import type { FontData } from '../text/shape';
 
 /** Which face of a font family is wanted. */
@@ -32,6 +32,19 @@ export interface PdfPageData {
   data: Uint8Array;
 }
 
+/** What a plugin needs loaded before it measures. */
+export type ResourceRequest =
+  | { kind: 'image'; source: ImageSource }
+  | { kind: 'pdfPage'; ref: PdfPageRef }
+  /** Text the plugin makes up itself, so that fonts for its characters are loaded. */
+  | { kind: 'text'; text: string; style?: string | Style };
+
+/** The resources already loaded. A resource that was not requested throws a catalog error. */
+export interface PreparedResources {
+  image(source: ImageSource): PreparedImage;
+  pdfPage(ref: PdfPageRef): PdfPageData;
+}
+
 /**
  * Methods reject with an error carrying a catalog code, such as `resource.font_missing` or
  * `image.not_found`.
@@ -39,7 +52,7 @@ export interface PdfPageData {
 export interface ResourceProvider {
   /** Parsed once and cached by content hash. */
   font(ref: FontRef, face: FontFace): Promise<FontData>;
-  fallbackFonts(script: string, lang?: string): Promise<FontData[]>;
+  fallbackFonts(script: string, face: FontFace, lang?: string): Promise<FontData[]>;
   image(ref: ImageSource): Promise<PreparedImage>;
   pdfPage(ref: PdfPageRef): Promise<PdfPageData>;
   /** Identifies the exact set of resources, for determinism and repro bundles. */

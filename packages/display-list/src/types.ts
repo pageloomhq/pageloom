@@ -1,5 +1,6 @@
-// The renderer-neutral drawing commands (docs/design/contracts.md, section 4). Positions are points
-// with the origin at the top-left of the page and y downwards; backends convert.
+// The renderer-neutral drawing commands (docs/design/contracts.md, section 4). Lengths are points.
+// Every position, path, glyph and paint is in the current user space: it starts with the origin at
+// the top-left of the page and y downwards, and `transform` changes it. Backends convert.
 
 export interface Point {
   x: number;
@@ -13,7 +14,10 @@ export interface Size {
 
 export type Rect = Point & Size;
 
-/** `[a, b, c, d, e, f]` as in PDF and canvas: x' = a·x + c·y + e, y' = b·x + d·y + f. */
+/**
+ * `[a, b, c, d, e, f]` as in PDF and canvas: x' = a·x + c·y + e, y' = b·x + d·y + f. A `transform`
+ * command applies it before the transforms already in force, until the matching `restore`.
+ */
 export type Matrix = [number, number, number, number, number, number];
 
 /** Red, green and blue from 0 to 1, sRGB. */
@@ -28,8 +32,9 @@ export interface ColorStop {
 }
 
 /**
- * Colours as they are drawn: the engine has already turned the template's paints into values and
- * placed gradients in page coordinates. Pattern fills are added with a new format version.
+ * Colours as they are drawn: the engine has already turned the template's paints into values.
+ * Gradient points are in the user space of what is painted, so they follow its transforms. Pattern
+ * fills are added with a new format version.
  */
 export type Paint =
   | { kind: 'solid'; color: Color; opacity?: number }
@@ -70,14 +75,16 @@ export interface GlyphRun {
   text: string;
   glyphs: Uint16Array;
   /**
-   * Origin of each glyph on its baseline. In a display list, from the top-left of the page; in a
-   * layout tree, x from the left of the box that holds the line and y from the top of the line.
+   * Origin of each glyph on its baseline. In a display list, in the current user space; in a layout
+   * tree, x from the left of the box that holds the line and y from the top of the line, with the
+   * run's gradient points measured the same way.
    */
   x: Float32Array;
   y: Float32Array;
   /**
    * UTF-16 offset into `text` of the cluster each glyph belongs to. A cluster's text runs from its
-   * offset to the next larger offset in the run.
+   * offset to the next larger offset in the run, or to the end of the text. Some glyph has offset
+   * 0, and no offset is inside a surrogate pair.
    */
   clusters: Uint32Array;
   direction: 'ltr' | 'rtl';
@@ -145,8 +152,8 @@ export type DisplayCommand =
   | { op: 'link'; rect: Rect; target: LinkTarget }
   | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string }
   | { op: 'endTag' }
-  /** A destination for links and bookmarks. */
-  | { op: 'anchor'; blockId: string };
+  /** A destination for links and bookmarks, at a point in the current user space. */
+  | { op: 'anchor'; blockId: string; x: number; y: number };
 
 /** One page. */
 export interface DisplayList {

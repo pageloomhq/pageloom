@@ -106,6 +106,8 @@ export function check(valid: boolean, message: string): void {
   if (!valid) throw new DisplayListError(message);
 }
 
+const present = (value: unknown) => value !== undefined && value !== null;
+
 /** A finite number within the bounds. */
 export function number(min = -Number.MAX_VALUE, max = Number.MAX_VALUE): Codec<number> {
   const checked = (value: number) => {
@@ -173,6 +175,7 @@ export function list<T>(item: Codec<T>): Codec<T[]> {
   return {
     min: 4,
     write(out, values) {
+      check(Array.isArray(values), 'expected a list');
       out.u32(values.length);
       for (const value of values) item.write(out, value);
     },
@@ -187,7 +190,10 @@ export function tuple<T extends unknown[]>(...items: { [K in keyof T]: Codec<T[K
   return {
     min: codecs.reduce((sum, codec) => sum + codec.min, 0),
     write(out, values) {
-      check(values.length === codecs.length, `expected ${codecs.length} values`);
+      check(
+        Array.isArray(values) && values.length === codecs.length,
+        `expected ${codecs.length} values`,
+      );
       for (const [i, codec] of codecs.entries()) codec.write(out, values[i]);
     },
     read: (from) => codecs.map((codec) => codec.read(from)) as T,
@@ -213,6 +219,7 @@ export function struct<T extends object>(shape: Shape<T>): Codec<T> {
   return {
     min: fields.reduce((sum, [, field]) => sum + ('optional' in field ? 1 : field.min), 0),
     write(out, value) {
+      check(typeof value === 'object' && value !== null, 'expected an object');
       const record = value as Record<string, unknown>;
       for (const [name, field] of fields) {
         if (!('optional' in field)) {
@@ -243,7 +250,7 @@ export function struct<T extends object>(shape: Shape<T>): Codec<T> {
 
 /**
  * One of several shapes, told apart by `tagOf`. The number stored is the variant's place in
- * `variants`, so new variants go at the end.
+ * `variants`, so any change to the list changes the format.
  */
 export function union<T, Tag extends string>(
   tagOf: (value: T) => Tag,
@@ -252,6 +259,7 @@ export function union<T, Tag extends string>(
   return {
     min: 1,
     write(out, value) {
+      check(present(value), 'a value is missing');
       const tag = tagOf(value);
       const index = variants.findIndex(([name]) => name === tag);
       const variant = variants[index];

@@ -1,22 +1,25 @@
 // The life of a block plugin (docs/design/contracts.md, section 5). The engine knows plugins only
 // through the registry it is given.
 import type {
+  Block,
   BlockBase,
   JsonValue,
   LintIssue,
   LintSeverity,
   PageloomError,
+  Style,
   TemplateDocument,
 } from '@pageloom/core';
 import type { DisplayCommand, Point, StructureRole } from '@pageloom/display-list';
 import type { TSchema } from '@sinclair/typebox';
 import type { BreakOpportunity, LayoutBox } from './layout';
-import type { ResourceProvider } from './resources';
+import type { PreparedResources, ResourceRequest } from './resources';
+import type { ResolvedStyle, TextService } from './text';
 
 export type { TSchema };
 
-/** A block of a plugin's type, with its own properties. */
-export type PluginBlockOf<P> = BlockBase & { t: string; props: P };
+/** A block as it is stored: built-in blocks keep their properties beside `t`. */
+export type StoredBlock = BlockBase & { t: string };
 
 export type ValidationIssue = PageloomError & { severity: LintSeverity };
 
@@ -25,23 +28,6 @@ export interface ValidationContext {
   data: JsonValue;
   /** Where the block is in the template. */
   path: string;
-}
-
-export interface MeasureContext {
-  resources: ResourceProvider;
-  /** The data the block can read. */
-  data: JsonValue;
-}
-
-export interface LayoutContext extends MeasureContext {
-  /** Lays out blocks held inside this one. */
-  layoutChildren(blocks: readonly BlockBase[], width: number): LayoutBox[];
-}
-
-export interface DrawContext {
-  /** Top-left corner of the box on the page: positions in commands are from the page. */
-  origin: Point;
-  emit(command: DisplayCommand): void;
 }
 
 export interface Constraints {
@@ -58,6 +44,29 @@ export interface Measurement {
   height?: number;
 }
 
+export interface MeasureContext {
+  /** The data the block can read. */
+  data: JsonValue;
+  /** This block's style. */
+  style: ResolvedStyle;
+  resolveStyle(style: string | Style, base?: ResolvedStyle): ResolvedStyle;
+  text: TextService;
+  resources: PreparedResources;
+  /** The size of blocks held inside this one, taken together. */
+  measureChildren(blocks: readonly Block[], constraints: Constraints): Measurement;
+}
+
+export interface LayoutContext extends MeasureContext {
+  /** Lays out blocks held inside this one. */
+  layoutChildren(blocks: readonly Block[], width: number): LayoutBox[];
+}
+
+export interface DrawContext {
+  /** Top-left corner of the box: positions in commands are measured from the page. */
+  origin: Point;
+  emit(command: DisplayCommand): void;
+}
+
 /** The part of a parsed HTML element a plugin may read. Kept here: the engine cannot use `html`. */
 export interface HtmlElement {
   /** Lower-case tag name. */
@@ -71,32 +80,45 @@ export interface HtmlContext {
   skip(message: string): void;
 }
 
-export interface BlockPlugin<P> {
+/**
+ * `B` is the plugin's block and `C` what its boxes are drawn from. The resources that `resources`
+ * asks for are loaded before measuring starts, so every method is synchronous.
+ */
+export interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1;
   type: string;
   version: number;
   schema: TSchema;
-  defaults: P;
-  /** Turns properties stored by version `from` into current ones. */
-  migrate?(props: unknown, from: number): P;
+  /** A new block's own properties. */
+  defaults: Omit<B, keyof BlockBase | 't'>;
+  /** Turns a block stored by version `from` into a current one. */
+  migrate?(block: unknown, from: number): B;
   /** Configuration and data checks. */
-  validate(block: PluginBlockOf<P>, ctx: ValidationContext): ValidationIssue[];
+  validate(block: B, ctx: ValidationContext): ValidationIssue[];
   /** Data paths the block reads. */
-  dataPaths(block: PluginBlockOf<P>): string[];
-  measure(block: PluginBlockOf<P>, ctx: MeasureContext, constraints: Constraints): Measurement;
+  dataPaths(block: B): string[];
+  resources?(block: B, data: JsonValue): ResourceRequest[];
+  measure(block: B, ctx: MeasureContext, constraints: Constraints): Measurement;
   /** Boxes, break opportunities and keep rules; positions are set by the caller. */
-  layout(block: PluginBlockOf<P>, ctx: LayoutContext, width: number): LayoutBox;
+  layout(block: B, ctx: LayoutContext, width: number): LayoutBox<C>;
   /** Divides a box at one of its opportunities. Only for blocks that can be split. */
-  fragment?(box: LayoutBox, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox, LayoutBox];
-  /** Emits drawing commands only: nothing is measured or laid out here. */
-  draw(box: LayoutBox, ctx: DrawContext): void;
+  fragment?(
+    box: LayoutBox<C>,
+    at: BreakOpportunity,
+    ctx: LayoutContext,
+  ): [LayoutBox<C>, LayoutBox<C>];
+  /**
+   * Paints the box's own backgrounds, shapes and images with commands; nothing is measured or laid
+   * out here. The engine then draws the box's text lines, then its child boxes.
+   */
+  draw(box: LayoutBox<C>, ctx: DrawContext): void;
   /** The block's role in the document structure. */
-  tags(block: PluginBlockOf<P>): StructureRole;
-  lint?(block: PluginBlockOf<P>, doc: TemplateDocument): LintIssue[];
-  fromHtml?(element: HtmlElement, ctx: HtmlContext): PluginBlockOf<P> | null;
+  tags(block: B): StructureRole;
+  lint?(block: B, doc: TemplateDocument): LintIssue[];
+  fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }
 
 /** The plugins an engine is given at start-up. */
 export interface PluginRegistry {
-  get(type: string): BlockPlugin<unknown> | undefined;
+  get(type: string): BlockPlugin<StoredBlock> | undefined;
 }
