@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import { build } from '../packages/core/src/index';
 import { loadFont } from '../packages/engine/src/text/shape';
 import { createPdfWriter } from '../packages/pdf/src/index';
+import { allFontOptions } from './all-fonts';
 import { MANIFEST } from './fonts';
 import { renderScripts } from './scripts-doc';
+import { renderDocument } from './slice-doc';
 import { fontPath, wasmPath } from './spike-scripts';
 import { sha256Hex } from './spike-scripts-doc';
 
@@ -51,7 +54,8 @@ test('the manifest lists every font file, once', () => {
 describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file, entry) => {
   test('is the listed file, with its licence', async () => {
     expect(await sha256Hex(await Bun.file(fontPath(file)).bytes())).toBe(entry.sha256);
-    expect(entry.license).toBe(file.replace('-Regular.ttf', '-OFL.txt'));
+    const family = file.replace(/-(Regular|Bold)\.ttf$/, '');
+    expect(entry.license).toBe(`${family}-OFL.txt`);
     const license = await Bun.file(fontPath(entry.license)).text();
     expect(license).toContain('SIL OPEN FONT LICENSE Version 1.1');
     expect(entry.source).toStartWith('https://github.com/notofonts/');
@@ -65,7 +69,7 @@ describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file
       style: entry.style,
     });
     const [release, version] = entry.release.split('-v');
-    expect(release).toBe(file.replace('-Regular.ttf', ''));
+    expect(file).toBe(`${release}-${entry.weight === 700 ? 'Bold' : 'Regular'}.ttf`);
     expect(found.version).toStartWith(`Version ${version}`);
   });
 
@@ -105,6 +109,35 @@ describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file
   });
 });
 
+test('sets bold text in the bold faces, and warns where a script has none', async () => {
+  const template = build.template(
+    [build.section([build.paragraph('Total कुल المجموع', { id: 'p', style: 'strong' })])],
+    {
+      fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+      styles: { strong: { bold: true } },
+    },
+  );
+  const options = await allFontOptions();
+  const bold = await renderDocument(options, template, {});
+  expect(bold.warnings).toEqual([]);
+  expect(bold.fonts.map((font) => font.id).sort()).toEqual([
+    'NotoSans-Bold.ttf',
+    'NotoSansArabic-Bold.ttf',
+    'NotoSansDevanagari-Bold.ttf',
+  ]);
+  const hebrew = build.template(
+    [build.section([build.paragraph('שלום', { id: 'p', style: 'strong' })])],
+    {
+      fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+      styles: { strong: { bold: true } },
+    },
+  );
+  const result = await renderDocument(options, hebrew, {});
+  expect(result.warnings.map(({ code, path }) => [code, path])).toEqual([
+    ['resource.face_substituted', 'NotoSansHebrew-Regular.ttf'],
+  ]);
+});
+
 test('sets every script in one document, each in a font for it', async () => {
   const { displayLists, warnings } = await renderScripts();
   expect(warnings).toEqual([]);
@@ -112,6 +145,7 @@ test('sets every script in one document, each in a font for it', async () => {
     list.commands.flatMap((command) => (command.op === 'text' ? [command.run] : [])),
   );
   const used = new Set(runs.map((run) => run.fontId));
-  for (const { file } of MANIFEST) expect(used).toContain(file);
+  // The page asks for no bold.
+  for (const { file, weight } of MANIFEST) expect(used.has(file)).toBe(weight === 400);
   for (const run of runs) expect(run.glyphs).not.toContain(0);
 }, 30_000);
