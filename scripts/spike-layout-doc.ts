@@ -6,7 +6,7 @@ import {
   type LayoutNode,
   layoutTree,
 } from '../packages/engine/src/index';
-import type { PdfColor, PdfItem } from '../packages/pdf/src/index';
+import type { PdfColor, PdfItem, PdfPage } from '../packages/pdf/src/index';
 import { loadFonts, type SpikeResources, writePdf } from './spike-scripts-doc';
 
 const PAGE = { width: 595.28, height: 841.89 };
@@ -102,7 +102,7 @@ export interface LayoutSpikeResources extends SpikeResources {
   taffy: Uint8Array;
 }
 
-export async function buildLayoutPdf(resources: LayoutSpikeResources): Promise<Uint8Array> {
+export function layoutPage(resources: LayoutSpikeResources): PdfPage {
   initLayout(resources.taffy);
   const { root, text: runs } = layoutTree(TREE, {
     fonts: loadFonts(resources.fonts),
@@ -114,5 +114,8 @@ export async function buildLayoutPdf(resources: LayoutSpikeResources): Promise<U
     ...shade(root, 0),
     ...runs.map((run) => ({ type: 'text' as const, fill: [0.1, 0.1, 0.1] as PdfColor, ...run })),
   ];
-  return writePdf({ ...PAGE, items }, resources);
+  return { ...PAGE, items };
 }
+
+export const buildLayoutPdf = (resources: LayoutSpikeResources): Promise<Uint8Array> =>
+  writePdf(layoutPage(resources), resources);

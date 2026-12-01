@@ -33,6 +33,10 @@ const ALLOWED: Record<string, string[]> = {
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
+// mupdf is AGPL and used for tests only, so nothing that ships may reach it.
+const TEST_ONLY = /^mupdf(\/|$)/;
+// The same package installed under another name.
+const TEST_ONLY_ALIAS = /^npm:mupdf(@|$)/;
 const PORTABLE = new Set(['core', 'display-list', 'pdf', 'engine', 'html', 'plugins']);
 
 const TEST_FILE = /\.test\.tsx?$/;
@@ -55,13 +59,20 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
       return;
     }
     const allowed = ALLOWED[self];
-    if (!allowed || allowed.includes(target) || (target === 'testing' && devOnly)) return;
+    if (target === 'testing') {
+      if (!devOnly) violations.push(`${where}: ${SCOPE}testing is for tests only`);
+      return;
+    }
+    if (!allowed || allowed.includes(target)) return;
     violations.push(`${where}: ${manifest.name} must not depend on ${SCOPE}${target}`);
   };
 
   for (const field of FIELDS) {
-    for (const dep of Object.keys(manifest[field] ?? {})) {
+    for (const [dep, version] of Object.entries(manifest[field] ?? {})) {
       const where = `${dir}/package.json (${field})`;
+      if (self !== 'testing' && (TEST_ONLY.test(dep) || TEST_ONLY_ALIAS.test(version))) {
+        violations.push(`${where}: only ${SCOPE}testing may depend on ${dep}`);
+      }
       if (dep.startsWith(SCOPE)) {
         checkInternal(dep.slice(SCOPE.length), field === 'devDependencies', where);
       } else if (PORTABLE.has(self) && self !== 'plugins' && REACT.test(dep)) {
@@ -81,6 +92,8 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
         }
       } else if (spec.startsWith(SCOPE)) {
         checkInternal(spec.slice(SCOPE.length).split('/')[0] ?? '', isTest, where);
+      } else if (self !== 'testing' && TEST_ONLY.test(spec)) {
+        violations.push(`${where}: only ${SCOPE}testing may import "${spec}"`);
       } else if (PORTABLE.has(self) && !isTest) {
         const panel = self === 'plugins' && PANEL_FILE.test(path);
         if (isRuntimeModule(spec) || (REACT.test(spec) && !panel)) {
@@ -91,6 +104,15 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
   }
 
   return violations;
+}
+
+/** The root manifest is not a package, but its dependencies are installed for everything. */
+export function checkRoot(manifest: Partial<PackageInput['manifest']>): string[] {
+  return FIELDS.flatMap((field) =>
+    Object.entries(manifest[field] ?? {})
+      .filter(([dep, version]) => TEST_ONLY.test(dep) || TEST_ONLY_ALIAS.test(version))
+      .map(([dep]) => `package.json (${field}): only ${SCOPE}testing may depend on ${dep}`),
+  );
 }
 
 function readPackages(root: string): PackageInput[] {
@@ -110,8 +132,12 @@ function readPackages(root: string): PackageInput[] {
 }
 
 if (import.meta.main) {
-  const packages = readPackages(join(import.meta.dir, '..'));
-  const violations = packages.flatMap(checkPackage);
+  const root = join(import.meta.dir, '..');
+  const packages = readPackages(root);
+  const violations = [
+    ...checkRoot(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))),
+    ...packages.flatMap(checkPackage),
+  ];
   for (const violation of violations) console.error(violation);
   if (violations.length > 0) process.exit(1);
   console.log(`check:deps: ${packages.length} packages OK`);

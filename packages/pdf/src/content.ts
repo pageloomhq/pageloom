@@ -1,4 +1,5 @@
 // Turns positioned items into page operators. It converts coordinates and never moves anything.
+import { checkColor, checkFontSize, checkGlyph, checkPageSize } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
 import type { FontInfo } from './font/sfnt';
@@ -42,8 +43,6 @@ export interface FontUse {
   fallback: Map<number, string>;
 }
 
-// The page size limit of PDF 1.7.
-const MAX_PAGE = 14400;
 // Longest destination string a ToUnicode entry may hold, in UTF-16 units.
 const MAX_GLYPH_TEXT = 256;
 
@@ -68,9 +67,7 @@ function hasInvisible(text: string): boolean {
 }
 
 function fillOperator(color: PdfColor): string {
-  if (color.length !== 3 || !color.every((c) => c >= 0 && c <= 1)) {
-    throw new PdfError('colour components must be from 0 to 1');
-  }
+  checkColor(color);
   return `${color.map(formatNumber).join(' ')} rg\n`;
 }
 
@@ -80,9 +77,7 @@ export function pageContent(
   fonts: ReadonlyMap<string, FontSlot>,
   known: ReadonlyMap<string, FontUse>,
 ): { content: string; used: Map<string, FontUse> } {
-  for (const side of [width, height]) {
-    if (!(side > 0 && side <= MAX_PAGE)) throw new PdfError(`invalid page size: ${side}`);
-  }
+  checkPageSize(width, height);
   const used = new Map<string, FontUse>();
   let content = '';
   for (const item of items) {
@@ -93,7 +88,7 @@ export function pageContent(
     }
     const font = fonts.get(item.fontId);
     if (!font) throw new PdfError(`unknown font: ${item.fontId}`);
-    if (!(item.size > 0)) throw new PdfError(`invalid font size: ${item.size}`);
+    checkFontSize(item.size);
     if (item.glyphs.length === 0) continue;
 
     let use = used.get(item.fontId);
@@ -121,9 +116,7 @@ export function pageContent(
       marked = false;
     };
     for (const [index, { id, x, y, text }] of item.glyphs.entries()) {
-      if (!Number.isInteger(id) || id < 0 || id >= font.info.glyphCount) {
-        throw new PdfError(`font ${item.fontId} has no glyph ${id}`);
-      }
+      checkGlyph(item.fontId, id, font.info.glyphCount);
       if (text) {
         endMark();
         if (text.length > MAX_GLYPH_TEXT) throw new PdfError('too much text for one glyph');
