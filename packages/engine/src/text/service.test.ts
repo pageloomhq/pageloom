@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { ResolvedStyle, TextContent } from '../contracts/text';
 import { firstStrong } from './bidi';
+import { createParagraph } from './paragraph';
 import { createTextService } from './service';
 import { loadFont } from './shape';
 
@@ -68,6 +69,48 @@ describe('createTextService', () => {
     // `auto` takes the first letter's direction, so Arabic starts at the right.
     expect(left('12 مرحبا', { direction: 'auto' })).toBeGreaterThan(100);
     expect(left('abc مرحبا', { direction: 'auto' })).toBe(0);
+  });
+
+  test('takes the line height from the first font and those the text uses', () => {
+    const height = (text: string) => service.layout(content(text), 200).height;
+    const [latin, arabic] = fonts;
+    const of = (...used: typeof fonts) => {
+      const part = (value: 'ascender' | 'descender') =>
+        Math.max(...used.map((font) => (font[value] * 10) / font.unitsPerEm));
+      return part('ascender') + part('descender');
+    };
+    if (!latin || !arabic) throw new Error('no fonts');
+    expect(of(latin, arabic)).toBeGreaterThan(of(latin));
+    expect(height('abc')).toBeCloseTo(of(latin), 6);
+    expect(height('abc مرحبا')).toBeCloseTo(of(latin, arabic), 6);
+    // The first font counts even where the text does not use it: here the taller one.
+    const tallFirst = createTextService(() => [arabic, latin]);
+    expect(tallFirst.layout(content('abc'), 200).height).toBeCloseTo(of(arabic, latin), 6);
+  });
+
+  test('counts every font a wrapped line is set in', () => {
+    // The full stop stays in the font before it within a line, but not at the start of one.
+    const font = (id: string, base: (typeof fonts)[number], has: string, serves?: string) => ({
+      ...base,
+      id,
+      covers: (code: number) => has.includes(String.fromCodePoint(code)),
+      ...(serves && { serves: new Map([[serves, 0]]) }),
+    });
+    const [latin, arabic] = fonts;
+    if (!latin || !arabic) throw new Error('no fonts');
+    const chain = [
+      font('first', latin, ' a'),
+      font('other', latin, ' W.', 'Grek'),
+      font('tall', arabic, '.', 'Latn'),
+    ];
+    const paragraph = createParagraph('W . a', { fonts: chain, size: 10 });
+    const height = (value: typeof latin) =>
+      ((value.ascender + value.descender) * 10) / value.unitsPerEm;
+    // Wide enough for ". a" and not for "W .".
+    const width = createParagraph('. a', { fonts: chain, size: 10 }).maxWidth;
+    expect(paragraph.lines(width)).toEqual(['W', '. a']);
+    expect(paragraph.metrics(width).lineHeight).toBeCloseTo(height(arabic), 6);
+    expect(paragraph.metrics(1000).lineHeight).toBeCloseTo(height(latin), 6);
   });
 
   test('rejects a word wider than the space', () => {

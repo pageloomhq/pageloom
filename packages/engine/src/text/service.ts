@@ -15,8 +15,8 @@ const OVERHANG = 1 / 32;
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
 
-const setting = ({ font, weight, italic, size, color, lang }: ResolvedStyle) =>
-  JSON.stringify([font, weight, italic, size, color, lang]);
+const setting = ({ font, weight, italic, size, color, lang, fallback }: ResolvedStyle) =>
+  JSON.stringify([font, weight, italic, size, color, lang, fallback]);
 
 export function createTextService(chain: FontChain): TextService {
   const prepare = ({ runs, style }: TextContent) => {
@@ -35,8 +35,10 @@ export function createTextService(chain: FontChain): TextService {
     const fonts = chain(own);
     // `auto` takes the direction of the first letter.
     const direction = style.direction === 'auto' ? firstStrong(text) : style.direction;
-    const paragraph = createParagraph(text, { fonts, size: own.size, direction });
-    return { text, own, fonts, direction, paragraph };
+    const { size, lang } = own;
+    const language = lang === undefined ? {} : { lang };
+    const paragraph = createParagraph(text, { fonts, size, direction, ...language });
+    return { text, own, fonts, direction, paragraph, language };
   };
 
   return {
@@ -46,27 +48,34 @@ export function createTextService(chain: FontChain): TextService {
     },
 
     layout(content, width) {
-      const { text, own, fonts, direction, paragraph } = prepare(content);
+      const { text, own, fonts, direction, paragraph, language } = prepare(content);
       if (paragraph.minWidth > width + OVERHANG) {
         throw new TextError('a word is wider than the space for it');
       }
-      const height = paragraph.lineHeight * content.style.lineHeight;
+      const natural = paragraph.metrics(width);
+      const height = natural.lineHeight * content.style.lineHeight;
       // Extra line height is shared above and below the text.
-      const baseline = paragraph.baseline + (height - paragraph.lineHeight) / 2;
+      const baseline = natural.baseline + (height - natural.lineHeight) / 2;
       const { align } = content.style;
       let at = 0;
       const lines = paragraph.lines(width).map((line, index): LineBox => {
         const start = text.indexOf(line.split(' ', 1)[0] as string, at);
         for (const word of line.split(' ')) at = text.indexOf(word, at) + word.length;
-        const options = { fonts, size: own.size, direction, color: own.color, y: baseline };
+        const options = {
+          ...language,
+          fonts,
+          size: own.size,
+          direction,
+          color: own.color,
+          y: baseline,
+        };
         let shaped = shapeLine(line, { ...options, x: 0 });
         const fromRight = align === (direction === 'rtl' ? 'start' : 'end');
         const share = align === 'center' ? 0.5 : fromRight ? 1 : 0;
         if (share > 0) {
           shaped = shapeLine(line, { ...options, x: (width - shaped.width) * share });
         }
-        const { lang } = own;
-        const runs = lang ? shaped.runs.map((run) => ({ ...run, lang })) : shaped.runs;
+        const { runs } = shaped;
         return { y: index * height, height, baseline, runs, start, end: at };
       });
       return { lines, height: lines.length * height };

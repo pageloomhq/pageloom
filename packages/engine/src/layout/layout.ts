@@ -120,8 +120,9 @@ export function layoutTree(tree: LayoutNode, { fonts, x, y, width }: LayoutOptio
       const { paragraph } = source;
       if (!paragraph) throw new LayoutError(`${node.id}: text was not measured`);
       const direction = node.direction ?? 'ltr';
+      const metrics = paragraph.metrics(box.width);
       for (const [index, line] of paragraph.lines(box.width).entries()) {
-        const baseline = box.y + index * paragraph.lineHeight + paragraph.baseline;
+        const baseline = box.y + index * metrics.lineHeight + metrics.baseline;
         const options = { fonts, size: node.size, direction, y: baseline };
         let shaped = shapeLine(line, { ...options, x: box.x });
         // Right-to-left lines end at the right edge of their box.

@@ -88,6 +88,8 @@ export interface ShapeOptions {
   x: number;
   y: number;
   color: Paint;
+  /** BCP 47 tag of the text's language; by default a likely one for the run's script. */
+  lang?: string;
 }
 
 /** Shapes one run of a line. Glyphs are placed and returned from left to right. */
@@ -95,14 +97,14 @@ export function shapeRun(
   text: string,
   run: TextRun,
   loaded: LoadedFont,
-  { size, x, y, color }: ShapeOptions,
+  { size, x, y, color, lang }: ShapeOptions,
 ): { glyphs: GlyphRun; width: number } {
   buffer.reset();
   // The whole line is passed, so letters at a run's edge still see their neighbours.
   buffer.addText(text, run.start, run.end - run.start);
   buffer.setDirection(run.level % 2 === 1 ? Direction.RTL : Direction.LTR);
   buffer.setScript(run.script ?? 'Zyyy');
-  buffer.setLanguage((run.script && LANGUAGES[run.script]) || 'und');
+  buffer.setLanguage(lang ?? ((run.script && LANGUAGES[run.script]) || 'und'));
   // Invisible characters get no glyph; their text joins a neighbouring cluster.
   buffer.setFlags(BufferFlag.REMOVE_DEFAULT_IGNORABLES);
   shape(loaded.font, buffer);
@@ -135,6 +137,7 @@ export function shapeRun(
     clusters: new Uint32Array(shaped.length),
     direction: run.level % 2 === 1 ? 'rtl' : 'ltr',
     script: run.script ?? 'Zyyy',
+    ...(lang !== undefined && { lang }),
   };
   const scale = size / loaded.unitsPerEm;
   let pen = x;

@@ -17,12 +17,28 @@ const SUPPORTED = new Set<string>([
   'align',
   'direction',
   'lang',
+  'fallback',
 ]);
 
 function parseColor(value: string, path: string): Color {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
   if (!hex) throw renderError('render.unsupported', path, `The colour "${value}".`);
   return [1, 2, 3].map((i) => Number.parseInt(hex[i] as string, 16) / 255) as Color;
+}
+
+// The longest tag BCP 47 asks implementations to accept.
+const MAX_TAG = 35;
+
+// Letters, digits and hyphens. Checked by code, as the tag comes from the template.
+function isLanguageTag(tag: string): boolean {
+  if (tag.length === 0 || tag.length > MAX_TAG) return false;
+  return Array.from(tag).every(
+    (char) =>
+      char === '-' ||
+      (char >= '0' && char <= '9') ||
+      (char >= 'a' && char <= 'z') ||
+      (char >= 'A' && char <= 'Z'),
+  );
 }
 
 export function defaultStyle(template: TemplateDocument): ResolvedStyle {
@@ -60,6 +76,9 @@ export function resolveStyle(
   if (unknown) throw renderError('render.unsupported', `${path}.${unknown}`);
   if (found.letterSpacing) throw renderError('render.unsupported', `${path}.letterSpacing`);
   if (found.align === 'justify') throw renderError('render.unsupported', `${path}.align`);
+  if (found.lang !== undefined && !isLanguageTag(found.lang)) {
+    throw renderError('template.lang', `${path}.lang`);
+  }
   return {
     ...base,
     font: found.font ?? base.font,
@@ -73,5 +92,6 @@ export function resolveStyle(
     align: found.align ?? base.align,
     direction: found.direction ?? base.direction,
     ...(found.lang !== undefined && { lang: found.lang }),
+    ...(found.fallback !== undefined && { fallback: found.fallback }),
   };
 }

@@ -213,6 +213,12 @@ interface ResourceProvider {
 }
 ```
 
+The engine asks `font` for a style's font and each of its `fallback` families, giving a family the template
+does not list as a built-in reference. It asks `fallbackFonts` for the script of each letter, with the style's
+language, and for shared characters no loaded font has, for the scripts that use them and then `Zsym` (symbols)
+and `Zsye` (emoji). The order returned is the order of preference for that script. A paragraph's line height
+comes from its first font and the fonts its lines are set in.
+
 Implementations: browser (workspace assets over HTTP, cached), Bun worker (object storage and local cache),
 self-hosted (local disk or the customer's storage), partner apps (provided by the host). The engine never
 fetches anything itself.
