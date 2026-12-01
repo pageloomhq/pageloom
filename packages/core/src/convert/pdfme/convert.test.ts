@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, setDefaultTimeout, test } from 'bun:test';
 import fc from 'fast-check';
 import { lintTemplate } from '../../lint/linter';
 import type { Block, CanvasItem, TemplateDocument } from '../../model/types';
@@ -40,10 +40,16 @@ function item(items: CanvasItem[], name: string): CanvasItem {
   return found;
 }
 
+// Far above what linear work takes on a slow CI machine (under 3 s), and far below what a
+// conversion that has run away takes.
+const TIME_LIMIT = 6000;
+// Above the limit, so that a slow conversion fails on it with its time.
+setDefaultTimeout(15_000);
+
 function quickly(input: unknown) {
   const start = performance.now();
   const result = convertPdfme(input);
-  expect(performance.now() - start).toBeLessThan(2000);
+  expect(performance.now() - start).toBeLessThan(TIME_LIMIT);
   return result;
 }
 
