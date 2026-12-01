@@ -1,18 +1,22 @@
-// Item 0.7 spike: serves the browser check on this machine only.
+// Items 0.7 and 0.8: serves the browser check on this machine only.
 // bun run scripts/serve-spike.ts [port]
 import { join } from 'node:path';
+import { buildLayoutInBun, taffyPath } from './spike-layout';
 import { buildInBun, fontPath, wasmPath } from './spike-scripts';
 import { FONT_FILES, sha256Hex } from './spike-scripts-doc';
 
+const section = (name: string) => `<h2>${name}</h2>
+<p>Browser SHA-256: <code id="${name}-browser"></code></p>
+<p>Bun SHA-256: <code id="${name}-bun"></code></p>
+<p><a id="${name}-download" download="${name}-browser.pdf" hidden>Download the browser's PDF</a></p>
+`;
+
 const PAGE = `<!doctype html>
 <meta charset="utf-8">
-<title>Pageloom shaping spike</title>
-<h1>Shaping spike: browser against Bun</h1>
+<title>Pageloom spikes</title>
+<h1>Spikes: browser against Bun</h1>
 <p>Result: <strong id="result">working…</strong></p>
-<p>Browser SHA-256: <code id="browser"></code></p>
-<p>Bun SHA-256: <code id="bun"></code></p>
-<p><a id="download" download="scripts-browser.pdf" hidden>Download the browser's PDF</a></p>
-<script type="module" src="/app.js"></script>
+${section('scripts')}${section('layout')}<script type="module" src="/app.js"></script>
 `;
 
 export async function bundle(): Promise<string> {
@@ -30,7 +34,10 @@ export async function bundle(): Promise<string> {
 
 export async function serve(port: number) {
   const script = await bundle();
-  const expected = await sha256Hex(await buildInBun());
+  const expected = JSON.stringify({
+    scripts: await sha256Hex(await buildInBun()),
+    layout: await sha256Hex(await buildLayoutInBun()),
+  });
   const typed = (body: string | Blob, type: string) =>
     new Response(body, { headers: { 'content-type': type, 'cache-control': 'no-store' } });
 
@@ -38,7 +45,8 @@ export async function serve(port: number) {
   const routes = new Map<string, () => Response>([
     ['/', () => typed(PAGE, 'text/html; charset=utf-8')],
     ['/app.js', () => typed(script, 'text/javascript; charset=utf-8')],
-    ['/expected', () => typed(expected, 'text/plain')],
+    ['/expected', () => typed(expected, 'application/json')],
+    ['/taffy.wasm', () => typed(Bun.file(taffyPath()), 'application/wasm')],
     ...['harfbuzz.wasm', 'harfbuzz-subset.wasm'].map(
       (file) => [`/${file}`, () => typed(Bun.file(wasmPath(file)), 'application/wasm')] as const,
     ),

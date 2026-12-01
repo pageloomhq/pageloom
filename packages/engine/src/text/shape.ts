@@ -20,6 +20,9 @@ export interface FontData {
 
 export interface LoadedFont extends Coverage {
   unitsPerEm: number;
+  /** Heights above and below the baseline in font units, both positive. */
+  ascender: number;
+  descender: number;
   font: Font;
 }
 
@@ -28,9 +31,12 @@ export function loadFont({ id, data }: FontData): LoadedFont {
   // HarfBuzz accepts any bytes and gives an empty face for those that are not a font.
   if (!face.referenceTable('maxp')) throw new TextError(`font ${id} is not a font file`);
   const font = new Font(face);
+  const extents = font.hExtents();
   return {
     id,
     unitsPerEm: face.upem,
+    ascender: extents.ascender,
+    descender: -extents.descender,
     font,
     covers: (code) => font.nominalGlyph(code) !== undefined,
   };

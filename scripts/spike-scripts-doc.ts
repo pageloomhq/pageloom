@@ -1,6 +1,6 @@
 // Item 0.7 spike: the mixed-script page, built the same way in Bun and in a browser.
 import { type Direction, loadFont, shapeLine } from '../packages/engine/src/index';
-import { createPdfWriter, type PdfItem } from '../packages/pdf/src/index';
+import { createPdfWriter, type PdfItem, type PdfPage } from '../packages/pdf/src/index';
 
 /** The fallback chain, most preferred first. */
 export const FONT_FILES = [
@@ -30,9 +30,11 @@ export interface SpikeResources {
   subsetter: Uint8Array;
 }
 
+export const loadFonts = (fonts: Uint8Array[]) =>
+  FONT_FILES.map((id, i) => loadFont({ id, data: fonts[i] ?? new Uint8Array() }));
+
 export async function buildScriptsPdf({ fonts, subsetter }: SpikeResources): Promise<Uint8Array> {
-  const data = FONT_FILES.map((id, i) => ({ id, data: fonts[i] ?? new Uint8Array() }));
-  const chain = data.map(loadFont);
+  const chain = loadFonts(fonts);
 
   const items: PdfItem[] = [];
   for (const { text, size, y, direction = 'ltr' } of LINES) {
@@ -47,6 +49,15 @@ export async function buildScriptsPdf({ fonts, subsetter }: SpikeResources): Pro
     }
   }
 
+  return writePdf({ ...PAGE, items }, { fonts, subsetter });
+}
+
+/** A one-page PDF in memory, with `FONT_FILES` as its font IDs. */
+export async function writePdf(
+  page: PdfPage,
+  { fonts, subsetter }: SpikeResources,
+): Promise<Uint8Array> {
+  const data = FONT_FILES.map((id, i) => ({ id, data: fonts[i] ?? new Uint8Array() }));
   const chunks: Uint8Array[] = [];
   const writer = createPdfWriter(
     (chunk) => {
@@ -54,7 +65,7 @@ export async function buildScriptsPdf({ fonts, subsetter }: SpikeResources): Pro
     },
     { fonts: data, subsetter },
   );
-  await writer.addPage({ ...PAGE, items });
+  await writer.addPage(page);
   await writer.finish();
 
   const file = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));

@@ -27,7 +27,14 @@ test('two processes write identical bytes', async () => {
 test('the browser page and everything it loads are served', async () => {
   const server = await serve(0);
   try {
-    const paths = ['/', '/app.js', '/expected', '/harfbuzz.wasm', '/harfbuzz-subset.wasm'];
+    const paths = [
+      '/',
+      '/app.js',
+      '/expected',
+      '/harfbuzz.wasm',
+      '/harfbuzz-subset.wasm',
+      '/taffy.wasm',
+    ];
     for (const path of [...paths, ...FONT_FILES.map((file) => `/fonts/${file}`)]) {
       const response = await fetch(new URL(path, server.url));
       expect([path, response.status]).toEqual([path, 200]);
