@@ -4,8 +4,8 @@ import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { LineBox } from './layout';
 
 /**
- * A style after names, inheritance and conditions are resolved. Decorations, tab stops and lists are
- * added by items 1.2 and 1.3.
+ * A style after names, inheritance and conditions are resolved. Decorations and lists are added by
+ * items 1.2 and 1.3.
  */
 export interface ResolvedStyle {
   /** ID of a template font. */
@@ -24,6 +24,8 @@ export interface ResolvedStyle {
   spaceBefore?: number;
   spaceAfter?: number;
   indent?: NonNullable<ParagraphFormat['indent']>;
+  /** Where tabs take the text of a paragraph, from the start of its box (adr/0022). */
+  tabStops?: NonNullable<ParagraphFormat['tabStops']>;
   lang?: string;
   /** Font families tried, in order, for characters the font does not have. */
   fallback?: readonly string[];
