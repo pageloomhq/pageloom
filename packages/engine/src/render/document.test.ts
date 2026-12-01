@@ -4,6 +4,7 @@ import { type Block, build, type TemplateDocument } from '@pageloom/core';
 import { encodeDisplayList, type GlyphRun } from '@pageloom/display-list';
 import { createMemoryResources } from '../resources/memory';
 import { testPlugins } from '../testing/plugins';
+import { createFontCache } from '../text/font-cache';
 import type { Script } from '../text/script';
 import { generatePdf, layoutDocument, type PdfOptions } from './document';
 import { RenderError } from './error';
@@ -172,6 +173,31 @@ describe('layoutDocument', () => {
     for (const [input, reason] of cases) {
       await expect(layoutDocument(input, data, options)).rejects.toThrow(reason);
     }
+  });
+
+  test('renders the same with a font cache, which later renders use', async () => {
+    const cache = createFontCache({ limit: 10_000_000 });
+    const handed: unknown[] = [];
+    const fontCache = {
+      ...cache,
+      font: async (file: Parameters<typeof cache.font>[0]) => {
+        const font = await cache.font(file);
+        handed.push(font.font);
+        return font;
+      },
+    };
+    const plain = await generatePdf(template(), data, options);
+    for (let i = 0; i < 2; i++) {
+      expect(await generatePdf(template(), data, { ...options, fontCache })).toEqual(plain);
+    }
+    // The second render was given the fonts the first one parsed.
+    const half = handed.length / 2;
+    expect(half).toBeGreaterThan(0);
+    for (const [i, font] of handed.slice(0, half).entries()) expect(handed[half + i]).toBe(font);
+    // A cache too small to hold anything changes nothing either.
+    const none = createFontCache({ limit: 0 });
+    expect(await generatePdf(template(), data, { ...options, fontCache: none })).toEqual(plain);
+    expect(none.bytes).toBe(0);
   });
 
   test('names what is wrong with a code', async () => {

@@ -37,12 +37,15 @@ import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { TextError } from '../text/error';
+import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
 import { RenderError, renderError } from './error';
 
 export interface RenderOptions {
   plugins: PluginRegistry;
   resources: ResourceProvider;
+  /** Keeps parsed fonts between documents; without one, each render parses its fonts anew. */
+  fontCache?: FontCache;
 }
 
 export interface LaidOutDocument {
@@ -146,7 +149,7 @@ function prepare(section: Section, index: number): PreparedSection {
 export async function layoutDocument(
   input: unknown,
   data: JsonValue,
-  { plugins, resources }: RenderOptions,
+  { plugins, resources, fontCache }: RenderOptions,
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const sections = template.sections.map(prepare);
@@ -205,7 +208,7 @@ export async function layoutDocument(
       }
     }
   }
-  const fonts = await loadFonts(template, resources, needs);
+  const fonts = await loadFonts(template, resources, needs, fontCache);
   const text = createTextService(fonts.chain);
 
   const none = (): never => {

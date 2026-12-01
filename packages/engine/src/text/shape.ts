@@ -16,6 +16,8 @@ import type { Script } from './script';
 export interface FontData {
   id: string;
   data: Uint8Array;
+  /** SHA-256 of `data` in hex, if the provider knows it: a font cache then need not work it out. */
+  sha256?: string;
   /** The face the file holds, if it is not the one that was asked for. */
   substitute?: { weight: number; style: 'normal' | 'italic' };
 }
@@ -42,7 +44,11 @@ function glyphCountOf(data: Uint8Array): number | undefined {
       const record = start + 12 + i * 16;
       // "maxp"; the count follows its four bytes of version.
       if (view.getUint32(record) !== 0x6d617870) continue;
-      return view.getUint16(view.getUint32(record + 8) + 4);
+      const offset = view.getUint32(record + 8);
+      const length = view.getUint32(record + 12);
+      // The shortest table, of version 0.5, is six bytes.
+      if (length < 6 || offset + length > data.length) return undefined;
+      return view.getUint16(offset + 4);
     }
   } catch (error) {
     // A read past the end of the file.

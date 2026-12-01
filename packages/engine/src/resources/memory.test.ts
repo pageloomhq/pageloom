@@ -46,6 +46,14 @@ test('gives the nearest face of each family and says when it is another', async 
   await expect(resources.font({ ...ref, family: 'C' }, wanted)).rejects.toThrow('font_missing');
 });
 
+test('gives the hash of each file', async () => {
+  const data = new TextEncoder().encode('abc');
+  const resources = await createMemoryResources([font('f', { family: 'F', data })]);
+  const ref = { id: 'x', family: 'F', source: 'builtin' as const };
+  const { sha256 } = await resources.font(ref, { weight: 400, style: 'normal' });
+  expect(sha256).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+});
+
 test('keeps every file of a face, split by language or script', async () => {
   const resources = await createMemoryResources([
     font('jp', { family: 'CJK', langs: ['ja'] }),

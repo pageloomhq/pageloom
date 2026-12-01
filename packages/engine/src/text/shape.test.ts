@@ -32,6 +32,21 @@ test('rejects a file cut short before its glyph count', () => {
   expect(() => loadFont({ id: 'f', data: data.slice(0, 100) })).toThrow('not a font file');
 });
 
+test('rejects a glyph count table that is too short or outside the file', () => {
+  for (const [field, value] of [
+    [12, 5],
+    [8, data.length - 2],
+    [8, 0xffffffff],
+  ] as const) {
+    const bad = data.slice();
+    const view = new DataView(bad.buffer);
+    for (let record = 12; record < 12 + view.getUint16(4) * 16; record += 16) {
+      if (view.getUint32(record) === 0x6d617870) view.setUint32(record + field, value);
+    }
+    expect(() => loadFont({ id: 'f', data: bad })).toThrow('not a font file');
+  }
+});
+
 test('frees the memory of fonts that are no longer used', async () => {
   const collect = async () => {
     for (let i = 0; i < 3; i++) {

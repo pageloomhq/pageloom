@@ -228,6 +228,10 @@ A font whose `fsType` flags forbid embedding its outlines fails the render (`res
 preview and print only, or one that may not be subset (embedded whole), is listed in the warnings. A file whose
 flags cannot be read, such as a collection, fails with `resource.font_invalid`.
 
+A provider may give a file's SHA-256 (64 lowercase hex characters) as `FontData.sha256`, and is trusted for it.
+Font bytes are not changed once handed over. A host may pass the engine a `FontCache`, which keeps parsed fonts
+between documents, known by their length and that hash.
+
 Implementations: browser (workspace assets over HTTP, cached), Bun worker (object storage and local cache),
 self-hosted (local disk or the customer's storage), partner apps (provided by the host). The engine never
 fetches anything itself.
