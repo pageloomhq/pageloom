@@ -16,6 +16,8 @@ import type { Script } from './script';
 export interface FontData {
   id: string;
   data: Uint8Array;
+  /** The face the file holds, if it is not the one that was asked for. */
+  substitute?: { weight: number; style: 'normal' | 'italic' };
 }
 
 export interface LoadedFont extends Coverage {

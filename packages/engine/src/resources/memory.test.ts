@@ -28,3 +28,37 @@ test('offers the fonts of a language first, otherwise in the order given', async
   expect(await offered('zh-CN')).toEqual(['chinese', 'traditional', 'japanese']);
   expect(await offered('jam')).toEqual(['chinese', 'traditional', 'japanese']);
 });
+
+test('gives the nearest face of each family and says when it is another', async () => {
+  const resources = await createMemoryResources([
+    font('a-regular', { family: 'A' }),
+    font('a-bold', { family: 'A', weight: 700 }),
+    font('b-regular', { family: 'B' }),
+  ]);
+  const wanted = { weight: 700, style: 'normal' as const };
+  const found = await resources.fallbackFonts('Hani', wanted);
+  expect(found.map((file) => [file.id, file.substitute])).toEqual([
+    ['a-bold', undefined],
+    ['b-regular', { weight: 400, style: 'normal' }],
+  ]);
+  const ref = { id: 'f', family: 'B', source: 'builtin' as const };
+  expect((await resources.font(ref, wanted)).substitute?.weight).toBe(400);
+  await expect(resources.font({ ...ref, family: 'C' }, wanted)).rejects.toThrow('font_missing');
+});
+
+test('keeps every file of a face, split by language or script', async () => {
+  const resources = await createMemoryResources([
+    font('jp', { family: 'CJK', langs: ['ja'] }),
+    font('tc', { family: 'CJK', langs: ['zh-Hant'] }),
+    font('latin', { family: 'Split', scripts: ['Latn'] }),
+    font('hindi', { family: 'Split', scripts: ['Deva'] }),
+    font('latin-bold', { family: 'Split', weight: 700, scripts: [] }),
+  ]);
+  const regular = { weight: 400, style: 'normal' as const };
+  const ids = async (script: string, wanted = regular, lang?: string) =>
+    (await resources.fallbackFonts(script, wanted, lang)).map((file) => file.id);
+  expect(await ids('Hani', regular, 'zh-Hant')).toEqual(['tc', 'jp']);
+  expect(await ids('Deva')).toEqual(['hindi']);
+  // The bold lists no script, but is the face asked for.
+  expect(await ids('Latn', { weight: 700, style: 'normal' })).toEqual(['latin-bold']);
+});

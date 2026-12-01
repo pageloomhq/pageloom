@@ -219,6 +219,11 @@ language, and for shared characters no loaded font has, for the scripts that use
 and `Zsye` (emoji). The order returned is the order of preference for that script. A paragraph's line height
 comes from its first font and the fonts its lines are set in.
 
+A provider gives the nearest face of a family it has, marking it with `FontData.substitute`, and rejects with
+`resource.font_missing` (as `error.code`) only for a family it lacks. The engine replaces a missing style font with the style's
+fallback families, fails if none is there, and lists both cases in the laid-out document's `warnings`. No bold
+or italic is synthesized.
+
 Implementations: browser (workspace assets over HTTP, cached), Bun worker (object storage and local cache),
 self-hosted (local disk or the customer's storage), partner apps (provided by the host). The engine never
 fetches anything itself.

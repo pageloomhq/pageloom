@@ -66,12 +66,16 @@ async function main(args: string[]): Promise<number> {
       bytes: result.pdf.length,
       sha256: await sha256Hex(result.pdf),
       files,
+      warnings: result.warnings,
       ...(values.trace && { trace }),
     };
     console.log(JSON.stringify(summary));
     return 0;
   }
   console.log(`wrote ${files.join(', ')} (${result.pages.length} pages, ${ms} ms)`);
+  for (const { code, message, path } of result.warnings) {
+    console.log(`warning ${code}: ${message} (${path})`);
+  }
   if (values.trace) {
     for (const { page, block, reason, at } of trace) {
       // A `break-after` decision names the block the break follows.

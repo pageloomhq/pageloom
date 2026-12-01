@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import type { ResourceProvider } from '../contracts/resources';
+import { renderError } from '../render/error';
 import { byPreference, extensionsOf } from '../text/script';
 import { readPath, textOf } from './data';
 import { loadFonts } from './fonts';
@@ -151,6 +152,79 @@ describe('loadFonts', () => {
     ]);
     // Another language is another chain, which must be asked for.
     expect(() => fonts.chain({ ...style, lang: 'ne' })).toThrow('not requested');
+  });
+
+  /** A provider with the fallback family "Other" and bold for no font. */
+  const partial: ResourceProvider = {
+    font: async (ref: { id: string; family: string }) => {
+      if (ref.family !== 'Other') throw renderError('resource.font_missing', ref.id);
+      return { ...(await file('NotoSans')), substitute: { weight: 400, style: 'normal' } };
+    },
+    fallbackFonts: async () => [],
+  } as unknown as ResourceProvider;
+
+  test('replaces a missing font with a fallback family and says so once', async () => {
+    const style = resolveStyle(template, { fallback: ['Gone', 'Other'], weight: 700 });
+    const needs = [
+      { text: 'a', style },
+      { text: 'b', style: { ...style, fallback: ['Zed', 'Other'] } },
+    ];
+    const fonts = await loadFonts(template, partial, needs);
+    expect(fonts.chain(style).map((font) => font.id)).toEqual(['NotoSans']);
+    expect(fonts.warnings.map(({ code, path }) => [code, path])).toEqual([
+      ['resource.face_substituted', 'NotoSans'],
+      ['resource.font_missing', 'f'],
+      ['resource.font_missing', 'fallback:Gone'],
+      ['resource.font_missing', 'fallback:Zed'],
+    ]);
+    // The same warnings in the same order, whichever text comes first.
+    const reversed = await loadFonts(template, partial, [...needs].reverse());
+    expect(reversed.warnings).toEqual(fonts.warnings);
+  });
+
+  test('reads the code of a provider error that carries it itself', async () => {
+    const provider = {
+      font: async (ref: { family: string }) => {
+        if (ref.family === 'Other') return file('NotoSans');
+        throw Object.assign(new Error('no such family'), { code: 'resource.font_missing' });
+      },
+      fallbackFonts: async () => [],
+    } as unknown as ResourceProvider;
+    const style = resolveStyle(template, { fallback: ['Other'] });
+    const fonts = await loadFonts(template, provider, [{ text: 'a', style }]);
+    expect(fonts.warnings.map((warning) => warning.code)).toEqual(['resource.font_missing']);
+  });
+
+  test('warns of a script fallback that is another face', async () => {
+    const provider = {
+      font: () => file('NotoSans'),
+      fallbackFonts: async (script: string) =>
+        script === 'Deva'
+          ? [
+              {
+                ...(await file('NotoSansDevanagari')),
+                substitute: { weight: 400, style: 'normal' },
+              },
+            ]
+          : [],
+    } as unknown as ResourceProvider;
+    const style = resolveStyle(template, { weight: 700 });
+    const fonts = await loadFonts(template, provider, [{ text: 'क', style }]);
+    expect(fonts.warnings.map(({ code, path }) => [code, path])).toEqual([
+      ['resource.face_substituted', 'NotoSansDevanagari'],
+    ]);
+  });
+
+  test('fails when no font of a style is left, or for another reason', async () => {
+    const style = resolveStyle(template, undefined);
+    const needs = [{ text: 'a', style }];
+    await expect(loadFonts(template, partial, needs)).rejects.toThrow('font_missing');
+    const broken = {
+      font: async () => {
+        throw new Error('disk failed');
+      },
+    } as unknown as ResourceProvider;
+    await expect(loadFonts(template, broken, needs)).rejects.toThrow('disk failed');
   });
 
   test('does not depend on the order of the text', async () => {

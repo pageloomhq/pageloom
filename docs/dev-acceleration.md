@@ -30,7 +30,7 @@ A small development-only MCP server (stdio, run by Bun) in `tools/pageloom-mcp`,
 | `design_section(file, heading?)` | One section of a design file, or its heading list | Day one |
 | `plan_status()` | STATUS.md, recent commits, next build-plan item and its check | Day one |
 | `check(pkg?)` | ✓/✗ per step (lint, deps, typecheck, test) and only failing output | After 0.1 |
-| `render(template, data, png?)` | Page count, total time, output hash, file paths (stage timings and warnings with 1.13) | After 0.6 (needs `generate --json`) |
+| `render(template, data, png?)` | Page count, total time, output hash, warnings, file paths (stage timings with 1.13) | After 0.6 (needs `generate --json`) |
 | `golden(filter?)` | Failing cases with pixel differences and diff image paths | After 0.9 (needs `golden --json`) |
 | `pagination_trace(template, data)` | Every page-break decision | After 2.2 (needs `generate --trace`) |
 | `bench(case?)` | Compact table versus the baseline, budget breaches flagged | After 1.13 (needs `bench --summary`) |
