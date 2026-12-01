@@ -50,8 +50,13 @@ const TRAILING = new Set([
 /** Where the characters that rule L1 resets at the end of a line start. */
 export function trailingStart(text: string, from: number, to: number): number {
   let start = to;
-  // All of them are single UTF-16 units, apart from some invisible ones that stay where they are.
-  while (start > from && TRAILING.has(bidi.getBidiCharTypeName(text[start - 1] as string))) start--;
+  while (start > from) {
+    // A character above U+FFFF takes two units, which are never parted.
+    const pair = start - 1 > from && (text.codePointAt(start - 2) as number) > 0xffff;
+    const at = start - (pair ? 2 : 1);
+    if (!TRAILING.has(bidi.getBidiCharTypeName(text.slice(at, start)))) break;
+    start = at;
+  }
   return start;
 }
 
