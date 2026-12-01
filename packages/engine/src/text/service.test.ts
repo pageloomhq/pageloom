@@ -168,12 +168,6 @@ describe('createTextService', () => {
     expect(line?.height).toBeCloseTo(service.layout(content('ab', { size: 20 }), 200).height, 6);
   });
 
-  test('rejects letter spacing on any run', () => {
-    const spaced = content('a');
-    spaced.runs.push({ text: 'b', style: { ...style, letterSpacing: 1 } });
-    expect(() => service.measure(spaced)).toThrow('spaced');
-  });
-
   test('reports links', () => {
     const linked = content('a');
     linked.runs = [{ text: 'a', style, link: { url: 'https://example.com' } }];

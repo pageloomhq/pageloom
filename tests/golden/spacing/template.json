@@ -1,0 +1,240 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "justified",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Justified text fills every line up to the right edge by widening the spaces between words. The last line of a paragraph stays as it is, and so does a line that ends with a forced break, such as this one.\nAfter the break the text goes on, with a word in "
+            },
+            {
+              "r": "text",
+              "text": "bold",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " and one in "
+            },
+            {
+              "r": "text",
+              "text": "large",
+              "marks": {
+                "size": 18
+              }
+            },
+            {
+              "r": "text",
+              "text": " type, so that styles mix in a justified line."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "spaced",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Spaced capitals: "
+            },
+            {
+              "r": "text",
+              "text": "AVATAR OFFICE",
+              "marks": {
+                "letterSpacing": 3
+              }
+            },
+            {
+              "r": "text",
+              "text": " tight: "
+            },
+            {
+              "r": "text",
+              "text": "office waffle",
+              "marks": {
+                "letterSpacing": -0.4
+              }
+            },
+            {
+              "r": "text",
+              "text": " and plain office waffle."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "spaced-end",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "SPACED AND ALIGNED TO THE END",
+              "marks": {
+                "letterSpacing": 2
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "end",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "first-line",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A first line indent moves only the first line of this paragraph. The lines after it start at the paragraph's own indent, and all of them end before the indent on the right."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "indent": {
+              "start": 20,
+              "end": 40,
+              "firstLine": 24
+            },
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "hanging",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "1.  A hanging indent starts the first line before the others, which is how a numbered note is usually set. The following lines line up under the text."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "indent": {
+              "start": 18,
+              "hanging": 18
+            },
+            "spaceBefore": 6,
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "हिन्दी में समान पंक्ति: हर पंक्ति दाएँ किनारे तक पहुँचती है, क्योंकि शब्दों के बीच की जगह बढ़ाई जाती है। अंतिम पंक्ति वैसी ही रहती है। "
+            },
+            {
+              "r": "text",
+              "text": "अंतर वाले अक्षर",
+              "marks": {
+                "letterSpacing": 2
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "النص المضبوط يملأ كل سطر حتى الحافة اليسرى بتوسيع المسافات بين الكلمات، مع English words و 2026 داخل السطر. تبقى الحروف العربية متصلة حتى مع "
+            },
+            {
+              "r": "text",
+              "text": "تباعد الأحرف",
+              "marks": {
+                "letterSpacing": 3
+              }
+            },
+            {
+              "r": "text",
+              "text": "، ويبقى السطر الأخير كما هو."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "direction": "rtl",
+            "indent": {
+              "start": 24,
+              "firstLine": 18
+            },
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "hebrew",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "שלום עולם "
+            },
+            {
+              "r": "text",
+              "text": "אותיות מרווחות",
+              "marks": {
+                "letterSpacing": 3
+              }
+            },
+            {
+              "r": "text",
+              "text": " ועוד Latin text בתוך השורה."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "direction": "rtl"
+          }
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

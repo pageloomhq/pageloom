@@ -54,17 +54,18 @@ const slice: GoldenCase = {
   },
 };
 
-const mixedStyles: GoldenCase = {
-  name: 'mixed-styles',
+/** A case rendered from the template and data in its folder, with every font. */
+const folderCase = (name: string): GoldenCase => ({
+  name,
   async build() {
-    const folder = join(import.meta.dir, '../tests/golden/mixed-styles');
+    const folder = join(import.meta.dir, '../tests/golden', name);
     const read = (file: string) => Bun.file(join(folder, file)).json();
     const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
     const { displayLists, pdf } = await renderDocument(await allFontOptions(), template, data);
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
     return { pages: displayLists, fonts, pdf };
   },
-};
+});
 
 const scripts: GoldenCase = {
   name: 'scripts',
@@ -83,7 +84,8 @@ export const CASES: GoldenCase[] = [
   ),
   slice,
   scripts,
-  mixedStyles,
+  folderCase('mixed-styles'),
+  folderCase('spacing'),
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */
