@@ -9,6 +9,7 @@ import type { LeaderLine } from '../contracts/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
 import { TextError } from './error';
+import { type Hyphen, softBreak } from './hyphen';
 import { itemize, type TextRun } from './itemize';
 import { leaderLine } from './leaders';
 import { isIgnorable } from './script';
@@ -143,6 +144,8 @@ interface Segment {
   integers: Map<number, number>;
   /** Offsets a line may end before, with the trailing space left out. */
   breaks: { next: number; end: number }[];
+  /** The hyphens to show, by the offset the line ends at. */
+  hyphens: Map<number, Hyphen>;
   /**
    * For each run that reads against the paragraph, the first of the unbroken stretch of such runs
    * it is in.
@@ -459,12 +462,18 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     for (let i = 1; i <= normal.length; i++) {
       before[i] = (before[i] as number) + (before[i - 1] as number);
     }
-    // A soft hyphen may only break once a hyphen can be drawn there.
-    const allowed = new Set(
-      breakPoints(normal)
-        .map(({ at }) => at)
-        .filter((at) => at === normal.length || normal[at - 1] !== SOFT_HYPHEN),
-    );
+    const hyphens = new Map<number, Hyphen>();
+    const runOf = (offset: number) =>
+      runs[firstIndex(runs, ({ run }) => run.end > offset)] as ShapedRun;
+    const allowed = new Set<number>();
+    for (const { at } of breakPoints(normal)) {
+      if (at < normal.length && normal[at - 1] === SOFT_HYPHEN) {
+        const hyphen = base === 0 ? softBreak(normal, at, runOf) : undefined;
+        if (hyphen === undefined) continue;
+        if (hyphen) hyphens.set(at, hyphen);
+      }
+      allowed.add(at);
+    }
     // A line may end after any tab, so that no part that cannot be broken holds one.
     for (const at of tabbed) allowed.add(at + 1);
     const breaks = [...allowed]
@@ -488,6 +497,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       points: offsets('.'),
       integers: new Map(),
       breaks,
+      hyphens,
       against,
     };
   };
@@ -539,7 +549,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
    */
   const lineEnd = (segment: Segment, from: number, to: number) => {
     const none = { at: from, spacing: 0 };
-    if (!spaced) return none;
+    // A hyphen follows the last cluster, so that one keeps its spacing.
+    if (!spaced || segment.hyphens.has(to)) return none;
     const { text, runs, against } = segment;
     const last = lastVisible(text, from, to);
     if (last < 0) return none;
@@ -575,6 +586,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     const { before, runs } = segment;
     const between = (a: number, b: number) => (before[b] as number) - (before[a] as number);
     let width = between(from, to) - lineEnd(segment, from, to).spacing;
+    width += segment.hyphens.get(to)?.width ?? 0;
     const [first, last] = within(segment, from, to);
     for (let i = first; i < last; i++) {
       const shaped = runs[i] as ShapedRun;
@@ -860,19 +872,29 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         found.push(line);
       };
       let start = 0;
-      let last: Segment['breaks'][number] | undefined;
-      for (const next of segment.breaks) {
-        const first = found.length === 0;
-        if (
-          last &&
-          measureLine(segment, start, next.end, room(), first).width > room() + TOLERANCE
-        ) {
-          add(start, last.end, true);
-          start = last.next;
+      // The last break that the line may end at, by its place in the list.
+      let last: number | undefined;
+      for (let i = 0; i < segment.breaks.length; i++) {
+        const next = segment.breaks[i] as Segment['breaks'][number];
+        if (last !== undefined) {
+          const first = found.length === 0;
+          const { width: needed } = measureLine(segment, start, next.end, room(), first);
+          if (needed > room() + TOLERANCE) {
+            // A longer line without a hyphen may still fit where this one does not.
+            const hyphen = segment.hyphens.get(next.end);
+            if (hyphen && needed - hyphen.width <= room() + TOLERANCE) continue;
+            const end = segment.breaks[last] as Segment['breaks'][number];
+            add(start, end.end, true);
+            start = end.next;
+            // The breaks after it are looked at again, for the next line.
+            i = last;
+            last = undefined;
+            continue;
+          }
         }
-        last = next;
+        last = i;
       }
-      add(start, last?.end ?? 0, false);
+      add(start, segment.breaks[last ?? -1]?.end ?? 0, false);
     }
     result = found;
     cache.set(width, result);
@@ -924,6 +946,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     spans,
     place(line, { x, y, color }) {
       const { segment, room, fields } = sourceOf(line);
+      const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
       return fields.flatMap((field, i) => {
         let pen = x + field.x;
         let drawn = shown(segment, field.from, field.to);
@@ -931,7 +954,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           drawn = widen(drawn, stretched(segment, drawn, field.to), room);
         }
         const ordered = drawn.map((piece) => ({ ...piece, level: piece.run.level }));
-        return visualOrder(ordered)
+        const placed = visualOrder(ordered)
           .flatMap((piece) => coloured(segment, piece))
           .map((piece) => {
             const placed = placeGlyphs(piece.glyphs, segment.text, piece.run, piece.font, {
@@ -944,6 +967,18 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             pen += placed.width;
             return placed.glyphs;
           });
+        if (hyphen && i === fields.length - 1) {
+          const { after, run, font, size, lang, glyphs } = hyphen;
+          const style = styles[clusterStyle(segment, after, after + 1)] as ParagraphSpan;
+          // Its text is a soft hyphen, so that copying a word does not keep it.
+          const options = { size, x: pen, y, color: style.color ?? color };
+          const own = placeGlyphs(glyphs, SOFT_HYPHEN, run, font, {
+            ...options,
+            ...(lang !== undefined && { lang }),
+          });
+          placed.push(own.glyphs);
+        }
+        return placed;
       });
     },
     leaders(line, { x, y, color }) {
