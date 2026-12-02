@@ -52,6 +52,8 @@ export type ParagraphFormat = {
   spaceAfter?: number;
   indent?: { start?: number; end?: number; firstLine?: number; hanging?: number };
   tabStops?: TabStop[];
+  /** Divide words at line ends, in the language of their text. */
+  hyphenate?: boolean;
   direction?: 'ltr' | 'rtl' | 'auto';
   list?: ListStyle;
 };

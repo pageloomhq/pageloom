@@ -121,9 +121,9 @@ describe('createParagraph', () => {
     expect(rightToLeft).toEqual(['\u2003', 'abc', 'אבג ']);
   });
 
-  test('does not break at a soft hyphen before it can draw the hyphen', () => {
+  test('breaks at a soft hyphen', () => {
     const paragraph = createParagraph('a hyphen\u00adation', { fonts, size: SIZE });
-    expect(paragraph.lines(paragraph.minWidth)).toEqual(['a', 'hyphen\u00adation']);
+    expect(paragraph.lines(paragraph.minWidth)).toEqual(['a', 'hyphen\u00ad', 'ation']);
   });
 
   // One font in two, so that a run ends before and after a letter that only the second has.

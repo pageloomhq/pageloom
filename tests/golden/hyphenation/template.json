@@ -1,0 +1,184 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.3
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "plain",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Typography rewards patience. Extraordinarily complicated terminology, such as internationalisation and responsibilities, leaves uncomfortable gaps in narrow justified columns unless words are divided.",
+              "marks": {
+                "lang": "en-US"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            }
+          }
+        },
+        {
+          "id": "us",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Typography rewards patience. Extraordinarily complicated terminology, such as internationalisation and responsibilities, leaves uncomfortable gaps in narrow justified columns unless words are divided.",
+              "marks": {
+                "lang": "en-US"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            },
+            "hyphenate": true
+          }
+        },
+        {
+          "id": "gb",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Typography rewards patience. Extraordinarily complicated terminology, such as internationalisation and responsibilities, leaves uncomfortable gaps in narrow justified columns unless words are divided.",
+              "marks": {
+                "lang": "en-GB"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "start",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            },
+            "hyphenate": true
+          }
+        },
+        {
+          "id": "de",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Die Silbentrennung verbessert den Blocksatz, weil zusammengesetzte Wörter wie Geschwindigkeitsbegrenzung oder Versicherungsgesellschaft sonst große Lücken hinterlassen.",
+              "marks": {
+                "lang": "de"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            },
+            "hyphenate": true
+          }
+        },
+        {
+          "id": "fr",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "La typographie française exige une composition régulière; l’administration communique malheureusement des renseignements extraordinairement compliqués.",
+              "marks": {
+                "lang": "fr"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            },
+            "hyphenate": true
+          }
+        },
+        {
+          "id": "es",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Los ordenadores modernos componen automáticamente documentos extraordinariamente complicados sin dejar espacios desproporcionados entre las palabras.",
+              "marks": {
+                "lang": "es"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            },
+            "hyphenate": true
+          }
+        },
+        {
+          "id": "soft",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Soft hyphens work without the setting: anti­dis­establish­ment­arian­ism, and a written well-known compound.",
+              "marks": {
+                "lang": "en-US"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 10,
+            "indent": {
+              "end": 330
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

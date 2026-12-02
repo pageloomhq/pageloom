@@ -1070,6 +1070,9 @@
                     }
                   }
                 },
+                "hyphenate": {
+                  "type": "boolean"
+                },
                 "direction": {
                   "type": "string",
                   "enum": [
@@ -8470,6 +8473,9 @@
               }
             }
           }
+        },
+        "hyphenate": {
+          "type": "boolean"
         },
         "direction": {
           "type": "string",
