@@ -1,6 +1,6 @@
 // The result of measuring and laying out, before pagination (docs/design/contracts.md, section 2).
 import type { FlowOptions } from '@pageloom/core';
-import type { GlyphRun, LinkTarget, Rect } from '@pageloom/display-list';
+import type { GlyphRun, LinkTarget, Rect, Stroke } from '@pageloom/display-list';
 
 export type BoxKind = 'block' | 'line' | 'row' | 'cell' | 'inline' | 'atomic';
 
@@ -21,6 +21,14 @@ export type KeepRules = FlowOptions & {
   minRowsBottom?: number;
 };
 
+/** A horizontal stroke on a line, rightwards from `x` and `y`, which are measured as its runs are. */
+export interface LeaderLine {
+  x: number;
+  y: number;
+  length: number;
+  stroke: Stroke;
+}
+
 export interface LineBox {
   /** Top of the line, from the top of the box that holds it, padding included. */
   y: number;
@@ -29,6 +37,8 @@ export interface LineBox {
   baseline: number;
   /** Positions are relative: x from the left of the box, y from the top of the line. */
   runs: GlyphRun[];
+  /** What fills the room tabs left empty (adr/0023). */
+  leaders?: LeaderLine[];
   /** UTF-16 offsets of the line within the box's text. */
   start: number;
   end: number;

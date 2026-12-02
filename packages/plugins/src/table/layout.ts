@@ -13,10 +13,11 @@ export interface CellContent {
 
 export type TableBox = LayoutBox<CellContent>;
 
-const shifted = ({ runs, y, ...line }: LineBox): LineBox => ({
+const shifted = ({ runs, leaders, y, ...line }: LineBox): LineBox => ({
   ...line,
   y: y + PADDING,
   runs: runs.map((run) => ({ ...run, x: run.x.map((value) => value + PADDING) })),
+  ...(leaders && { leaders: leaders.map((drawn) => ({ ...drawn, x: drawn.x + PADDING })) }),
 });
 
 export function layout(block: TableBlock, ctx: LayoutContext, width: number): TableBox {

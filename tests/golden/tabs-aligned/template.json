@@ -1,0 +1,255 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "contents",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "1\tIntroduction\t3\n2\tA much longer chapter title about paper\t17\n3\tदो शब्द और العربية\t128"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 24,
+                "kind": "left"
+              },
+              {
+                "position": 388.59,
+                "kind": "right",
+                "leader": "dot"
+              }
+            ]
+          }
+        },
+        {
+          "id": "prices",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "\tItem\tPrice\nPaper\treams\t4.50\nPrinter\teach\t1249.00\nStaples\tbox\t.75\nGift\tfree\t0"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 90,
+                "kind": "left"
+              },
+              {
+                "position": 260,
+                "kind": "decimal"
+              }
+            ]
+          }
+        },
+        {
+          "id": "centred",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "left\tin the middle\tat the end\n\tx\t"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 194.295,
+                "kind": "center"
+              },
+              {
+                "position": 388.59,
+                "kind": "right"
+              }
+            ]
+          }
+        },
+        {
+          "id": "leaders",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Dots\tend\nDashes\tend\nLine\tend"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 200,
+                "kind": "left",
+                "leader": "dot"
+              }
+            ]
+          }
+        },
+        {
+          "id": "dashes",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Dashes\tend"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 250,
+                "kind": "right",
+                "leader": "dash"
+              }
+            ]
+          }
+        },
+        {
+          "id": "line",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Signature:\t\nDate:\t"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 250,
+                "kind": "left",
+                "leader": "line"
+              }
+            ]
+          }
+        },
+        {
+          "id": "colour",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Larger, blue\t42",
+              "marks": {
+                "size": 18,
+                "color": "#1d4ed8"
+              }
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 388.59,
+                "kind": "right",
+                "leader": "dot"
+              }
+            ],
+            "indent": {
+              "start": 20
+            }
+          }
+        },
+        {
+          "id": "justified",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note:\ttext after a right stop is not stretched, although the paragraph is justified and wraps onto a second line of its own."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 10,
+            "tabStops": [
+              {
+                "position": 100,
+                "kind": "right"
+              }
+            ],
+            "align": "justify"
+          }
+        },
+        {
+          "id": "table",
+          "t": "table",
+          "binding": "rows",
+          "columns": [
+            {
+              "width": 200,
+              "header": [
+                {
+                  "r": "text",
+                  "text": "In a cell\t12"
+                }
+              ],
+              "path": "a"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Plain"
+                }
+              ],
+              "path": "b"
+            }
+          ],
+          "style": "cells"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "cells": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "tabStops": [
+        {
+          "position": 170,
+          "kind": "right",
+          "leader": "dot"
+        }
+      ]
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

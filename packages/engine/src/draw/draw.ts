@@ -1,8 +1,14 @@
 // Turns a page of boxes into a display list: each box's own graphics by its plugin, then its text
 // lines, then the boxes inside it.
 import type { Block } from '@pageloom/core';
-import type { DisplayCommand, DisplayList, GlyphRun, Point } from '@pageloom/display-list';
-import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
+import type {
+  DisplayCommand,
+  DisplayList,
+  GlyphRun,
+  PathSegment,
+  Point,
+} from '@pageloom/display-list';
+import { GROUP_BOX_TYPE, type LayoutBox, type LeaderLine } from '../contracts/layout';
 import type { Page } from '../contracts/pagination';
 import type { PluginRegistry } from '../contracts/plugin';
 import { renderError } from '../render/error';
@@ -22,6 +28,16 @@ function moved(run: GlyphRun, { x, y }: Point): GlyphRun {
   return { ...run, x: run.x.map((value) => value + x), y: run.y.map((value) => value + y) };
 }
 
+/** A leader of a line, moved to its place on the page. */
+function leader({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCommand {
+  const [left, top] = [origin.x + x, origin.y + y];
+  const segments: PathSegment[] = [
+    ['M', left, top],
+    ['L', left + length, top],
+  ];
+  return { op: 'path', path: { segments }, stroke };
+}
+
 export function drawPage(page: Page, { plugins, block }: DrawSources): DisplayList {
   const commands: DisplayCommand[] = [];
   const emit = (command: DisplayCommand) => void commands.push(command);
@@ -38,9 +54,9 @@ export function drawPage(page: Page, { plugins, block }: DrawSources): DisplayLi
     plugin?.draw(target, { origin, emit });
     for (const line of target.lines ?? []) {
       if (line.links?.length) throw renderError('render.unsupported', target.id, 'Links.');
-      for (const run of line.runs) {
-        emit({ op: 'text', run: moved(run, { x: origin.x, y: origin.y + line.y }) });
-      }
+      const top = { x: origin.x, y: origin.y + line.y };
+      for (const drawn of line.leaders ?? []) emit(leader(drawn, top));
+      for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
     }
     for (const child of target.children) {
       box(child, { x: origin.x + child.x, y: origin.y + child.y }, tagged);
