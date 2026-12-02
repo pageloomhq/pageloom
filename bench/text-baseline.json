@@ -1,0 +1,119 @@
+{
+  "environment": {
+    "bun": "1.4.5",
+    "cpu": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz",
+    "cores": 8
+  },
+  "results": [
+    {
+      "scenario": "page",
+      "firstMs": 168,
+      "totalMs": 82.58,
+      "layoutMs": 11.76,
+      "harfbuzzMs": 2.54,
+      "harfbuzz % of layout": 20,
+      "calls": 92,
+      "repeats in document, % of total": 0.9,
+      "repeats ever, % of total": 2.6
+    },
+    {
+      "scenario": "page, justified",
+      "firstMs": 79.7,
+      "totalMs": 88.24,
+      "layoutMs": 10.6,
+      "harfbuzzMs": 2.21,
+      "harfbuzz % of layout": 21,
+      "calls": 93,
+      "repeats in document, % of total": 0.8,
+      "repeats ever, % of total": 2.7
+    },
+    {
+      "scenario": "table, 500 rows",
+      "firstMs": 434.7,
+      "totalMs": 351.87,
+      "layoutMs": 171.68,
+      "harfbuzzMs": 38.54,
+      "harfbuzz % of layout": 23,
+      "calls": 2050,
+      "repeats in document, % of total": 8,
+      "repeats ever, % of total": 8.6
+    },
+    {
+      "scenario": "prose",
+      "firstMs": 173.3,
+      "totalMs": 77.99,
+      "layoutMs": 22.85,
+      "harfbuzzMs": 5.09,
+      "harfbuzz % of layout": 23,
+      "calls": 12,
+      "repeats in document, % of total": 0,
+      "repeats ever, % of total": 0
+    },
+    {
+      "scenario": "prose, justified",
+      "firstMs": 69.7,
+      "totalMs": 69.36,
+      "layoutMs": 22.28,
+      "harfbuzzMs": 4.48,
+      "harfbuzz % of layout": 20,
+      "calls": 12,
+      "repeats in document, % of total": 0,
+      "repeats ever, % of total": 6.6
+    },
+    {
+      "scenario": "prose, justified and hyphenated",
+      "firstMs": 78.8,
+      "totalMs": 79.42,
+      "layoutMs": 28.59,
+      "harfbuzzMs": 4.84,
+      "harfbuzz % of layout": 17,
+      "calls": 93,
+      "repeats in document, % of total": 0.7,
+      "repeats ever, % of total": 6.5
+    },
+    {
+      "scenario": "Arabic, Hindi, English",
+      "firstMs": 92.9,
+      "totalMs": 106.33,
+      "layoutMs": 20.69,
+      "harfbuzzMs": 6.37,
+      "harfbuzz % of layout": 30,
+      "calls": 124,
+      "repeats in document, % of total": 0.4,
+      "repeats ever, % of total": 0.7
+    },
+    {
+      "scenario": "one paragraph, 5,000 words",
+      "firstMs": 473.6,
+      "totalMs": 396.2,
+      "layoutMs": 149.22,
+      "harfbuzzMs": 38.17,
+      "harfbuzz % of layout": 25,
+      "calls": 1,
+      "repeats in document, % of total": 0,
+      "repeats ever, % of total": 0
+    },
+    {
+      "scenario": "box of 120 words, no shrinking",
+      "firstMs": 5.8,
+      "totalMs": 4.36,
+      "layoutMs": 4.35,
+      "harfbuzzMs": 0.88,
+      "harfbuzz % of layout": 21,
+      "calls": 1,
+      "repeats in document, % of total": 0,
+      "repeats ever, % of total": 0
+    },
+    {
+      "scenario": "box of 120 words, 40 pt shrunk to fit",
+      "firstMs": 34.3,
+      "totalMs": 36.85,
+      "layoutMs": 36.85,
+      "harfbuzzMs": 8.75,
+      "harfbuzz % of layout": 24,
+      "calls": 10,
+      "repeats in document, % of total": 21.4,
+      "repeats ever, % of total": 23.7
+    }
+  ]
+}
