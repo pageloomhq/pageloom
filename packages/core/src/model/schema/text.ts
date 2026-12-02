@@ -95,6 +95,7 @@ const paragraphProps = {
     {},
   ),
   tabStops: list(tabStop),
+  hyphenate: boolean,
   direction: oneOfStrings('ltr', 'rtl', 'auto'),
   list: listStyle,
 };

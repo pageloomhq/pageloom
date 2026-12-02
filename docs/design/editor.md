@@ -50,6 +50,7 @@ type ParagraphStyle = {
   align?: 'start' | 'center' | 'end' | 'justify'; lineHeight?: number;
   spaceBefore?: number; spaceAfter?: number;
   indent?: { start?: number; end?: number; firstLine?: number; hanging?: number };
+  hyphenate?: boolean;
   tabStops?: { position: number; kind: 'left' | 'center' | 'right' | 'decimal'; leader?: 'none' | 'dot' | 'dash' | 'line' }[];
   direction?: 'ltr' | 'rtl' | 'auto';
   list?: { kind: 'bullet' | 'number' | 'check'; level: number; format?: string; restart?: boolean };

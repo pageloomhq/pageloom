@@ -45,9 +45,9 @@ export function createTextService(chain: FontChain): TextService {
     let text = '';
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
-      const { size, color, lang, letterSpacing } = run.style;
+      const { size, color, lang, letterSpacing, hyphenate = false } = run.style;
       const language = lang === undefined ? {} : { lang };
-      const used = { fonts: chain(run.style), size, color, letterSpacing };
+      const used = { fonts: chain(run.style), size, color, letterSpacing, hyphenate };
       return { end: text.length, ...used, ...language };
     });
     // `auto` takes the direction of the first letter.

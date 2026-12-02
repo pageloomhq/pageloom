@@ -9,7 +9,8 @@ import type { LeaderLine } from '../contracts/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
 import { TextError } from './error';
-import { type Hyphen, softBreak } from './hyphen';
+import { type Hyphen, type ShapedHyphens, softBreak } from './hyphen';
+import { type Hyphenators, hyphenPoints } from './hyphenate';
 import { itemize, type TextRun } from './itemize';
 import { leaderLine } from './leaders';
 import { isIgnorable } from './script';
@@ -31,6 +32,8 @@ export interface ParagraphStyle {
   lang?: string;
   /** Widen the spaces of every line but the last before a forced break, to fill the width. */
   justify?: boolean;
+  /** Divide words where the patterns of their language allow it. */
+  hyphenate?: boolean;
   /** Room the first line leaves empty at its start; negative where it starts before the others. */
   firstIndent?: number;
   /** By default no stops are given and the lines start where the box does. */
@@ -50,6 +53,8 @@ export interface ParagraphSpan {
   lang?: string;
   /** Added after each cluster but the last of a line, in points. Joined scripts take none. */
   letterSpacing?: number;
+  /** By default as the paragraph says. */
+  hyphenate?: boolean;
   /** By default the colour the line is placed in. */
   color?: Paint;
 }
@@ -385,6 +390,7 @@ function split(text: string): [from: number, to: number][] {
 export function createParagraph(text: string, settings: ParagraphStyle): Paragraph {
   const { fonts, size, direction = 'ltr', lang, spans: parts } = settings;
   const { justify = false, firstIndent = 0, tabs = { stops: [], origin: 0 } } = settings;
+  const { hyphenate = false } = settings;
   if (direction === 'rtl' && text.includes('\t')) {
     throw new TextError('tabs in right-to-left text are not supported yet');
   }
@@ -417,6 +423,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   );
   const scaled = ({ font, size }: ShapedRun, units: number) => (units * size) / font.unitsPerEm;
   const base = direction === 'rtl' ? 1 : 0;
+
+  // Kept for this paragraph only.
+  const hyphenators: Hyphenators = new Map();
+  const shapedHyphens: ShapedHyphens = new Map();
+  const divides = styles.some((style) => style.hyphenate ?? hyphenate);
 
   const shapeSegment = ([from, to]: [number, number]): Segment => {
     const { text: normal, origin } = normalize(text, from, to);
@@ -468,11 +479,25 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     const allowed = new Set<number>();
     for (const { at } of breakPoints(normal)) {
       if (at < normal.length && normal[at - 1] === SOFT_HYPHEN) {
-        const hyphen = base === 0 ? softBreak(normal, at, runOf) : undefined;
+        const hyphen = base === 0 ? softBreak(normal, at, runOf, shapedHyphens) : undefined;
         if (hyphen === undefined) continue;
         if (hyphen) hyphens.set(at, hyphen);
       }
       allowed.add(at);
+    }
+    if (divides && base === 0) {
+      const languageAt = (at: number) => {
+        const style = styles[styleAt(origin[at] as number)] as ParagraphSpan;
+        return (style.hyphenate ?? hyphenate) ? style.lang : undefined;
+      };
+      for (const at of hyphenPoints(normal, languageAt, hyphenators)) {
+        // A word is divided only where Unicode would not break it anyway.
+        if (allowed.has(at)) continue;
+        const hyphen = softBreak(normal, at, runOf, shapedHyphens);
+        if (!hyphen) continue;
+        hyphens.set(at, hyphen);
+        allowed.add(at);
+      }
     }
     // A line may end after any tab, so that no part that cannot be broken holds one.
     for (const at of tabbed) allowed.add(at + 1);

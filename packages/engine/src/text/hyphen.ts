@@ -40,6 +40,7 @@ export function softBreak(
   text: string,
   at: number,
   runOf: (offset: number) => Before,
+  shaped: ShapedHyphens = new Map(),
 ): Hyphen | null | undefined {
   let after = at - 1;
   while (after >= 0 && isIgnorable(text.charCodeAt(after))) after--;
@@ -48,13 +49,24 @@ export function softBreak(
   const { run, font, size, lang } = runOf(after);
   if (run.level !== 0) return undefined;
   if (DASHES.has(letter)) return null;
+  const own = { ...run, start: 0, end: 1 };
+  const key = JSON.stringify([font.id, lang, run.script]);
+  if (!shaped.has(key)) shaped.set(key, shapeHyphen(own, font, lang));
+  const glyphs = shaped.get(key);
+  if (!glyphs) return undefined;
+  const units = glyphs.reduce((sum, glyph) => sum + glyph.xAdvance, 0);
+  const width = (units * size) / font.unitsPerEm;
+  return { after, run: own, font, size, lang, glyphs, width };
+}
+
+/** The hyphens of a paragraph as shaped, by font, language and script. */
+export type ShapedHyphens = Map<string, Glyph[] | undefined>;
+
+/** A hyphen's glyphs; undefined where the font has none. */
+function shapeHyphen(run: TextRun, font: LoadedFont, lang: string | undefined) {
   for (const char of [HYPHEN, HYPHEN_MINUS]) {
-    const own = { ...run, start: 0, end: 1 };
-    const glyphs = shapeGlyphs(char, own, font, lang);
-    if (glyphs.length === 0 || glyphs.some((glyph) => glyph.codepoint === 0)) continue;
-    const units = glyphs.reduce((sum, glyph) => sum + glyph.xAdvance, 0);
-    const width = (units * size) / font.unitsPerEm;
-    return { after, run: own, font, size, lang, glyphs, width };
+    const glyphs = shapeGlyphs(char, run, font, lang);
+    if (glyphs.length > 0 && glyphs.every((glyph) => glyph.codepoint !== 0)) return glyphs;
   }
   return undefined;
 }

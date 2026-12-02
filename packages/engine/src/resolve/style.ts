@@ -20,6 +20,7 @@ const SUPPORTED = new Set<string>([
   'spaceAfter',
   'indent',
   'tabStops',
+  'hyphenate',
   'lang',
   'fallback',
 ]);
@@ -109,6 +110,7 @@ export function resolveStyle(
     ...(found.indent !== undefined && { indent: found.indent }),
     ...(found.tabStops !== undefined && { tabStops: found.tabStops }),
     ...(found.lang !== undefined && { lang: found.lang }),
+    ...(found.hyphenate !== undefined && { hyphenate: found.hyphenate }),
     ...(found.fallback !== undefined && { fallback: found.fallback }),
   };
 }

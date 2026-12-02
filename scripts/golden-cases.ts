@@ -88,6 +88,7 @@ export const CASES: GoldenCase[] = [
   folderCase('spacing'),
   folderCase('tabs'),
   folderCase('tabs-aligned'),
+  folderCase('hyphenation'),
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */

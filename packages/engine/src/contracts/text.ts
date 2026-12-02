@@ -27,6 +27,8 @@ export interface ResolvedStyle {
   /** Where tabs take the text of a paragraph, from the start of its box (adr/0022). */
   tabStops?: NonNullable<ParagraphFormat['tabStops']>;
   lang?: string;
+  /** Divide words at line ends, by the patterns of their language (adr/0025). */
+  hyphenate?: boolean;
   /** Font families tried, in order, for characters the font does not have. */
   fallback?: readonly string[];
 }
