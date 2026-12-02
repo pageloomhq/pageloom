@@ -189,7 +189,7 @@ type ResourceRequest =
   | { kind: 'text'; text: string; style?: string | Style };              // every string it will set
 ```
 
-Before calling a plugin, the engine replaces `field`, `pageNumber`, `pageCount` and `break` runs with text runs (page
+Before calling a plugin, the engine replaces `field`, `pageNumber`, `pageCount`, `now` and `break` runs with text runs (page
 numbers anew for each page of running content, with provisional numbers when finding its height). A custom
 block's own properties therefore cannot show page numbers. A plugin requests, as `text` resources, every string
 it will set, including text from data and formatted values, so that fonts for all of it are loaded. It also

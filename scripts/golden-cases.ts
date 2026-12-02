@@ -56,13 +56,14 @@ const slice: GoldenCase = {
 };
 
 /** A case rendered from the template and data in its folder, with every font. */
-const folderCase = (name: string): GoldenCase => ({
+const folderCase = (name: string, now?: Date): GoldenCase => ({
   name,
   async build() {
     const folder = join(import.meta.dir, '../tests/golden', name);
     const read = (file: string) => Bun.file(join(folder, file)).json();
     const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
-    const { displayLists, pdf } = await renderDocument(await allFontOptions(), template, data);
+    const options = { ...(await allFontOptions()), ...(now && { now }) };
+    const { displayLists, pdf } = await renderDocument(options, template, data);
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
     return { pages: displayLists, fonts, pdf };
   },
@@ -91,6 +92,7 @@ export const CASES: GoldenCase[] = [
   folderCase('tabs-aligned'),
   folderCase('hyphenation'),
   folderCase('break'),
+  folderCase('now', new Date('2026-01-05T20:30:00Z')),
   goldenCase('text-box', async (resources) => textBoxPage(resources.fonts)),
   goldenCase('text-shrink', async (resources) => textShrinkPage(resources.fonts)),
 ];

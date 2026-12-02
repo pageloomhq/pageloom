@@ -33,13 +33,24 @@ test('replaces runs inside a block and leaves free JSON alone', () => {
   expect(() => replaceRuns(table, { data: {} })).toThrow('Column cell content');
 });
 
+test('sets the generation time it is given, and never reads the clock', () => {
+  const block = build.paragraph([{ r: 'now', format: 'date', timeZone: 'UTC' }], { id: 'p' });
+  const now = new Date('2026-01-05T12:00:00Z');
+  expect(replaceRuns(block, { data: {}, now })).toMatchObject({
+    runs: [{ r: 'text', text: 'Jan 5, 2026' }],
+  });
+  expect(() => replaceRuns(block, { data: {} })).toThrow('render.generation_time');
+  const invalid = new Date('yesterday');
+  expect(() => replaceRuns(block, { data: {}, now: invalid })).toThrow('render.generation_time');
+});
+
 test('turns a break into a newline and still rejects other runs', () => {
   const block = build.paragraph([build.text('a'), { r: 'break' }, build.text('b')], { id: 'p' });
   expect(replaceRuns(block, { data: {} })).toMatchObject({
     runs: [{ text: 'a' }, { r: 'text', text: '\n' }, { text: 'b' }],
   });
-  const dated = build.paragraph([{ r: 'now', format: 'date' }], { id: 'p' });
-  expect(() => replaceRuns(dated, { data: {} })).toThrow('"now" runs.');
+  const titled = build.paragraph([{ r: 'runningTitle', level: 1 }], { id: 'p' });
+  expect(() => replaceRuns(titled, { data: {} })).toThrow('"runningTitle" runs.');
 });
 
 describe('resolveStyle', () => {

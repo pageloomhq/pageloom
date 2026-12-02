@@ -46,6 +46,8 @@ export interface RenderOptions {
   resources: ResourceProvider;
   /** Keeps parsed fonts between documents; without one, each render parses its fonts anew. */
   fontCache?: FontCache;
+  /** The generation time, for `now` runs: the engine never reads the clock (adr/0028). */
+  now?: Date;
 }
 
 export interface LaidOutDocument {
@@ -149,7 +151,7 @@ function prepare(section: Section, index: number): PreparedSection {
 export async function layoutDocument(
   input: unknown,
   data: JsonValue,
-  { plugins, resources, fontCache }: RenderOptions,
+  { plugins, resources, fontCache, now }: RenderOptions,
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const sections = template.sections.map(prepare);
@@ -201,10 +203,10 @@ export async function layoutDocument(
     }
   };
   for (const { body, header, footer } of sections) {
-    for (const block of body) collectAll(replaceRuns(block, { data }));
+    for (const block of body) collectAll(replaceRuns(block, { data, ...(now && { now }) }));
     for (const blocks of [...Object.values(header), ...Object.values(footer)]) {
       for (const block of blocks ?? []) {
-        collectAll(replaceRuns(block, { data, numbers: PROVISIONAL }));
+        collectAll(replaceRuns(block, { data, numbers: PROVISIONAL, ...(now && { now }) }));
       }
     }
   }
@@ -273,7 +275,7 @@ export async function layoutDocument(
     const runningBox = (blocks: Block[], id: string): RunningBox => {
       const layout = (numbers: PageNumbers): LayoutBox => {
         const { boxes, height } = stack(
-          blocks.map((block) => replaceRuns(block, { data, numbers })),
+          blocks.map((block) => replaceRuns(block, { data, numbers, ...(now && { now }) })),
           width,
         );
         return {
@@ -313,7 +315,7 @@ export async function layoutDocument(
     };
     const tree = body.length
       ? stack(
-          body.map((block) => replaceRuns(block, { data })),
+          body.map((block) => replaceRuns(block, { data, ...(now && { now }) })),
           width,
         ).boxes.map((box) => ({ ...box, y: 0 }))
       : [];
