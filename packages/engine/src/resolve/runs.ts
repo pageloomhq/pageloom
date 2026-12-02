@@ -1,4 +1,4 @@
-// Replaces field and page-number runs with text before plugins see a block, so only the engine
+// Replaces field, page-number and break runs with text before plugins see a block, so only the engine
 // reads data and page numbers into text (docs/design/contracts.md, section 5).
 import type { Block, JsonValue, Marks, Run } from '@pageloom/core';
 import type { PageNumbers } from '../contracts/pagination';
@@ -22,6 +22,8 @@ const text = (value: string, marks?: Marks): Run => ({
 
 function replace(run: Run, { data, numbers }: RunValues, path: string): Run {
   if (run.r === 'text') return run;
+  // A newline ends the line but not the paragraph, whose settings and direction stay.
+  if (run.r === 'break') return text('\n');
   if (run.r === 'field') {
     if (run.format !== undefined) throw renderError('render.unsupported', path, 'Field formats.');
     return text(textOf(readPath(data, run.path), run.path), run.marks);

@@ -90,6 +90,7 @@ export const CASES: GoldenCase[] = [
   folderCase('tabs'),
   folderCase('tabs-aligned'),
   folderCase('hyphenation'),
+  folderCase('break'),
   goldenCase('text-box', async (resources) => textBoxPage(resources.fonts)),
   goldenCase('text-shrink', async (resources) => textShrinkPage(resources.fonts)),
 ];

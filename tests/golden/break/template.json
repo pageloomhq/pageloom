@@ -1,0 +1,232 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 20
+    },
+    "footer": {
+      "size": 9,
+      "align": "center"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 70,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A heading over"
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "two lines"
+            }
+          ]
+        },
+        {
+          "id": "address",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Asha Traders"
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "14 Market Road"
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "After an empty line."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 12
+          }
+        },
+        {
+          "id": "justified",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This justified paragraph wraps onto a second line, and the line before its forced break stays ragged although others stretch."
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "The text after the break starts a new line of the same paragraph and wraps again in the usual way when it is long enough to need it."
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 12,
+            "indent": {
+              "firstLine": 24
+            }
+          }
+        },
+        {
+          "id": "rtl",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "يولد جميع الناس أحرارا."
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "PDF 2.0 في السطر الثاني."
+            },
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "(2026)"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "direction": "auto",
+            "spaceAfter": 12
+          }
+        },
+        {
+          "id": "ends",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "break"
+            },
+            {
+              "r": "text",
+              "text": "A break before and after this line."
+            },
+            {
+              "r": "break"
+            }
+          ],
+          "style": "body",
+          "paragraph": {
+            "spaceAfter": 12
+          }
+        },
+        {
+          "id": "lines",
+          "t": "table",
+          "binding": "lines",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                },
+                {
+                  "r": "break"
+                },
+                {
+                  "r": "text",
+                  "text": "description"
+                }
+              ],
+              "path": "item"
+            },
+            {
+              "width": 90,
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Amount"
+                },
+                {
+                  "r": "break"
+                },
+                {
+                  "r": "text",
+                  "text": "(INR)"
+                }
+              ],
+              "path": "amount",
+              "align": "end"
+            }
+          ]
+        }
+      ],
+      "footer": {
+        "default": [
+          {
+            "id": "foot",
+            "t": "paragraph",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Page "
+              },
+              {
+                "r": "pageNumber"
+              },
+              {
+                "r": "break"
+              },
+              {
+                "r": "text",
+                "text": "of "
+              },
+              {
+                "r": "pageCount"
+              }
+            ],
+            "style": "footer"
+          }
+        ]
+      }
+    }
+  ]
+}

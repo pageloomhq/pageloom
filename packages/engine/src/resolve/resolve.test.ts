@@ -33,6 +33,15 @@ test('replaces runs inside a block and leaves free JSON alone', () => {
   expect(() => replaceRuns(table, { data: {} })).toThrow('Column cell content');
 });
 
+test('turns a break into a newline and still rejects other runs', () => {
+  const block = build.paragraph([build.text('a'), { r: 'break' }, build.text('b')], { id: 'p' });
+  expect(replaceRuns(block, { data: {} })).toMatchObject({
+    runs: [{ text: 'a' }, { r: 'text', text: '\n' }, { text: 'b' }],
+  });
+  const dated = build.paragraph([{ r: 'now', format: 'date' }], { id: 'p' });
+  expect(() => replaceRuns(dated, { data: {} })).toThrow('"now" runs.');
+});
+
 describe('resolveStyle', () => {
   const template = build.template([build.section([], { id: 's' })], {
     fonts: [{ id: 'f', family: 'A', source: 'builtin' }],
