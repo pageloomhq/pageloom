@@ -10,6 +10,7 @@ import { taffyPath } from './spike-layout';
 import { layoutPage } from './spike-layout-doc';
 import { readResources } from './spike-scripts';
 import { FONT_FILES, scriptsPage, writePdf } from './spike-scripts-doc';
+import { textBoxPage } from './text-box-doc';
 
 export interface FontFile {
   /** The file's name in assets/fonts, which glyph runs refer to. */
@@ -89,6 +90,7 @@ export const CASES: GoldenCase[] = [
   folderCase('tabs'),
   folderCase('tabs-aligned'),
   folderCase('hyphenation'),
+  goldenCase('text-box', async (resources) => textBoxPage(resources.fonts)),
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */

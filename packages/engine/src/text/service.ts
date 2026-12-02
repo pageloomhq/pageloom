@@ -4,6 +4,7 @@ import type { ResolvedStyle, TextContent, TextService } from '../contracts/text'
 import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
 import { TextError } from './error';
+import { verticalOffset } from './fit';
 import { createParagraph, type ParagraphSpan } from './paragraph';
 import type { LoadedFont } from './shape';
 
@@ -77,7 +78,7 @@ export function createTextService(chain: FontChain): TextService {
       return { min: paragraph.minWidth + beside, max: paragraph.maxWidth + beside };
     },
 
-    layout(content, width) {
+    layout(content, width, box) {
       const { own, direction, paragraph, indent } = prepare(content);
       const inner = width - indent.start - indent.end;
       if (inner < -OVERHANG) throw new TextError('the indents leave no room for text');
@@ -88,6 +89,8 @@ export function createTextService(chain: FontChain): TextService {
       const rtl = direction === 'rtl';
       const fromRight = align === 'center' ? false : align === 'end' ? !rtl : rtl;
       const share = align === 'center' ? 0.5 : fromRight ? 1 : 0;
+      const total = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
+      const down = box ? verticalOffset(box, total) : 0;
       const lines = paragraph.spans(inner).map((line, i): LineBox => {
         const height = line.height * lineHeight;
         // Extra line height is shared above and below the text.
@@ -100,11 +103,10 @@ export function createTextService(chain: FontChain): TextService {
         const runs = paragraph.place(line, at);
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
-        const y = spaceBefore + line.y * lineHeight;
+        const y = down + spaceBefore + line.y * lineHeight;
         return { y, height, baseline, runs, start, end, ...(leaders.length > 0 && { leaders }) };
       });
-      const height = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
-      return { lines, height };
+      return { lines, height: total };
     },
   };
 }
