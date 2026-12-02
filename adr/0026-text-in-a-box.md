@@ -18,7 +18,23 @@ plugin moves lines itself.
 - Paragraph spacing counts as part of the text.
 - Text taller than its box starts at the top and runs out below it.
 
+Auto-shrink: with `minSize` in the box, text that does not fit gets smaller.
+
+- Text fits when its height is within the box and no word is wider than it. Without `minSize`, nothing shrinks and
+  a word that is too wide stays an error.
+- All font sizes are multiplied by one scale, and line height follows them. Letter spacing, indents, paragraph
+  spacing and tab stops keep their set points.
+- A binary search tries sizes 0.25 pt apart, counted on the largest run. No run goes below `minSize`, and text
+  already there does not shrink. Negative letter spacing also stops the search at the size where it becomes too
+  tight.
+- Text that does not fit at the smallest scale is set at it and overflows. A word still too wide is an error.
+- Line breaking is not strictly monotonic, so the scale is the largest the search verified, which may not be the
+  largest that fits.
+- The result carries `scale` when the text shrank.
+
 ## Consequences
+
+- Each step of the search shapes and breaks the paragraph again. Caching waits for the benchmarks of part D3.
 
 - No template can ask for this yet. Item 1.5 adds the template settings, which needs a format version bump and
   a migration (adr/0008), and passes them here.

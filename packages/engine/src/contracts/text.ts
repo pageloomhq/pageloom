@@ -44,6 +44,11 @@ export interface TextBox {
   height: number;
   /** Where text with room to spare goes; default `top`. */
   valign?: VerticalAlign;
+  /**
+   * Shrink text that does not fit, down to this size in points for its smallest run. Without it,
+   * text keeps its size.
+   */
+  minSize?: number;
 }
 
 export interface TextService {
@@ -51,7 +56,12 @@ export interface TextService {
   measure(text: TextContent): { min: number; max: number };
   /**
    * Line positions are from the top of `box` when one is given. `height` is always that of the text
-   * alone, so text taller than its box overflows it.
+   * alone, so text taller than its box overflows it. `scale` is there when the text shrank: its font
+   * sizes were multiplied by it.
    */
-  layout(text: TextContent, width: number, box?: TextBox): { lines: LineBox[]; height: number };
+  layout(
+    text: TextContent,
+    width: number,
+    box?: TextBox,
+  ): { lines: LineBox[]; height: number; scale?: number };
 }
