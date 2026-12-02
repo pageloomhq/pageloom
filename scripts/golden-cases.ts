@@ -87,6 +87,7 @@ export const CASES: GoldenCase[] = [
   folderCase('mixed-styles'),
   folderCase('spacing'),
   folderCase('tabs'),
+  folderCase('tabs-aligned'),
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */

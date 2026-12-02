@@ -24,9 +24,9 @@ function indents({ indent = {} }: ResolvedStyle) {
 // Letters closed up by more than this share of their size run into each other, or go backwards.
 const TIGHTEST = 0.25;
 
-/** The positions of a style's tab stops, rising. */
+/** A style's tab stops, by rising position. */
 const tabStops = ({ tabStops = [] }: ResolvedStyle) =>
-  tabStops.map(({ position }) => position).sort((a, b) => a - b);
+  [...tabStops].sort((a, b) => a.position - b.position);
 
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
@@ -96,9 +96,12 @@ export function createTextService(chain: FontChain): TextService {
         const first = i === 0 ? indent.first : 0;
         const left = rtl ? indent.end : indent.start + first;
         const x = left + (inner - first - line.width) * share;
-        const runs = paragraph.place(line, { x, y: baseline, color: own.color });
+        const at = { x, y: baseline, color: own.color };
+        const runs = paragraph.place(line, at);
+        const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
-        return { y: spaceBefore + line.y * lineHeight, height, baseline, runs, start, end };
+        const y = spaceBefore + line.y * lineHeight;
+        return { y, height, baseline, runs, start, end, ...(leaders.length > 0 && { leaders }) };
       });
       const height = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
       return { lines, height };

@@ -9,7 +9,7 @@ import { computeFlex, type FlexNode, initLayout } from '../src/layout/taffy';
 import { createMemoryResources } from '../src/resources/memory';
 import { createFontCache } from '../src/text/font-cache';
 import { shapeLine } from '../src/text/line';
-import type { Paragraph } from '../src/text/paragraph';
+import { createParagraph, type Paragraph } from '../src/text/paragraph';
 import { loadFont } from '../src/text/shape';
 
 const assets = `${import.meta.dir}/../../../assets/fonts`;
@@ -54,6 +54,7 @@ const known: Paragraph = {
   lines: () => ['x'],
   spans: () => [],
   place: () => [],
+  leaders: () => [],
 };
 const flex = (
   direction: FlexNode['direction'],
@@ -171,4 +172,18 @@ for (let i = 1; i <= 1200; i++) {
   if (i % 200 === 0) resident.push(memory());
 }
 console.log(`resident MB after each 200 fonts through the cache: ${resident.join(', ')}`);
+// Aligned tabs (1.2): a contents list, and one long field that a decimal stop moves.
+const tabbed = (text: string, kind: 'left' | 'right' | 'decimal') => () =>
+  createParagraph(text, {
+    fonts,
+    size: 10,
+    tabs: { stops: [{ position: 400, kind, leader: 'dot' }], origin: 0 },
+  }).spans(500).length;
+console.log('2,000 lines or words after a tab | ms');
+for (const kind of ['left', 'right', 'decimal'] as const) {
+  const entries = time(tabbed('Chapter\t12.5\n'.repeat(2000), kind)).ms.toFixed(0);
+  const long = time(tabbed(`Total\t1.5 ${'word '.repeat(2000)}`, kind)).ms.toFixed(0);
+  const mixed = time(tabbed(`Total\t1.5 اثنان ${'word '.repeat(2000)}`, kind)).ms.toFixed(0);
+  console.log(`${kind} | lines ${entries} | one field ${long} | with Arabic ${mixed}`);
+}
 console.log('bench: no speed budget checked');

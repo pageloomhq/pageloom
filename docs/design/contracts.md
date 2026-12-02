@@ -49,6 +49,7 @@ interface LayoutBox<C = unknown> {
 interface LineBox {
   y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number;
   links?: { rect: Rect; target: LinkTarget }[];   // relative, like glyph positions
+  leaders?: { x: number; y: number; length: number; stroke: Stroke }[];   // tab leaders (adr/0023)
 }
 // GlyphRun is defined in @pageloom/display-list
 interface GlyphRun {
@@ -197,7 +198,8 @@ counts for every line (adr/0020).
 
 The text service applies a style's alignment, justification, line height, letter spacing, indents and the space
 before and after a paragraph; all of that space is inside the box the plugin makes (adr/0021). Tab characters
-take the text to the style's tab stops, measured from the start of that box (adr/0022).
+take the text to the style's tab stops, measured from the start of that box (adr/0022). A line box carries a
+tab's leader as horizontal strokes in `leaders`, which are drawn with the line and are not text (adr/0023).
 
 The engine validates blocks held inside other blocks and requests their resources, and copies each block's flow
 options into its box's keep rules. Text that cannot be set, including a word wider than its space, is an error.

@@ -5,10 +5,12 @@
 // agree; justification widens spaces when a line is placed. Tabs part a line into fields, each
 // shaped and ordered by itself.
 import type { GlyphRun, Paint } from '@pageloom/display-list';
+import type { LeaderLine } from '../contracts/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
 import { TextError } from './error';
 import { itemize, type TextRun } from './itemize';
+import { leaderLine } from './leaders';
 import { isIgnorable } from './script';
 import {
   type Glyph,
@@ -80,6 +82,8 @@ export interface Paragraph {
    * colour of its own takes `color`.
    */
   place(line: TextLine, options: { x: number; y: number; color: Paint }): GlyphRun[];
+  /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
+  leaders(line: TextLine, options: { x: number; y: number; color: Paint }): LeaderLine[];
 }
 
 // Widths cross into Taffy as 32-bit floats, which may come back slightly smaller.
@@ -133,6 +137,10 @@ interface Segment {
   tabs: number[];
   /** The widths of the fields that end at a tab, by the offset each starts at. */
   tabbed: Map<number, number>;
+  /** The offsets of its decimal points. */
+  points: number[];
+  /** The widths before the points of fields, by the offset each starts at. */
+  integers: Map<number, number>;
   /** Offsets a line may end before, with the trailing space left out. */
   breaks: { next: number; end: number }[];
   /**
@@ -415,8 +423,13 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       const index = styleAt(origin[offset] as number);
       return { fonts: (styles[index] as ParagraphSpan).fonts, style: shaping[index] as number };
     };
-    const tabbed: number[] = [];
-    for (let at = normal.indexOf('\t'); at >= 0; at = normal.indexOf('\t', at + 1)) tabbed.push(at);
+    const offsets = (char: string) => {
+      const found: number[] = [];
+      for (let at = normal.indexOf(char); at >= 0; at = normal.indexOf(char, at + 1))
+        found.push(at);
+      return found;
+    };
+    const tabbed = offsets('\t');
     // The text between tabs, none of which sees beyond them.
     const fields = [0, ...tabbed.map((at) => at + 1)].map((start, i): [number, number] => [
       start,
@@ -472,6 +485,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       safe,
       tabs: tabbed,
       tabbed: new Map(),
+      points: offsets('.'),
+      integers: new Map(),
       breaks,
       against,
     };
@@ -587,6 +602,32 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     return width;
   };
 
+  /** The width of what a field shows left of its first decimal point; all of it without one. */
+  const integerWidth = (segment: Segment, from: number, to: number): number => {
+    const { points, integers } = segment;
+    const point = points[firstIndex(points, (at) => at >= from)];
+    if (point === undefined || point >= to) return fieldWidth(segment, from, to);
+    const known = integers.get(from);
+    if (known !== undefined) return known;
+    const drawn = shown(segment, from, to);
+    const ordered = visualOrder(drawn.map((piece) => ({ piece, level: piece.run.level })));
+    let width = 0;
+    // Whether the point reads as a left-to-right paragraph does: no later text is then left of it.
+    let level = false;
+    scan: for (const { piece } of ordered) {
+      const { run } = piece;
+      const own = point >= run.start && point < run.end ? clusterOf(piece, point) : -1;
+      if (own >= 0) level = run.level === 0;
+      for (const glyph of piece.glyphs) {
+        if (glyph.cluster === own) break scan;
+        width += scaled(piece, glyph.xAdvance);
+      }
+    }
+    // Nor does it then change the shapes left of the point, once the line ends well past it.
+    if (level && to - point > REACH) integers.set(from, width);
+    return width;
+  };
+
   /** A line's fields and width. `first` is the paragraph's first line. */
   const measureLine = (
     segment: Segment,
@@ -600,20 +641,21 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       firstIndex(segment.tabs, (at) => at >= to),
     );
     const start = tabs.origin + (first ? firstIndent : 0);
+    const whole = (a: number, b: number) => {
+      if (b === to) return fieldWidth(segment, a, b);
+      // A field that ends at a tab is as wide wherever the line ends, so it is shaped once.
+      let width = segment.tabbed.get(a);
+      if (width === undefined) {
+        width = fieldWidth(segment, a, b);
+        segment.tabbed.set(a, width);
+      }
+      return width;
+    };
     return tabbedLine(
       [from, to],
       within,
       { stops: tabs.stops, start, room },
-      (a, b) => {
-        if (b === to) return fieldWidth(segment, a, b);
-        // A field that ends at a tab is as wide wherever the line ends, so it is shaped once.
-        let width = segment.tabbed.get(a);
-        if (width === undefined) {
-          width = fieldWidth(segment, a, b);
-          segment.tabbed.set(a, width);
-        }
-        return width;
-      },
+      { whole, integer: (a, b) => integerWidth(segment, a, b) },
       TOLERANCE,
     );
   };
@@ -780,6 +822,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     segment: Segment;
     room: number;
     fields: TabbedLine['fields'];
+    gaps: TabbedLine['gaps'];
   }
   const sources = new WeakMap<TextLine, Source>();
   const cache = new Map<number, TextLine[]>();
@@ -795,11 +838,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         const { origin } = segment;
         const size = lineSize(segment, from, to);
         const first = found.length === 0;
-        const { width: natural, fields } = measureLine(segment, from, to, room(), first);
+        const { width: natural, fields, gaps } = measureLine(segment, from, to, room(), first);
         let extra = 0;
-        if (full && justify && natural < room()) {
-          // Only the spaces after the last tab stretch.
-          const last = fields.at(-1) as (typeof fields)[number];
+        // Only the spaces after the last tab stretch, and none that would move text off its stop.
+        const last = fields.at(-1) as (typeof fields)[number];
+        if (full && justify && natural < room() && (last.kind ?? 'left') === 'left') {
           const line = pieces(segment, last.from, to);
           if (stretched(segment, line, to).size > 0) extra = room() - natural;
         }
@@ -813,7 +856,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           text: segment.text.slice(from, to),
         };
         y += line.height;
-        sources.set(line, { segment, room: extra, fields });
+        sources.set(line, { segment, room: extra, fields, gaps });
         found.push(line);
       };
       let start = 0;
@@ -835,6 +878,12 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     cache.set(width, result);
     return result;
   }
+
+  const sourceOf = (line: TextLine) => {
+    const source = sources.get(line);
+    if (!source) throw new TextError('the line is not one of this paragraph');
+    return source;
+  };
 
   const measured = used(segments);
   const highest = (value: 'ascender' | 'descender') =>
@@ -874,9 +923,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     lines: (width) => spans(width).map((line) => line.text),
     spans,
     place(line, { x, y, color }) {
-      const source = sources.get(line);
-      if (!source) throw new TextError('the line is not one of this paragraph');
-      const { segment, room, fields } = source;
+      const { segment, room, fields } = sourceOf(line);
       return fields.flatMap((field, i) => {
         let pen = x + field.x;
         let drawn = shown(segment, field.from, field.to);
@@ -897,6 +944,14 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             pen += placed.width;
             return placed.glyphs;
           });
+      });
+    },
+    leaders(line, { x, y, color }) {
+      const { segment, gaps } = sourceOf(line);
+      return gaps.flatMap((gap) => {
+        const style = styles[styleAt(segment.origin[gap.at] as number)] as ParagraphSpan;
+        const options = { x, y, size: style.size, color: style.color ?? color };
+        return leaderLine(gap, options) ?? [];
       });
     },
   };

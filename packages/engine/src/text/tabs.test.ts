@@ -1,4 +1,4 @@
-// Left tab stops (adr/0022).
+// Left tab stops (adr/0022). Other kinds and leaders are in `aligned-tabs.test.ts`.
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { GlyphRun, Paint } from '@pageloom/display-list';
@@ -28,7 +28,8 @@ function set(text: string, { letterSpacing = 0, ...settings }: Settings = {}) {
     paragraph.spans(width).map((line) => paragraph.place(line, { x: 0, y: 0, color: black }));
   return { paragraph, place };
 }
-const stops = (...positions: number[]) => ({ tabs: { stops: positions, origin: 0 } });
+const left = (position: number) => ({ position, kind: 'left' as const });
+const stops = (...positions: number[]) => ({ tabs: { stops: positions.map(left), origin: 0 } });
 const width = (text: string, settings: Settings = {}) => set(text, settings).paragraph.maxWidth;
 /** Where each glyph of a line starts, from left to right. */
 const places = (runs: GlyphRun[] = []) => runs.flatMap((run) => [...run.x]);
@@ -66,12 +67,12 @@ describe('tab stops', () => {
   });
 
   test('measures positions from the box, not from the indent', () => {
-    const [line] = set('a\tb', { tabs: { stops: [100], origin: 20 } }).place();
+    const [line] = set('a\tb', { tabs: { stops: [left(100)], origin: 20 } }).place();
     expect(places(line)).toEqual([0, 80]);
   });
 
   test('measures the first line from its own start', () => {
-    const settings = { tabs: { stops: [100], origin: 20 }, firstIndent: 30 };
+    const settings = { tabs: { stops: [left(100)], origin: 20 }, firstIndent: 30 };
     const [first, second] = set('a\tb\nc\td', settings).place();
     expect(places(first)).toEqual([0, 50]);
     expect(places(second)).toEqual([0, 80]);
@@ -245,12 +246,5 @@ describe('tab stop styles', () => {
     });
     expect(resolveStyle(template, many(64), base).tabStops).toHaveLength(64);
     expect(() => resolveStyle(template, many(65), base)).toThrow();
-  });
-
-  test.each([
-    [{ position: 10, kind: 'right' as const }],
-    [{ position: 10, kind: 'left' as const, leader: 'dot' as const }],
-  ])('rejects what is not built yet: %o', (stop) => {
-    expect(() => resolveStyle(template, { tabStops: [stop] }, base)).toThrow();
   });
 });

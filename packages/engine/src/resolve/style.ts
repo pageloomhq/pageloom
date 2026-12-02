@@ -91,17 +91,6 @@ export function resolveStyle(
       `More than ${MAX_TAB_STOPS} tab stops.`,
     );
   }
-  // The other alignments and leaders are the next part of item 1.2.
-  const later = found.tabStops?.findIndex(
-    ({ kind, leader = 'none' }) => kind !== 'left' || leader !== 'none',
-  );
-  if (later !== undefined && later >= 0) {
-    throw renderError(
-      'render.unsupported',
-      `${path}.tabStops.${later}`,
-      'Only left tab stops without leaders.',
-    );
-  }
   return {
     ...base,
     font: found.font ?? base.font,
