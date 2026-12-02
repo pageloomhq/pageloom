@@ -1,0 +1,202 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.5
+    },
+    "footer": {
+      "size": 9,
+      "align": "center"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 70,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "date",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Default date: "
+            },
+            {
+              "r": "now",
+              "format": "date"
+            }
+          ]
+        },
+        {
+          "id": "time",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Default time: "
+            },
+            {
+              "r": "now",
+              "format": "time"
+            }
+          ]
+        },
+        {
+          "id": "both",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Date and time in India: "
+            },
+            {
+              "r": "now",
+              "format": "dateTime",
+              "timeZone": "Asia/Kolkata"
+            }
+          ]
+        },
+        {
+          "id": "full",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Full, New York: "
+            },
+            {
+              "r": "now",
+              "format": {
+                "type": "dateTime",
+                "dateStyle": "full"
+              },
+              "timeZone": "America/New_York"
+            }
+          ]
+        },
+        {
+          "id": "short",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Short, India: "
+            },
+            {
+              "r": "now",
+              "format": {
+                "type": "date",
+                "locale": "en-IN",
+                "dateStyle": "short"
+              },
+              "timeZone": "Asia/Kolkata"
+            }
+          ]
+        },
+        {
+          "id": "german",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "German: "
+            },
+            {
+              "r": "now",
+              "format": {
+                "type": "date",
+                "locale": "de-DE",
+                "dateStyle": "long"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": ""
+            },
+            {
+              "r": "now",
+              "format": {
+                "type": "dateTime",
+                "locale": "hi-IN",
+                "dateStyle": "full"
+              },
+              "timeZone": "Asia/Kolkata"
+            }
+          ]
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": ""
+            },
+            {
+              "r": "now",
+              "format": {
+                "type": "dateTime",
+                "locale": "ar-EG",
+                "dateStyle": "full"
+              },
+              "timeZone": "Asia/Kolkata"
+            }
+          ],
+          "paragraph": {
+            "direction": "rtl"
+          }
+        }
+      ],
+      "footer": {
+        "default": [
+          {
+            "id": "foot",
+            "t": "paragraph",
+            "style": "footer",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Generated "
+              },
+              {
+                "r": "now",
+                "format": "dateTime"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

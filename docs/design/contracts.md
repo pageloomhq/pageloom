@@ -189,7 +189,7 @@ type ResourceRequest =
   | { kind: 'text'; text: string; style?: string | Style };              // every string it will set
 ```
 
-Before calling a plugin, the engine replaces `field`, `pageNumber` and `pageCount` runs with text runs (page
+Before calling a plugin, the engine replaces `field`, `pageNumber`, `pageCount`, `now` and `break` runs with text runs (page
 numbers anew for each page of running content, with provisional numbers when finding its height). A custom
 block's own properties therefore cannot show page numbers. A plugin requests, as `text` resources, every string
 it will set, including text from data and formatted values, so that fonts for all of it are loaded. It also
@@ -267,6 +267,9 @@ example `data.required`, `data.pattern`, `expr.syntax`, `resource.font_missing`,
 Same template version, data, resource hash, options and engine version → byte-identical display lists and
 PDFs in the browser and in Bun. No clock, randomness or unordered iteration in core, engine, display-list,
 pdf or plugins; generation time, serial numbers and IDs are passed in.
+
+Dates and numbers formatted with `Intl` are the exception (adr/0028): they are promised identical only on the same
+pinned runtime, and a browser may word them differently from the server.
 
 ## 9. The Phase 0 proof
 

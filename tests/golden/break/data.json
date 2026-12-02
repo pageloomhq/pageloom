@@ -1,0 +1,12 @@
+{
+  "lines": [
+    {
+      "item": "Steel rods",
+      "amount": "100.00"
+    },
+    {
+      "item": "A value from data\nwith its own newline",
+      "amount": "237.00"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
-// bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png]
+// bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>]
+// `now` runs show the time given, such as 2026-01-05T09:30:00Z, or else the time of the command.
 // Fonts are those in assets/fonts/manifest.json.
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -10,7 +11,7 @@ import { renderDocument } from './slice-doc';
 import { sha256Hex } from './spike-scripts-doc';
 
 const USAGE =
-  'usage: bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png]';
+  'usage: bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>]';
 
 // The PNGs are twice the page's size in points.
 const PNG_SCALE = 2;
@@ -27,7 +28,12 @@ async function main(args: string[]): Promise<number> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
-    options: { json: { type: 'boolean' }, trace: { type: 'boolean' }, png: { type: 'boolean' } },
+    options: {
+      json: { type: 'boolean' },
+      trace: { type: 'boolean' },
+      png: { type: 'boolean' },
+      now: { type: 'string' },
+    },
   });
   const [template, data, out, ...more] = positionals;
   if (!template || !data || !out || more.length > 0) {
@@ -38,8 +44,13 @@ async function main(args: string[]): Promise<number> {
     console.error(`the output must be a .pdf file: ${out}`);
     return 1;
   }
+  const now = values.now === undefined ? new Date() : new Date(values.now);
+  if (Number.isNaN(now.getTime())) {
+    console.error(`not a time: ${values.now}`);
+    return 1;
+  }
   const input = [await readJson(template), await readJson(data)] as const;
-  const options = await allFontOptions();
+  const options = { ...(await allFontOptions()), now };
   const start = performance.now();
   const result = await renderDocument(options, ...input);
   const ms = Math.round(performance.now() - start);

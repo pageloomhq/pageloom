@@ -1,14 +1,17 @@
-// Replaces field and page-number runs with text before plugins see a block, so only the engine
+// Replaces field, page-number, `now` and break runs with text before plugins see a block, so only the engine
 // reads data and page numbers into text (docs/design/contracts.md, section 5).
 import type { Block, JsonValue, Marks, Run } from '@pageloom/core';
 import type { PageNumbers } from '../contracts/pagination';
 import { renderError } from '../render/error';
 import { readPath, textOf } from './data';
+import { formatTime } from './format';
 
 export interface RunValues {
   data: JsonValue;
   /** Absent in the body, where page numbers are not available (items 2.3 and 2.6). */
   numbers?: PageNumbers;
+  /** The generation time, which `now` runs show. */
+  now?: Date;
 }
 
 // Free JSON, in which nothing is a run.
@@ -20,8 +23,14 @@ const text = (value: string, marks?: Marks): Run => ({
   ...(marks && { marks }),
 });
 
-function replace(run: Run, { data, numbers }: RunValues, path: string): Run {
+function replace(run: Run, { data, numbers, now }: RunValues, path: string): Run {
   if (run.r === 'text') return run;
+  // A newline ends the line but not the paragraph, whose settings and direction stay.
+  if (run.r === 'break') return text('\n');
+  if (run.r === 'now') {
+    if (!now || Number.isNaN(now.getTime())) throw renderError('render.generation_time', path);
+    return text(formatTime(now, run.format, run.timeZone, path));
+  }
   if (run.r === 'field') {
     if (run.format !== undefined) throw renderError('render.unsupported', path, 'Field formats.');
     return text(textOf(readPath(data, run.path), run.path), run.marks);

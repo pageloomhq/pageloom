@@ -27,6 +27,30 @@ describe('paragraph and heading', () => {
     expect(roles).toEqual(['H2', 'P']);
   });
 
+  test('start a new line at a break, in the same paragraph', async () => {
+    const lines = async (runs: Parameters<typeof paragraph>[0], settings: object = {}) => {
+      const result = await render([paragraph(runs, { id: 'p', paragraph: settings })]);
+      return result.pages[0]?.content[0]?.box.lines ?? [];
+    };
+    const broken = await lines([text('one'), { r: 'break' }, { r: 'break' }, text('two')]);
+    expect(broken.map((line) => line.runs.map((run) => run.text).join(''))).toEqual([
+      'one',
+      '',
+      'two',
+    ]);
+    expect(broken.map((line) => line.y)).toEqual(
+      [0, 1, 2].map((i) => i * (broken[0]?.height ?? 0)),
+    );
+
+    // Right-to-left text stays on the right after the break, even where a line starts in Latin.
+    const mixed = await lines([text('مرحبا'), { r: 'break' }, text('abc')], { direction: 'auto' });
+    expect(mixed).toHaveLength(2);
+    for (const line of mixed) {
+      const right = Math.max(...line.runs.flatMap((run) => [...run.x]));
+      expect(right).toBeGreaterThan(150);
+    }
+  });
+
   test('apply paragraph settings and marks', async () => {
     const end = paragraph([text('end', { size: 20 })], {
       id: 'p',
