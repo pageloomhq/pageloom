@@ -34,8 +34,10 @@ export interface GoldenCase {
 const goldenCase = (
   name: string,
   page: (resources: Awaited<ReturnType<typeof readResources>>) => Promise<DisplayList>,
+  canvasScale?: number,
 ): GoldenCase => ({
   name,
+  ...(canvasScale && { canvasScale }),
   async build() {
     const resources = await readResources();
     const built = await page(resources);
@@ -94,7 +96,8 @@ export const CASES: GoldenCase[] = [
   folderCase('break'),
   folderCase('now', new Date('2026-01-05T20:30:00Z')),
   goldenCase('text-box', async (resources) => textBoxPage(resources.fonts)),
-  goldenCase('text-shrink', async (resources) => textShrinkPage(resources.fonts)),
+  // Its smallest text is lost between pixels at the usual scale.
+  goldenCase('text-shrink', async (resources) => textShrinkPage(resources.fonts), 8),
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */
