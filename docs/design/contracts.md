@@ -268,6 +268,9 @@ Same template version, data, resource hash, options and engine version → byte-
 PDFs in the browser and in Bun. No clock, randomness or unordered iteration in core, engine, display-list,
 pdf or plugins; generation time, serial numbers and IDs are passed in.
 
+Dates and numbers formatted with `Intl` are the exception (adr/0028): they are promised identical only on the same
+pinned runtime, and a browser may word them differently from the server.
+
 ## 9. The Phase 0 proof
 
 A two-page document with a heading, a mixed English, Hindi and Arabic paragraph, a table bound to data with
