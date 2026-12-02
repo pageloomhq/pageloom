@@ -1,9 +1,10 @@
 // Measures and lays out text for plugins, with fonts that are already loaded.
 import type { LineBox } from '../contracts/layout';
-import type { ResolvedStyle, TextContent, TextService } from '../contracts/text';
+import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
 import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
 import { TextError } from './error';
+import { checkBox, shrinkScale, verticalOffset } from './fit';
 import { createParagraph, type ParagraphSpan } from './paragraph';
 import type { LoadedFont } from './shape';
 
@@ -23,6 +24,19 @@ function indents({ indent = {} }: ResolvedStyle) {
 
 // Letters closed up by more than this share of their size run into each other, or go backwards.
 const TIGHTEST = 0.25;
+// Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
+const ROUNDING = 1e-6;
+
+/** The smallest share of their own sizes that text may be shrunk to. */
+function smallestScale({ runs, style }: TextContent, minSize: number): number {
+  const written = runs.filter((run) => run.text !== '');
+  const styles = written.length > 0 ? written.map((run) => run.style) : [style];
+  // Negative letter spacing keeps its points, so it limits how small its letters can get.
+  const tightest = styles.map(
+    ({ size, letterSpacing }) => (-letterSpacing / (TIGHTEST * size)) * (1 + 1e-12),
+  );
+  return Math.max(minSize / Math.min(...styles.map(({ size }) => size)), ...tightest);
+}
 
 /** A style's tab stops, by rising position. */
 const tabStops = ({ tabStops = [] }: ResolvedStyle) =>
@@ -32,7 +46,7 @@ const tabStops = ({ tabStops = [] }: ResolvedStyle) =>
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
 
 export function createTextService(chain: FontChain): TextService {
-  const prepare = ({ runs, style }: TextContent) => {
+  const prepare = ({ runs, style }: TextContent, scale = 1) => {
     const written = runs.filter((run) => run.text !== '');
     // Empty text is set in the style of its first run.
     const own = (written[0] ?? runs[0])?.style ?? style;
@@ -45,14 +59,16 @@ export function createTextService(chain: FontChain): TextService {
     let text = '';
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
-      const { size, color, lang, letterSpacing, hyphenate = false } = run.style;
+      const { color, lang, letterSpacing, hyphenate = false } = run.style;
+      const size = run.style.size * scale;
       const language = lang === undefined ? {} : { lang };
       const used = { fonts: chain(run.style), size, color, letterSpacing, hyphenate };
       return { end: text.length, ...used, ...language };
     });
     // `auto` takes the direction of the first letter.
     const direction = style.direction === 'auto' ? firstStrong(text) : style.direction;
-    const { size, lang } = own;
+    const { lang } = own;
+    const size = own.size * scale;
     const language = lang === undefined ? {} : { lang };
     // The paragraph's first font, which counts for every line, is that of its own style.
     const fonts = chain(style);
@@ -70,6 +86,21 @@ export function createTextService(chain: FontChain): TextService {
     return { own, direction, paragraph, indent };
   };
 
+  /** The largest scale at which the text fits its box. */
+  const fitted = (content: TextContent, width: number, box: TextBox & { minSize: number }) => {
+    const { lineHeight, spaceBefore = 0, spaceAfter = 0 } = content.style;
+    const fits = (scale: number) => {
+      const { paragraph, indent } = prepare(content, scale);
+      const inner = width - indent.start - indent.end;
+      if (paragraph.minWidth > inner + OVERHANG) return false;
+      const height = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
+      return height <= box.height + ROUNDING;
+    };
+    const sizes = content.runs.filter((run) => run.text !== '').map((run) => run.style.size);
+    const largest = sizes.length > 0 ? Math.max(...sizes) : content.style.size;
+    return shrinkScale(fits, { largest, floor: smallestScale(content, box.minSize) });
+  };
+
   return {
     measure(content) {
       const { paragraph, indent } = prepare(content);
@@ -77,8 +108,11 @@ export function createTextService(chain: FontChain): TextService {
       return { min: paragraph.minWidth + beside, max: paragraph.maxWidth + beside };
     },
 
-    layout(content, width) {
-      const { own, direction, paragraph, indent } = prepare(content);
+    layout(content, width, box) {
+      if (box) checkBox(box);
+      const { minSize } = box ?? {};
+      const scale = box && minSize !== undefined ? fitted(content, width, { ...box, minSize }) : 1;
+      const { own, direction, paragraph, indent } = prepare(content, scale);
       const inner = width - indent.start - indent.end;
       if (inner < -OVERHANG) throw new TextError('the indents leave no room for text');
       if (paragraph.minWidth > inner + OVERHANG) {
@@ -88,6 +122,8 @@ export function createTextService(chain: FontChain): TextService {
       const rtl = direction === 'rtl';
       const fromRight = align === 'center' ? false : align === 'end' ? !rtl : rtl;
       const share = align === 'center' ? 0.5 : fromRight ? 1 : 0;
+      const total = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
+      const down = box ? verticalOffset(box, total) : 0;
       const lines = paragraph.spans(inner).map((line, i): LineBox => {
         const height = line.height * lineHeight;
         // Extra line height is shared above and below the text.
@@ -100,11 +136,10 @@ export function createTextService(chain: FontChain): TextService {
         const runs = paragraph.place(line, at);
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
-        const y = spaceBefore + line.y * lineHeight;
+        const y = down + spaceBefore + line.y * lineHeight;
         return { y, height, baseline, runs, start, end, ...(leaders.length > 0 && { leaders }) };
       });
-      const height = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
-      return { lines, height };
+      return { lines, height: total, ...(scale < 1 && { scale }) };
     },
   };
 }

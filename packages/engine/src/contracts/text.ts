@@ -1,5 +1,5 @@
 // What plugins use to set text: they never load fonts or shape glyphs themselves.
-import type { ParagraphFormat } from '@pageloom/core';
+import type { ParagraphFormat, VerticalAlign } from '@pageloom/core';
 import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { LineBox } from './layout';
 
@@ -39,8 +39,29 @@ export interface TextContent {
   style: ResolvedStyle;
 }
 
+/** A box of a set height that text is set in (adr/0026). */
+export interface TextBox {
+  height: number;
+  /** Where text with room to spare goes; default `top`. */
+  valign?: VerticalAlign;
+  /**
+   * Shrink text that does not fit, down to this size in points for its smallest run. Without it,
+   * text keeps its size.
+   */
+  minSize?: number;
+}
+
 export interface TextService {
   /** Narrowest and widest useful widths. */
   measure(text: TextContent): { min: number; max: number };
-  layout(text: TextContent, width: number): { lines: LineBox[]; height: number };
+  /**
+   * Line positions are from the top of `box` when one is given. `height` is always that of the text
+   * alone, so text taller than its box overflows it. `scale` is there when the text shrank: its font
+   * sizes were multiplied by it.
+   */
+  layout(
+    text: TextContent,
+    width: number,
+    box?: TextBox,
+  ): { lines: LineBox[]; height: number; scale?: number };
 }
