@@ -69,6 +69,18 @@ describe('soft hyphen', () => {
     }
   });
 
+  test.each(['\u00a0', '\u2003', '\u202f'])('adds no hyphen after the space %p', (space) => {
+    const paragraph = set(`aaaa${space}${SHY}bcdef`);
+    expect(place(paragraph, paragraph.minWidth).flatMap(added)).toEqual([]);
+  });
+
+  test.each(['\u2013', '\u2014'])('breaks after the dash %p without adding a hyphen', (dash) => {
+    const paragraph = set(`abc${dash}${SHY}def`);
+    const width = widthOf(`abc${dash}`) + 0.1;
+    expect(paragraph.lines(width)).toEqual([`abc${dash}${SHY}`, 'def']);
+    expect(place(paragraph, width).flatMap(added)).toEqual([]);
+  });
+
   test('stretches a justified line to the full width with its hyphen', () => {
     const paragraph = set(`a b hyphen${SHY}ation`, { justify: true });
     const width = widthOf('a b hyphen‐') + 4;

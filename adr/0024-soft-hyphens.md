@@ -14,7 +14,8 @@ engine refused until it could draw a hyphen there. Automatic hyphenation will ad
 - The hyphen's width counts in measuring, fitting and justifying. A break whose hyphen does not fit
   is passed over, so a longer line without a hyphen can still be used.
 - Letter spacing goes before the hyphen and not after it.
-- After a written hyphen the line breaks without adding one. At the start of a word it does not break.
+- After a written hyphen or dash the line breaks without adding one. At the start of a word, as after
+  any space, it does not add one.
 - The hyphen's text in the display list is a soft hyphen, so the PDF writer states it with
   `ActualText` and copied words carry no visible hyphen. No contract changes.
 - Right-to-left text does not break at soft hyphens yet.

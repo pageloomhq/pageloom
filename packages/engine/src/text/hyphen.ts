@@ -5,6 +5,12 @@ import { type Glyph, type LoadedFont, shapeGlyphs } from './shape';
 
 const HYPHEN = '‐';
 const HYPHEN_MINUS = '-';
+/** The characters that show nothing but room: after one, no word is left to divide. */
+export const SPACES: ReadonlySet<string> = new Set(
+  '\t \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000',
+);
+// A line that ends in one of these needs no hyphen: hyphens, and the figure, en and em dashes.
+const DASHES = new Set(`${HYPHEN_MINUS}${HYPHEN}\u2011\u2012\u2013\u2014\u2015`);
 
 export interface Hyphen {
   /** The offset of the letter it follows. */
@@ -38,10 +44,10 @@ export function softBreak(
   let after = at - 1;
   while (after >= 0 && isIgnorable(text.charCodeAt(after))) after--;
   const letter = text[after];
-  if (letter === undefined || letter === ' ' || letter === '\t') return undefined;
+  if (letter === undefined || SPACES.has(letter)) return undefined;
   const { run, font, size, lang } = runOf(after);
   if (run.level !== 0) return undefined;
-  if (letter === HYPHEN || letter === HYPHEN_MINUS) return null;
+  if (DASHES.has(letter)) return null;
   for (const char of [HYPHEN, HYPHEN_MINUS]) {
     const own = { ...run, start: 0, end: 1 };
     const glyphs = shapeGlyphs(char, own, font, lang);
