@@ -57,7 +57,7 @@ type ParagraphStyle = {
 } & FlowOptions;
 type Marks = { bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean;
   script?: 'super' | 'sub'; font?: string; size?: number; color?: string; highlight?: string;
-  letterSpacing?: number; link?: string; lang?: string };   // link may be '#blockId'
+  letterSpacing?: number; link?: string; lang?: string; hyphenate?: boolean };   // link may be '#blockId'
 ```
 
 ## Formula editor

@@ -51,6 +51,24 @@ describe('paragraph and heading', () => {
     }
   });
 
+  test('divide words, or keep them whole, by their marks', async () => {
+    const word = 'internationalisation';
+    // Too long a line for the box, so the last word moves down whole or is divided.
+    const lines = async (hyphenate: boolean, marks?: boolean) => {
+      const run = text(word, { lang: 'en', ...(marks !== undefined && { hyphenate: marks }) });
+      const runs = [text('We looked at the long word ', { lang: 'en' }), run];
+      const result = await render([paragraph(runs, { id: 'p', paragraph: { hyphenate } })]);
+      const found = result.pages[0]?.content[0]?.box.lines ?? [];
+      return found.map((line) => line.runs.map((part) => part.text).join(''));
+    };
+    const whole = (found: string[]) => found.some((line) => line.includes(word));
+    expect(whole(await lines(true, false))).toBe(true);
+    expect(whole(await lines(false, true))).toBe(false);
+    // Without the mark a word does as its paragraph says.
+    expect(whole(await lines(false))).toBe(true);
+    expect(whole(await lines(true))).toBe(false);
+  });
+
   test('apply paragraph settings and marks', async () => {
     const end = paragraph([text('end', { size: 20 })], {
       id: 'p',

@@ -46,6 +46,7 @@ const markProps = {
   letterSpacing: signedPt,
   link: nonEmpty,
   lang: nonEmpty,
+  hyphenate: boolean,
   outline: object<NonNullable<Marks['outline']>>()({ width: pt, paint: paintRef }, {}),
   shadow: object<NonNullable<Marks['shadow']>>()(
     { dx: signedPt, dy: signedPt, color },

@@ -14,6 +14,8 @@ export type Marks = {
   /** A URL, or `#blockId`. */
   link?: string;
   lang?: string;
+  /** Divide the words that start in this text, or keep them whole, whatever the paragraph says. */
+  hyphenate?: boolean;
   outline?: { width: number; paint: Paint };
   shadow?: { dx: number; dy: number; blur?: number; color: string };
 };

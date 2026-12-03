@@ -28,6 +28,7 @@ Source of truth: `docs/design/model.md` (read only the part you need). Page setu
 - Styles by name, components by reference; plugins own block props; unknown namespaced blocks render a
   placeholder and a warning.
 - Any shape change bumps `formatVersion` and adds a forward migration with a stored fixture of the old version.
+  Exception until the first release: a new optional field keeps the version (adr/0032).
 - Editor commands are pure `(doc, args) => newDoc` in `packages/core/src/commands`, shared by editors, undo and AI.
 - `now` runs never read the clock; generation time is passed in.
 

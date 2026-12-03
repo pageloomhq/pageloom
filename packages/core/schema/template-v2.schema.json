@@ -7485,6 +7485,9 @@
           "minLength": 1,
           "type": "string"
         },
+        "hyphenate": {
+          "type": "boolean"
+        },
         "outline": {
           "patternProperties": {
             "^x-": {}
@@ -8275,6 +8278,9 @@
           "minLength": 1,
           "type": "string"
         },
+        "hyphenate": {
+          "type": "boolean"
+        },
         "outline": {
           "patternProperties": {
             "^x-": {}
@@ -8473,9 +8479,6 @@
               }
             }
           }
-        },
-        "hyphenate": {
-          "type": "boolean"
         },
         "direction": {
           "type": "string",
