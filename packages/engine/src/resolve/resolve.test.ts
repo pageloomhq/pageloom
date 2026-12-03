@@ -76,7 +76,7 @@ describe('resolveStyle', () => {
   });
 
   test('reports what it does not draw', () => {
-    expect(() => resolveStyle(template, { underline: true })).toThrow('underline');
+    expect(() => resolveStyle(template, { highlight: '#ffff00' })).toThrow('highlight');
     expect(() => resolveStyle(template, 'toString')).toThrow('does not exist');
     expect(() => resolveStyle({ ...template, fonts: [] }, undefined)).toThrow('font');
   });

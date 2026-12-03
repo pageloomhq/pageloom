@@ -1,0 +1,358 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "latin",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Water is H"
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "script": "sub"
+              }
+            },
+            {
+              "r": "text",
+              "text": "O and the area is 25 m"
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": ". The 1"
+            },
+            {
+              "r": "text",
+              "text": "st",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " and 2"
+            },
+            {
+              "r": "text",
+              "text": "nd",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " floors; a note"
+            },
+            {
+              "r": "text",
+              "text": "[12]",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " and x"
+            },
+            {
+              "r": "text",
+              "text": "i",
+              "marks": {
+                "script": "sub"
+              }
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "large",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Large E = mc",
+              "marks": {
+                "size": 24
+              }
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "size": 24,
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " and CO",
+              "marks": {
+                "size": 24
+              }
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "size": 24,
+                "script": "sub"
+              }
+            },
+            {
+              "r": "text",
+              "text": " beside small text."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "marks",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Underlined x",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "underline": true,
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " + log",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "10",
+              "marks": {
+                "underline": true,
+                "script": "sub"
+              }
+            },
+            {
+              "r": "text",
+              "text": " y",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "struck 10",
+              "marks": {
+                "strike": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "th",
+              "marks": {
+                "strike": true,
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "red",
+              "marks": {
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": "3",
+              "marks": {
+                "color": "#b00020",
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "wrapped",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A raised phrase can wrap: "
+            },
+            {
+              "r": "text",
+              "text": "this whole sentence is set as superscript and carries on past the end of its first line",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " before the text returns to its usual size and baseline."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "क्षेत्रफल 25 मी"
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " और पानी H"
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "script": "sub"
+              }
+            },
+            {
+              "r": "text",
+              "text": "O; टिप्पणी"
+            },
+            {
+              "r": "text",
+              "text": "१",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": "।"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "المساحة ٢٥ م"
+            },
+            {
+              "r": "text",
+              "text": "٢",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": " والماء H"
+            },
+            {
+              "r": "text",
+              "text": "2",
+              "marks": {
+                "script": "sub"
+              }
+            },
+            {
+              "r": "text",
+              "text": "O ثم ملاحظة"
+            },
+            {
+              "r": "text",
+              "text": "١",
+              "marks": {
+                "script": "super"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "rtl"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

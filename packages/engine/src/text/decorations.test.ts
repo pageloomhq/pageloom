@@ -1,0 +1,204 @@
+import { describe, expect, test } from 'bun:test';
+import { join } from 'node:path';
+import type { Paint } from '@pageloom/display-list';
+import type { LeaderLine } from '../contracts/layout';
+import { createParagraph, type ParagraphSpan } from './paragraph';
+import { loadFont } from './shape';
+import { skipInk } from './skip-ink';
+
+const assets = join(import.meta.dir, '../../../../assets/fonts');
+const load = async (file: string) =>
+  loadFont({ id: file, data: await Bun.file(join(assets, file)).bytes() });
+const latin = await load('NotoSans-Regular.ttf');
+const arabic = await load('NotoSansArabic-Regular.ttf');
+const devanagari = await load('NotoSansDevanagari-Regular.ttf');
+const fonts = [latin, arabic, devanagari];
+
+const black: Paint = { kind: 'solid', color: [0, 0, 0] };
+const red: Paint = { kind: 'solid', color: [1, 0, 0] };
+type Part = [string, Partial<ParagraphSpan>?];
+const under: Partial<ParagraphSpan> = { underline: true };
+
+/** The glyphs and decorations of each line of a paragraph of 10 pt parts. */
+function set(parts: Part[], width = 1000, direction: 'ltr' | 'rtl' = 'ltr', justify = false) {
+  let end = 0;
+  const spans = parts.map(([text, change]): ParagraphSpan => {
+    end += text.length;
+    return { end, fonts, size: 10, color: black, ...change };
+  });
+  const text = parts.map(([part]) => part).join('');
+  const paragraph = createParagraph(text, { fonts, size: 10, direction, spans, justify });
+  return paragraph.spans(width).map((line) => {
+    const decorations: LeaderLine[] = [];
+    const runs = paragraph.place(line, { x: 0, y: 20, color: black, decorations });
+    return { line, runs, decorations };
+  });
+}
+const first = (...args: Parameters<typeof set>) =>
+  set(...args)[0] as ReturnType<typeof set>[number];
+const widthOf = (text: string) => createParagraph(text, { fonts, size: 10 }).maxWidth;
+
+describe('underline and strike', () => {
+  test('draws an underline below the baseline, as long as its text', () => {
+    const [stroke, ...rest] = first([['total', under]]).decorations;
+    expect(rest).toEqual([]);
+    expect(stroke?.x).toBe(0);
+    expect(stroke?.length).toBeCloseTo(widthOf('total'), 1);
+    expect(stroke?.y).toBeGreaterThan(20);
+    expect(stroke?.stroke.width).toBeGreaterThan(0);
+    expect(stroke?.stroke.paint).toEqual(black);
+  });
+
+  test('draws a strike above the baseline, and both together', () => {
+    const [strike] = first([['total', { strike: true }]]).decorations;
+    expect(strike?.y).toBeLessThan(20);
+    const both = first([['total', { underline: true, strike: true }]]).decorations;
+    expect(both).toHaveLength(2);
+  });
+
+  test('draws nothing for text without them', () => {
+    expect(first([['total']]).decorations).toEqual([]);
+  });
+
+  test('covers only its own part, spaces inside it included', () => {
+    const [stroke] = first([['an '], ['old rate', under], [' now']]).decorations;
+    expect(stroke?.x).toBeCloseTo(widthOf('an x') - widthOf('x'), 1);
+    expect(stroke?.length).toBeCloseTo(widthOf('old rate'), 1);
+  });
+
+  test('is one stroke over parts that differ only in language or fallback font', () => {
+    const parts: Part[] = [
+      ['ab', under],
+      ['cd', { ...under, lang: 'fr' }],
+      [' नमस्ते', under],
+    ];
+    expect(first(parts).decorations).toHaveLength(1);
+  });
+
+  test('takes the colour of its text, changing where the text does', () => {
+    const strokes = first([
+      ['ab', under],
+      ['cd', { ...under, color: red }],
+    ]).decorations;
+    expect(strokes.map((s) => s.stroke.paint)).toEqual([black, red]);
+    expect(strokes[1]?.x).toBeCloseTo((strokes[0]?.length ?? 0) + (strokes[0]?.x ?? 0), 4);
+  });
+
+  test('is thicker and lower for larger text', () => {
+    const [small, large] = first([
+      ['ab', under],
+      ['cd', { ...under, size: 20 }],
+    ]).decorations;
+    expect(large?.stroke.width).toBeCloseTo(2 * (small?.stroke.width ?? 0), 4);
+    expect(large?.y).toBeGreaterThan(small?.y ?? 0);
+  });
+
+  test('is drawn on each line, without the space the line ends at', () => {
+    const lines = set([['seven beta', under]], widthOf('seven ') + 1);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]?.decorations[0]?.length).toBeCloseTo(widthOf('seven'), 1);
+    expect(lines[1]?.decorations[0]?.length).toBeCloseTo(widthOf('beta'), 1);
+  });
+
+  test('stretches over widened spaces', () => {
+    const lines = set([['aa bb cc', under]], widthOf('aa bb') + 8, 'ltr', true);
+    expect(lines[0]?.decorations).toHaveLength(1);
+    expect(lines[0]?.decorations[0]?.length).toBeCloseTo(widthOf('aa bb') + 8, 3);
+  });
+
+  test('follows right-to-left text', () => {
+    const { decorations, line } = first([['مرحبا '], ['تك', under]], 1000, 'rtl');
+    expect(decorations).toHaveLength(1);
+    // The later word is on the left.
+    expect(decorations[0]?.x).toBe(0);
+    expect(decorations[0]?.length).toBeLessThan(line.width);
+  });
+
+  test('leaves the glyphs where they were', () => {
+    const places = (parts: Part[]) => first(parts).runs.flatMap((run) => [...run.x]);
+    expect(places([['AV'], ['AV', under]])).toEqual(places([['AVAV']]));
+  });
+
+  test('covers a hyphen the line ends with', () => {
+    const lines = set([['extra\u00adordinal', under]], widthOf('extra-') + 1);
+    const [{ decorations, line }] = lines as [ReturnType<typeof set>[number]];
+    expect(decorations).toHaveLength(1);
+    expect(decorations[0]?.length).toBeCloseTo(line.width, 3);
+  });
+
+  test('stops at a tab', () => {
+    const paragraph = createParagraph('a\tb', {
+      fonts,
+      size: 10,
+      tabs: { stops: [{ position: 100, kind: 'left' }], origin: 0 },
+      spans: [{ end: 3, fonts, size: 10, underline: true }],
+    });
+    const decorations: LeaderLine[] = [];
+    const [line] = paragraph.spans(1000);
+    paragraph.place(line as NonNullable<typeof line>, { x: 0, y: 0, color: black, decorations });
+    expect(decorations.map((s) => s.x)).toEqual([0, 100]);
+  });
+});
+
+describe('underlines around ink', () => {
+  const underlines = (text: string, change: Partial<ParagraphSpan> = under) =>
+    first([[text, change]]).decorations;
+  const gaps = (strokes: LeaderLine[]) =>
+    strokes.slice(1).map((next, i) => {
+      const before = strokes[i] as LeaderLine;
+      return [before.x + before.length, next.x] as const;
+    });
+
+  test('are broken around a descender, with room on both sides', () => {
+    const strokes = underlines('apa');
+    expect(strokes).toHaveLength(2);
+    const [[from, to] = [0, 0]] = gaps(strokes);
+    const { width } = (strokes[0] as LeaderLine).stroke;
+    // The stem of the p, and the room beside it: much less than the letter.
+    expect(from).toBeGreaterThan(widthOf('a') - width);
+    expect(to).toBeLessThan(widthOf('ap'));
+    expect(to - from).toBeGreaterThan(2 * width);
+    expect(to - from).toBeLessThan(widthOf('p'));
+  });
+
+  test('are broken around the dot below an Arabic letter', () => {
+    const [{ decorations, line }] = set([['ب', under]], 1000, 'rtl') as [
+      ReturnType<typeof set>[number],
+    ];
+    const covered = decorations.reduce((sum, stroke) => sum + stroke.length, 0);
+    expect(decorations.length).toBeGreaterThan(0);
+    expect(covered).toBeLessThan(line.width);
+  });
+
+  test('are broken by ink of the text beside them', () => {
+    const { runs } = first([['p']]);
+    // A stroke that ends just before the stem of a p it does not belong to.
+    const [stem] = gaps(underlines('p'));
+    const [dip] = underlines('p');
+    const until = stem?.[0] ?? (dip?.x ?? 0) + (dip?.length ?? 0);
+    const stroke = {
+      x: -10,
+      y: dip?.y ?? 0,
+      length: 10 + until + 0.25,
+      stroke: (dip as LeaderLine).stroke,
+    };
+    const [cut] = skipInk([stroke], runs, new Map(fonts.map((font) => [font.id, font])));
+    expect(cut?.length).toBeLessThan(stroke.length);
+  });
+
+  test('leave strikes unbroken', () => {
+    expect(underlines('apagy', { strike: true })).toHaveLength(1);
+  });
+
+  test('never overlap one another or leave their text', () => {
+    const text = 'gypsy jq, क़ु پچ';
+    const [{ decorations, line }] = set([[text, under]]) as [ReturnType<typeof set>[number]];
+    let end = 0;
+    for (const { x, length, stroke } of decorations) {
+      expect(x).toBeGreaterThanOrEqual(end);
+      expect(length).toBeGreaterThanOrEqual(stroke.width);
+      end = x + length;
+    }
+    expect(end).toBeLessThanOrEqual(line.width + 1e-3);
+  });
+});

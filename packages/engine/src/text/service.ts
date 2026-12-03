@@ -1,5 +1,5 @@
 // Measures and lays out text for plugins, with fonts that are already loaded.
-import type { LineBox } from '../contracts/layout';
+import type { LeaderLine, LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
 import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
@@ -26,6 +26,15 @@ function indents({ indent = {} }: ResolvedStyle) {
 const TIGHTEST = 0.25;
 // Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
 const ROUNDING = 1e-6;
+
+/** The size and rise a style's text is drawn with, by the metrics of its first font. */
+function drawnAs({ size, script }: ResolvedStyle, font: LoadedFont | undefined, scale: number) {
+  const own = size * scale;
+  if (!script || !font) return { size: own };
+  const metrics = script === 'super' ? font.superscript : font.subscript;
+  const share = own / font.unitsPerEm;
+  return { size: metrics.size * share, rise: metrics.rise * share, base: own };
+}
 
 /** The smallest share of their own sizes that text may be shrunk to. */
 function smallestScale({ runs, style }: TextContent, minSize: number): number {
@@ -59,11 +68,13 @@ export function createTextService(chain: FontChain): TextService {
     let text = '';
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
-      const { color, lang, letterSpacing, hyphenate = false } = run.style;
-      const size = run.style.size * scale;
+      const { color, lang, letterSpacing, hyphenate = false, underline, strike } = run.style;
+      const fonts = chain(run.style);
+      const drawn = drawnAs(run.style, fonts[0], scale);
       const language = lang === undefined ? {} : { lang };
-      const used = { fonts: chain(run.style), size, color, letterSpacing, hyphenate };
-      return { end: text.length, ...used, ...language };
+      const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
+      const strokes = { ...(underline && { underline }), ...(strike && { strike }) };
+      return { end: text.length, ...used, ...language, ...strokes };
     });
     // `auto` takes the direction of the first letter.
     const direction = style.direction === 'auto' ? firstStrong(text) : style.direction;
@@ -133,11 +144,16 @@ export function createTextService(chain: FontChain): TextService {
         const left = rtl ? indent.end : indent.start + first;
         const x = left + (inner - first - line.width) * share;
         const at = { x, y: baseline, color: own.color };
-        const runs = paragraph.place(line, at);
+        const decorations: LeaderLine[] = [];
+        const runs = paragraph.place(line, { ...at, decorations });
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
         const y = down + spaceBefore + line.y * lineHeight;
-        return { y, height, baseline, runs, start, end, ...(leaders.length > 0 && { leaders }) };
+        const strokes = {
+          ...(leaders.length > 0 && { leaders }),
+          ...(decorations.length > 0 && { decorations }),
+        };
+        return { y, height, baseline, runs, start, end, ...strokes };
       });
       return { lines, height: total, ...(scale < 1 && { scale }) };
     },

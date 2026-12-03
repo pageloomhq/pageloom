@@ -24,33 +24,48 @@ export interface FontData {
   substitute?: { weight: number; style: 'normal' | 'italic' };
 }
 
+/** In font units: the top of a stroke, upwards from the baseline, and how thick it is. */
+export interface StrokeMetrics {
+  top: number;
+  thickness: number;
+}
+
+/** In font units: the size of the em that raised or lowered text is set at, and its way up. */
+export interface ScriptMetrics {
+  size: number;
+  rise: number;
+}
+
 export interface LoadedFont extends Coverage {
   unitsPerEm: number;
   glyphCount: number;
   /** Heights above and below the baseline in font units, both positive. */
   ascender: number;
   descender: number;
+  underline: StrokeMetrics;
+  strikeout: StrokeMetrics;
+  superscript: ScriptMetrics;
+  subscript: ScriptMetrics;
   font: Font;
 }
 
 /**
- * The number of glyphs, from the `maxp` table, read from the bytes themselves: harfbuzzjs keeps
- * the whole file in memory for good once a table is asked of it. Undefined if there is none.
+ * A table of the font, read from the bytes themselves: harfbuzzjs keeps the whole file in memory
+ * for good once a table is asked of it. Undefined if there is none of at least `shortest` bytes.
  */
-function glyphCountOf(data: Uint8Array): number | undefined {
+function tableOf(data: Uint8Array, tag: string, shortest: number): DataView | undefined {
+  const wanted = [...tag].reduce((value, char) => value * 256 + char.charCodeAt(0), 0);
   try {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     // A collection ("ttcf") starts with the places of its fonts; the first one is used.
     const start = view.getUint32(0) === 0x74746366 ? view.getUint32(12) : 0;
     for (let i = 0; i < view.getUint16(start + 4); i++) {
       const record = start + 12 + i * 16;
-      // "maxp"; the count follows its four bytes of version.
-      if (view.getUint32(record) !== 0x6d617870) continue;
+      if (view.getUint32(record) !== wanted) continue;
       const offset = view.getUint32(record + 8);
       const length = view.getUint32(record + 12);
-      // The shortest table, of version 0.5, is six bytes.
-      if (length < 6 || offset + length > data.length) return undefined;
-      return view.getUint16(offset + 4);
+      if (length < shortest || offset + length > data.length) return undefined;
+      return new DataView(data.buffer, data.byteOffset + offset, length);
     }
   } catch (error) {
     // A read past the end of the file.
@@ -59,19 +74,56 @@ function glyphCountOf(data: Uint8Array): number | undefined {
   return undefined;
 }
 
+/**
+ * A stroke from the two numbers a table gives for it. A font without them, or with no thickness,
+ * gets the stated shares of its em.
+ */
+function strokeMetrics(
+  found: [top: number, thickness: number] | undefined,
+  unitsPerEm: number,
+  usual: number,
+): StrokeMetrics {
+  const [top, thickness] = found ?? [0, 0];
+  if (thickness > 0) return { top, thickness };
+  return { top: usual * unitsPerEm, thickness: 0.05 * unitsPerEm };
+}
+
+/**
+ * The size and rise a table gives for raised or lowered text. A font without them, or with numbers
+ * no text can use, gets the stated shares of its em.
+ */
+function scriptMetrics(
+  found: [size: number, rise: number] | undefined,
+  unitsPerEm: number,
+  usualRise: number,
+): ScriptMetrics {
+  const [size, rise] = found ?? [0, 0];
+  const usable = size > 0 && size <= unitsPerEm && Math.abs(rise) <= unitsPerEm;
+  // A rise of nothing, or the wrong way, would not raise or lower at all.
+  if (usable && rise * usualRise > 0) return { size, rise };
+  return { size: 0.65 * unitsPerEm, rise: usualRise * unitsPerEm };
+}
+
 export function loadFont({ id, data }: FontData): LoadedFont {
   // HarfBuzz accepts any bytes and gives an empty face for those that are not a font.
-  const glyphCount = glyphCountOf(data);
+  // The shortest `maxp`, of version 0.5, is six bytes; the count follows the version.
+  const glyphCount = tableOf(data, 'maxp', 6)?.getUint16(4);
   const face = new Face(new HbBlob(data));
   if (!glyphCount) throw new TextError(`font ${id} is not a font file`);
   const font = new Font(face);
   const extents = font.hExtents();
+  const post = tableOf(data, 'post', 12);
+  const os2 = tableOf(data, 'OS/2', 30);
   return {
     id,
     unitsPerEm: face.upem,
     glyphCount,
     ascender: extents.ascender,
     descender: -extents.descender,
+    underline: strokeMetrics(post && [post.getInt16(8), post.getInt16(10)], face.upem, -0.1),
+    strikeout: strokeMetrics(os2 && [os2.getInt16(28), os2.getInt16(26)], face.upem, 0.3),
+    superscript: scriptMetrics(os2 && [os2.getInt16(20), os2.getInt16(24)], face.upem, 0.35),
+    subscript: scriptMetrics(os2 && [os2.getInt16(12), -os2.getInt16(16)], face.upem, -0.14),
     font,
     covers: (code) => font.nominalGlyph(code) !== undefined,
   };

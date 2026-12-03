@@ -51,6 +51,7 @@ interface LineBox {
   y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number;
   links?: { rect: Rect; target: LinkTarget }[];   // relative, like glyph positions
   leaders?: { x: number; y: number; length: number; stroke: Stroke }[];   // tab leaders (adr/0023)
+  decorations?: { x: number; y: number; length: number; stroke: Stroke }[];   // underline, strike (adr/0030)
 }
 // GlyphRun is defined in @pageloom/display-list
 interface GlyphRun {

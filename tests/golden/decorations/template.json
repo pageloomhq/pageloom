@@ -1,0 +1,231 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "latin",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Plain, "
+            },
+            {
+              "r": "text",
+              "text": "underlined with gypsy descenders",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "struck out",
+              "marks": {
+                "strike": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "both at once",
+              "marks": {
+                "underline": true,
+                "strike": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " and "
+            },
+            {
+              "r": "text",
+              "text": "an underlined phrase long enough that it has to carry on over the end of its line",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "colour",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "One phrase in "
+            },
+            {
+              "r": "text",
+              "text": "black then ",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "red",
+              "marks": {
+                "underline": true,
+                "color": "#b00020"
+              }
+            },
+            {
+              "r": "text",
+              "text": ", and "
+            },
+            {
+              "r": "text",
+              "text": "small ",
+              "marks": {
+                "underline": true,
+                "size": 8
+              }
+            },
+            {
+              "r": "text",
+              "text": "large",
+              "marks": {
+                "underline": true,
+                "size": 22
+              }
+            },
+            {
+              "r": "text",
+              "text": " sizes."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "scripts",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Hindi "
+            },
+            {
+              "r": "text",
+              "text": "नमस्ते दुनिया with Latin",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " and "
+            },
+            {
+              "r": "text",
+              "text": "रद्द किया गया",
+              "marks": {
+                "strike": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "; Arabic "
+            },
+            {
+              "r": "text",
+              "text": "مرحبا بالعالم",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "هذا نص "
+            },
+            {
+              "r": "text",
+              "text": "تحته خط",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " وهذا نص "
+            },
+            {
+              "r": "text",
+              "text": "مشطوب",
+              "marks": {
+                "strike": true
+              }
+            },
+            {
+              "r": "text",
+              "text": " ثم "
+            },
+            {
+              "r": "text",
+              "text": "السعر الجديد",
+              "marks": {
+                "underline": true
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "rtl"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

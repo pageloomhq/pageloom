@@ -8,6 +8,7 @@ import type { GlyphRun, Paint } from '@pageloom/display-list';
 import type { LeaderLine } from '../contracts/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
+import { type Decorated, decorate, type Strokes } from './decorations';
 import { TextError } from './error';
 import { type Hyphen, type ShapedHyphens, softBreak } from './hyphen';
 import { type Hyphenators, hyphenPoints } from './hyphenate';
@@ -22,6 +23,7 @@ import {
   shapeGlyphs,
   spacingOf,
 } from './shape';
+import { skipInk } from './skip-ink';
 import { type TabbedLine, type TabSettings, tabbedLine } from './tabs';
 
 export interface ParagraphStyle {
@@ -45,12 +47,16 @@ export interface ParagraphStyle {
   spans?: readonly ParagraphSpan[];
 }
 
-export interface ParagraphSpan {
+export interface ParagraphSpan extends Decorated {
   /** The UTF-16 offset in the paragraph's text that the part ends before. */
   end: number;
   fonts: readonly LoadedFont[];
   size: number;
   lang?: string;
+  /** How far the text is raised from the baseline, in points; negative where it is lowered. */
+  rise?: number;
+  /** The size the line makes room for, where that is not the size of the text (adr/0031). */
+  base?: number;
   /** Added after each cluster but the last of a line, in points. Joined scripts take none. */
   letterSpacing?: number;
   /** By default as the paragraph says. */
@@ -85,9 +91,12 @@ export interface Paragraph {
   spans(width: number): readonly TextLine[];
   /**
    * The glyphs of a line of `spans`, from left to right, with its left end at `x`. Text without a
-   * colour of its own takes `color`.
+   * colour of its own takes `color`. Underlines and strikes are added to `decorations`.
    */
-  place(line: TextLine, options: { x: number; y: number; color: Paint }): GlyphRun[];
+  place(
+    line: TextLine,
+    options: { x: number; y: number; color: Paint; decorations?: LeaderLine[] },
+  ): GlyphRun[];
   /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
   leaders(line: TextLine, options: { x: number; y: number; color: Paint }): LeaderLine[];
 }
@@ -119,6 +128,8 @@ interface Shaping {
   size: number;
   lang: string | undefined;
   letterSpacing: number;
+  rise: number;
+  base: number;
 }
 
 interface ShapedRun extends Shaping {
@@ -412,9 +423,9 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   // One number for all styles that shape text alike, and the settings it stands for.
   const numbers = new Map<string, number>();
   const shapings: Shaping[] = [];
-  const shaping = styles.map(({ size, lang, letterSpacing = 0 }) => {
-    const key = JSON.stringify([size, lang, letterSpacing]);
-    const number = numbers.get(key) ?? shapings.push({ size, lang, letterSpacing }) - 1;
+  const shaping = styles.map(({ size, lang, letterSpacing = 0, rise = 0, base = size }) => {
+    const key = JSON.stringify([size, lang, letterSpacing, rise, base]);
+    const number = numbers.get(key) ?? shapings.push({ size, lang, letterSpacing, rise, base }) - 1;
     numbers.set(key, number);
     return number;
   });
@@ -776,7 +787,12 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const shown = (segment: Segment, from: number, to: number) =>
     trimEnd(segment, pieces(segment, from, to), from, to);
 
-  const paints = styles.map(({ color }) => color && JSON.stringify(color));
+  // Pieces are cut apart where what is drawn changes: the colour, and the strokes with their font.
+  const paints = styles.map(({ color, underline, strike, fonts }) =>
+    underline || strike
+      ? JSON.stringify([color, underline, strike, fonts[0]?.id])
+      : color && JSON.stringify(color),
+  );
 
   /** The style of a cluster: that of its first visible character. */
   const clusterStyle = ({ text, origin }: Segment, from: number, to: number) => {
@@ -791,7 +807,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   };
 
   /**
-   * A piece cut where the colour changes between two clusters, from left to right. Its glyphs stay
+   * A piece cut where the colour or decoration changes between two clusters, from left to right. Its glyphs stay
    * as they were shaped.
    */
   const coloured = (segment: Segment, piece: ShapedRun) => {
@@ -826,24 +842,41 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       ...piece,
       run: { ...run, start: group.start, end: groups[i + 1]?.start ?? run.end },
       glyphs: rtl ? group.glyphs.reverse() : group.glyphs,
-      color: (styles[group.style] as ParagraphSpan).color,
+      style: styles[group.style] as ParagraphSpan,
     }));
     return rtl ? parts.reverse() : parts;
   };
 
-  /** The largest size on a line, or for an empty one that of the place where it is. */
+  /** The largest size a line makes room for, or for an empty one that of the place where it is. */
   const lineSize = (segment: Segment, from: number, to: number) => {
     const { runs } = segment;
     const [first, last] = within(segment, from, to);
     let largest = 0;
-    for (let i = first; i < last; i++) largest = Math.max(largest, (runs[i] as ShapedRun).size);
-    const sizeAt = (offset: number) => (styles[styleAt(offset)] as ParagraphSpan).size;
+    for (let i = first; i < last; i++) largest = Math.max(largest, (runs[i] as ShapedRun).base);
+    const sizeAt = (offset: number) => {
+      const { size, base = size } = styles[styleAt(offset)] as ParagraphSpan;
+      return base;
+    };
     for (let i = firstIndex(segment.tabs, (at) => at >= from); i < segment.tabs.length; i++) {
       const at = segment.tabs[i] as number;
       if (at >= to) break;
       largest = Math.max(largest, sizeAt(segment.origin[at] as number));
     }
     return largest || sizeAt(segment.from);
+  };
+
+  /** The room that raised and lowered text needs above and below a line of this size. */
+  const beyond = (segment: Segment, from: number, to: number, size: number) => {
+    const [first, last] = within(segment, from, to);
+    let above = 0;
+    let below = 0;
+    for (let i = first; i < last; i++) {
+      const run = segment.runs[i] as ShapedRun;
+      if (run.rise === 0) continue;
+      above = Math.max(above, run.rise + ascent * (run.size - size));
+      below = Math.max(below, descent * (run.size - size) - run.rise);
+    }
+    return { above, below };
   };
 
   // The height of every line for each point of its size, from the first font and those the text is
@@ -874,6 +907,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       const add = (from: number, to: number, full: boolean) => {
         const { origin } = segment;
         const size = lineSize(segment, from, to);
+        const { above, below } = beyond(segment, from, to, size);
         const first = found.length === 0;
         const { width: natural, fields, gaps } = measureLine(segment, from, to, room(), first);
         let extra = 0;
@@ -888,8 +922,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           end: origin[to] as number,
           width: extra ? room() : natural,
           y,
-          height: (ascent + descent) * size,
-          baseline: ascent * size,
+          height: (ascent + descent) * size + above + below,
+          baseline: ascent * size + above,
           text: segment.text.slice(from, to),
         };
         y += line.height;
@@ -969,10 +1003,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color }) {
+    place(line, { x, y, color, decorations = [] }) {
       const { segment, room, fields } = sourceOf(line);
       const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
-      return fields.flatMap((field, i) => {
+      const strokes: Strokes = { underlines: [], strikes: [] };
+      const runs = fields.flatMap((field, i) => {
         let pen = x + field.x;
         let drawn = shown(segment, field.from, field.to);
         if (room > 0 && i === fields.length - 1) {
@@ -985,9 +1020,18 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             const placed = placeGlyphs(piece.glyphs, segment.text, piece.run, piece.font, {
               size: piece.size,
               x: pen,
-              y,
-              color: piece.color ?? color,
+              y: y - piece.rise,
+              color: piece.style.color ?? color,
               ...(piece.lang !== undefined && { lang: piece.lang }),
+            });
+            decorate(strokes, piece.style, piece.style.fonts[0] ?? piece.font, {
+              x: pen,
+              y,
+              width: placed.width,
+              size: piece.size,
+              rise: piece.rise,
+              base: piece.base,
+              color: piece.style.color ?? color,
             });
             pen += placed.width;
             return placed.glyphs;
@@ -996,15 +1040,25 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           const { after, run, font, size, lang, glyphs } = hyphen;
           const style = styles[clusterStyle(segment, after, after + 1)] as ParagraphSpan;
           // Its text is a soft hyphen, so that copying a word does not keep it.
-          const options = { size, x: pen, y, color: style.color ?? color };
+          const { rise = 0, base = size } = style;
+          const options = { size, x: pen, y: y - rise, color: style.color ?? color };
           const own = placeGlyphs(glyphs, SOFT_HYPHEN, run, font, {
             ...options,
             ...(lang !== undefined && { lang }),
+          });
+          decorate(strokes, style, style.fonts[0] ?? font, {
+            ...options,
+            y,
+            rise,
+            base,
+            width: own.width,
           });
           placed.push(own.glyphs);
         }
         return placed;
       });
+      decorations.push(...skipInk(strokes.underlines, runs, byId), ...strokes.strikes);
+      return runs;
     },
     leaders(line, { x, y, color }) {
       const { segment, gaps } = sourceOf(line);
