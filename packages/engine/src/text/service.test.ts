@@ -168,10 +168,13 @@ describe('createTextService', () => {
     expect(line?.height).toBeCloseTo(service.layout(content('ab', { size: 20 }), 200).height, 6);
   });
 
-  test('reports links to blocks, which it cannot place yet', () => {
+  test('keeps links to blocks and reports those that name none', () => {
     const linked = content('a');
     linked.runs = [{ text: 'a', style, link: { blockId: 'b' } }];
-    expect(() => service.measure(linked)).toThrow('Links to blocks');
+    const [line] = service.layout(linked, 100).lines;
+    expect(line?.links?.[0]?.target).toEqual({ blockId: 'b' });
+    linked.runs = [{ text: 'a', style, link: { blockId: '' } }];
+    expect(() => service.measure(linked)).toThrow('render.link');
   });
 });
 

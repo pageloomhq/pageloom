@@ -1,0 +1,184 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "contents",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Go to "
+            },
+            {
+              "r": "text",
+              "text": "the English part",
+              "marks": {
+                "link": "#english",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "text",
+              "text": "हिन्दी भाग",
+              "marks": {
+                "link": "#hindi",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": " or "
+            },
+            {
+              "r": "text",
+              "text": "القسم العربي",
+              "marks": {
+                "link": "#arabic",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "filler1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "filler2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "english",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The English part. "
+            },
+            {
+              "r": "text",
+              "text": "Back to the top",
+              "marks": {
+                "link": "#contents",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "filler3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. This text fills the page so that the later sections start further on. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "हिन्दी भाग। "
+            },
+            {
+              "r": "text",
+              "text": "ऊपर लौटें",
+              "marks": {
+                "link": "#contents",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "القسم العربي. "
+            },
+            {
+              "r": "text",
+              "text": "عودة إلى الأعلى",
+              "marks": {
+                "link": "#contents",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            }
+          ],
+          "style": "rtl"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

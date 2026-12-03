@@ -218,15 +218,8 @@ describe('createPdfWriter', () => {
     );
   });
 
-  test('accepts tags, anchors and links without drawing them', async () => {
-    const extra = sheet(
-      10,
-      10,
-      { op: 'beginTag', role: 'P' },
-      { op: 'anchor', blockId: 'a', x: 0, y: 0 },
-      { op: 'link', rect: { x: 0, y: 0, width: 1, height: 1 }, target: { blockId: 'a' } },
-      { op: 'endTag' },
-    );
+  test('accepts tags without drawing them', async () => {
+    const extra = sheet(10, 10, { op: 'beginTag', role: 'P' }, { op: 'endTag' });
     expect(await write([extra])).toEqual(await write([sheet(10, 10)]));
   });
 
@@ -250,6 +243,30 @@ describe('createPdfWriter', () => {
     for (const url of ['javascript:alert(1)', 'file:///x', 'https://a b', 'https://é']) {
       await expect(write([sheet(10, 10, link(url))])).rejects.toThrow('link');
     }
+  });
+
+  const anchor = (blockId: string): DisplayCommand => ({ op: 'anchor', blockId, x: 2, y: 3 });
+  const jump = (blockId: string): DisplayCommand => ({
+    op: 'link',
+    rect: { x: 1, y: 2, width: 3, height: 4 },
+    target: { blockId },
+  });
+
+  test('names the places that links lead to, on later pages too, sorted by name', async () => {
+    const pdf = await write([sheet(10, 10, jump('b'), anchor('c')), sheet(10, 10, anchor('b'))]);
+    const objects = dicts(pdf).map((object) => object.dict);
+    expect(objects.find((dict) => dict.includes('/Subtype /Link'))).toContain('/Dest <62>');
+    const tree = objects.find((dict) => dict.includes('/Names [<'));
+    expect(tree).toMatch(/\/Names \[<62> \[\d+ 0 R \/XYZ 2 7 null\] <63> /);
+    expect(objects.some((dict) => dict.includes('/Names << /Dests '))).toBe(true);
+  });
+
+  test('refuses a missing destination, a repeated one and one without a name', async () => {
+    await expect(write([sheet(10, 10, jump('a'))])).rejects.toThrow('no page has');
+    const twice = [sheet(10, 10, anchor('a')), sheet(10, 10, anchor('a'))];
+    await expect(write(twice)).rejects.toThrow('same destination');
+    await expect(write([sheet(10, 10, anchor(''))])).rejects.toThrow('name');
+    await expect(write([sheet(10, 10, jump('\ud800'))])).rejects.toThrow('name');
   });
 
   const withFont = async (flags: number, list: DisplayList) => {

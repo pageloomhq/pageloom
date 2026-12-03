@@ -116,9 +116,15 @@ function checkAddress(url: string): void {
   }
 }
 
+/** The name of a destination, which must survive being written as UTF-8. */
+function checkName(name: string): void {
+  const whole = [...name].every((char) => char < '\ud800' || char > '\udfff');
+  if (name === '' || !whole) throw new PdfError('a destination needs a name of whole characters');
+}
+
 /**
- * Checks everything about a page that does not need fonts. Tags, anchors and links to blocks are
- * accepted and not written yet.
+ * Checks everything about a page that does not need fonts. Tags are accepted and not written
+ * yet.
  */
 export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
@@ -143,12 +149,16 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         break;
       case 'beginTag':
       case 'endTag':
+        break;
       case 'anchor':
+        checkName(command.blockId);
+        checkNumbers(command.x, pageSize.height - command.y);
         break;
       case 'link': {
         const { x, y, width, height } = command.rect;
         checkNumbers(x, y, x + width, y + height);
         if ('url' in command.target) checkAddress(command.target.url);
+        else checkName(command.target.blockId);
         break;
       }
       default:

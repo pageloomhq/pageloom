@@ -29,10 +29,11 @@ const TIGHTEST = 0.25;
 // Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
 const ROUNDING = 1e-6;
 
-/** A link as it is written. Links to blocks need their places, which are not noted yet. */
+/** A link as it is written. Whether its block is in the document is known once pages are. */
 function target(link: LinkTarget): LinkTarget {
-  if (!('url' in link)) throw renderError('render.unsupported', undefined, 'Links to blocks.');
-  return { url: linkAddress(link.url) };
+  if ('url' in link) return { url: linkAddress(link.url) };
+  if (link.blockId === '') throw renderError('render.link', undefined, 'It names no block.');
+  return link;
 }
 
 /** The size and rise a style's text is drawn with, by the metrics of its first font. */

@@ -10,7 +10,11 @@ linter. Item 1.8 also lists links, but a link that cannot be clicked cannot be c
 
 ## Decision
 
-- Item 1.3 writes link annotations for addresses. Links to blocks follow in the same item.
+- Item 1.3 writes link annotations, for addresses and for blocks.
+- A link to a block leads to the top left of its box where it first appears in the body. Headers, footers and
+  repeated rows are not places to link to. A block that the body does not show is an error (`render.link`).
+- The writer names destinations by block ID in a name tree written at the end, so links may point forward
+  while pages are still written one at a time. It refuses a missing or repeated name.
 - Only `https:`, `http:`, `mailto:` and `tel:` are written. The engine and the PDF writer each check this.
 - The engine percent-encodes, as UTF-8, spaces, `"<>\^`{|}` and anything outside ASCII, and keeps `%` as
   written. Control characters, lone surrogates and addresses over 2048 characters are errors (`render.link`).

@@ -29,7 +29,7 @@ import type {
   StoredBlock,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
-import { drawPage } from '../draw/draw';
+import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
@@ -367,10 +367,16 @@ export async function layoutDocument(
 
   const pages = results.flatMap((result) => result.pages);
   // Running blocks are laid out again for every page, so the last layout's block stands for all.
-  const sources = { plugins, block: (id: string) => laidOut.get(id)?.block };
+  const targets = linkTargets(pages);
+  const sources = { plugins, block: (id: string) => laidOut.get(id)?.block, targets };
+  const displayLists = pages.map((page) => drawPage(page, sources));
+  const [missing] = targets;
+  if (missing !== undefined) {
+    throw renderError('render.link', missing, 'It leads to a block that the body does not show.');
+  }
   return {
     pages,
-    displayLists: pages.map((page) => drawPage(page, sources)),
+    displayLists,
     trace,
     fonts: fonts.data,
     warnings: fonts.warnings,

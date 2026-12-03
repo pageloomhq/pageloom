@@ -21,3 +21,21 @@ test('a reader finds the links of the PDF where their text is', async () => {
       expect(value).toBeCloseTo(expected[side] as number, 2);
   }
 });
+
+test('a reader follows links to blocks to the pages that show them', async () => {
+  const golden = CASES.find((candidate) => candidate.name === 'link-blocks');
+  const { pdf, pages } = await (golden as NonNullable<typeof golden>).build();
+  const anchors = new Map(
+    pages.flatMap((page, index) =>
+      page.commands.flatMap((c) => (c.op === 'anchor' ? [[c.blockId, index] as const] : [])),
+    ),
+  );
+  const written = pages.flatMap((page) =>
+    page.commands.flatMap((c) => (c.op === 'link' && 'blockId' in c.target ? [c.target] : [])),
+  );
+  expect(pages.length).toBeGreaterThan(1);
+  expect(anchors.size).toBe(4);
+  expect(pageLinks(pdf).map((link) => link.to)).toEqual(
+    written.map(({ blockId }) => anchors.get(blockId)),
+  );
+});

@@ -105,7 +105,42 @@ describe('paragraph and heading', () => {
     const linked = (link: string) => render([paragraph([text('a', { link })], { id: 'p' })]);
     // The builder's linter stops other schemes; this one passes it.
     await expect(linked('https://a\u0000')).rejects.toThrow('render.link');
-    await expect(linked('#p')).rejects.toThrow('Links to blocks');
+  });
+
+  test('link to a block, noting its place on the page it first appears on', async () => {
+    const jump = paragraph([text('go', { link: '#end' })], { id: 'start' });
+    const filler = Array.from({ length: 8 }, (_, i) => paragraph('filler', { id: `f${i}` }));
+    const result = await render([jump, ...filler, paragraph('there', { id: 'end' })], {}, 90);
+    expect(result.pages.length).toBeGreaterThan(1);
+    const anchors = result.displayLists.flatMap((list, page) =>
+      list.commands.flatMap((c) => (c.op === 'anchor' ? [{ page, ...c }] : [])),
+    );
+    expect(anchors.map((anchor) => anchor.blockId)).toEqual(['end']);
+    expect(anchors[0]?.page).toBe(result.pages.length - 1);
+    expect(anchors[0]?.x).toBe(10);
+  });
+
+  test('note one place for a block that is broken across pages', async () => {
+    const jump = paragraph([text('go', { link: '#rows' })], { id: 'start' });
+    const rows = build.block({
+      t: 'table',
+      id: 'rows',
+      binding: 'items',
+      columns: [build.column('Item', { path: 'name' })],
+    });
+    const items = Array.from({ length: 30 }, (_, i) => ({ name: `Item ${i}` }));
+    const result = await render([jump, rows], { items }, 120);
+    expect(result.pages.length).toBeGreaterThan(1);
+    const anchors = result.displayLists.map(
+      (list) => list.commands.filter((c) => c.op === 'anchor').length,
+    );
+    expect(anchors).toEqual([1, ...result.pages.slice(1).map(() => 0)]);
+  });
+
+  test('refuse a link to a block that the body does not show', async () => {
+    const jump = paragraph([text('go', { link: '#top' })], { id: 'start' });
+    const header = { default: [paragraph('Running', { id: 'top' })] };
+    await expect(render([jump], {}, 600, { header })).rejects.toThrow('render.link');
   });
 
   test('apply paragraph settings and marks', async () => {
