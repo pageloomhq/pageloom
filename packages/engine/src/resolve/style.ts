@@ -14,6 +14,7 @@ const SUPPORTED = new Set<string>([
   'color',
   'underline',
   'strike',
+  'script',
   'lineHeight',
   'letterSpacing',
   'align',
@@ -116,5 +117,6 @@ export function resolveStyle(
     ...(found.fallback !== undefined && { fallback: found.fallback }),
     ...(found.underline !== undefined && { underline: found.underline }),
     ...(found.strike !== undefined && { strike: found.strike }),
+    ...(found.script !== undefined && { script: found.script }),
   };
 }

@@ -27,6 +27,15 @@ const TIGHTEST = 0.25;
 // Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
 const ROUNDING = 1e-6;
 
+/** The size and rise a style's text is drawn with, by the metrics of its first font. */
+function drawnAs({ size, script }: ResolvedStyle, font: LoadedFont | undefined, scale: number) {
+  const own = size * scale;
+  if (!script || !font) return { size: own };
+  const metrics = script === 'super' ? font.superscript : font.subscript;
+  const share = own / font.unitsPerEm;
+  return { size: metrics.size * share, rise: metrics.rise * share, base: own };
+}
+
 /** The smallest share of their own sizes that text may be shrunk to. */
 function smallestScale({ runs, style }: TextContent, minSize: number): number {
   const written = runs.filter((run) => run.text !== '');
@@ -60,9 +69,10 @@ export function createTextService(chain: FontChain): TextService {
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
       const { color, lang, letterSpacing, hyphenate = false, underline, strike } = run.style;
-      const size = run.style.size * scale;
+      const fonts = chain(run.style);
+      const drawn = drawnAs(run.style, fonts[0], scale);
       const language = lang === undefined ? {} : { lang };
-      const used = { fonts: chain(run.style), size, color, letterSpacing, hyphenate };
+      const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
       const strokes = { ...(underline && { underline }), ...(strike && { strike }) };
       return { end: text.length, ...used, ...language, ...strokes };
     });

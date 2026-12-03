@@ -53,6 +53,10 @@ export interface ParagraphSpan extends Decorated {
   fonts: readonly LoadedFont[];
   size: number;
   lang?: string;
+  /** How far the text is raised from the baseline, in points; negative where it is lowered. */
+  rise?: number;
+  /** The size the line makes room for, where that is not the size of the text (adr/0031). */
+  base?: number;
   /** Added after each cluster but the last of a line, in points. Joined scripts take none. */
   letterSpacing?: number;
   /** By default as the paragraph says. */
@@ -124,6 +128,8 @@ interface Shaping {
   size: number;
   lang: string | undefined;
   letterSpacing: number;
+  rise: number;
+  base: number;
 }
 
 interface ShapedRun extends Shaping {
@@ -417,9 +423,9 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   // One number for all styles that shape text alike, and the settings it stands for.
   const numbers = new Map<string, number>();
   const shapings: Shaping[] = [];
-  const shaping = styles.map(({ size, lang, letterSpacing = 0 }) => {
-    const key = JSON.stringify([size, lang, letterSpacing]);
-    const number = numbers.get(key) ?? shapings.push({ size, lang, letterSpacing }) - 1;
+  const shaping = styles.map(({ size, lang, letterSpacing = 0, rise = 0, base = size }) => {
+    const key = JSON.stringify([size, lang, letterSpacing, rise, base]);
+    const number = numbers.get(key) ?? shapings.push({ size, lang, letterSpacing, rise, base }) - 1;
     numbers.set(key, number);
     return number;
   });
@@ -841,19 +847,36 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     return rtl ? parts.reverse() : parts;
   };
 
-  /** The largest size on a line, or for an empty one that of the place where it is. */
+  /** The largest size a line makes room for, or for an empty one that of the place where it is. */
   const lineSize = (segment: Segment, from: number, to: number) => {
     const { runs } = segment;
     const [first, last] = within(segment, from, to);
     let largest = 0;
-    for (let i = first; i < last; i++) largest = Math.max(largest, (runs[i] as ShapedRun).size);
-    const sizeAt = (offset: number) => (styles[styleAt(offset)] as ParagraphSpan).size;
+    for (let i = first; i < last; i++) largest = Math.max(largest, (runs[i] as ShapedRun).base);
+    const sizeAt = (offset: number) => {
+      const { size, base = size } = styles[styleAt(offset)] as ParagraphSpan;
+      return base;
+    };
     for (let i = firstIndex(segment.tabs, (at) => at >= from); i < segment.tabs.length; i++) {
       const at = segment.tabs[i] as number;
       if (at >= to) break;
       largest = Math.max(largest, sizeAt(segment.origin[at] as number));
     }
     return largest || sizeAt(segment.from);
+  };
+
+  /** The room that raised and lowered text needs above and below a line of this size. */
+  const beyond = (segment: Segment, from: number, to: number, size: number) => {
+    const [first, last] = within(segment, from, to);
+    let above = 0;
+    let below = 0;
+    for (let i = first; i < last; i++) {
+      const run = segment.runs[i] as ShapedRun;
+      if (run.rise === 0) continue;
+      above = Math.max(above, run.rise + ascent * (run.size - size));
+      below = Math.max(below, descent * (run.size - size) - run.rise);
+    }
+    return { above, below };
   };
 
   // The height of every line for each point of its size, from the first font and those the text is
@@ -884,6 +907,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       const add = (from: number, to: number, full: boolean) => {
         const { origin } = segment;
         const size = lineSize(segment, from, to);
+        const { above, below } = beyond(segment, from, to, size);
         const first = found.length === 0;
         const { width: natural, fields, gaps } = measureLine(segment, from, to, room(), first);
         let extra = 0;
@@ -898,8 +922,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           end: origin[to] as number,
           width: extra ? room() : natural,
           y,
-          height: (ascent + descent) * size,
-          baseline: ascent * size,
+          height: (ascent + descent) * size + above + below,
+          baseline: ascent * size + above,
           text: segment.text.slice(from, to),
         };
         y += line.height;
@@ -996,7 +1020,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             const placed = placeGlyphs(piece.glyphs, segment.text, piece.run, piece.font, {
               size: piece.size,
               x: pen,
-              y,
+              y: y - piece.rise,
               color: piece.style.color ?? color,
               ...(piece.lang !== undefined && { lang: piece.lang }),
             });
@@ -1005,6 +1029,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
               y,
               width: placed.width,
               size: piece.size,
+              rise: piece.rise,
+              base: piece.base,
               color: piece.style.color ?? color,
             });
             pen += placed.width;
@@ -1014,13 +1040,17 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           const { after, run, font, size, lang, glyphs } = hyphen;
           const style = styles[clusterStyle(segment, after, after + 1)] as ParagraphSpan;
           // Its text is a soft hyphen, so that copying a word does not keep it.
-          const options = { size, x: pen, y, color: style.color ?? color };
+          const { rise = 0, base = size } = style;
+          const options = { size, x: pen, y: y - rise, color: style.color ?? color };
           const own = placeGlyphs(glyphs, SOFT_HYPHEN, run, font, {
             ...options,
             ...(lang !== undefined && { lang }),
           });
           decorate(strokes, style, style.fonts[0] ?? font, {
             ...options,
+            y,
+            rise,
+            base,
             width: own.width,
           });
           placed.push(own.glyphs);

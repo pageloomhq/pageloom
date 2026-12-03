@@ -30,6 +30,12 @@ export interface StrokeMetrics {
   thickness: number;
 }
 
+/** In font units: the size of the em that raised or lowered text is set at, and its way up. */
+export interface ScriptMetrics {
+  size: number;
+  rise: number;
+}
+
 export interface LoadedFont extends Coverage {
   unitsPerEm: number;
   glyphCount: number;
@@ -38,6 +44,8 @@ export interface LoadedFont extends Coverage {
   descender: number;
   underline: StrokeMetrics;
   strikeout: StrokeMetrics;
+  superscript: ScriptMetrics;
+  subscript: ScriptMetrics;
   font: Font;
 }
 
@@ -80,6 +88,22 @@ function strokeMetrics(
   return { top: usual * unitsPerEm, thickness: 0.05 * unitsPerEm };
 }
 
+/**
+ * The size and rise a table gives for raised or lowered text. A font without them, or with numbers
+ * no text can use, gets the stated shares of its em.
+ */
+function scriptMetrics(
+  found: [size: number, rise: number] | undefined,
+  unitsPerEm: number,
+  usualRise: number,
+): ScriptMetrics {
+  const [size, rise] = found ?? [0, 0];
+  const usable = size > 0 && size <= unitsPerEm && Math.abs(rise) <= unitsPerEm;
+  // A rise of nothing, or the wrong way, would not raise or lower at all.
+  if (usable && rise * usualRise > 0) return { size, rise };
+  return { size: 0.65 * unitsPerEm, rise: usualRise * unitsPerEm };
+}
+
 export function loadFont({ id, data }: FontData): LoadedFont {
   // HarfBuzz accepts any bytes and gives an empty face for those that are not a font.
   // The shortest `maxp`, of version 0.5, is six bytes; the count follows the version.
@@ -98,6 +122,8 @@ export function loadFont({ id, data }: FontData): LoadedFont {
     descender: -extents.descender,
     underline: strokeMetrics(post && [post.getInt16(8), post.getInt16(10)], face.upem, -0.1),
     strikeout: strokeMetrics(os2 && [os2.getInt16(28), os2.getInt16(26)], face.upem, 0.3),
+    superscript: scriptMetrics(os2 && [os2.getInt16(20), os2.getInt16(24)], face.upem, 0.35),
+    subscript: scriptMetrics(os2 && [os2.getInt16(12), -os2.getInt16(16)], face.upem, -0.14),
     font,
     covers: (code) => font.nominalGlyph(code) !== undefined,
   };

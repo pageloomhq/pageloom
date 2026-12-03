@@ -15,6 +15,8 @@ export interface ResolvedStyle {
   color: Paint;
   underline?: boolean;
   strike?: boolean;
+  /** Set smaller, above or below the baseline (adr/0031). */
+  script?: 'super' | 'sub';
   /** A multiple of the font's line height. */
   lineHeight: number;
   /** Points added between letters; joined scripts such as Arabic take none. */

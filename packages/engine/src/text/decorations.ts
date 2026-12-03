@@ -31,26 +31,39 @@ function add(strokes: LeaderLine[], next: LeaderLine): void {
   else strokes.push(next);
 }
 
+/** Where a piece of text is: `y` is the line's baseline, from which the text may be raised. */
+export interface Piece {
+  x: number;
+  y: number;
+  width: number;
+  size: number;
+  rise: number;
+  /** The size of the text around it, which `size` is smaller than where it is raised or lowered. */
+  base: number;
+  color: Paint;
+}
+
 /**
- * Adds the strokes for a piece of text from `x`, `width` wide, on the baseline `y`. `font` is the
- * first of the text's style, so that fallback fonts do not move the strokes within a phrase.
+ * Adds the strokes for a piece of text. `font` is the first of the text's style, so that fallback
+ * fonts do not move the strokes within a phrase. An underline stays where that of the text around
+ * it is; a strike goes through the text where it is.
  */
 export function decorate(
   { underlines, strikes }: Strokes,
   { underline, strike }: Decorated,
   font: LoadedFont,
-  { x, y, width, size, color }: Record<'x' | 'y' | 'width' | 'size', number> & { color: Paint },
+  { x, y, width, size, rise, base, color }: Piece,
 ): void {
-  const scale = size / font.unitsPerEm;
   const wanted = [
-    [underlines, underline && font.underline],
-    [strikes, strike && font.strikeout],
+    [underlines, underline && font.underline, y, base],
+    [strikes, strike && font.strikeout, y - rise, size],
   ] as const;
-  for (const [strokes, line] of wanted) {
+  for (const [strokes, line, baseline, em] of wanted) {
     if (!line || width <= 0) continue;
+    const scale = em / font.unitsPerEm;
     const thickness = line.thickness * scale;
     // The font gives the top of the stroke, upwards from the baseline.
-    const middle = y - line.top * scale + thickness / 2;
+    const middle = baseline - line.top * scale + thickness / 2;
     add(strokes, { x, y: middle, length: width, stroke: { paint: color, width: thickness } });
   }
 }
