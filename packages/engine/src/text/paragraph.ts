@@ -8,6 +8,7 @@ import type { GlyphRun, Paint } from '@pageloom/display-list';
 import type { LeaderLine } from '../contracts/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
+import { type Decorated, decorate, type Strokes } from './decorations';
 import { TextError } from './error';
 import { type Hyphen, type ShapedHyphens, softBreak } from './hyphen';
 import { type Hyphenators, hyphenPoints } from './hyphenate';
@@ -22,6 +23,7 @@ import {
   shapeGlyphs,
   spacingOf,
 } from './shape';
+import { skipInk } from './skip-ink';
 import { type TabbedLine, type TabSettings, tabbedLine } from './tabs';
 
 export interface ParagraphStyle {
@@ -45,7 +47,7 @@ export interface ParagraphStyle {
   spans?: readonly ParagraphSpan[];
 }
 
-export interface ParagraphSpan {
+export interface ParagraphSpan extends Decorated {
   /** The UTF-16 offset in the paragraph's text that the part ends before. */
   end: number;
   fonts: readonly LoadedFont[];
@@ -85,9 +87,12 @@ export interface Paragraph {
   spans(width: number): readonly TextLine[];
   /**
    * The glyphs of a line of `spans`, from left to right, with its left end at `x`. Text without a
-   * colour of its own takes `color`.
+   * colour of its own takes `color`. Underlines and strikes are added to `decorations`.
    */
-  place(line: TextLine, options: { x: number; y: number; color: Paint }): GlyphRun[];
+  place(
+    line: TextLine,
+    options: { x: number; y: number; color: Paint; decorations?: LeaderLine[] },
+  ): GlyphRun[];
   /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
   leaders(line: TextLine, options: { x: number; y: number; color: Paint }): LeaderLine[];
 }
@@ -776,7 +781,12 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const shown = (segment: Segment, from: number, to: number) =>
     trimEnd(segment, pieces(segment, from, to), from, to);
 
-  const paints = styles.map(({ color }) => color && JSON.stringify(color));
+  // Pieces are cut apart where what is drawn changes: the colour, and the strokes with their font.
+  const paints = styles.map(({ color, underline, strike, fonts }) =>
+    underline || strike
+      ? JSON.stringify([color, underline, strike, fonts[0]?.id])
+      : color && JSON.stringify(color),
+  );
 
   /** The style of a cluster: that of its first visible character. */
   const clusterStyle = ({ text, origin }: Segment, from: number, to: number) => {
@@ -791,7 +801,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   };
 
   /**
-   * A piece cut where the colour changes between two clusters, from left to right. Its glyphs stay
+   * A piece cut where the colour or decoration changes between two clusters, from left to right. Its glyphs stay
    * as they were shaped.
    */
   const coloured = (segment: Segment, piece: ShapedRun) => {
@@ -826,7 +836,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       ...piece,
       run: { ...run, start: group.start, end: groups[i + 1]?.start ?? run.end },
       glyphs: rtl ? group.glyphs.reverse() : group.glyphs,
-      color: (styles[group.style] as ParagraphSpan).color,
+      style: styles[group.style] as ParagraphSpan,
     }));
     return rtl ? parts.reverse() : parts;
   };
@@ -969,10 +979,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color }) {
+    place(line, { x, y, color, decorations = [] }) {
       const { segment, room, fields } = sourceOf(line);
       const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
-      return fields.flatMap((field, i) => {
+      const strokes: Strokes = { underlines: [], strikes: [] };
+      const runs = fields.flatMap((field, i) => {
         let pen = x + field.x;
         let drawn = shown(segment, field.from, field.to);
         if (room > 0 && i === fields.length - 1) {
@@ -986,8 +997,15 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
               size: piece.size,
               x: pen,
               y,
-              color: piece.color ?? color,
+              color: piece.style.color ?? color,
               ...(piece.lang !== undefined && { lang: piece.lang }),
+            });
+            decorate(strokes, piece.style, piece.style.fonts[0] ?? piece.font, {
+              x: pen,
+              y,
+              width: placed.width,
+              size: piece.size,
+              color: piece.style.color ?? color,
             });
             pen += placed.width;
             return placed.glyphs;
@@ -1001,10 +1019,16 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             ...options,
             ...(lang !== undefined && { lang }),
           });
+          decorate(strokes, style, style.fonts[0] ?? font, {
+            ...options,
+            width: own.width,
+          });
           placed.push(own.glyphs);
         }
         return placed;
       });
+      decorations.push(...skipInk(strokes.underlines, runs, byId), ...strokes.strikes);
+      return runs;
     },
     leaders(line, { x, y, color }) {
       const { segment, gaps } = sourceOf(line);

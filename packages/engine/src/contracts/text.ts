@@ -4,8 +4,7 @@ import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { LineBox } from './layout';
 
 /**
- * A style after names, inheritance and conditions are resolved. Decorations and lists are added by
- * items 1.2 and 1.3.
+ * A style after names, inheritance and conditions are resolved. Lists are added by item 2.6.
  */
 export interface ResolvedStyle {
   /** ID of a template font. */
@@ -14,6 +13,8 @@ export interface ResolvedStyle {
   italic: boolean;
   size: number;
   color: Paint;
+  underline?: boolean;
+  strike?: boolean;
   /** A multiple of the font's line height. */
   lineHeight: number;
   /** Points added between letters; joined scripts such as Arabic take none. */

@@ -12,6 +12,8 @@ const SUPPORTED = new Set<string>([
   'italic',
   'size',
   'color',
+  'underline',
+  'strike',
   'lineHeight',
   'letterSpacing',
   'align',
@@ -112,5 +114,7 @@ export function resolveStyle(
     ...(found.lang !== undefined && { lang: found.lang }),
     ...(found.hyphenate !== undefined && { hyphenate: found.hyphenate }),
     ...(found.fallback !== undefined && { fallback: found.fallback }),
+    ...(found.underline !== undefined && { underline: found.underline }),
+    ...(found.strike !== undefined && { strike: found.strike }),
   };
 }

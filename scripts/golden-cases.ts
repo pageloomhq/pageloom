@@ -89,6 +89,7 @@ export const CASES: GoldenCase[] = [
   slice,
   scripts,
   folderCase('mixed-styles'),
+  folderCase('decorations'),
   folderCase('spacing'),
   folderCase('tabs'),
   folderCase('tabs-aligned'),

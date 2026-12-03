@@ -28,8 +28,8 @@ function moved(run: GlyphRun, { x, y }: Point): GlyphRun {
   return { ...run, x: run.x.map((value) => value + x), y: run.y.map((value) => value + y) };
 }
 
-/** A leader of a line, moved to its place on the page. */
-function leader({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCommand {
+/** A leader or decoration of a line, moved to its place on the page. */
+function stroked({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCommand {
   const [left, top] = [origin.x + x, origin.y + y];
   const segments: PathSegment[] = [
     ['M', left, top],
@@ -55,8 +55,9 @@ export function drawPage(page: Page, { plugins, block }: DrawSources): DisplayLi
     for (const line of target.lines ?? []) {
       if (line.links?.length) throw renderError('render.unsupported', target.id, 'Links.');
       const top = { x: origin.x, y: origin.y + line.y };
-      for (const drawn of line.leaders ?? []) emit(leader(drawn, top));
+      for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
+      for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
     }
     for (const child of target.children) {
       box(child, { x: origin.x + child.x, y: origin.y + child.y }, tagged);

@@ -39,6 +39,8 @@ export interface LineBox {
   runs: GlyphRun[];
   /** What fills the room tabs left empty (adr/0023). */
   leaders?: LeaderLine[];
+  /** Underlines and strikes, drawn over the runs (adr/0030). */
+  decorations?: LeaderLine[];
   /** UTF-16 offsets of the line within the box's text. */
   start: number;
   end: number;

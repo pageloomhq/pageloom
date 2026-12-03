@@ -99,7 +99,7 @@ describe('paragraph and heading', () => {
       paragraph: { tabStops: [], list: { kind: 'bullet', level: 0 } },
     });
     await expect(render([tabbed])).rejects.toThrow('p.paragraph.list');
-    const underlined = paragraph([text('a', { underline: true })], { id: 'p' });
-    await expect(render([underlined])).rejects.toThrow('underline');
+    const lit = paragraph([text('a', { highlight: '#ffff00' })], { id: 'p' });
+    await expect(render([lit])).rejects.toThrow('highlight');
   });
 });
