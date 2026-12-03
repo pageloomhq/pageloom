@@ -439,6 +439,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const hyphenators: Hyphenators = new Map();
   const shapedHyphens: ShapedHyphens = new Map();
   const divides = styles.some((style) => style.hyphenate ?? hyphenate);
+  const decorated = styles.some((style) => style.underline || style.strike);
 
   const shapeSegment = ([from, to]: [number, number]): Segment => {
     const { text: normal, origin } = normalize(text, from, to);
@@ -468,19 +469,48 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         field: [start, end] as [number, number],
       }));
     });
-    const runs = itemized.map(({ run, field }): ShapedRun => {
+    const struck = (offset: number) => {
+      const { underline = false, strike = false } = styles[
+        styleAt(origin[offset] as number)
+      ] as ParagraphSpan;
+      return `${underline} ${strike}`;
+    };
+    /**
+     * The first place inside a ligature where underline or strike changes before a letter with a
+     * case. Other scripts join letters in ways that cutting them apart would break.
+     */
+    const splitAt = (glyphs: readonly Glyph[], { start, end }: TextRun) => {
+      if (!decorated) return undefined;
+      const starts = [...new Set(glyphs.map((glyph) => glyph.cluster))].sort((a, b) => a - b);
+      for (const [i, from] of starts.entries()) {
+        const to = starts[i + 1] ?? end;
+        for (let at = Math.max(from, start) + 1; at < to; at++) {
+          const char = normal[at] as string;
+          const cased = char.toLowerCase() !== char.toUpperCase();
+          if (cased && struck(at) !== struck(at - 1)) return at;
+        }
+      }
+      return undefined;
+    };
+    const shape = ({ run, field }: (typeof itemized)[number]): ShapedRun[] => {
       // Not those at `run.start`, which may be an invisible character before the first letter.
       const settings = shapings[run.style as number] as Shaping;
       const font = byId.get(run.fontId) as LoadedFont;
       const glyphs = shapeBetween(normal, run, font, [run.start, run.end], field, settings, base);
+      const at = splitAt(glyphs, run);
+      if (at !== undefined) {
+        const head = shape({ run: { ...run, end: at }, field });
+        return [...head, ...shape({ run: { ...run, start: at }, field })];
+      }
       const shaped = { ...settings, run, font, glyphs };
       for (const glyph of glyphs) {
         const after = glyph.cluster + 1;
         before[after] = (before[after] as number) + scaled(shaped, glyph.xAdvance);
         if (!isUnsafeToBreak(glyph)) safe[glyph.cluster] = 1;
       }
-      return shaped;
-    });
+      return [shaped];
+    };
+    const runs = itemized.flatMap(shape);
     for (let i = 1; i <= normal.length; i++) {
       before[i] = (before[i] as number) + (before[i - 1] as number);
     }
@@ -1057,7 +1087,9 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         }
         return placed;
       });
-      decorations.push(...skipInk(strokes.underlines, runs, byId), ...strokes.strikes);
+      for (const found of [skipInk(strokes.underlines, runs, byId), strokes.strikes]) {
+        for (const stroke of found) decorations.push(stroke);
+      }
       return runs;
     },
     leaders(line, { x, y, color }) {

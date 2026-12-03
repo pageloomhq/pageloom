@@ -227,7 +227,8 @@ does not list as a built-in reference. It asks `fallbackFonts` for the script of
 language, and for shared characters no loaded font has, for the scripts that use them and then `Zsym` (symbols)
 and `Zsye` (emoji). The order returned is the order of preference for that script. A line's height and
 baseline come from the paragraph's first font and the fonts the paragraph is set in, at the largest size on that
-line (adr/0020). A ligature, or a letter with its marks, takes the style of its first visible character.
+line (adr/0020). A ligature, or a letter with its marks, takes the style of its first visible character; a
+ligature is shaped apart where underline or strike changes before a cased letter (adr/0030).
 
 A provider gives the nearest face of a family it has, marking it with `FontData.substitute`, and rejects with
 `resource.font_missing` (as `error.code`) only for a family it lacks. The engine replaces a missing style font with the style's

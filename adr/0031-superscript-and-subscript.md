@@ -1,6 +1,6 @@
 # 0031. Superscript and subscript
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 
 ## Context
@@ -15,6 +15,7 @@ glyphs for all characters.
 - A line keeps the height of the text's full size, and grows only by what raised or lowered text sticks out of
   it. Lines without such text are as before.
 - Underlines stay at the depth and thickness of the full size. Strikes follow the moved text.
+- Letter spacing may close letters up by at most a quarter of the size they are drawn at.
 - A box's smallest size for shrinking counts the full size, not the smaller one drawn.
 - Shaping stops where text is raised or lowered: no ligature or kerning crosses it.
 

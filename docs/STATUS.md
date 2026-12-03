@@ -8,8 +8,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   Print-first track adopted (ADR 0029, PR #38 merged)
 - **Next item:** run `bun run golden` (full run not done since B2), push, open the B PR. Then C, D (1.7?)
 - **Open problems:**
-  - Marks (ADR 0030, 0031 proposed): B not reviewed or confirmed in viewers; gap cost not measured; underline stops at
-    tabs; strokes not tagged; `highlight`, `outline`, `shadow` rejected
+  - Marks: B reviewed, fixes on `fix/1.3-marks-review`; not confirmed in viewers; underline stops at tabs; strokes not tagged; `highlight`, `outline`, `shadow` rejected
   - Print-first, before PR.1: `print` may not depend on `plugins` (no tables, PR.2); `plan_status` ignores `PR.*` and
     track order; `check:deps` bars Node in `src/server` (PR.10); caller `fetch` vs SSRF fetcher; add-ons have no rules
   - Formats (ADR 0028): `check:format` not in CI; `now` golden from Bun 1.4.5 (1.4.4 pinned); field formats rejected

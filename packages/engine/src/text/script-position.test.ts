@@ -115,4 +115,19 @@ describe('superscript and subscript', () => {
     expect(first?.runs.length).toBeGreaterThan(1);
     expect(new Set(first?.runs.flatMap((run) => [...run.y])).size).toBe(1);
   });
+
+  test('limit letter spacing by the size they are drawn at', () => {
+    const tight = { ...sup, letterSpacing: -2 };
+    expect(() => layout([['iiii', { letterSpacing: -2 }]])).not.toThrow();
+    expect(() => layout([['iiii', tight]])).toThrow('letter spacing');
+  });
+
+  test('shrink with underlines, never closing letters up too far', () => {
+    const style = { ...sup, underline: true, letterSpacing: -0.5 };
+    const parts: Part[] = [['x'], ['superscript', style]];
+    const full = service.measure(content(parts)).max;
+    const found = service.layout(content(parts), full * 0.6, { height: 100, minSize: 4 });
+    expect(found.scale).toBeLessThan(1);
+    expect(found.lines[0]?.decorations?.length).toBeGreaterThan(0);
+  });
 });

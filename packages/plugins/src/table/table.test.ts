@@ -23,6 +23,18 @@ const texts = async (...args: Parameters<typeof render>) => {
 };
 
 describe('table', () => {
+  test('moves underlines and strikes with the text of their cells', async () => {
+    const marks = { underline: true, strike: true };
+    const columns = [build.column([build.text('Head', marks)], { path: 'name' })];
+    const result = await render([table({ columns })], data(1));
+    const [header] = result.pages[0]?.content[0]?.box.children ?? [];
+    const [line] = header?.children[0]?.lines ?? [];
+    expect(line?.decorations).toHaveLength(2);
+    for (const stroke of line?.decorations ?? []) {
+      expect(stroke.x).toBeCloseTo(line?.runs[0]?.x[0] as number, 4);
+    }
+  });
+
   test('sets a header and one row for each item, in its columns', async () => {
     const result = await render([table()], data(2));
     expect(runsOf(result).map((run) => run.text)).toEqual([
