@@ -53,11 +53,14 @@ export function drawPage(page: Page, { plugins, block }: DrawSources): DisplayLi
     if (tag) emit({ op: 'beginTag', role: tag });
     plugin?.draw(target, { origin, emit });
     for (const line of target.lines ?? []) {
-      if (line.links?.length) throw renderError('render.unsupported', target.id, 'Links.');
       const top = { x: origin.x, y: origin.y + line.y };
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
+      for (const { rect, target: to } of line.links ?? []) {
+        const placedAt = { ...rect, x: top.x + rect.x, y: top.y + rect.y };
+        emit({ op: 'link', rect: placedAt, target: to });
+      }
     }
     for (const child of target.children) {
       box(child, { x: origin.x + child.x, y: origin.y + child.y }, tagged);

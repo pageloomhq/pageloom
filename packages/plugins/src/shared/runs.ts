@@ -1,4 +1,4 @@
-import type { Run } from '@pageloom/core';
+import type { Marks, Run } from '@pageloom/core';
 import {
   type MeasureContext,
   type ResolvedStyle,
@@ -15,6 +15,17 @@ function textRuns(runs: readonly Run[], path: string) {
   });
 }
 
+/** A mark's link apart from its other marks, which are the ones that make a style. */
+function parted({ link, ...style }: Marks = {}) {
+  const target =
+    link === undefined
+      ? undefined
+      : link.startsWith('#')
+        ? { blockId: link.slice(1) }
+        : { url: link };
+  return { target, style: Object.keys(style).length > 0 ? style : undefined };
+}
+
 /** What the text service sets: each run in the block's style with its own marks over it. */
 export function textContent(
   runs: readonly Run[],
@@ -23,10 +34,14 @@ export function textContent(
   path: string,
 ): TextContent {
   return {
-    runs: textRuns(runs, path).map((run) => ({
-      text: run.text,
-      style: run.marks ? resolveStyle(run.marks, style) : style,
-    })),
+    runs: textRuns(runs, path).map((run) => {
+      const marks = parted(run.marks);
+      return {
+        text: run.text,
+        style: marks.style ? resolveStyle(marks.style, style) : style,
+        ...(marks.target && { link: marks.target }),
+      };
+    }),
     style,
   };
 }
@@ -37,11 +52,8 @@ export function textContent(
  */
 export const textRequests = (runs: readonly Run[], path: string): ResourceRequest[] => [
   { kind: 'text', text: '' },
-  ...textRuns(runs, path).map(
-    (run): ResourceRequest => ({
-      kind: 'text',
-      text: run.text,
-      ...(run.marks && { style: run.marks }),
-    }),
-  ),
+  ...textRuns(runs, path).map((run): ResourceRequest => {
+    const { style } = parted(run.marks);
+    return { kind: 'text', text: run.text, ...(style && { style }) };
+  }),
 ];

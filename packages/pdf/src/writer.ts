@@ -91,7 +91,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
-      const { content, used: pageUse } = pageContent(page, fonts, used);
+      const { content, used: pageUse, annotations } = pageContent(page, fonts, used);
       const { width, height } = page.pageSize;
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
       await run(async () => {
@@ -111,8 +111,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const contentId = nextId++;
         const pageId = nextId++;
         await writeObject(contentId, { dict: '', stream: new TextEncoder().encode(content) });
+        const links: number[] = [];
+        for (const dict of annotations) {
+          links.push(nextId);
+          await writeObject(nextId++, { dict });
+        }
+        const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         await writeObject(pageId, {
-          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}`,
+          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}`,
         });
         pages.push(pageId);
       }, 'ready');

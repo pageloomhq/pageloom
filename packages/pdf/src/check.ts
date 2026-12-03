@@ -101,9 +101,24 @@ function checkStroke({ paint, width, dash = [] }: Stroke): void {
   }
 }
 
+// The same list as the engine's: the writer does not rely on what made the page.
+const SCHEMES = ['https:', 'http:', 'mailto:', 'tel:'];
+const LONGEST_ADDRESS = 2048;
+
+function checkAddress(url: string): void {
+  const lower = url.slice(0, 8).toLowerCase();
+  if (!SCHEMES.some((scheme) => lower.startsWith(scheme))) {
+    throw new PdfError('a link may only be https, http, mailto or tel');
+  }
+  const printable = [...url].every((char) => char > ' ' && char < '\u007f');
+  if (!printable || url.length > LONGEST_ADDRESS) {
+    throw new PdfError('a link address must be short printable ASCII');
+  }
+}
+
 /**
- * Checks everything about a page that does not need fonts. Tags, anchors and links are accepted
- * and not drawn until item 1.8.
+ * Checks everything about a page that does not need fonts. Tags, anchors and links to blocks are
+ * accepted and not written yet.
  */
 export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
@@ -129,8 +144,13 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
       case 'beginTag':
       case 'endTag':
       case 'anchor':
-      case 'link':
         break;
+      case 'link': {
+        const { x, y, width, height } = command.rect;
+        checkNumbers(x, y, x + width, y + height);
+        if ('url' in command.target) checkAddress(command.target.url);
+        break;
+      }
       default:
         throw new PdfError(`${command.op} is not supported yet`);
     }

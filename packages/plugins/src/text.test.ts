@@ -69,6 +69,45 @@ describe('paragraph and heading', () => {
     expect(whole(await lines(true))).toBe(false);
   });
 
+  test('make marked text a link, in each stretch it is set in', async () => {
+    const link = 'https://example.com/a b';
+    const runs = [
+      text('See '),
+      text('the long page that tells you all about every part of it', { link }),
+      text(' now.'),
+    ];
+    const plain = [
+      text('See '),
+      text('the long page that tells you all about every part of it'),
+      text(' now.'),
+    ];
+    const lay = async (content: typeof runs) =>
+      render([paragraph(content, { id: 'p' })]).then((result) => ({
+        runs: runsOf(result),
+        lines: result.pages[0]?.content[0]?.box.lines ?? [],
+        links: result.displayLists[0]?.commands.flatMap((c) => (c.op === 'link' ? [c] : [])) ?? [],
+      }));
+    const found = await lay(runs);
+    expect(found.lines.length).toBeGreaterThan(1);
+    expect(found.links.length).toBe(found.lines.length);
+    for (const { target, rect } of found.links) {
+      expect(target).toEqual({ url: 'https://example.com/a%20b' });
+      expect(rect.width).toBeGreaterThan(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(210.001);
+    }
+    // A link changes nothing that is seen.
+    const places = (all: typeof found.runs) =>
+      all.flatMap((run) => [...run.x].map((x, i) => [x, run.y[i]]));
+    expect(places(found.runs)).toEqual(places((await lay(plain)).runs));
+  });
+
+  test('refuse links they cannot write', async () => {
+    const linked = (link: string) => render([paragraph([text('a', { link })], { id: 'p' })]);
+    // The builder's linter stops other schemes; this one passes it.
+    await expect(linked('https://a\u0000')).rejects.toThrow('render.link');
+    await expect(linked('#p')).rejects.toThrow('Links to blocks');
+  });
+
   test('apply paragraph settings and marks', async () => {
     const end = paragraph([text('end', { size: 20 })], {
       id: 'p',

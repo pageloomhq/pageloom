@@ -230,6 +230,28 @@ describe('createPdfWriter', () => {
     expect(await write([extra])).toEqual(await write([sheet(10, 10)]));
   });
 
+  const link = (url: string): DisplayCommand => ({
+    op: 'link',
+    rect: { x: 1, y: 2, width: 3, height: 4 },
+    target: { url },
+  });
+
+  test('writes a link to an address as an annotation of its page', async () => {
+    const pdf = await write([sheet(10, 10, link('https://a.test/(x)'))]);
+    const objects = dicts(pdf).map((object) => object.dict);
+    const annotation = objects.find((dict) => dict.includes('/Subtype /Link'));
+    const address = Buffer.from('https://a.test/(x)').toString('hex').toUpperCase();
+    expect(annotation).toContain('/Rect [1 4 4 8]');
+    expect(annotation).toContain(`/URI <${address}>`);
+    expect(objects.some((dict) => dict.includes('/Annots ['))).toBe(true);
+  });
+
+  test('refuses an address it may not write', async () => {
+    for (const url of ['javascript:alert(1)', 'file:///x', 'https://a b', 'https://é']) {
+      await expect(write([sheet(10, 10, link(url))])).rejects.toThrow('link');
+    }
+  });
+
   const withFont = async (flags: number, list: DisplayList) => {
     const [font] = resources.fonts;
     if (!font) throw new Error('no font');

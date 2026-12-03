@@ -4,7 +4,7 @@ import { checkDisplayList, checkGlyph, glyphTexts, solidColor } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
 import type { FontInfo } from './font/sfnt';
-import { formatNumber, hex16, utf16Hex } from './syntax';
+import { formatNumber, hex16, hexByte, utf16Hex } from './syntax';
 
 export interface FontSlot {
   name: string;
@@ -73,11 +73,12 @@ export function pageContent(
   list: DisplayList,
   fonts: ReadonlyMap<string, FontSlot>,
   known: ReadonlyMap<string, FontUse>,
-): { content: string; used: Map<string, FontUse> } {
+): { content: string; used: Map<string, FontUse>; annotations: string[] } {
   checkDisplayList(list);
   const { height } = list.pageSize;
   const used = new Map<string, FontUse>();
   let content = '';
+  const annotations: string[] = [];
 
   const text = (run: GlyphRun) => {
     const font = fonts.get(run.fontId);
@@ -169,7 +170,15 @@ export function pageContent(
       const paint = !stroke ? `f${evenOdd}` : fill ? `B${evenOdd}` : 'S';
       content += `${pathOperators(path, height)}${paint}\n`;
       if (stroke) content += 'Q\n';
+    } else if (command.op === 'link' && 'url' in command.target) {
+      const { x, y, width: wide, height: high } = command.rect;
+      const area = numbers(x, height - y - high, x + wide, height - y);
+      const address = [...command.target.url].map((char) => hexByte(char.charCodeAt(0))).join('');
+      // No border: a link looks as its text does.
+      annotations.push(
+        `/Type /Annot /Subtype /Link /Rect [${area}] /Border [0 0 0] /A << /S /URI /URI <${address}> >>`,
+      );
     }
   }
-  return { content, used };
+  return { content, used, annotations };
 }
