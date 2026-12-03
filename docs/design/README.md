@@ -26,5 +26,7 @@ https://claude.ai/artifact/QoJvgLQuR1yFTvstfC8xFk
 | `extensions.md` | Feature taxonomy (block plugins, object tools, editor tools, document tools), extension points, future features and their phases |
 | `debugging.md` | Repro bundles, observability, engine inspection, rollback, incident process |
 | `build-plan.md` | Definition of done, numbered items for Phases 0 to 7, gates, risks, open decisions |
+| `print-first-track.md` | Current track: build order and rules for shipping `@pageloom/print` before the studio |
+| `../specs/print-package.md` | `@pageloom/print`: features, options, header and footer HTML, print CSS, security, releases |
 
 Detailed component specs (older, more detail, v2 files win on conflict): `docs/specs/`.

@@ -23,6 +23,7 @@ Template JSON + Data JSON
 | `@pageloom/engine` | `core`, `display-list`, `pdf` | `plugins` implementations, React, DOM |
 | `@pageloom/plugins` | `core`, `display-list`, `engine` (plugin API types) | React (except `panel.tsx`) |
 | `@pageloom/html` | `core`, `engine` | React, DOM |
+| `@pageloom/print` | `core`, `display-list`, `pdf`, `engine`, `html` | React, DOM; `node:*`/`bun:*` outside `src/cli.ts` |
 | `@pageloom/designer` | `core`, `engine`, `plugins`, `display-list`, `ui` | `db` |
 
 The engine knows plugins only through the registry it is given at start-up; it never imports them.

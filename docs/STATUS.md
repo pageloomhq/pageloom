@@ -34,6 +34,4 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
     corner radius. Linter misses pattern-fill cycles; engine must skip cyclic and `expanded_*` components; Compose never
     run; 6 s test limit; commands check only added values, no delete; PDF and HTML must enforce the link list
 - **Decisions made this session:** ADR 0028 (`Intl`; `en-US`, UTC, medium date, short time; time passed in)
-- **Notes for next session:** fonts in `assets/fonts/manifest.json`; corpus in `tests/corpus`; ask before downloading;
-  user approves goldens and pushes; branches with `--no-track`; agent cannot read `out/`, snapshots, `node_modules`;
-  `PATH="$HOME/.bun/bin:$PATH"` (Bun 1.4.5, 1.4.4 pinned); pageloom-dev MCP path fixed, not yet seen working
+- **Notes for next session:** print-first track adopted; next item from `/print-status`
