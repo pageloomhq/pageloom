@@ -37,13 +37,14 @@ function drawnAs({ size, script }: ResolvedStyle, font: LoadedFont | undefined, 
 }
 
 /** The smallest share of their own sizes that text may be shrunk to. */
-function smallestScale({ runs, style }: TextContent, minSize: number): number {
+function smallestScale({ runs, style }: TextContent, minSize: number, chain: FontChain): number {
   const written = runs.filter((run) => run.text !== '');
   const styles = written.length > 0 ? written.map((run) => run.style) : [style];
   // Negative letter spacing keeps its points, so it limits how small its letters can get.
-  const tightest = styles.map(
-    ({ size, letterSpacing }) => (-letterSpacing / (TIGHTEST * size)) * (1 + 1e-12),
-  );
+  const tightest = styles.map((own) => {
+    const { size } = drawnAs(own, chain(own)[0], 1);
+    return (-own.letterSpacing / (TIGHTEST * size)) * (1 + 1e-12);
+  });
   return Math.max(minSize / Math.min(...styles.map(({ size }) => size)), ...tightest);
 }
 
@@ -59,7 +60,9 @@ export function createTextService(chain: FontChain): TextService {
     const written = runs.filter((run) => run.text !== '');
     // Empty text is set in the style of its first run.
     const own = (written[0] ?? runs[0])?.style ?? style;
-    if (written.some(({ style }) => style.letterSpacing < -TIGHTEST * style.size)) {
+    const closed = ({ style }: (typeof written)[number]) =>
+      style.letterSpacing < -TIGHTEST * drawnAs(style, chain(style)[0], scale).size;
+    if (written.some(closed)) {
       throw new TextError('letter spacing closes letters up by more than a quarter of their size');
     }
     if (runs.some((run) => run.link)) {
@@ -109,7 +112,7 @@ export function createTextService(chain: FontChain): TextService {
     };
     const sizes = content.runs.filter((run) => run.text !== '').map((run) => run.style.size);
     const largest = sizes.length > 0 ? Math.max(...sizes) : content.style.size;
-    return shrinkScale(fits, { largest, floor: smallestScale(content, box.minSize) });
+    return shrinkScale(fits, { largest, floor: smallestScale(content, box.minSize, chain) });
   };
 
   return {

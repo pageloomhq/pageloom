@@ -75,8 +75,9 @@ function tableOf(data: Uint8Array, tag: string, shortest: number): DataView | un
 }
 
 /**
- * A stroke from the two numbers a table gives for it. A font without them, or with no thickness,
- * gets the stated shares of its em.
+ * A stroke from the two numbers a table gives for it. A font without them, or with numbers no text
+ * can use, gets the stated shares of its em: a stroke is at most a quarter of the em thick, and no
+ * more than the em from the baseline.
  */
 function strokeMetrics(
   found: [top: number, thickness: number] | undefined,
@@ -84,7 +85,8 @@ function strokeMetrics(
   usual: number,
 ): StrokeMetrics {
   const [top, thickness] = found ?? [0, 0];
-  if (thickness > 0) return { top, thickness };
+  const usable = thickness > 0 && thickness <= unitsPerEm / 4 && Math.abs(top) <= unitsPerEm;
+  if (usable) return { top, thickness };
   return { top: usual * unitsPerEm, thickness: 0.05 * unitsPerEm };
 }
 

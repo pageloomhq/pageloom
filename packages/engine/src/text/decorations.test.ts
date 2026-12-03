@@ -202,3 +202,76 @@ describe('underlines around ink', () => {
     expect(end).toBeLessThanOrEqual(line.width + 1e-3);
   });
 });
+
+describe('underline and strike in a ligature', () => {
+  const glyphCount = (runs: ReturnType<typeof first>['runs']) =>
+    runs.reduce((sum, run) => sum + run.glyphs.length, 0);
+
+  test('split it where a mark starts or ends inside it', () => {
+    expect(glyphCount(first([['fi']]).runs)).toBe(1);
+    for (const parts of [
+      [['f'], ['i', under]],
+      [['f', under], ['i']],
+    ] as Part[][]) {
+      const { runs, decorations } = first(parts);
+      expect(glyphCount(runs)).toBe(2);
+      expect(decorations).toHaveLength(1);
+    }
+    const struck = first([['of'], ['fice', { strike: true }]]);
+    expect(struck.decorations).toHaveLength(1);
+    expect(struck.decorations[0]?.x).toBeCloseTo(widthOf('of'), 1);
+  });
+
+  test('keep it where the whole of it is marked', () => {
+    expect(glyphCount(first([['fi', under]]).runs)).toBe(1);
+  });
+
+  test('keep joined letters of scripts without case', () => {
+    const parts: Part[] = [['ل'], ['ا', under]];
+    expect(glyphCount(first(parts).runs)).toBe(glyphCount(first([['لا']]).runs));
+  });
+});
+
+describe('long lines', () => {
+  test('place thousands of strokes without searching them all each time', () => {
+    const parts = Array.from(
+      { length: 8000 },
+      (_, i): Part => ['p', { ...under, color: i % 2 ? red : black }],
+    );
+    const started = performance.now();
+    const { decorations } = first(parts, 1e9);
+    expect(decorations.length).toBeGreaterThanOrEqual(8000);
+    // Searching every glyph for every stroke took many seconds.
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+});
+
+describe('stroke numbers of a font', () => {
+  /** Noto Sans with other numbers for its underline in the `post` table. */
+  async function patched(position: number, thickness: number) {
+    const data = await Bun.file(join(assets, 'NotoSans-Regular.ttf')).bytes();
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    for (let i = 0; i < view.getUint16(4); i++) {
+      const record = 12 + i * 16;
+      if (view.getUint32(record) !== 0x706f7374) continue;
+      view.setInt16(view.getUint32(record + 8) + 8, position);
+      view.setInt16(view.getUint32(record + 8) + 10, thickness);
+    }
+    return loadFont({ id: 'patched', data }).underline;
+  }
+
+  test('are used when text can be drawn with them', async () => {
+    expect(await patched(-200, 80)).toEqual({ top: -200, thickness: 80 });
+  });
+
+  test('give way to the usual ones when it cannot', async () => {
+    for (const [position, thickness] of [
+      [-100, 0],
+      [-100, -5],
+      [-100, 32767],
+      [-32768, 50],
+    ] as const) {
+      expect(await patched(position, thickness)).toEqual({ top: -100, thickness: 50 });
+    }
+  });
+});

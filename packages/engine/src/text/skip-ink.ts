@@ -10,20 +10,29 @@ type Interval = [from: number, to: number];
 // Straight pieces a curve is cut into: far finer than the room left beside the ink.
 const STEPS = 8;
 
-const outlines = new WeakMap<LoadedFont, Map<number, Point[][]>>();
+// The most points kept for one font: some thousands of ordinary glyphs.
+const MOST_POINTS = 200_000;
+
+interface Outlines {
+  glyphs: Map<number, Point[][]>;
+  points: number;
+}
+
+// By the shaping font, which a loaded font shares with its copies under other names.
+const outlines = new WeakMap<LoadedFont['font'], Outlines>();
 
 /** The contours of a glyph as closed polygons, in font units with y upwards. */
-function contoursOf(font: LoadedFont, glyph: number): Point[][] {
+function contoursOf({ font }: LoadedFont, glyph: number): Point[][] {
   let known = outlines.get(font);
   if (!known) {
-    known = new Map();
+    known = { glyphs: new Map(), points: 0 };
     outlines.set(font, known);
   }
-  let found = known.get(glyph);
+  let found = known.glyphs.get(glyph);
   if (found) return found;
   found = [];
   let contour: Point[] = [];
-  for (const { type, values } of font.font.glyphToJson(glyph)) {
+  for (const { type, values } of font.glyphToJson(glyph)) {
     if (type === 'Z') continue;
     if (type === 'M') {
       contour = [];
@@ -52,7 +61,13 @@ function contoursOf(font: LoadedFont, glyph: number): Point[][] {
       contour.push(left[0] as Point);
     }
   }
-  known.set(glyph, found);
+  const points = found.reduce((sum, { length }) => sum + length, 0);
+  if (known.points + points > MOST_POINTS) {
+    known.glyphs.clear();
+    known.points = 0;
+  }
+  known.glyphs.set(glyph, found);
+  known.points += points;
   return found;
 }
 
@@ -75,56 +90,81 @@ function within(contour: readonly Point[], low: number, high: number): Interval 
   return from <= to ? [from, to] : undefined;
 }
 
-/** Where the glyphs of the runs have ink in the band a stroke covers, from left to right. */
+/** The first stroke that ends, with its room, after `x`. Strokes lie from left to right. */
+function firstEndingAfter(strokes: readonly LeaderLine[], x: number): number {
+  let low = 0;
+  let high = strokes.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    const { x: from, length, stroke } = strokes[middle] as LeaderLine;
+    if (from + length + stroke.width > x) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+/**
+ * For each stroke, where glyphs have ink in the band it covers. A glyph is looked at only for the
+ * strokes its box reaches, so that the time taken grows with the length of a line, not its square.
+ */
 function crossings(
-  { y, stroke }: LeaderLine,
+  strokes: readonly LeaderLine[],
   runs: readonly GlyphRun[],
   fonts: ReadonlyMap<string, LoadedFont>,
-): Interval[] {
-  const found: Interval[] = [];
+): Interval[][] {
+  const found: Interval[][] = strokes.map(() => []);
   for (const run of runs) {
     const font = fonts.get(run.fontId) as LoadedFont;
     const scale = run.size / font.unitsPerEm;
     for (const [i, glyph] of run.glyphs.entries()) {
-      const baseline = run.y[i] as number;
-      const low = (baseline - y - stroke.width / 2) / scale;
-      const high = (baseline - y + stroke.width / 2) / scale;
       const box = font.font.glyphExtents(glyph);
-      // The height of a box is negative: it reaches down from its top.
-      if (!box || box.yBearing <= low || box.yBearing + box.height >= high) continue;
-      for (const contour of contoursOf(font, glyph)) {
-        const ink = within(contour, low, high);
-        const x = run.x[i] as number;
-        if (ink) found.push([x + ink[0] * scale, x + ink[1] * scale]);
+      if (!box) continue;
+      const x = run.x[i] as number;
+      const baseline = run.y[i] as number;
+      const left = x + box.xBearing * scale;
+      const right = left + box.width * scale;
+      for (let at = firstEndingAfter(strokes, left); at < strokes.length; at++) {
+        const { x: from, y, stroke } = strokes[at] as LeaderLine;
+        if (from - stroke.width >= right) break;
+        const low = (baseline - y - stroke.width / 2) / scale;
+        const high = (baseline - y + stroke.width / 2) / scale;
+        // The height of a box is negative: it reaches down from its top.
+        if (box.yBearing <= low || box.yBearing + box.height >= high) continue;
+        for (const contour of contoursOf(font, glyph)) {
+          const ink = within(contour, low, high);
+          if (ink) found[at]?.push([x + ink[0] * scale, x + ink[1] * scale]);
+        }
       }
     }
   }
-  return found.sort(([a], [b]) => a - b);
+  return found;
 }
 
 /**
  * The strokes with room left on both sides of any ink that crosses them, as wide as the stroke is
- * thick. Pieces shorter than that are left out.
+ * thick. Pieces shorter than that are left out. The strokes are given from left to right.
  */
 export function skipInk(
   strokes: readonly LeaderLine[],
   runs: readonly GlyphRun[],
   fonts: ReadonlyMap<string, LoadedFont>,
 ): LeaderLine[] {
-  return strokes.flatMap((line) => {
+  if (strokes.length === 0) return [];
+  const ink = crossings(strokes, runs, fonts);
+  const pieces: LeaderLine[] = [];
+  for (const [i, line] of strokes.entries()) {
     const room = line.stroke.width;
     const end = line.x + line.length;
-    const pieces: LeaderLine[] = [];
     let from = line.x;
     const keep = (to: number) => {
       if (to - from >= room) pieces.push({ ...line, x: from, length: to - from });
     };
-    for (const [left, right] of crossings(line, runs, fonts)) {
+    for (const [left, right] of (ink[i] as Interval[]).sort(([a], [b]) => a - b)) {
       if (right + room <= from || left - room >= end) continue;
       keep(Math.min(left - room, end));
       from = Math.max(from, right + room);
     }
     keep(end);
-    return pieces;
-  });
+  }
+  return pieces;
 }

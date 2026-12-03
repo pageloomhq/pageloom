@@ -17,17 +17,19 @@ export interface Strokes {
 // Positions closer than this are one: sums of advances carry rounding errors.
 const SAME = 1e-3;
 
-/** Adds a stroke, lengthening an earlier one that it continues. */
+/**
+ * Adds a stroke, or lengthens the last one where it continues that. Pieces come from left to right,
+ * so no earlier stroke can be continued.
+ */
 function add(strokes: LeaderLine[], next: LeaderLine): void {
-  const paint = JSON.stringify(next.stroke.paint);
-  const before = strokes.find(
-    ({ x, y, length, stroke }) =>
-      Math.abs(x + length - next.x) < SAME &&
-      Math.abs(y - next.y) < SAME &&
-      Math.abs(stroke.width - next.stroke.width) < SAME &&
-      JSON.stringify(stroke.paint) === paint,
-  );
-  if (before) before.length = next.x + next.length - before.x;
+  const last = strokes.at(-1);
+  const continues =
+    last &&
+    Math.abs(last.x + last.length - next.x) < SAME &&
+    Math.abs(last.y - next.y) < SAME &&
+    Math.abs(last.stroke.width - next.stroke.width) < SAME &&
+    JSON.stringify(last.stroke.paint) === JSON.stringify(next.stroke.paint);
+  if (continues) last.length = next.x + next.length - last.x;
   else strokes.push(next);
 }
 
