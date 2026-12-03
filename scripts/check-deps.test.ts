@@ -166,6 +166,13 @@ describe('portable packages', () => {
     expect(check('packages/plugins', source("import 'node:fs';", 'src/panel.tsx'))).toHaveLength(1);
   });
 
+  test('lets only the print CLI use Node and Bun modules', () => {
+    const file = (path: string) => source("import 'node:fs';", path);
+    expect(check('packages/print', file('src/cli.ts'))).toEqual([]);
+    expect(check('packages/print', file('src/index.ts'))).toHaveLength(1);
+    expect(check('packages/print', source("import 'react';", 'src/cli.ts'))).toHaveLength(1);
+  });
+
   test('lets test files use bun:test', () => {
     const file = source("import { test } from 'bun:test';", 'src/a.test.ts');
     expect(check('packages/core', file)).toEqual([]);

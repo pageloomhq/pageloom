@@ -12,6 +12,9 @@ packages/  core      model, data, rules (types, builder, commands, expressions, 
            engine    layout, text, pages (resolver, text subsystem, Taffy layout, paginator, canvas backend)
            pdf       PDF writer and parser (serializes the display list; never computes layout)
            html      HTML and CSS to v2 blocks
+           print     HTML to PDF package: options, header/footer HTML, print CSS → engine; published standalone
+           print-images      WebAssembly image decoders (add-on for print)
+           print-fonts-noto  Noto fallback fonts by script (add-on for print)
            plugins   block types
            designer  editors drawn on canvas
            ui        shadcn components
@@ -28,8 +31,9 @@ Flow: web → api; api → PostgreSQL (data) and queue (jobs); worker pulls jobs
 ## Dependency rules
 
 - `core` and `display-list` are leaves; `pdf` depends only on `display-list`; `engine` depends on `core`, `display-list` and `pdf`; `plugins` and `html` depend on the engine's plugin API; then `designer` → `web`. Full table: `contracts.md`. The engine never imports plugin implementations.
+- `print` depends on `core`, `display-list`, `pdf`, `engine` and `html`; nothing depends on it except `apps/api` and `apps/worker` later.
 - Only `api` and `worker` import `db`.
-- `core`, `display-list`, `pdf`, `engine`, `html` and the non-panel parts of `plugins` are portable: no React, no `node:*`, no `bun:*`.
+- `core`, `display-list`, `pdf`, `engine`, `html` and the non-panel parts of `plugins` are portable: no React, no `node:*`, no `bun:*`. So is `print`, except `src/cli.ts`.
 
 ## Technology stack
 

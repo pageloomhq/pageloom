@@ -1,5 +1,7 @@
 # Complete build plan
 
+> Current order: print-first track (print-first-track.md). Items 2.6–2.12 and Phases 3–6 resume after the @pageloom/print beta.
+
 Every capability mapped to a phase, in order, with its check. A phase starts only when the previous gate passes. Use IDs in commits, decision records and prompts.
 
 **Definition of done (every item):** right-level tests pass; canvas equals PDF where relevant; deterministic output; three scripts and two locales; budgets hold; security review of new input surfaces; design files and Claude Code skills updated; decision record for anything hard to reverse.
@@ -142,6 +144,27 @@ Hooks in Phase 1; tools and rendering later. Full list and cautions: `extensions
 | X.5 | Basic image adjustments (preparation stage) | 5 |
 | X.6 | Pen tool, Bézier, boolean operations, effects, gradient borders, clipboard history, facing pages, background removal | After launch |
 | X.7 | Pageloom PDF tools for existing PDFs | After launch |
+
+## Print package items
+
+Spec: `docs/specs/print-package.md` (section 19). Order: `print-first-track.md`.
+
+| ID | Milestone | Release |
+|---|---|---|
+| PR.1 | Options, defaults, lengths, validation, errors | 0.1 |
+| PR.2 | Body printing: page size, margins, pagination, repeated table headers | 0.1 |
+| PR.3 | Header and footer HTML: scoped CSS, heights, distance, placeholders, variables | 0.1 |
+| PR.4 | Variants first/even/last | 0.1 |
+| PR.5 | Print CSS v1; images core; fonts and Noto fallbacks | 0.1 |
+| PR.6 | CLI, streaming, bundling, README → **0.1 beta** | 0.1 |
+| PR.7 | Links, bookmarks, TOC; watermark; merge, append, attachments | 0.2 |
+| PR.8 | Data templates and helpers | 0.2 |
+| PR.9 | `print-images` add-on; image options (maxDpi, colour) | 0.2 |
+| PR.10 | Puppeteer and wkhtmltopdf compatibility; migration guides; batch and worker pool; Docker server; playground and preview component → **0.2** | 0.2 |
+| PR.11 | MathML and LaTeX, chemistry → **0.3** | 0.3 |
+| PR.12 | Print CSS v2; PDF/A-2b/3b; passwords; colour emoji; conformance suite published → **1.0** | 1.0 |
+| PR.13 | Digital signatures; linearized output; footnotes | 1.x |
+| PR.14 | Bleed and crop marks; CMYK output | 1.x |
 
 ## Debuggability
 
