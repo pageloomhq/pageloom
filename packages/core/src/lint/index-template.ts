@@ -82,6 +82,10 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
         const name = block.when;
         index.expressions.push({ name, path: childPath(path, 'when'), overItems: true });
       }
+      for (const [i, { when }] of (block.styleWhen ?? []).entries()) {
+        const at = childPath(path, `styleWhen[${i}].when`);
+        index.expressions.push({ name: when, path: at, overItems: true });
+      }
     });
   };
 

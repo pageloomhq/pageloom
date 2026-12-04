@@ -133,4 +133,18 @@ describe('the linter on expressions', () => {
     expect(found(template({}, [block]))).toEqual([]);
     expect(performance.now() - started).toBeLessThan(3000);
   });
+
+  test('reports a bare computed name in a style condition inside a repeat', () => {
+    const styled = {
+      id: 'p',
+      t: 'paragraph',
+      runs: [],
+      styleWhen: [{ when: 'total > 0', style: {} }],
+    };
+    const repeat = { id: 'r', t: 'repeat', binding: 'rows', children: [styled] };
+    expect(found(template({ computed: { total: '1' } }, [repeat]))).toEqual([
+      ['lint.shadowed_computed', 'sections[0].body[0].children[0].styleWhen[0].when'],
+    ]);
+    expect(found(template({ computed: { total: '1' } }, [styled]))).toEqual([]);
+  });
 });

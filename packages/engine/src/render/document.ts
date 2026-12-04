@@ -29,6 +29,7 @@ import type {
   StoredBlock,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
+import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
@@ -179,9 +180,21 @@ export async function layoutDocument(
     if (!plugin) throw renderError('template.block_type', block.id, block.t);
     return plugin;
   };
-  const styleOf = (block: Block) => {
-    if (block.styleWhen) throw renderError('render.unsupported', `${block.id}.styleWhen`);
-    return resolveStyle(template, block.style);
+  // A block's style is asked for more than once, and its conditions give one answer.
+  const styles = new Map<string, ResolvedStyle>();
+  /** The block's named style, with those of its conditions that hold over it (adr/0039). */
+  const styleOf = (block: Block): ResolvedStyle => {
+    let style = styles.get(block.id);
+    if (style) return style;
+    style = resolveStyle(template, block.style);
+    const { values } = read(block);
+    for (const [i, rule] of (block.styleWhen ?? []).entries()) {
+      // Read whether or not it holds, so that a style that cannot be set fails for all data.
+      const over = resolveStyle(template, rule.style, style);
+      if (values.condition(rule.when, `${block.id}.styleWhen[${i}].when`)) style = over;
+    }
+    styles.set(block.id, style);
+    return style;
   };
 
   // A block type is checked wherever it stands, also where a condition hides it from this data.
