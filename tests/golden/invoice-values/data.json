@@ -1,0 +1,26 @@
+{
+  "number": "INV-2041",
+  "date": "2026-12-04",
+  "due": "2027-01-03",
+  "rate": 0.18,
+  "items": [
+    {
+      "name": "Design",
+      "qty": 3,
+      "price": 1234.5,
+      "amount": 3703.5
+    },
+    {
+      "name": "Printing",
+      "qty": 1000,
+      "price": 0.1,
+      "amount": 100
+    },
+    {
+      "name": "Delivery",
+      "qty": 1,
+      "price": 250.2,
+      "amount": 250.2
+    }
+  ]
+}

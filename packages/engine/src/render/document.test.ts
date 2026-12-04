@@ -163,7 +163,6 @@ describe('layoutDocument', () => {
     });
     const cases: [unknown, string][] = [
       [linked, 'sections[1].header'],
-      [{ ...template(), computed: { total: '1' } }, 'computed'],
       [{ ...template(), dataSchema: {} }, 'dataSchema'],
       [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
       [template({}, [paragraph('a', { id: 'a', orphans: 2 })]), 'orphans'],

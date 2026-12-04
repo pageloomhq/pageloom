@@ -3,6 +3,7 @@
 import type {
   Block,
   BlockBase,
+  Format,
   JsonValue,
   LintIssue,
   LintSeverity,
@@ -23,9 +24,21 @@ export type StoredBlock = BlockBase & { t: string };
 
 export type ValidationIssue = PageloomError & { severity: LintSeverity };
 
+/**
+ * What a block shows of the data and the template's computed values (adr/0037). A path is dotted,
+ * and may start with a computed name.
+ */
+export interface ValueReader {
+  /** The text at a path, formatted if a format is given. */
+  text(path: string, format?: Format): string;
+  /** The items of the list at a path. */
+  list(path: string): readonly unknown[];
+}
+
 export interface ValidationContext {
   /** The data the block can read. */
   data: JsonValue;
+  values: ValueReader;
   /** Where the block is in the template. */
   path: string;
 }
@@ -47,6 +60,7 @@ export interface Measurement {
 export interface MeasureContext {
   /** The data the block can read. */
   data: JsonValue;
+  values: ValueReader;
   /** This block's style. */
   style: ResolvedStyle;
   resolveStyle(style: string | Style, base?: ResolvedStyle): ResolvedStyle;
@@ -101,7 +115,7 @@ export interface BlockPlugin<B extends StoredBlock, C = unknown> {
   validate(block: B, ctx: ValidationContext): ValidationIssue[];
   /** Data paths the block reads. */
   dataPaths(block: B): string[];
-  resources?(block: B, data: JsonValue): ResourceRequest[];
+  resources?(block: B, data: JsonValue, values: ValueReader): ResourceRequest[];
   measure(block: B, ctx: MeasureContext, constraints: Constraints): Measurement;
   /** Boxes, break opportunities and keep rules; positions are set by the caller. */
   layout(block: B, ctx: LayoutContext, width: number): LayoutBox<C>;

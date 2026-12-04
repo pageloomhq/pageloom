@@ -9,6 +9,9 @@ import { loadFonts } from './fonts';
 import { pageGeometry } from './page';
 import { replaceRuns } from './runs';
 import { resolveStyle } from './style';
+import { createValues } from './values';
+
+const empty = createValues(undefined, {});
 
 describe('readPath', () => {
   const data = { a: { list: [{ b: 1 }], none: null } };
@@ -26,31 +29,33 @@ describe('readPath', () => {
 
 test('replaces runs inside a block and leaves free JSON alone', () => {
   const block = build.paragraph([build.field('n')], { id: 'p', meta: { r: 'field' } });
-  const replaced = replaceRuns(block, { data: { n: 5 } });
+  const replaced = replaceRuns(block, { values: createValues(undefined, { n: 5 }) });
   expect(replaced).toMatchObject({ runs: [{ r: 'text', text: '5' }], meta: { r: 'field' } });
   expect(block).toMatchObject({ runs: [{ r: 'field' }] });
   const table = build.table([{ cell: [build.field('x')] }], { id: 't' });
-  expect(() => replaceRuns(table, { data: {} })).toThrow('Column cell content');
+  expect(() => replaceRuns(table, { values: empty })).toThrow('Column cell content');
 });
 
 test('sets the generation time it is given, and never reads the clock', () => {
   const block = build.paragraph([{ r: 'now', format: 'date', timeZone: 'UTC' }], { id: 'p' });
   const now = new Date('2026-01-05T12:00:00Z');
-  expect(replaceRuns(block, { data: {}, now })).toMatchObject({
+  expect(replaceRuns(block, { values: empty, now })).toMatchObject({
     runs: [{ r: 'text', text: 'Jan 5, 2026' }],
   });
-  expect(() => replaceRuns(block, { data: {} })).toThrow('render.generation_time');
+  expect(() => replaceRuns(block, { values: empty })).toThrow('render.generation_time');
   const invalid = new Date('yesterday');
-  expect(() => replaceRuns(block, { data: {}, now: invalid })).toThrow('render.generation_time');
+  expect(() => replaceRuns(block, { values: empty, now: invalid })).toThrow(
+    'render.generation_time',
+  );
 });
 
 test('turns a break into a newline and still rejects other runs', () => {
   const block = build.paragraph([build.text('a'), { r: 'break' }, build.text('b')], { id: 'p' });
-  expect(replaceRuns(block, { data: {} })).toMatchObject({
+  expect(replaceRuns(block, { values: empty })).toMatchObject({
     runs: [{ text: 'a' }, { r: 'text', text: '\n' }, { text: 'b' }],
   });
   const titled = build.paragraph([{ r: 'runningTitle', level: 1 }], { id: 'p' });
-  expect(() => replaceRuns(titled, { data: {} })).toThrow('"runningTitle" runs.');
+  expect(() => replaceRuns(titled, { values: empty })).toThrow('"runningTitle" runs.');
 });
 
 describe('resolveStyle', () => {

@@ -28,6 +28,7 @@ export {
   type PageloomError,
   type ValidationStage,
 } from './errors/catalog';
+export { type Calculations, createCalculations } from './expressions/computed';
 export {
   Decimal,
   DIVISION_PLACES,
@@ -36,6 +37,7 @@ export { ExpressionError } from './expressions/error';
 export { type Budget, evaluate, MAX_STEPS, type Scope, type Value } from './expressions/evaluate';
 export { type Expression, parseExpression } from './expressions/parse';
 export { type LintIssue, type LintSeverity, lintTemplate } from './lint/linter';
+export { formatProblem, MOST_DECIMALS } from './model/format-settings';
 export { LIMITS } from './model/limits';
 export { PAGE_PRESETS, SCHEMA_ID, templateSchema } from './model/schema/document';
 export type * from './model/types';

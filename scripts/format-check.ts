@@ -57,6 +57,20 @@ function formatAll(): Record<string, string> {
       const format = new Intl.NumberFormat(locale, options);
       for (const value of numbers) out[`${kind}|${locale}|${value}`] = format.format(value);
     }
+    // As field formats give them (adr/0036): exact decimal text, and no sign on nothing.
+    const exact = [
+      '12345678901234567890.123456789',
+      '9007199254740993',
+      '-2.675',
+      '-0.001',
+      '0.175',
+    ];
+    for (const [kind, options] of kinds) {
+      const format = new Intl.NumberFormat(locale, { ...options, signDisplay: 'negative' });
+      for (const value of exact) {
+        out[`exact ${kind}|${locale}|${value}`] = format.format(value as Intl.StringNumericLiteral);
+      }
+    }
   }
   return out;
 }

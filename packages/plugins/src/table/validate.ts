@@ -1,4 +1,4 @@
-import type { BlockPlugin, ValidationIssue } from '@pageloom/engine';
+import { type BlockPlugin, checkFormat, RenderError, type ValidationIssue } from '@pageloom/engine';
 import { issue, unsupported } from '../shared/issues';
 import type { TableBlock } from './data';
 
@@ -12,9 +12,9 @@ const NOT_YET = [
   'columnsFrom',
   'rowStyleWhen',
 ] as const;
-const COLUMN_NOT_YET = ['min', 'cell', 'footer', 'format'] as const;
+const COLUMN_NOT_YET = ['min', 'cell', 'footer'] as const;
 
-export const validate: BlockPlugin<TableBlock>['validate'] = (block, { data, path }) => {
+export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, path }) => {
   const issues: ValidationIssue[] = [
     ...unsupported(block, NOT_YET, path),
     ...block.columns.flatMap((column, i) =>
@@ -43,12 +43,19 @@ export const validate: BlockPlugin<TableBlock>['validate'] = (block, { data, pat
     issues.push(issue('render.unsupported', `${path}.binding`, 'A table without a binding.'));
     return issues;
   }
-  const bound = block.binding.split('.').reduce<unknown>((value, key) => {
-    return typeof value === 'object' && value !== null && Object.hasOwn(value, key)
-      ? (value as Record<string, unknown>)[key]
-      : undefined;
-  }, data);
-  if (bound === undefined) issues.push(issue('data.required', block.binding));
-  else if (!Array.isArray(bound)) issues.push(issue('data.type', block.binding));
+  const check = (task: () => void) => {
+    try {
+      task();
+    } catch (error) {
+      if (!(error instanceof RenderError)) throw error;
+      issues.push(...error.errors.map((found) => ({ ...found, severity: 'error' as const })));
+    }
+  };
+  // Checked here too, so that a table without rows reports them.
+  block.columns.forEach(({ format }, i) => {
+    if (format !== undefined) check(() => checkFormat(format, `${path}.columns[${i}].format`));
+  });
+  const { binding } = block;
+  check(() => values.list(binding));
   return issues;
 };

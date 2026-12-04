@@ -20,6 +20,7 @@ const STAGES: Partial<Record<string, ValidationStage>> = {
   data: 'data',
   resource: 'resources',
   image: 'resources',
+  expr: 'expressions',
 };
 
 export function renderError(code: ErrorCode, path?: string, detail?: string): RenderError {

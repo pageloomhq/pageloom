@@ -169,7 +169,7 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
   schema: TSchema; defaults: Omit<B, keyof BlockBase | 't'>; migrate?(block: unknown, from: number): B;
   validate(block: B, ctx: ValidationContext): ValidationIssue[];         // config and data checks
   dataPaths(block: B): string[];
-  resources?(block: B, data: JsonValue): ResourceRequest[];              // loaded before measuring starts
+  resources?(block: B, data: JsonValue, values: ValueReader): ResourceRequest[]; // loaded before measuring starts
   measure(block: B, ctx: MeasureContext, c: Constraints): { min: number; max: number; height?: number };
   layout(block: B, ctx: LayoutContext, width: number): LayoutBox<C>;     // boxes, breaks, keep rules
   fragment?(box: LayoutBox<C>, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox<C>, LayoutBox<C>];
@@ -178,8 +178,10 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
   lint?(block: B, doc: TemplateDocument): LintIssue[];
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }
+// What a block shows: the data and computed values, formatted if asked (adr/0037). ValidationContext has it too.
+interface ValueReader { text(path: string, format?: Format): string; list(path: string): readonly unknown[]; }
 interface MeasureContext {
-  data: JsonValue; style: ResolvedStyle;
+  data: JsonValue; values: ValueReader; style: ResolvedStyle;
   resolveStyle(style: string | Style, base?: ResolvedStyle): ResolvedStyle;
   text: TextService;                                                     // measures and lays out runs
   resources: PreparedResources;                                          // synchronous, already loaded
