@@ -6,6 +6,7 @@ import {
   ExpressionError,
   type Format,
   type JsonValue,
+  parseExpression,
   type Value,
 } from '@pageloom/core';
 import type { ValueReader } from '../contracts/plugin';
@@ -16,10 +17,16 @@ import { type Formatting, formatValue } from './format-value';
 /** The work all the expressions and joined lists of a document may take (adr/0035). */
 export const DOCUMENT_STEPS = 5_000_000;
 
+/** What the engine itself asks of the values, besides what plugins do. */
+export interface Values extends ValueReader {
+  /** Whether a condition holds. Nothing does not. */
+  condition(source: string, path: string): boolean;
+}
+
 export function createValues(
   computed: Readonly<Record<string, string>> | undefined,
   data: JsonValue,
-): ValueReader {
+): Values {
   const calculations = createCalculations(computed, data, { steps: DOCUMENT_STEPS });
   const formatting: Formatting = {
     formatters: new Map(),
@@ -83,6 +90,14 @@ export function createValues(
         shown.set(key, text);
       }
       return text;
+    },
+    condition(source, path) {
+      return guarded(path, () => {
+        const found = calculations.evaluate(parseExpression(source));
+        if (typeof found === 'boolean') return found;
+        if (found === null) return false;
+        throw new ExpressionError('expr.type', 'A condition is true or false.');
+      });
     },
     list(path) {
       return guarded(path, () => {

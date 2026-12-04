@@ -207,6 +207,66 @@ describe('paragraph and heading', () => {
     await expect(failing({ total: 'missing + 1' })).rejects.toThrow('(missing)');
   });
 
+  const when = (id: string, condition: string, children: object[], otherwise: object[] = []) =>
+    ({ id, t: 'if', when: condition, children, else: otherwise }) as never;
+  const shown = async (...args: Parameters<typeof render>) => {
+    const result = await render(...args);
+    return runsOf(result).map((run) => run.text);
+  };
+
+  test('show the blocks of a condition that holds, and the others if it does not', async () => {
+    const body = [
+      paragraph('a', { id: 'a' }),
+      when('c', 'total > 100', [paragraph('big', { id: 'b' })], [paragraph('small', { id: 's' })]),
+      when('n', 'note', [paragraph('note', { id: 'o' })]),
+      paragraph('z', { id: 'z' }),
+    ];
+    expect(await shown(body, { total: 500, note: null })).toEqual(['a', 'big', 'z']);
+    expect(await shown(body, { total: 5, note: true })).toEqual(['a', 'small', 'note', 'z']);
+  });
+
+  test('nest conditions, which may use computed values', async () => {
+    const inner = when('i', 'half > 10', [paragraph('both', { id: 'b' })]);
+    const body = [when('o', 'total > 0', [inner, paragraph('one', { id: 'p' })])];
+    const computed = { half: 'total / 2' };
+    expect(await shown(body, { total: 30 }, 600, {}, computed)).toEqual(['both', 'one']);
+    expect(await shown(body, { total: 10 }, 600, {}, computed)).toEqual(['one']);
+    expect(await shown(body, { total: 0 }, 600, {}, computed)).toEqual([]);
+  });
+
+  test('decide conditions in headers and footers too', async () => {
+    const header = { default: [when('h', 'draft', [paragraph('DRAFT', { id: 'd' })])] };
+    const body = [paragraph('text', { id: 't' })];
+    expect(await shown(body, { draft: true }, 600, { header })).toContain('DRAFT');
+    expect(await shown(body, { draft: false }, 600, { header })).toEqual(['text']);
+  });
+
+  test('read nothing for a branch that is not shown', async () => {
+    const hidden = [paragraph([field('absent')], { id: 'f' })];
+    expect(await shown([when('c', 'false', hidden)])).toEqual([]);
+  });
+
+  test('refuse a condition they cannot decide, and settings that would be lost', async () => {
+    const one = [paragraph('x', { id: 'x' })];
+    await expect(shown([when('c', 'total', one)], { total: 1 })).rejects.toThrow('expr.type');
+    await expect(shown([when('c', 'missing', one)])).rejects.toThrow('data.required');
+    const styled = { id: 'c', t: 'if', when: 'true', children: one, breakBefore: 'page' } as never;
+    await expect(shown([styled])).rejects.toThrow('c.breakBefore');
+  });
+
+  test('refuse an unknown type of block wherever it stands', async () => {
+    const hidden = [{ id: 'q', t: 'qr', value: 'x' }];
+    await expect(shown([when('c', 'false', hidden)])).rejects.toThrow('template.block_type');
+  });
+
+  test('refuse a link to a block that a condition hides', async () => {
+    const body = [
+      paragraph([text('go', { link: '#there' })], { id: 'a' }),
+      when('c', 'false', [paragraph('there', { id: 'there' })]),
+    ];
+    await expect(shown(body)).rejects.toThrow('render.link');
+  });
+
   test('apply paragraph settings and marks', async () => {
     const end = paragraph([text('end', { size: 20 })], {
       id: 'p',
