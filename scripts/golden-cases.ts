@@ -58,8 +58,9 @@ const slice: GoldenCase = {
 };
 
 /** A case rendered from the template and data in its folder, with every font. */
-const folderCase = (name: string, now?: Date): GoldenCase => ({
+const folderCase = (name: string, now?: Date, canvasScale?: number): GoldenCase => ({
   name,
+  ...(canvasScale && { canvasScale }),
   async build() {
     const folder = join(import.meta.dir, '../tests/golden', name);
     const read = (file: string) => Bun.file(join(folder, file)).json();
@@ -94,7 +95,8 @@ export const CASES: GoldenCase[] = [
   folderCase('links'),
   folderCase('link-blocks'),
   folderCase('invoice-values'),
-  folderCase('repeat-orders'),
+  // Its small text on a first page differs only in how edges are smoothed.
+  folderCase('repeat-orders', undefined, 8),
   folderCase('spacing'),
   folderCase('tabs'),
   folderCase('tabs-aligned'),
