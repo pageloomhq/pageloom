@@ -20,17 +20,27 @@ import { type Formatting, formatValue } from './format-value';
 /** The work all the expressions and joined lists of a document may take (adr/0035). */
 export const DOCUMENT_STEPS = 5_000_000;
 
+/** The most items all the repeats of a document may take together. */
+export const MOST_ITEMS = 100_000;
+
 /** What the engine itself asks of the values, besides what plugins do. */
 export interface Values extends ValueReader {
   /** The data read here: the document's, or an item's. */
   data: JsonValue;
+  /** Counts work against the document's budget. */
+  work(steps: number, path: string): void;
   /** Whether a condition holds. Nothing does not. */
   condition(source: string, path: string): boolean;
   /**
    * The items of a list that a repeat shows: those `where` holds for, in the order of `sortBy`.
-   * Each has values of its own, which know its place among those shown.
+   * Each gives values of its own, which know its place among those shown; they are made only when
+   * asked for.
    */
-  items(binding: string, rules: { where?: string; sortBy?: string }, path: string): Values[];
+  items(
+    binding: string,
+    rules: { where?: string; sortBy?: string },
+    path: string,
+  ): (() => Values)[];
 }
 
 /** Where an item stands: in its list as sent, for messages, and as its parent's. */
@@ -66,9 +76,31 @@ export function createValues(
     },
   };
 
+  /**
+   * The context a path starts in, after its `$root` and `$parent` segments, and the segments left.
+   * One pass, however many there are.
+   */
+  const locate = (context: Context, path: string): { from?: Context; rest: string[] } => {
+    const segments = path.split('.');
+    let from: Context = context;
+    let at = 0;
+    for (; segments[at] === '$root' || segments[at] === '$parent'; at++) {
+      const next = segments[at] === '$root' ? from.root : from.item?.parent;
+      if (!next) return { rest: segments };
+      from = next;
+    }
+    // A long path read for many items is work.
+    if (path.length > 100) formatting.spend(Math.floor(path.length / 100));
+    return { from, rest: segments.slice(at) };
+  };
+
   /** A path from the top of the payload, for messages. */
-  const full = ({ item }: Context, path: string) =>
-    item && !path.startsWith('$') ? `${item.path}.${path}` : path;
+  const full = (context: Context, path: string): string => {
+    const { from, rest } = locate(context, path);
+    const written = rest.join('.');
+    if (!from?.item || written.startsWith('$')) return written || path;
+    return written ? `${from.item.path}.${written}` : from.item.path;
+  };
 
   /** Expression errors as render errors, which say where they happened. */
   const guarded = <T>(path: string, task: () => T): T => {
@@ -95,38 +127,38 @@ export function createValues(
 
   /** The value at a path, and whether a computed name starts it. */
   const find = (context: Context, path: string): { value: Value; computed: boolean } => {
-    const [name = '', ...rest] = path.split('.');
+    const { from, rest } = locate(context, path);
     const missing = () => renderError('data.required', full(context, path));
-    if (name === '$root' || name === '$parent') {
-      const from = name === '$root' ? context.root : context.item?.parent;
-      if (!from) throw missing();
-      if (rest.length > 0) return find(from, rest.join('.'));
-      return { value: from.scope.data as Value, computed: false };
-    }
-    const { item } = context;
+    if (!from) throw missing();
+    const [name, ...more] = rest;
+    // `$root` or `$parent` alone is the data there.
+    if (name === undefined) return { value: from.scope.data as Value, computed: false };
     if (POSITIONS.has(name)) {
-      if (!item || rest.length > 0) throw missing();
-      const { index, count } = item;
+      if (!from.item || more.length > 0) throw missing();
+      const { index, count } = from.item;
       if (name === '$first') return { value: index === 0, computed: false };
       if (name === '$last') return { value: index === count - 1, computed: false };
       const number = Decimal.of(BigInt(name === '$index' ? index : count));
       return { value: number, computed: false };
     }
+    const within = rest.join('.');
     // Computed names are the document's: inside an item a bare name is the item's.
-    let value = context.scope.computed?.(name);
+    let value = from.scope.computed?.(name);
     if (value === undefined) {
-      return { value: read(context, context.scope.data, path), computed: false };
+      return { value: read(from, from.scope.data, within), computed: false };
     }
-    if (rest.length > 0) {
+    if (more.length > 0) {
       if (value instanceof Decimal) throw missing();
-      value = read(context, { [name]: value as JsonValue }, path);
+      value = read(from, { [name]: value as JsonValue }, within);
     }
     return { value, computed: true };
   };
 
+  let taken = 0;
   const reader = (context: Context): Values => {
-    // The data does not change, and blocks ask again for what they have shown.
-    const shown = new Map<string, string>();
+    // The data does not change, and blocks ask again for what they have shown. Made on first use,
+    // as most copies format nothing.
+    let shown: Map<string, string> | undefined;
 
     const textAt = (path: string, format: Format | undefined): string =>
       guarded(path, () => {
@@ -191,6 +223,7 @@ export function createValues(
       text(path, format) {
         if (format === undefined) return textAt(path, format);
         const key = JSON.stringify([path, format]);
+        shown ??= new Map();
         let text = shown.get(key);
         if (text === undefined) {
           text = textAt(path, format);
@@ -199,11 +232,16 @@ export function createValues(
         return text;
       },
       list,
+      work(steps, path) {
+        guarded(path, () => formatting.spend(steps));
+      },
       condition(source, path) {
         return guarded(path, () => holds(parseExpression(source), context.scope));
       },
       items(binding, { where, sortBy }, path) {
         const found = list(binding);
+        taken += found.length;
+        if (taken > MOST_ITEMS) throw renderError('render.item_limit', path);
         return guarded(path, () => {
           // Each item is work, even for a repeat that asks nothing of it.
           formatting.spend(found.length);
@@ -226,8 +264,10 @@ export function createValues(
               })
               .sort((a, b) => rising(a.key, b.key));
           }
-          return kept.map(({ data, original }, index) =>
-            reader(at(data, original, index, kept.length)),
+          return kept.map(
+            ({ data, original }, index) =>
+              () =>
+                reader(at(data, original, index, kept.length)),
           );
         });
       },

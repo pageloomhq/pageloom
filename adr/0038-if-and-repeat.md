@@ -24,9 +24,13 @@ ID.
 - Each copy of a block has the ID of the template's with `~` and the item's place, as `row~0~2`.
 - A copy reads its item. Paths may start with `$root` or `$parent`, and show `$index`, `$first`, `$last` and
   `$count`. A bare computed name inside a repeat is a linter error.
-- A link to a block goes to the copy in the same item, otherwise to the first.
-- `groupBy` is not built. A document has at most 50,000 blocks after expansion (`render.block_limit`), and every
-  item counts against the step budget.
+- A link to a block goes to the copy in the same item, otherwise to the first. A link to an `if` or `repeat`
+  goes to the first block it shows, and fails only if it shows none.
+- `$parent` and the position values mean the same in paths and in expressions.
+- `groupBy` is not built. A document has at most 50,000 blocks after expansion (`render.block_limit`), 100,000
+  items in all its repeats (`render.item_limit`) and 10 million characters of text in its blocks
+  (`render.text_limit`). Every item and every block looked at counts against the step budget, an `if` or `repeat` as ten steps.
+- Blocks held inside another block cannot be copied yet: such a block in a repeat is `render.unsupported`.
 
 ## Consequences
 

@@ -108,4 +108,29 @@ describe('the linter on expressions', () => {
       ['lint.shadowed_computed', 'sections[0].body[0].children[1].binding'],
     ]);
   });
+
+  test('lets a repeat use a computed value by way of $root', () => {
+    const inner = { id: 'i', t: 'if', when: 'n > $root.limit', children: [] };
+    const repeat = { id: 'r', t: 'repeat', binding: 'rows', children: [inner] };
+    const where = { ...repeat, where: 'n > $root.limit' };
+    expect(found(template({ computed: { limit: '1' } }, [where]))).toEqual([]);
+  });
+
+  test('reads what deeply nested repeats hold once', () => {
+    let block: object = { id: 'p', t: 'paragraph', runs: [{ r: 'field', path: 'x' }] };
+    for (let i = 0; i < 60; i++) {
+      const children = [
+        block,
+        ...Array.from({ length: 200 }, (_, j) => ({
+          id: `q${i}_${j}`,
+          t: 'paragraph',
+          runs: [{ r: 'field', path: 'x' }],
+        })),
+      ];
+      block = { id: `r${i}`, t: 'repeat', binding: 'rows', children };
+    }
+    const started = performance.now();
+    expect(found(template({}, [block]))).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
 });

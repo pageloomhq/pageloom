@@ -12,16 +12,30 @@ export function outerNames(expression: Expression): string[] {
   return namesIn(expression).outer;
 }
 
-/** `outer` as `outerNames` gives them; `items` are the bare names looked up in a list's items. */
-export function namesIn(expression: Expression): { outer: string[]; items: string[] } {
+/**
+ * `outer` as `outerNames` gives them. `bare` are those of them written alone, and `items` the bare
+ * names looked up in a list's items.
+ */
+export function namesIn(expression: Expression): {
+  outer: string[];
+  bare: string[];
+  items: string[];
+} {
   const found: string[] = [];
+  const bare: string[] = [];
   const items: string[] = [];
   const visit = (node: Expression, lists: number): void => {
     switch (node.kind) {
       case 'literal':
         return;
       case 'name':
-        if (!node.name.startsWith('$')) (lists === 0 ? found : items).push(node.name);
+        if (node.name.startsWith('$')) return;
+        if (lists > 0) {
+          items.push(node.name);
+          return;
+        }
+        found.push(node.name);
+        bare.push(node.name);
         return;
       case 'member': {
         const { object, key } = node;
@@ -50,5 +64,5 @@ export function namesIn(expression: Expression): { outer: string[]; items: strin
     }
   };
   visit(expression, 0);
-  return { outer: found, items };
+  return { outer: found, bare, items };
 }

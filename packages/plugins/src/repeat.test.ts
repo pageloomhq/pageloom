@@ -136,4 +136,68 @@ describe('repeat', () => {
       { seed: 38, numRuns: 25 },
     );
   });
+
+  test('uses computed values through $root in its rules', async () => {
+    const rules = { where: 'n > $root.limit' };
+    const rows = [{ n: 1 }, { n: 5 }];
+    const body = [repeat('rows', [line('n')], rules)];
+    expect(await shown(body, { rows }, 600, {}, { limit: '2' })).toEqual(['5']);
+  });
+
+  test('gives positions of outer items alike to fields and conditions', async () => {
+    const when = { id: 'c', t: 'if', when: '$parent.$index == 1', children: [line('name')] };
+    const inner = repeat(
+      'tags',
+      [when as never as Block, line('$parent.$index', '$index')],
+      {},
+      'i',
+    );
+    const rows = [{ tags: [{ name: 'a' }] }, { tags: [{ name: 'b' }] }];
+    expect(await shown([repeat('rows', [inner])], { rows })).toEqual(['0|0', 'b', '1|0']);
+  });
+
+  test('names missing data by its place in the payload, whatever the path says', async () => {
+    const data = { rows: [{ inner: [{}] }] };
+    await expect(render([repeat('$root.rows', [line('zzz')])], data)).rejects.toThrow(
+      '(rows[0].zzz)',
+    );
+    const nested = repeat('rows', [repeat('inner', [line('$parent.zzz')], {}, 'i')]);
+    await expect(render([nested], data)).rejects.toThrow('(rows[0].zzz)');
+    const again = repeat('rows', [repeat('$parent.rows', [line('zzz')], {}, 'i')]);
+    await expect(render([again], data)).rejects.toThrow('(rows[0].zzz)');
+  });
+
+  test('links to an if or repeat by the first block it shows', async () => {
+    const jump = paragraph([text('r', { link: '#r' }), text('c', { link: '#c' })], { id: 'jump' });
+    const when = { id: 'c', t: 'if', when: 'true', children: [paragraph('y', { id: 'y' })] };
+    const body = [jump, repeat('rows', [paragraph('x', { id: 'x' })]), when as never as Block];
+    const result = await render(body, { rows: [{}, {}] });
+    const targets = result.displayLists.flatMap((list) =>
+      list.commands.flatMap((c) => (c.op === 'anchor' ? [c.blockId] : [])),
+    );
+    expect(targets).toEqual(['x~0', 'y']);
+    await expect(render(body, { rows: [] })).rejects.toThrow('render.link');
+  });
+
+  test('bounds the work and the items of repeats that show nothing', async () => {
+    const empty = Array.from({ length: 2000 }, (_, i) => repeat('$root.none', [], {}, `e${i}`));
+    const many = { rows: Array.from({ length: 3000 }, () => 0), none: [] };
+    await expect(render([repeat('rows', empty)], many)).rejects.toThrow('expr.limit');
+    const rows = Array.from({ length: 100_001 }, () => 0);
+    await expect(render([repeat('rows', [])], { rows })).rejects.toThrow('render.item_limit');
+  });
+
+  test('follows long chains of $root in one pass, charged as work', async () => {
+    const path = `${'$root.'.repeat(14_000)}title`;
+    const started = performance.now();
+    expect(await shown([paragraph([field(path)], { id: 'p' })], { title: 'T' })).toEqual(['T']);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
+  test('stops before laying out more text than a document may show', async () => {
+    const big = 'x '.repeat(5000);
+    const rows = Array.from({ length: 1100 }, () => ({}));
+    const body = [repeat('rows', [line('$root.big')])];
+    await expect(render(body, { rows, big })).rejects.toThrow('render.text_limit');
+  });
 });

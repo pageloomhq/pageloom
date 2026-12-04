@@ -2,6 +2,7 @@
 // Plugins and the paginator see only ordinary blocks.
 import { type Block, type BuiltInBlock, LIMITS } from '@pageloom/core';
 import { renderError } from '../render/error';
+import { blocksWithin } from './blocks';
 import type { Values } from './values';
 
 type IfBlock = Extract<BuiltInBlock, { t: 'if' }> & Block;
@@ -13,6 +14,9 @@ const KEPT: Record<string, ReadonlySet<string>> = {
   if: new Set(['id', 't', 'name', 'meta', 'when', 'children', 'else']),
   repeat: new Set(['id', 't', 'name', 'meta', 'binding', 'where', 'sortBy', 'children']),
 };
+
+// Looking at a container takes far more time than a step of an expression.
+const CONTAINER_STEPS = 10;
 
 const isIf = (block: Block): block is IfBlock => block.t === 'if';
 const isRepeat = (block: Block): block is RepeatBlock => block.t === 'repeat';
@@ -27,7 +31,7 @@ export interface Expansion {
   valuesOf(id: string): Values;
   /**
    * The block a link of block `from` to `target` leads to: the copy in the same item, if there is
-   * one, otherwise the first.
+   * one, otherwise the first. For an `if` or `repeat`, the first block it shows there.
    */
   linkTarget(from: string, target: string): string;
 }
@@ -43,6 +47,12 @@ export function createExpansion(root: Values): Expansion {
     if (lost) throw renderError('render.unsupported', `${block.id}.${lost}`);
   };
 
+  /** Notes what links to `written` lead to, within each item around it and in the document. */
+  const note = (written: string, id: string, copies: readonly Copies[]) => {
+    for (const around of copies) if (!around.has(written)) around.set(written, id);
+    if (!first.has(written)) first.set(written, id);
+  };
+
   // `copies` are those of the items around the blocks, the innermost first.
   const walk = (
     blocks: readonly Block[],
@@ -52,6 +62,9 @@ export function createExpansion(root: Values): Expansion {
     into: Block[],
   ): Block[] => {
     for (const block of blocks) {
+      // Every block looked at is work, also one that shows nothing for these data.
+      own.work(isIf(block) || isRepeat(block) ? CONTAINER_STEPS : 1, block.id);
+      const from = into.length;
       if (isIf(block)) {
         refuseLost(block);
         const holds = own.condition(block.when, `${block.id}.when`);
@@ -61,19 +74,27 @@ export function createExpansion(root: Values): Expansion {
         const { binding, where, sortBy, children } = block;
         const rules = { ...(where && { where }), ...(sortBy && { sortBy }) };
         const items = own.items(binding, rules, block.id);
-        for (const [i, item] of items.entries()) {
-          // `~` is in no ID of a template, so a copy takes no other block's.
-          walk(children, item, `${suffix}~${i}`, [new Map(), ...copies], into);
+        if (children.length > 0) {
+          for (const [i, item] of items.entries()) {
+            // `~` is in no ID of a template, so a copy takes no other block's.
+            walk(children, item(), `${suffix}~${i}`, [new Map(), ...copies], into);
+          }
         }
       } else {
+        // Only the block itself gets an ID of its own, so one holding others cannot be copied yet.
+        if (suffix && blocksWithin(block).length > 0) {
+          throw renderError('render.unsupported', block.id, 'Blocks within a repeated block.');
+        }
         if (++made > LIMITS.blocks) throw renderError('render.block_limit', block.id);
         const id = `${block.id}${suffix}`;
         values.set(id, own);
         copiesOf.set(id, copies);
-        for (const around of copies) if (!around.has(block.id)) around.set(block.id, id);
-        if (!first.has(block.id)) first.set(block.id, id);
+        note(block.id, id, copies);
         into.push(suffix ? { ...block, id } : block);
+        continue;
       }
+      const shown = into[from];
+      if (shown) note(block.id, shown.id, copies);
     }
     return into;
   };

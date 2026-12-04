@@ -59,6 +59,8 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     components: new Map(Object.keys(template.components ?? {}).map((name) => [name, emptyTree()])),
   };
 
+  // Blocks already noted as standing inside a repeat, so that nested repeats add no work.
+  const inside = new Set<Block>();
   /** Notes what a block inside a repeat reads, which its items answer. */
   const insideRepeat = (top: Block, at: string) => {
     walkBlock(top, (node, within) => {
@@ -67,6 +69,7 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
         index.itemPaths.push({ name: node.value.path, path: childPath(path, 'path') });
       }
       if (node.kind !== 'Block') return;
+      inside.add(node.value);
       const block = node.value as Partial<Extract<BuiltInBlock, { t: 'if' }>> & {
         t: string;
         binding?: string;
@@ -112,7 +115,7 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
             index.expressions.push({ name: written, path: childPath(path, key), overItems });
           }
         }
-        if (block.t === 'repeat') {
+        if (block.t === 'repeat' && !inside.has(block)) {
           const { children } = block as Extract<BuiltInBlock, { t: 'repeat' }>;
           for (const [i, child] of children.entries()) {
             insideRepeat(child, childPath(path, `children[${i}]`));

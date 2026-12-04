@@ -96,6 +96,9 @@ function checkLinked(section: Section, previous: Section | undefined, path: stri
   }
 }
 
+/** The most characters of text the blocks of a document may show together. */
+const MOST_TEXT = 10_000_000;
+
 // What a block asks of the paginator.
 const FLOW = [
   'keepTogether',
@@ -206,6 +209,7 @@ export async function layoutDocument(
 
   // Everything is checked and loaded before anything is measured.
   const needs: TextNeed[] = [];
+  let characters = 0;
   const collect = (block: Block) => {
     if (block.t.startsWith('x-')) {
       throw renderError('render.unsupported', block.id, 'Third-party blocks.');
@@ -227,6 +231,9 @@ export async function layoutDocument(
       if (request.kind !== 'text') {
         throw renderError('render.unsupported', block.id, 'Images and PDF pages.');
       }
+      // Counted before anything is laid out: a repeat can copy one long text into every item.
+      characters += request.text.length;
+      if (characters > MOST_TEXT) throw renderError('render.text_limit', block.id);
       const base = styleOf(block);
       needs.push({ text: request.text, style: resolveStyle(template, request.style, base) });
     }

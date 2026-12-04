@@ -21,8 +21,8 @@ export const expressions: Rule = ({ template, expressions, itemPaths }) => {
   /** Reports a bare computed name where an item of a list would stand before it. */
   const unshadowed = (found: Expression | undefined, path: string, overItems = false) => {
     if (!found) return;
-    const { outer, items } = namesIn(found);
-    const shadowed = (overItems ? [...outer, ...items] : items).find((name) => names.has(name));
+    const { bare, items } = namesIn(found);
+    const shadowed = (overItems ? [...bare, ...items] : items).find((name) => names.has(name));
     if (shadowed !== undefined) {
       issues.push(lintError('lint.shadowed_computed', path, { name: shadowed }));
     }
