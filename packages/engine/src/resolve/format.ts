@@ -2,23 +2,13 @@
 // host, and times are always short, which names no time zone.
 import type { Format } from '@pageloom/core';
 import { renderError } from '../render/error';
+import { isSupported } from './format-value';
 
 const LOCALE = 'en-US';
 const TIME_ZONE = 'UTC';
 
 const KINDS = new Set(['date', 'time', 'dateTime']);
 const SETTINGS = new Set(['type', 'locale', 'dateStyle']);
-
-/** Whether `Intl` has the locale itself, and would not fall back to the host's. */
-function isSupported(locale: string): boolean {
-  try {
-    return Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0;
-  } catch (error) {
-    // Not a language tag.
-    if (error instanceof RangeError) return false;
-    throw error;
-  }
-}
 
 /** A moment as the text a `now` run asks for. */
 export function formatTime(
