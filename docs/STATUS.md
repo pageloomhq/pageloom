@@ -2,11 +2,11 @@
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
-- **Last item worked on:** 1.3 Runs, part C (links to addresses and to blocks)
-- **State:** 1.3 in progress; 1.1, 1.2 done. A, B merged (PR #37, #39, review fixes #40). C done on `feat/1.3-links`
-  (`2fbabc6` to `0851a8d` and this handoff; goldens `links`, `link-blocks` approved; reviewed, fixes in); not pushed.
-  Left: D inline images. Print-first track adopted (ADR 0029)
-- **Next item:** golden, canvas and identity checks (not run since C review fixes), push, C PR. Then D (needs 1.7?)
+- **Last item worked on:** 1.3 Runs (breaks, `now`, text marks, links)
+- **State:** 1.1, 1.2, 1.3 done (PR #37, #39, #40, #41). Inline image runs moved to 1.7, which has the image support
+  they need. Print-first track adopted (ADR 0029)
+- **Next item:** 1.4 Resolver (bindings, expressions, calculations, conditional formatting, repeat, if, components,
+  styles)
 - **Open problems:**
   - Links (ADR 0033 proposed): clicking not confirmed in viewers; not tagged; IDN written
     percent-encoded, not punycode; headers and repeated rows cannot be targets
