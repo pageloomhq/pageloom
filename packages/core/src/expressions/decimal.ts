@@ -8,7 +8,8 @@ export const MAX_PLACES = 40;
 export const DIVISION_PLACES = 20;
 
 const BOUND = 10n ** BigInt(MAX_DIGITS);
-const tooLarge = () => new ExpressionError('expr.limit', 'A number has too many digits.');
+const tooLarge = () =>
+  new ExpressionError('expr.limit', 'A number is too long or too small to keep exactly.');
 const power = (places: number) => 10n ** BigInt(places);
 const absolute = (value: bigint) => (value < 0n ? -value : value);
 
@@ -73,8 +74,12 @@ export class Decimal {
       exponent = sign * Number(written);
     }
     if (at !== text.length) return undefined;
-    const units = BigInt(`${whole}${fraction}`);
-    return Decimal.of(text[0] === '-' ? -units : units, fraction.length - exponent);
+    let units = BigInt(`${whole}${fraction}`);
+    let places = fraction.length - exponent;
+    // Only results of calculations are rounded: a number given must be kept as it is.
+    for (; places > MAX_PLACES && units % 10n === 0n; places--) units /= 10n;
+    if (places > MAX_PLACES) throw tooLarge();
+    return Decimal.of(text[0] === '-' ? -units : units, places);
   }
 
   /** A number of the data, read as it is written shortest, which is what the sender wrote. */

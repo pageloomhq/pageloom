@@ -1,8 +1,9 @@
 // Reads an expression with jsep into our own tree, taking only what is allowed (adr/0034). Nothing
-// of jsep's tree reaches the evaluator.
+// of jsep's tree reaches the evaluator. Only this file may import jsep, whose settings it changes.
 import jsep from 'jsep';
 import { Decimal } from './decimal';
 import { ExpressionError } from './error';
+import { checkWritten } from './written';
 
 // jsep keeps its operators for the whole program; these read as `||`, `&&` and `!` do.
 jsep.addBinaryOp('or', 1);
@@ -74,6 +75,7 @@ function literal(value: unknown, raw: string): Expression {
 /** Reads an expression, refusing anything the evaluator does not do. */
 export function parseExpression(source: string): Expression {
   if (source.length > MAX_LENGTH) throw new ExpressionError('expr.limit', 'It is too long.');
+  checkWritten(source);
   let tree: jsep.Expression;
   try {
     tree = jsep(source);

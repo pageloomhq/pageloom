@@ -123,6 +123,22 @@ describe('expressions', () => {
     ['alert(1)', 'expr.syntax'],
     ['name.toString()', 'expr.syntax'],
     ['sum()', 'expr.syntax'],
+    ['a,', 'expr.syntax'],
+    [',a', 'expr.syntax'],
+    [';a', 'expr.syntax'],
+    ['a;;;', 'expr.syntax'],
+    ['(a,,,)', 'expr.syntax'],
+    ['(a, b)', 'expr.syntax'],
+    ['1()', 'expr.syntax'],
+    ['a > 1 ()', 'expr.syntax'],
+    ['sum(a b)', 'expr.syntax'],
+    ['sum(a,)', 'expr.syntax'],
+    ['a[b, c]', 'expr.syntax'],
+    ['not', 'expr.syntax'],
+    ['a and', 'expr.syntax'],
+    ['"\\u0041"', 'expr.syntax'],
+    ['"s\\x41"', 'expr.syntax'],
+    ['1e-41', 'expr.limit'],
     ['abs(1, 2)', 'expr.syntax'],
     ['name + "x"', 'expr.type'],
     ['not qty', 'expr.type'],
@@ -158,13 +174,67 @@ describe('expressions', () => {
     expect(run('__proto__', JSON.parse('{"__proto__": 1}'))).toBe('1');
   });
 
-  test('name the path that is missing and repeat no value', () => {
-    expect(() => run('customer.address.city')).toThrow(ExpressionError);
+  test.each([
+    ['customer.address.city', 'customer.address'],
+    ['items[5].qty', 'items[5]'],
+    ['items[0].size', 'items[0].size'],
+    ['sum(items, size)', 'items[0].size'],
+    ['sum(orders, sum(lines, size))', 'orders[0].lines[0].size'],
+    ['sum(orders, sum(lines, $parent.size))', 'orders[0].size'],
+    ['sum(orders, $root.size)', 'size'],
+    ['items[$root.qty].qty', 'items[3]'],
+  ])('names the path that %s misses', (source, path) => {
     try {
-      run('customer.address.city');
+      run(source);
+      throw new Error('no error');
     } catch (error) {
-      expect((error as ExpressionError).path).toBe('customer.address');
+      expect((error as ExpressionError).path).toBe(path);
     }
+  });
+
+  test('keeps escapes and names it knows', () => {
+    expect(run('"a\\n\\"b\\\\"')).toBe('a\n"b\\');
+    expect(run('a . not', { a: { not: 1 } })).toBe('1');
+    expect(run('not (paid) and sum(items, qty) > .5')).toBe(true);
+  });
+
+  test('charge for the length of the text they compare', () => {
+    const text = 'x'.repeat(1_000_000);
+    const input = { s: text, t: `${text}y`, l: Array.from({ length: 200 }, () => 0) };
+    for (const source of ['count(l, $root.s < $root.t)', 'count(l, $root.s == $root.s)']) {
+      expect(failure(source, input)).toBe('expr.limit');
+    }
+    expect(run('s < t', input)).toBe(true);
+  });
+
+  test('keep numbers given exactly, and round only results', () => {
+    expect(failure('n == 0', { n: 1e-41 })).toBe('expr.limit');
+    expect(run('n > 0', { n: 1e-40 })).toBe(true);
+    const tiny = '0.000000000000000000000000000001';
+    expect(run(`${tiny} * ${tiny}`)).toBe('0');
+    expect(run('0.5 * 0.0000000000000000000000000000000000000001')).toBe(
+      '0.0000000000000000000000000000000000000001',
+    );
+  });
+
+  test('divide by negative numbers by the same rules', () => {
+    expect(run('-7 / -2')).toBe('3.5');
+    expect(run('7 % -3')).toBe('1');
+    expect(run('-2 / -3')).toBe('0.66666666666666666667');
+  });
+
+  test('bind not tighter than comparison', () => {
+    expect(run('not paid == true')).toBe(true);
+  });
+
+  test('limit the number of parts, however shallow', () => {
+    const tree = (depth: number): string =>
+      depth === 0 ? '1' : `(${tree(depth - 1)}+${tree(depth - 1)})`;
+    expect(run(tree(7))).toBe('128');
+    expect(failure(tree(8))).toBe('expr.limit');
+  });
+
+  test('repeats no value in its message', () => {
     expect(() => run('secret + 1', { secret: 'token-123' })).not.toThrow('token-123');
   });
 

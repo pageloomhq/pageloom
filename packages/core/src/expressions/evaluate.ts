@@ -11,6 +11,8 @@ export interface Scope {
   parent?: Scope;
   /** Set for an item of a list: its place from zero, and the length of the list. */
   item?: { index: number; count: number };
+  /** Where `data` stands in the payload, such as `orders[1]`, for messages. */
+  path?: string;
 }
 
 /** The work left, which several expressions may share. */
@@ -19,6 +21,8 @@ export interface Budget {
 }
 
 export const MAX_STEPS = 1_000_000;
+// Characters of text compared or looked up for each step.
+const CHARACTERS_A_STEP = 100;
 
 /** A number, text, true or false, nothing, or a list or object of the data. */
 export type Value = Decimal | string | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -35,16 +39,11 @@ const isObject = (value: unknown): value is { [key: string]: JsonValue } =>
   !Array.isArray(value) &&
   !(value instanceof Decimal);
 
-/** The dotted path an expression reads, for messages. */
-function pathOf(node: Expression): string {
-  if (node.kind === 'name') return node.name;
-  if (node.kind !== 'member') return '?';
-  const { key } = node;
-  const part = key.kind === 'literal' ? String(key.value) : '?';
-  return `${pathOf(node.object)}.${part}`;
+/** A name or a place in a list, added to a path. */
+function joined(path: string, part: string, isIndex: boolean): string {
+  if (isIndex) return `${path}[${part}]`;
+  return path === '' ? part : `${path}.${part}`;
 }
-
-const missing = (node: Expression) => new ExpressionError('data.required', undefined, pathOf(node));
 
 function toNumber(value: Value): Decimal {
   if (value instanceof Decimal) return value;
@@ -95,6 +94,25 @@ export function evaluate(
     if (budget.steps < 0) throw new ExpressionError('expr.limit', 'It takes too much work.');
   };
 
+  /** The work of reading text, which grows with its length. */
+  const read = (length: number) => spend(Math.floor(length / CHARACTERS_A_STEP));
+
+  /** Where in the payload an expression reads from, worked out only when something is wrong. */
+  const pathOf = (node: Expression, at: Scope): string => {
+    if (node.kind === 'name') {
+      if (node.name === '$root') return '';
+      if (node.name === '$parent') return at.parent?.path ?? '';
+      return joined(at.path ?? '', node.name, false);
+    }
+    if (node.kind !== 'member') return '?';
+    const key = run(node.key, at);
+    const isIndex = key instanceof Decimal;
+    return joined(pathOf(node.object, at), String(key), isIndex);
+  };
+
+  const missing = (node: Expression, at: Scope) =>
+    new ExpressionError('data.required', undefined, pathOf(node, at));
+
   const named = (node: Expression & { kind: 'name' }, at: Scope): Value => {
     const { name } = node;
     if (name === '$root') {
@@ -103,17 +121,17 @@ export function evaluate(
       return fromData(top.data);
     }
     if (name === '$parent') {
-      if (!at.parent) throw missing(node);
+      if (!at.parent) throw missing(node, at);
       return fromData(at.parent.data);
     }
     if (name.startsWith('$')) {
-      if (!at.item) throw missing(node);
+      if (!at.item) throw missing(node, at);
       const { index, count } = at.item;
       if (name === '$index') return Decimal.of(BigInt(index));
       if (name === '$count') return Decimal.of(BigInt(count));
       return name === '$first' ? index === 0 : index === count - 1;
     }
-    if (!isObject(at.data) || !Object.hasOwn(at.data, name)) throw missing(node);
+    if (!isObject(at.data) || !Object.hasOwn(at.data, name)) throw missing(node, at);
     return fromData(at.data[name] as JsonValue);
   };
 
@@ -124,15 +142,16 @@ export function evaluate(
       throw wrongType('A name or a place in a list was expected.');
     }
     const text = String(key);
+    read(text.length);
     if (Array.isArray(object)) {
       // Only items: a list has other properties of its own, such as `length`.
       const index = key instanceof Decimal && key.places === 0 ? Number(text) : -1;
-      if (index < 0 || index >= object.length) throw missing(node);
+      if (index < 0 || index >= object.length) throw missing(node, at);
       return fromData(object[index] as JsonValue);
     }
-    if (object === null) throw missing(node);
+    if (object === null) throw missing(node, at);
     if (!isObject(object)) throw wrongType('Only objects and lists have parts.');
-    if (!Object.hasOwn(object, text)) throw missing(node);
+    if (!Object.hasOwn(object, text)) throw missing(node, at);
     return fromData(object[text] as JsonValue);
   };
 
@@ -146,9 +165,19 @@ export function evaluate(
   const items = ([list, each]: Expression[], at: Scope): Value[] => {
     const found = listOf(list as Expression, at);
     if (!each) return found.map(fromData);
-    return found.map((data, index) =>
-      run(each, { data, parent: at, item: { index, count: found.length } }),
-    );
+    let listPath: string | undefined;
+    return found.map((data, index) => {
+      const item = { index, count: found.length };
+      const scope: Scope = { data, parent: at, item };
+      // Written out only if something in the item is missing.
+      Object.defineProperty(scope, 'path', {
+        get: () => {
+          listPath ??= pathOf(list as Expression, at);
+          return `${listPath}[${index}]`;
+        },
+      });
+      return run(each, scope);
+    });
   };
 
   /** The numbers of a list, leaving out what is nothing. */
@@ -209,6 +238,7 @@ export function evaluate(
     if (operator === 'or') return toBoolean(run(left, at)) || toBoolean(run(right, at));
     const a = run(left, at);
     const b = run(right, at);
+    if (typeof a === 'string' && typeof b === 'string') read(Math.min(a.length, b.length));
     if (operator === '==') return equal(a, b);
     if (operator === '!=') return !equal(a, b);
     if (operator === '<') return order(a, b) < 0;
