@@ -7,6 +7,7 @@ import {
   lintTemplate,
   type PageloomError,
   type Section,
+  type Style,
   type TemplateDocument,
   validateTemplate,
 } from '@pageloom/core';
@@ -29,6 +30,7 @@ import type {
   StoredBlock,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
+import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
@@ -96,6 +98,9 @@ function checkLinked(section: Section, previous: Section | undefined, path: stri
   }
 }
 
+// A style rule takes more time than a step of an expression, whether or not it holds.
+const RULE_STEPS = 5;
+
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
 
@@ -160,6 +165,7 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const written = template.sections.map(prepare);
+  const { components } = template;
   /** What a block reads, and the runs it shows with its data in them. */
   const read = (block: Block) => {
     const own = expansion.valuesOf(block.id);
@@ -179,21 +185,46 @@ export async function layoutDocument(
     if (!plugin) throw renderError('template.block_type', block.id, block.t);
     return plugin;
   };
-  const styleOf = (block: Block) => {
-    if (block.styleWhen) throw renderError('render.unsupported', `${block.id}.styleWhen`);
-    return resolveStyle(template, block.style);
+  // A block's style is asked for more than once, and its conditions give one answer.
+  const styles = new Map<string, ResolvedStyle>();
+  /** A rule's style over another, with errors that say which rule it is. */
+  const ruleStyle = (style: Style, base: ResolvedStyle, at: string): ResolvedStyle => {
+    try {
+      return resolveStyle(template, style, base);
+    } catch (error) {
+      if (!(error instanceof RenderError)) throw error;
+      throw new RenderError(
+        error.errors.map((found) => ({ ...found, path: `${at}.${found.path ?? 'style'}` })),
+      );
+    }
+  };
+  /** The block's named style, with those of its conditions that hold over it (adr/0039). */
+  const styleOf = (block: Block): ResolvedStyle => {
+    let style = styles.get(block.id);
+    if (style) return style;
+    style = resolveStyle(template, block.style);
+    const { values } = read(block);
+    for (const [i, rule] of (block.styleWhen ?? []).entries()) {
+      const at = `${block.id}.styleWhen[${i}]`;
+      values.work(RULE_STEPS, at);
+      // Read whether or not it holds, so that a style that cannot be set fails for all data.
+      const over = ruleStyle(rule.style, style, at);
+      if (values.condition(rule.when, `${at}.when`)) style = over;
+    }
+    styles.set(block.id, style);
+    return style;
   };
 
   // A block type is checked wherever it stands, also where a condition hides it from this data.
   for (const { body, header, footer } of written) {
     const lists = [body, ...Object.values(header), ...Object.values(footer)];
-    for (const block of lists.flatMap((blocks) => branches(blocks ?? []))) {
+    for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components))) {
       // Third-party blocks are refused with their own message, when shown.
       if (!block.t.startsWith('x-')) pluginFor(block);
     }
   }
   // Conditions are decided once: what a header holds does not change from page to page.
-  const expansion = createExpansion(values);
+  const expansion = createExpansion(values, components);
   const shownRunning = (set: Running): Running =>
     Object.fromEntries(
       Object.entries(set).map(([kind, blocks]) => [kind, blocks && expansion.expand(blocks)]),

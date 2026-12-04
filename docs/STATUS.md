@@ -2,14 +2,14 @@
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
-- **Last item worked on:** 1.4 Resolver, slice R3 (`if`/`else`, `repeat` with `where` and `sortBy`)
-- **State:** 1.4 in progress (`plan_status` shows it done: ignore). R1, R2 merged (PR #42, #43). R3 on
-  `feat/1.4-repeat` (`773dd30` to `1d4aa42` and this handoff; `repeat-orders` golden approved; reviewed); not pushed
-- **Next item:** `golden` (not run since R3 fixes), push, R3 PR. Then R4 (`styleWhen`, components), which ends 1.4
+- **Last item worked on:** 1.4 Resolver, slice R4 (`styleWhen`, components, data corpus), which completes the item
+- **State:** 1.1 to 1.3 done. 1.4 R1 to R3 merged (PR #42 to #44). R4 on `feat/1.4-styles` (`a8ed5bd` to `c961d99` and
+  this handoff; `components` golden approved; reviewed, fixes in); not pushed. 1.4 is done when it merges
+- **Next item:** `golden` (not run since R4 fixes), push, R4 PR. Then 1.5 layout (images need 1.7: plan around it)
 - **Open problems:**
-  - Decide: require a currency code? (`docs/design/model.md:138` omits it, so fails to render); one-based item number?
-  - Repeat: review fixes not re-reviewed or re-measured; no `groupBy`; no per-row calculation (2.4); settings on `if` or
-    `repeat` and nested blocks inside a repeat rejected; paragraphs cannot split. `amountInWords` unbuilt
+  - Decide soon: currency code required? (`docs/design/model.md:138` fails to render); one-based item number; ADR 0034-39
+  - Resolver gaps: no per-row calculation, `rowStyleWhen`, `groupBy` (2.4); section `when`, `forEach` rejected (2.1,
+    2.7); `amountInWords`, `dataSchema` unbuilt; settings on containers rejected; R4 review fixes not re-reviewed
   - Links (ADR 0033 proposed): clicking unconfirmed; not tagged; IDN not punycode; headers, repeated rows not targets
   - Marks: not confirmed in viewers; underline stops at tabs; strokes not tagged; `highlight`, `outline`, `shadow` rejected
   - Print-first, before PR.1: `print` may not depend on `plugins` (no tables, PR.2); `plan_status` ignores `PR.*` and
@@ -25,7 +25,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
     U+2028 resets direction (`text/break.ts:70`); RTL above U+FFFF not drawn; a mark may change font after a space;
     unseeded tests can fail; `.claude/settings.json:10` allows the agent to run `golden:approve`
   - Fonts: HarfBuzz objects freed late (ADR 0018, 3.3), language tags kept (`text/shape.ts:212`); wrong provider hash can
-    give an unreadable PDF. Render warnings dropped by `generatePdf` (`render/document.ts:457`, ADR 0015)
+    give an unreadable PDF. Render warnings dropped by `generatePdf` (`render/document.ts:488`, ADR 0015)
   - Slice (ADR 0013): `cell` rejected (`engine/src/resolve/runs.ts:74`, 2.4); registry type cast
     (`plugins/src/registry.ts:9`); long tables quadratic (`plugins/src/table/data.ts:19`, 2.4/2.7). TrueType only
   - Rejected until built: splitting a paragraph across pages (`render.block_too_tall`, 2.2), RTL tabs, lists, linked or
@@ -34,6 +34,6 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
     lacks balance checks and size limit (`display-list/src/binary.ts:259`); `TextError`, `LayoutError`, `PdfError` no codes
   - pdfme (ADR 0008): no real export tried; import (3.10) needs a size limit; gaps in alignment, auto size, radius.
     Linter misses pattern-fill cycles; Compose never run; commands have no delete; HTML must enforce the link list
-- **Decisions made this session:** ADR 0038 `if` and `repeat` (proposed, as are 0034 to 0037)
+- **Decisions made this session:** ADR 0039 conditional styles; components added to 0038 (both proposed)
 - **Notes for next session:** fonts in `assets/fonts/manifest.json`; corpus in `tests/corpus`; ask before downloading;
   user approves goldens and pushes; branches with `--no-track`; `PATH="$HOME/.bun/bin:$PATH"` (1.4.5, 1.4.4 pinned)

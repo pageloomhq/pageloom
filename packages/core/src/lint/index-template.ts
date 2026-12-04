@@ -61,6 +61,8 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
 
   // Blocks already noted as standing inside a repeat, so that nested repeats add no work.
   const inside = new Set<Block>();
+  // The components used inside a repeat, whose blocks are then inside it too.
+  const repeated = new Set<string>();
   /** Notes what a block inside a repeat reads, which its items answer. */
   const insideRepeat = (top: Block, at: string) => {
     walkBlock(top, (node, within) => {
@@ -70,6 +72,9 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
       }
       if (node.kind !== 'Block') return;
       inside.add(node.value);
+      if (node.value.t === 'component') {
+        repeated.add((node.value as Extract<BuiltInBlock, { t: 'component' }>).ref);
+      }
       const block = node.value as Partial<Extract<BuiltInBlock, { t: 'if' }>> & {
         t: string;
         binding?: string;
@@ -81,6 +86,10 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
       if (block.t === 'if' && block.when !== undefined) {
         const name = block.when;
         index.expressions.push({ name, path: childPath(path, 'when'), overItems: true });
+      }
+      for (const [i, { when }] of (block.styleWhen ?? []).entries()) {
+        const at = childPath(path, `styleWhen[${i}].when`);
+        index.expressions.push({ name: when, path: at, overItems: true });
       }
     });
   };
@@ -161,6 +170,14 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
       }
     }
   });
+
+  // A set grows as it is walked, so components used by these are reached too, each once.
+  for (const name of repeated) {
+    const used = Object.hasOwn(template.components ?? {}, name) ? template.components?.[name] : [];
+    for (const [i, block] of (used ?? []).entries()) {
+      insideRepeat(block, childPath(childPath('components', name), `[${i}]`));
+    }
+  }
 
   return { ...index, componentOrder: orderComponents(index.components) };
 }

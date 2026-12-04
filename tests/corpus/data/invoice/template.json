@@ -1,0 +1,226 @@
+{
+  "formatVersion": 2,
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "subtotal": "sum(items, qty * price)",
+    "net": "subtotal - discount",
+    "tax": "round(net * taxRate, 2)",
+    "total": "net + tax"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 40,
+          "right": 40,
+          "bottom": 40,
+          "left": 40
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Invoice "
+            },
+            {
+              "r": "field",
+              "path": "number"
+            },
+            {
+              "r": "text",
+              "text": " dated "
+            },
+            {
+              "r": "field",
+              "path": "date",
+              "format": {
+                "type": "date",
+                "locale": "en-IN",
+                "dateStyle": "long"
+              }
+            }
+          ]
+        },
+        {
+          "id": "to",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "For "
+            },
+            {
+              "r": "field",
+              "path": "customer.name"
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "field",
+              "path": "customer.city"
+            },
+            {
+              "r": "text",
+              "text": " ("
+            },
+            {
+              "r": "field",
+              "path": "tags",
+              "format": "join"
+            },
+            {
+              "r": "text",
+              "text": ")"
+            }
+          ]
+        },
+        {
+          "id": "items",
+          "t": "table",
+          "binding": "items",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "name"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Qty"
+                }
+              ],
+              "path": "qty",
+              "format": "integer"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Amount"
+                }
+              ],
+              "path": "amount",
+              "format": {
+                "type": "currency",
+                "currency": "INR",
+                "locale": "en-IN"
+              }
+            }
+          ]
+        },
+        {
+          "id": "sub",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Subtotal: "
+            },
+            {
+              "r": "field",
+              "path": "subtotal",
+              "format": {
+                "type": "currency",
+                "currency": "INR",
+                "locale": "en-IN"
+              }
+            }
+          ]
+        },
+        {
+          "id": "has",
+          "t": "if",
+          "when": "discount > 0",
+          "children": [
+            {
+              "id": "less",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Discount: "
+                },
+                {
+                  "r": "field",
+                  "path": "discount",
+                  "format": {
+                    "type": "currency",
+                    "currency": "INR",
+                    "locale": "en-IN"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tax",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Tax at "
+            },
+            {
+              "r": "field",
+              "path": "taxRate",
+              "format": "percent"
+            },
+            {
+              "r": "text",
+              "text": ": "
+            },
+            {
+              "r": "field",
+              "path": "tax",
+              "format": {
+                "type": "currency",
+                "currency": "INR",
+                "locale": "en-IN"
+              }
+            }
+          ]
+        },
+        {
+          "id": "total",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Total: "
+            },
+            {
+              "r": "field",
+              "path": "total",
+              "format": {
+                "type": "currency",
+                "currency": "INR",
+                "locale": "en-IN"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

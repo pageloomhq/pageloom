@@ -95,6 +95,7 @@ export const CASES: GoldenCase[] = [
   folderCase('links'),
   folderCase('link-blocks'),
   folderCase('invoice-values'),
+  folderCase('components'),
   // Its small text on a first page differs only in how edges are smoothed.
   folderCase('repeat-orders', undefined, 8),
   folderCase('spacing'),
