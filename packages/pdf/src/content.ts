@@ -4,7 +4,7 @@ import { checkDisplayList, checkGlyph, glyphTexts, solidColor } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
 import type { FontInfo } from './font/sfnt';
-import { formatNumber, hex16, utf16Hex } from './syntax';
+import { formatNumber, hex16, hexByte, utf16Hex } from './syntax';
 
 export interface FontSlot {
   name: string;
@@ -68,16 +68,29 @@ function strokeOperators({ paint, width, dash = [], cap = 'butt', join = 'miter'
   return `${numbers(...solidColor(paint))} RG\n${state}\n`;
 }
 
+/** A string's UTF-8 bytes in hex, which sort as the bytes do. */
+const nameHex = (text: string) => Array.from(new TextEncoder().encode(text), hexByte).join('');
+
 /** `known` is the use of each font on earlier pages; it is not changed. */
 export function pageContent(
   list: DisplayList,
   fonts: ReadonlyMap<string, FontSlot>,
   known: ReadonlyMap<string, FontUse>,
-): { content: string; used: Map<string, FontUse> } {
+): {
+  content: string;
+  used: Map<string, FontUse>;
+  annotations: string[];
+  /** Places that links lead to, by name, and the names that links of this page lead to. */
+  anchors: { name: string; x: number; y: number }[];
+  wanted: string[];
+} {
   checkDisplayList(list);
   const { height } = list.pageSize;
   const used = new Map<string, FontUse>();
   let content = '';
+  const annotations: string[] = [];
+  const anchors: { name: string; x: number; y: number }[] = [];
+  const wanted: string[] = [];
 
   const text = (run: GlyphRun) => {
     const font = fonts.get(run.fontId);
@@ -169,7 +182,22 @@ export function pageContent(
       const paint = !stroke ? `f${evenOdd}` : fill ? `B${evenOdd}` : 'S';
       content += `${pathOperators(path, height)}${paint}\n`;
       if (stroke) content += 'Q\n';
+    } else if (command.op === 'anchor') {
+      anchors.push({ name: nameHex(command.blockId), x: command.x, y: height - command.y });
+    } else if (command.op === 'link') {
+      const { x, y, width: wide, height: high } = command.rect;
+      const area = numbers(x, height - y - high, x + wide, height - y);
+      let action: string;
+      if ('url' in command.target) {
+        action = `/A << /S /URI /URI <${nameHex(command.target.url)}> >>`;
+      } else {
+        const name = nameHex(command.target.blockId);
+        wanted.push(name);
+        action = `/Dest <${name}>`;
+      }
+      // No border: a link looks as its text does.
+      annotations.push(`/Type /Annot /Subtype /Link /Rect [${area}] /Border [0 0 0] ${action}`);
     }
   }
-  return { content, used };
+  return { content, used, annotations, anchors, wanted };
 }

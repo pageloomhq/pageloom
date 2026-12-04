@@ -50,6 +50,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
 
   const used = new Map<string, FontUse>();
   const pages: number[] = [];
+  // Where links lead, by the hex of their names, and the names that links asked for.
+  const destinations = new Map<string, string>();
+  const asked = new Set<string>();
   const offsets: number[] = [];
   const digests: Uint8Array[] = [];
   let nextId = RESOURCES + 1;
@@ -91,7 +94,12 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
-      const { content, used: pageUse } = pageContent(page, fonts, used);
+      const drawn = pageContent(page, fonts, used);
+      const { content, used: pageUse, annotations } = drawn;
+      const here = new Set(drawn.anchors.map(({ name }) => name));
+      if (here.size < drawn.anchors.length || [...here].some((name) => destinations.has(name))) {
+        throw new PdfError('two places have the same destination name');
+      }
       const { width, height } = page.pageSize;
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
       await run(async () => {
@@ -111,16 +119,31 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const contentId = nextId++;
         const pageId = nextId++;
         await writeObject(contentId, { dict: '', stream: new TextEncoder().encode(content) });
+        const links: number[] = [];
+        for (const dict of annotations) {
+          links.push(nextId);
+          await writeObject(nextId++, { dict });
+        }
+        const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         await writeObject(pageId, {
-          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}`,
+          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}`,
         });
         pages.push(pageId);
+        for (const { name, x, y } of drawn.anchors) {
+          // The zoom stays as the reader has it.
+          const place = `[${reference(pageId)} /XYZ ${formatNumber(x)} ${formatNumber(y)} null]`;
+          destinations.set(name, place);
+        }
+        for (const name of drawn.wanted) asked.add(name);
       }, 'ready');
     },
 
     async finish() {
       assertReady();
       if (pages.length === 0) throw new PdfError('the document has no pages');
+      if ([...asked].some((name) => !destinations.has(name))) {
+        throw new PdfError('a link leads to a destination that no page has');
+      }
       await run(async () => {
         const entries: string[] = [];
         // Resource order, not first use, so object numbers are stable.
@@ -138,7 +161,15 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         await writeObject(PAGES, {
           dict: `/Type /Pages /Count ${pages.length} /Kids [${pages.map(reference).join(' ')}]`,
         });
-        await writeObject(CATALOG, { dict: `/Type /Catalog /Pages ${reference(PAGES)}` });
+        let names = '';
+        if (destinations.size > 0) {
+          // One leaf of a name tree, its keys in the order of their bytes.
+          const sorted = [...destinations].sort(([a], [b]) => (a < b ? -1 : 1));
+          const list = sorted.map(([name, place]) => `<${name}> ${place}`).join(' ');
+          names = ` /Names << /Dests ${reference(nextId)} >>`;
+          await writeObject(nextId++, { dict: `/Names [${list}]` });
+        }
+        await writeObject(CATALOG, { dict: `/Type /Catalog /Pages ${reference(PAGES)}${names}` });
 
         // The file ID is the hash of the chunk hashes, so the file is never held in memory.
         const all = new Uint8Array(digests.length * 32);

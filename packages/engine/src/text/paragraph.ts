@@ -4,7 +4,7 @@
 // Letter spacing is part of a glyph's advance from the start, so that measured and placed widths
 // agree; justification widens spaces when a line is placed. Tabs part a line into fields, each
 // shaped and ordered by itself.
-import type { GlyphRun, Paint } from '@pageloom/display-list';
+import type { GlyphRun, LinkTarget, Paint } from '@pageloom/display-list';
 import type { LeaderLine } from '../contracts/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
@@ -48,6 +48,8 @@ export interface ParagraphStyle {
 }
 
 export interface ParagraphSpan extends Decorated {
+  /** Where a click on the part leads. */
+  link?: LinkTarget;
   /** The UTF-16 offset in the paragraph's text that the part ends before. */
   end: number;
   fonts: readonly LoadedFont[];
@@ -63,6 +65,13 @@ export interface ParagraphSpan extends Decorated {
   hyphenate?: boolean;
   /** By default the colour the line is placed in. */
   color?: Paint;
+}
+
+/** A stretch of a line that leads somewhere, measured as its glyphs are. */
+export interface LinkSpan {
+  x: number;
+  width: number;
+  target: LinkTarget;
 }
 
 export interface TextLine {
@@ -91,11 +100,12 @@ export interface Paragraph {
   spans(width: number): readonly TextLine[];
   /**
    * The glyphs of a line of `spans`, from left to right, with its left end at `x`. Text without a
-   * colour of its own takes `color`. Underlines and strikes are added to `decorations`.
+   * colour of its own takes `color`. Underlines and strikes are added to `decorations`, and the
+   * stretches that are links to `links`.
    */
   place(
     line: TextLine,
-    options: { x: number; y: number; color: Paint; decorations?: LeaderLine[] },
+    options: { x: number; y: number; color: Paint; decorations?: LeaderLine[]; links?: LinkSpan[] },
   ): GlyphRun[];
   /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
   leaders(line: TextLine, options: { x: number; y: number; color: Paint }): LeaderLine[];
@@ -439,7 +449,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const hyphenators: Hyphenators = new Map();
   const shapedHyphens: ShapedHyphens = new Map();
   const divides = styles.some((style) => style.hyphenate ?? hyphenate);
-  const decorated = styles.some((style) => style.underline || style.strike);
+  const marked = styles.some((style) => style.underline || style.strike || style.link);
 
   const shapeSegment = ([from, to]: [number, number]): Segment => {
     const { text: normal, origin } = normalize(text, from, to);
@@ -469,25 +479,24 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         field: [start, end] as [number, number],
       }));
     });
-    const struck = (offset: number) => {
-      const { underline = false, strike = false } = styles[
-        styleAt(origin[offset] as number)
-      ] as ParagraphSpan;
-      return `${underline} ${strike}`;
+    const marksAt = (offset: number) => {
+      const style = styles[styleAt(origin[offset] as number)] as ParagraphSpan;
+      const { underline = false, strike = false, link } = style;
+      return JSON.stringify([underline, strike, link]);
     };
     /**
-     * The first place inside a ligature where underline or strike changes before a letter with a
-     * case. Other scripts join letters in ways that cutting them apart would break.
+     * The first place inside a ligature where underline, strike or link changes before a letter
+     * with a case. Other scripts join letters in ways that cutting them apart would break.
      */
     const splitAt = (glyphs: readonly Glyph[], { start, end }: TextRun) => {
-      if (!decorated) return undefined;
+      if (!marked) return undefined;
       const starts = [...new Set(glyphs.map((glyph) => glyph.cluster))].sort((a, b) => a - b);
       for (const [i, from] of starts.entries()) {
         const to = starts[i + 1] ?? end;
         for (let at = Math.max(from, start) + 1; at < to; at++) {
           const char = normal[at] as string;
           const cased = char.toLowerCase() !== char.toUpperCase();
-          if (cased && struck(at) !== struck(at - 1)) return at;
+          if (cased && marksAt(at) !== marksAt(at - 1)) return at;
         }
       }
       return undefined;
@@ -817,10 +826,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const shown = (segment: Segment, from: number, to: number) =>
     trimEnd(segment, pieces(segment, from, to), from, to);
 
-  // Pieces are cut apart where what is drawn changes: the colour, and the strokes with their font.
-  const paints = styles.map(({ color, underline, strike, fonts }) =>
-    underline || strike
-      ? JSON.stringify([color, underline, strike, fonts[0]?.id])
+  // Pieces are cut apart where what is drawn changes: the colour, the strokes with their font, and
+  // where a link leads.
+  const paints = styles.map(({ color, underline, strike, link, fonts }) =>
+    underline || strike || link
+      ? JSON.stringify([color, underline, strike, fonts[0]?.id, link])
       : color && JSON.stringify(color),
   );
 
@@ -1033,7 +1043,18 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color, decorations = [] }) {
+    place(line, { x, y, color, decorations = [], links = [] }) {
+      /** Notes the stretch of a link, which may continue the one before. */
+      const linked = ({ link }: ParagraphSpan, from: number, width: number) => {
+        if (!link || width <= 0) return;
+        const last = links.at(-1);
+        const continues =
+          last &&
+          Math.abs(last.x + last.width - from) < 1e-3 &&
+          JSON.stringify(last.target) === JSON.stringify(link);
+        if (continues) last.width = from + width - last.x;
+        else links.push({ x: from, width, target: link });
+      };
       const { segment, room, fields } = sourceOf(line);
       const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
       const strokes: Strokes = { underlines: [], strikes: [] };
@@ -1063,6 +1084,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
               base: piece.base,
               color: piece.style.color ?? color,
             });
+            linked(piece.style, pen, placed.width);
             pen += placed.width;
             return placed.glyphs;
           });
@@ -1083,6 +1105,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             base,
             width: own.width,
           });
+          linked(style, pen, own.width);
           placed.push(own.glyphs);
         }
         return placed;

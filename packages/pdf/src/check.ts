@@ -101,9 +101,33 @@ function checkStroke({ paint, width, dash = [] }: Stroke): void {
   }
 }
 
+// The same list as the engine's: the writer does not rely on what made the page.
+const SCHEMES = ['https:', 'http:', 'mailto:', 'tel:'];
+const LONGEST_ADDRESS = 2048;
+
+function checkAddress(url: string): void {
+  const lower = url.slice(0, 8).toLowerCase();
+  if (!SCHEMES.some((scheme) => lower.startsWith(scheme))) {
+    throw new PdfError('a link may only be https, http, mailto or tel');
+  }
+  const printable = [...url].every((char) => char > ' ' && char < '\u007f');
+  if (!printable || url.length > LONGEST_ADDRESS) {
+    throw new PdfError('a link address must be short printable ASCII');
+  }
+}
+
+/** The name of a destination, which must survive being written as UTF-8. */
+function checkName(name: string): void {
+  const whole = [...name].every((char) => {
+    const code = char.codePointAt(0) as number;
+    return code < 0xd800 || code > 0xdfff;
+  });
+  if (name === '' || !whole) throw new PdfError('a destination needs a name of whole characters');
+}
+
 /**
- * Checks everything about a page that does not need fonts. Tags, anchors and links are accepted
- * and not drawn until item 1.8.
+ * Checks everything about a page that does not need fonts. Tags are accepted and not written
+ * yet.
  */
 export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
@@ -128,9 +152,18 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         break;
       case 'beginTag':
       case 'endTag':
-      case 'anchor':
-      case 'link':
         break;
+      case 'anchor':
+        checkName(command.blockId);
+        checkNumbers(command.x, pageSize.height - command.y);
+        break;
+      case 'link': {
+        const { x, y, width, height } = command.rect;
+        checkNumbers(x, y, x + width, y + height);
+        if ('url' in command.target) checkAddress(command.target.url);
+        else checkName(command.target.blockId);
+        break;
+      }
       default:
         throw new PdfError(`${command.op} is not supported yet`);
     }

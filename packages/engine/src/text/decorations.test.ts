@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { Paint } from '@pageloom/display-list';
 import type { LeaderLine } from '../contracts/layout';
-import { createParagraph, type ParagraphSpan } from './paragraph';
+import { createParagraph, type LinkSpan, type ParagraphSpan } from './paragraph';
 import { loadFont } from './shape';
 import { skipInk } from './skip-ink';
 
@@ -273,5 +273,51 @@ describe('stroke numbers of a font', () => {
     ] as const) {
       expect(await patched(position, thickness)).toEqual({ top: -100, thickness: 50 });
     }
+  });
+});
+
+describe('stretches of links', () => {
+  const link: Partial<ParagraphSpan> = { link: { url: 'https://example.com' } };
+  const spans = (parts: Part[], width = 1000, direction: 'ltr' | 'rtl' = 'ltr') => {
+    let end = 0;
+    const found = parts.map(([text, change]): ParagraphSpan => {
+      end += text.length;
+      return { end, fonts, size: 10, color: black, ...change };
+    });
+    const text = parts.map(([part]) => part).join('');
+    const paragraph = createParagraph(text, { fonts, size: 10, direction, spans: found });
+    return paragraph.spans(width).map((line) => {
+      const links: LinkSpan[] = [];
+      paragraph.place(line, { x: 0, y: 0, color: black, links });
+      return links;
+    });
+  };
+
+  test('are one over parts that lead to the same place', () => {
+    const [links] = spans([['aa ', link], ['bb', { ...link, color: red }], [' cc']]);
+    expect(links).toHaveLength(1);
+    expect(links?.[0]?.width).toBeCloseTo(widthOf('aa bb'), 1);
+  });
+
+  test('part where the place changes', () => {
+    const other: Partial<ParagraphSpan> = { link: { url: 'https://example.org' } };
+    const [links] = spans([
+      ['aa', link],
+      ['bb', other],
+    ]);
+    expect(links).toHaveLength(2);
+  });
+
+  test('follow lines, hyphens and right-to-left order', () => {
+    const wrapped = spans([['extra\u00adordinal', link]], widthOf('extra-') + 1);
+    expect(wrapped.map((links) => links.length)).toEqual([1, 1]);
+    expect(wrapped[0]?.[0]?.width).toBeCloseTo(widthOf('extra-'), 1);
+    const [rtl] = spans([['مرحبا '], ['تك', link]], 1000, 'rtl');
+    expect(rtl?.[0]?.x).toBe(0);
+  });
+
+  test('cover a letter of a ligature only where it is linked', () => {
+    const [links] = spans([['f'], ['i', link]]);
+    expect(links?.[0]?.x).toBeGreaterThan(0);
   });
 });

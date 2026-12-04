@@ -1,11 +1,13 @@
 // Measures and lays out text for plugins, with fonts that are already loaded.
+import type { LinkTarget } from '@pageloom/display-list';
 import type { LeaderLine, LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
 import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
 import { TextError } from './error';
 import { checkBox, shrinkScale, verticalOffset } from './fit';
-import { createParagraph, type ParagraphSpan } from './paragraph';
+import { linkAddress } from './link';
+import { createParagraph, type LinkSpan, type ParagraphSpan } from './paragraph';
 import type { LoadedFont } from './shape';
 
 // The longest word's width is rounded up to a sixty-fourth of a point.
@@ -26,6 +28,13 @@ function indents({ indent = {} }: ResolvedStyle) {
 const TIGHTEST = 0.25;
 // Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
 const ROUNDING = 1e-6;
+
+/** A link as it is written. Whether its block is in the document is known once pages are. */
+function target(link: LinkTarget): LinkTarget {
+  if ('url' in link) return { url: linkAddress(link.url) };
+  if (link.blockId === '') throw renderError('render.link', undefined, 'It names no block.');
+  return link;
+}
 
 /** The size and rise a style's text is drawn with, by the metrics of its first font. */
 function drawnAs({ size, script }: ResolvedStyle, font: LoadedFont | undefined, scale: number) {
@@ -65,9 +74,6 @@ export function createTextService(chain: FontChain): TextService {
     if (written.some(closed)) {
       throw new TextError('letter spacing closes letters up by more than a quarter of their size');
     }
-    if (runs.some((run) => run.link)) {
-      throw renderError('render.unsupported', undefined, 'Links.');
-    }
     let text = '';
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
@@ -77,7 +83,8 @@ export function createTextService(chain: FontChain): TextService {
       const language = lang === undefined ? {} : { lang };
       const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
       const strokes = { ...(underline && { underline }), ...(strike && { strike }) };
-      return { end: text.length, ...used, ...language, ...strokes };
+      const link = run.link && { link: target(run.link) };
+      return { end: text.length, ...used, ...language, ...strokes, ...link };
     });
     // `auto` takes the direction of the first letter.
     const direction = style.direction === 'auto' ? firstStrong(text) : style.direction;
@@ -148,13 +155,21 @@ export function createTextService(chain: FontChain): TextService {
         const x = left + (inner - first - line.width) * share;
         const at = { x, y: baseline, color: own.color };
         const decorations: LeaderLine[] = [];
-        const runs = paragraph.place(line, { ...at, decorations });
+        const found: LinkSpan[] = [];
+        const runs = paragraph.place(line, { ...at, decorations, links: found });
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
         const y = down + spaceBefore + line.y * lineHeight;
         const strokes = {
           ...(leaders.length > 0 && { leaders }),
           ...(decorations.length > 0 && { decorations }),
+          ...(found.length > 0 && {
+            // As high as the line, from its top.
+            links: found.map(({ x, width, target }) => ({
+              rect: { x, y: 0, width, height },
+              target,
+            })),
+          }),
         };
         return { y, height, baseline, runs, start, end, ...strokes };
       });

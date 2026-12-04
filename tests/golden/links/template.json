@@ -1,0 +1,181 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "web",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Read "
+            },
+            {
+              "r": "text",
+              "text": "the guide",
+              "marks": {
+                "link": "https://example.com/guide",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": ", write to "
+            },
+            {
+              "r": "text",
+              "text": "help@example.com",
+              "marks": {
+                "link": "mailto:help@example.com",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": " or call "
+            },
+            {
+              "r": "text",
+              "text": "+1 555 0100",
+              "marks": {
+                "link": "tel:+15550100",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "wrapped",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A long link wraps: "
+            },
+            {
+              "r": "text",
+              "text": "this whole sentence leads to one address and carries on past the end of its first line",
+              "marks": {
+                "link": "https://example.com/long",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": " and then ends."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "plain",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A link need not look like one: "
+            },
+            {
+              "r": "text",
+              "text": "these words",
+              "marks": {
+                "link": "https://example.com/plain"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "पढ़ें "
+            },
+            {
+              "r": "text",
+              "text": "सहायता पृष्ठ",
+              "marks": {
+                "link": "https://example.com/मदद",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": "।"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "اقرأ "
+            },
+            {
+              "r": "text",
+              "text": "دليل الاستخدام",
+              "marks": {
+                "link": "https://example.com/ar",
+                "underline": true,
+                "color": "#0645ad"
+              }
+            },
+            {
+              "r": "text",
+              "text": " الآن."
+            }
+          ],
+          "style": "rtl"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

@@ -91,6 +91,8 @@ export const CASES: GoldenCase[] = [
   folderCase('mixed-styles'),
   folderCase('decorations'),
   folderCase('super-sub'),
+  folderCase('links'),
+  folderCase('link-blocks'),
   folderCase('spacing'),
   folderCase('tabs'),
   folderCase('tabs-aligned'),

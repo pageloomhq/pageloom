@@ -69,6 +69,117 @@ describe('paragraph and heading', () => {
     expect(whole(await lines(true))).toBe(false);
   });
 
+  test('make marked text a link, in each stretch it is set in', async () => {
+    const link = 'https://example.com/a b';
+    const runs = [
+      text('See '),
+      text('the long page that tells you all about every part of it', { link }),
+      text(' now.'),
+    ];
+    const plain = [
+      text('See '),
+      text('the long page that tells you all about every part of it'),
+      text(' now.'),
+    ];
+    const lay = async (content: typeof runs) =>
+      render([paragraph(content, { id: 'p' })]).then((result) => ({
+        runs: runsOf(result),
+        lines: result.pages[0]?.content[0]?.box.lines ?? [],
+        links: result.displayLists[0]?.commands.flatMap((c) => (c.op === 'link' ? [c] : [])) ?? [],
+      }));
+    const found = await lay(runs);
+    expect(found.lines.length).toBeGreaterThan(1);
+    expect(found.links.length).toBe(found.lines.length);
+    for (const { target, rect } of found.links) {
+      expect(target).toEqual({ url: 'https://example.com/a%20b' });
+      expect(rect.width).toBeGreaterThan(0);
+      expect(rect.x + rect.width).toBeLessThanOrEqual(210.001);
+    }
+    // A link changes nothing that is seen.
+    const places = (all: typeof found.runs) =>
+      all.flatMap((run) => [...run.x].map((x, i) => [x, run.y[i]]));
+    expect(places(found.runs)).toEqual(places((await lay(plain)).runs));
+  });
+
+  test('refuse links they cannot write', async () => {
+    const linked = (link: string) => render([paragraph([text('a', { link })], { id: 'p' })]);
+    // The builder's linter stops other schemes; this one passes it.
+    await expect(linked('https://a\u0000')).rejects.toThrow('render.link');
+  });
+
+  test('link to a block, noting its place on the page it first appears on', async () => {
+    const jump = paragraph([text('go', { link: '#end' })], { id: 'start' });
+    const filler = Array.from({ length: 8 }, (_, i) => paragraph('filler', { id: `f${i}` }));
+    const result = await render([jump, ...filler, paragraph('there', { id: 'end' })], {}, 90);
+    expect(result.pages.length).toBeGreaterThan(1);
+    const anchors = result.displayLists.flatMap((list, page) =>
+      list.commands.flatMap((c) => (c.op === 'anchor' ? [{ page, ...c }] : [])),
+    );
+    expect(anchors.map((anchor) => anchor.blockId)).toEqual(['end']);
+    expect(anchors[0]?.page).toBe(result.pages.length - 1);
+    expect(anchors[0]?.x).toBe(10);
+  });
+
+  test('note one place for a block that is broken across pages', async () => {
+    const jump = paragraph([text('go', { link: '#rows' })], { id: 'start' });
+    const rows = build.block({
+      t: 'table',
+      id: 'rows',
+      binding: 'items',
+      columns: [build.column('Item', { path: 'name' })],
+    });
+    const items = Array.from({ length: 30 }, (_, i) => ({ name: `Item ${i}` }));
+    const result = await render([jump, rows], { items }, 120);
+    expect(result.pages.length).toBeGreaterThan(1);
+    const anchors = result.displayLists.map(
+      (list) => list.commands.filter((c) => c.op === 'anchor').length,
+    );
+    expect(anchors).toEqual([1, ...result.pages.slice(1).map(() => 0)]);
+  });
+
+  test('refuse a link to a block that the body does not show', async () => {
+    const jump = paragraph([text('go', { link: '#top' })], { id: 'start' });
+    const header = { default: [paragraph('Running', { id: 'top' })] };
+    await expect(render([jump], {}, 600, { header })).rejects.toThrow('(start)');
+  });
+
+  test('name the block that holds an address they cannot write', async () => {
+    const bad = paragraph([text('a', { link: 'https://a\\b' })], { id: 'holder' });
+    await expect(render([paragraph('x', { id: 'x' }), bad])).rejects.toThrow('(holder)');
+    const header = { default: [bad] };
+    await expect(render([paragraph('x', { id: 'x' })], {}, 600, { header })).rejects.toThrow(
+      '(holder)',
+    );
+  });
+
+  test('keep the links of headers and footers on every page', async () => {
+    const link = 'https://example.com';
+    const running = (id: string) => ({ default: [paragraph([text('go', { link })], { id })] });
+    const body = Array.from({ length: 30 }, (_, i) => paragraph('line', { id: `l${i}` }));
+    const settings = { header: running('head'), footer: running('foot') };
+    const result = await render(body, {}, 300, settings);
+    expect(result.pages.length).toBeGreaterThan(1);
+    for (const list of result.displayLists) {
+      const found = list.commands.flatMap((c) => (c.op === 'link' ? [c] : []));
+      const [above, below] = found;
+      expect(found).toHaveLength(2);
+      expect(above?.rect.y).toBeLessThan(below?.rect.y as number);
+    }
+  });
+
+  test('part a link at a tab, which is not clickable', async () => {
+    const run = text('ab\tcd', { link: 'https://example.com' });
+    const tabbed = paragraph([run], {
+      id: 'p',
+      paragraph: { tabStops: [{ position: 100, kind: 'left' }] },
+    });
+    const result = await render([tabbed]);
+    const found = result.displayLists[0]?.commands.flatMap((c) => (c.op === 'link' ? [c] : []));
+    expect(found).toHaveLength(2);
+    expect(found?.[1]?.rect.x).toBeCloseTo(110, 4);
+    expect((found?.[0]?.rect.x ?? 0) + (found?.[0]?.rect.width ?? 0)).toBeLessThan(110);
+  });
+
   test('apply paragraph settings and marks', async () => {
     const end = paragraph([text('end', { size: 20 })], {
       id: 'p',

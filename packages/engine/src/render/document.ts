@@ -29,7 +29,7 @@ import type {
   StoredBlock,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
-import { drawPage } from '../draw/draw';
+import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
@@ -249,6 +249,10 @@ export async function layoutDocument(
       return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
     } catch (error) {
       if (error instanceof TextError) throw renderError('render.text', block.id, error.message);
+      // The text service knows the address is wrong, but not which block holds it.
+      if (error instanceof RenderError && error.errors[0]?.code === 'render.link') {
+        throw new RenderError(error.errors.map((found) => ({ path: block.id, ...found })));
+      }
       throw error;
     }
   };
@@ -367,10 +371,18 @@ export async function layoutDocument(
 
   const pages = results.flatMap((result) => result.pages);
   // Running blocks are laid out again for every page, so the last layout's block stands for all.
-  const sources = { plugins, block: (id: string) => laidOut.get(id)?.block };
+  const targets = linkTargets(pages);
+  const sources = { plugins, block: (id: string) => laidOut.get(id)?.block, targets };
+  const displayLists = pages.map((page) => drawPage(page, sources));
+  const [missing] = targets;
+  if (missing !== undefined) {
+    const [target, from] = missing;
+    const detail = `It leads to the block "${target}", which the body does not show.`;
+    throw renderError('render.link', from, detail);
+  }
   return {
     pages,
-    displayLists: pages.map((page) => drawPage(page, sources)),
+    displayLists,
     trace,
     fonts: fonts.data,
     warnings: fonts.warnings,

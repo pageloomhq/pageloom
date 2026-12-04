@@ -35,6 +35,38 @@ export function rasterizePdf(pdf: Uint8Array, scale = RASTER_SCALE): RasterPage[
   }
 }
 
+export interface PageLink {
+  page: number;
+  uri: string;
+  rect: number[];
+  /** The page a link within the document leads to. */
+  to?: number;
+}
+
+/** The links of every page as a reader sees them, in points from the page's top left. */
+export function pageLinks(pdf: Uint8Array): PageLink[] {
+  const document = mupdf.Document.openDocument(pdf, 'application/pdf');
+  try {
+    return Array.from({ length: document.countPages() }, (_, index) => {
+      const page = document.loadPage(index);
+      try {
+        return page.getLinks().map(
+          (link): PageLink => ({
+            page: index,
+            uri: link.getURI(),
+            rect: [...link.getBounds()],
+            ...(!link.isExternal() && { to: document.resolveLink(link) }),
+          }),
+        );
+      } finally {
+        page.destroy();
+      }
+    }).flat();
+  } finally {
+    document.destroy();
+  }
+}
+
 function rasterize(pdf: Uint8Array, scale: number): { pages: RasterPage[]; repaired: boolean } {
   const document = mupdf.Document.openDocument(pdf, 'application/pdf');
   try {

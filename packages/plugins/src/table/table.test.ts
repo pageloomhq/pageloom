@@ -23,6 +23,19 @@ const texts = async (...args: Parameters<typeof render>) => {
 };
 
 describe('table', () => {
+  test('moves the links of its cells with their text, on every page they repeat on', async () => {
+    const link = 'https://example.com';
+    const columns = [build.column([build.text('Head', { link })], { path: 'name' })];
+    const result = await render([table({ columns })], data(30), 120);
+    expect(result.pages.length).toBeGreaterThan(1);
+    for (const list of result.displayLists) {
+      const [found] = list.commands.flatMap((c) => (c.op === 'link' ? [c] : []));
+      const [head] = list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []));
+      expect(found?.target).toEqual({ url: link });
+      expect(found?.rect.x).toBeCloseTo(head?.x[0] as number, 4);
+    }
+  });
+
   test('moves underlines and strikes with the text of their cells', async () => {
     const marks = { underline: true, strike: true };
     const columns = [build.column([build.text('Head', marks)], { path: 'name' })];

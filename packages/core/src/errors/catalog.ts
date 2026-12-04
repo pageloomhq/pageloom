@@ -81,6 +81,7 @@ export const ERROR_CODES = {
   'render.page_limit': 'The document has more pages than allowed.',
   'render.unsupported': 'The engine cannot render this yet.',
   'render.text': 'The text cannot be set.',
+  'render.link': 'A link does not have an address that can be written.',
   'render.block_too_tall': 'Part of a block is taller than a page.',
   'render.running_height': 'A header or footer changes its height between pages.',
   'html.unsupported': 'Part of the HTML is not supported and is left out.',

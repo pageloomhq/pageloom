@@ -25,12 +25,17 @@ const resources = await createMemoryResources(
 );
 
 /** A page with room for `height` points of content, 200 points wide. */
-export function render(body: Block[], data: JsonValue = {}, height = 600) {
+export function render(
+  body: Block[],
+  data: JsonValue = {},
+  height = 600,
+  settings: Parameters<typeof build.section>[1] = {},
+) {
   const page = {
     size: { width: 220, height: height + 20 },
     margins: { top: 10, right: 10, bottom: 10, left: 10 },
   };
-  const template = build.template([build.section(body, { page })], {
+  const template = build.template([build.section(body, { ...settings, page })], {
     fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
   });
   return layoutDocument(template, data, { plugins: builtinPlugins, resources });

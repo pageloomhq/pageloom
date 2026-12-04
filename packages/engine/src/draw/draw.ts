@@ -17,6 +17,36 @@ export interface DrawSources {
   plugins: PluginRegistry;
   /** The block that made a box, by its ID. */
   block(id: string): Block | undefined;
+  /**
+   * The blocks that links lead to and no page has shown yet, each with a block that links to it.
+   * Drawing a page notes the place of those on it and takes them out, so what is left after the
+   * last page is not in the document.
+   */
+  targets?: Map<string, string>;
+}
+
+/** The blocks that links on these pages lead to, each with the first block that links to it. */
+export function linkTargets(pages: readonly Page[]): Map<string, string> {
+  const found = new Map<string, string>();
+  const visit = (box: LayoutBox) => {
+    for (const line of box.lines ?? []) {
+      for (const { target } of line.links ?? []) {
+        if ('blockId' in target && !found.has(target.blockId)) {
+          found.set(target.blockId, box.source.blockId);
+        }
+      }
+    }
+    for (const child of box.children) visit(child);
+  };
+  for (const page of pages) {
+    const running = [page.header, page.footer].flatMap((box) => (box ? [box] : []));
+    for (const box of [...page.underlay, ...running, ...page.overlay]) visit(box);
+    for (const { box, repeat = [] } of page.content) {
+      visit(box);
+      for (const again of repeat) visit(again);
+    }
+  }
+  return found;
 }
 
 /** A run of a line, moved to its place on the page. */
@@ -38,7 +68,7 @@ function stroked({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCo
   return { op: 'path', path: { segments }, stroke };
 }
 
-export function drawPage(page: Page, { plugins, block }: DrawSources): DisplayList {
+export function drawPage(page: Page, { plugins, block, targets }: DrawSources): DisplayList {
   const commands: DisplayCommand[] = [];
   const emit = (command: DisplayCommand) => void commands.push(command);
 
@@ -49,15 +79,22 @@ export function drawPage(page: Page, { plugins, block }: DrawSources): DisplayLi
       if (!plugin) throw renderError('template.block_type', target.id, target.type);
     }
     const own = target.id === target.source.blockId ? block(target.id) : undefined;
+    // Where a block first appears in the document's own content, which artifacts are not.
+    if (tagged && own && targets?.delete(target.id)) {
+      emit({ op: 'anchor', blockId: target.id, x: origin.x, y: origin.y });
+    }
     const tag = tagged && plugin && own ? plugin.tags(own) : undefined;
     if (tag) emit({ op: 'beginTag', role: tag });
     plugin?.draw(target, { origin, emit });
     for (const line of target.lines ?? []) {
-      if (line.links?.length) throw renderError('render.unsupported', target.id, 'Links.');
       const top = { x: origin.x, y: origin.y + line.y };
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
+      for (const { rect, target: to } of line.links ?? []) {
+        const placedAt = { ...rect, x: top.x + rect.x, y: top.y + rect.y };
+        emit({ op: 'link', rect: placedAt, target: to });
+      }
     }
     for (const child of target.children) {
       box(child, { x: origin.x + child.x, y: origin.y + child.y }, tagged);
