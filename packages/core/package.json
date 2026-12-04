@@ -10,7 +10,8 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
-    "@sinclair/typebox": "0.34.52"
+    "@sinclair/typebox": "0.34.52",
+    "jsep": "1.6.0"
   },
   "devDependencies": {
     "fast-check": "4.10.2"

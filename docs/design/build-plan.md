@@ -31,11 +31,11 @@ Gate: the end-to-end slice passes; canvas equals PDF; output is deterministic.
 |---|---|---|
 | 1.1 | Font manager: Noto, loading, per-script fallback, licence checks, caches | No empty boxes in corpus |
 | 1.2 | Text engine: itemize, bidi, shape, break, hyphenate, align, justify, tab stops, auto-shrink | Golden per script and option |
-| 1.3 | Runs: rich text, fields, page number/count, `now`, inline images, links | Golden per run |
+| 1.3 | Runs: rich text, fields, page number/count, `now`, links | Golden per run |
 | 1.4 | Resolver: bindings, expressions, calculations, conditional formatting, repeat, if, components, styles | Property tests; data corpus |
 | 1.5 | Layout: stack, row, grid, canvas with push-down, images, shapes, rules, key-value, address | Layout golden |
 | 1.6 | QR and barcodes incl. Data Matrix, PDF417, Aztec | Scan at 100% and 50% |
-| 1.7 | Images I0 | Logo on 50 pages embedded once |
+| 1.7 | Images I0, as blocks and as inline image runs | Logo on 50 pages embedded once |
 | 1.8 | Writer: subset CID fonts, ToUnicode, links, metadata, structure tree, page boxes, no print scaling, attachment hook | Three readers; copy text works |
 | 1.9 | Parser and background pages | Real government forms |
 | 1.10 | Plugin system | New block touches one folder |
