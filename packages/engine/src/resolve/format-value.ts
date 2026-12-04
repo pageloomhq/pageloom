@@ -1,23 +1,30 @@
 // A value of the data, or a computed one, as the text a format asks for (adr/0036). Numbers reach
 // `Intl` as exact decimal text, never as floating point.
-import { Decimal, type Format, type FormatOptions, type Value } from '@pageloom/core';
+import {
+  Decimal,
+  type Format,
+  type FormatOptions,
+  formatProblem,
+  MOST_DECIMALS,
+  type Value,
+} from '@pageloom/core';
 import { renderError } from '../render/error';
 
 const LOCALE = 'en-US';
-const MOST_DECIMALS = 20;
+/** The most characters a formatted value may have. */
+export const MOST_CHARACTERS = 100_000;
+// Characters of a list joined for each step of work.
+const CHARACTERS_A_STEP = 10;
 
-// The settings each format takes besides its name.
-const SETTINGS: Partial<Record<FormatOptions['type'], (keyof FormatOptions)[]>> = {
-  text: [],
-  number: ['locale', 'decimals'],
-  integer: ['locale'],
-  currency: ['locale', 'currency', 'decimals'],
-  percent: ['locale', 'decimals'],
-  date: ['locale', 'dateStyle'],
-  time: ['locale'],
-  dateTime: ['locale', 'dateStyle'],
-  join: ['separator'],
-};
+/** What formatting shares over a document. */
+export interface Formatting {
+  /** Formatters already made, which are costly to make, by their settings. */
+  formatters: Map<string, Intl.NumberFormat | Intl.DateTimeFormat>;
+  /** Counts work against the document's budget. */
+  spend(steps: number): void;
+}
+
+const standalone = (): Formatting => ({ formatters: new Map(), spend: () => {} });
 
 const isDigit = (char = '') => char >= '0' && char <= '9';
 
@@ -74,10 +81,6 @@ function readDate(text: string): { at: Date; timed: boolean } | undefined {
   return { at, timed: true };
 }
 
-function isCurrency(code: string): boolean {
-  return code.length === 3 && [...code].every((char) => char >= 'A' && char <= 'Z');
-}
-
 /** Whether `Intl` has the locale itself, and would not fall back to the host's. */
 export function isSupported(locale: string): boolean {
   try {
@@ -92,27 +95,63 @@ export function isSupported(locale: string): boolean {
   }
 }
 
+/**
+ * Reports a format that cannot work, whatever the data holds: settings it does not take, or a
+ * locale the runtime does not have.
+ */
+export function checkFormat(format: Format, path: string): FormatOptions {
+  const options: FormatOptions = typeof format === 'string' ? { type: format } : format;
+  const problem =
+    formatProblem(options) ??
+    (options.type === 'currency' && options.currency === undefined
+      ? 'A currency format needs a currency code, such as EUR.'
+      : undefined);
+  if (problem) throw renderError('template.format', path, problem);
+  const { locale = LOCALE } = options;
+  if (!isSupported(locale)) {
+    throw renderError('template.format', path, `The locale "${locale}" is not supported.`);
+  }
+  return options;
+}
+
+const NAMES = new Set([
+  'text',
+  'number',
+  'integer',
+  'currency',
+  'percent',
+  'date',
+  'time',
+  'dateTime',
+  'join',
+]);
+
 /** A value as text. Nothing is empty text, whatever the format. */
-export function formatValue(value: Value, format: Format, path: string): string {
+export function formatValue(
+  value: Value,
+  format: Format,
+  path: string,
+  { formatters, spend }: Formatting = standalone(),
+): string {
   const options: FormatOptions = typeof format === 'string' ? { type: format } : format;
   const { type, locale = LOCALE, decimals, currency, dateStyle, separator = ', ' } = options;
-  const refuse = (detail: string) => renderError('template.format', path, detail);
-  const settings = SETTINGS[type];
-  if (!settings) throw renderError('render.unsupported', path, `The format "${type}".`);
-  const unused = Object.keys(options).find(
-    (key) => key !== 'type' && !settings.includes(key as keyof FormatOptions),
-  );
-  if (unused) throw refuse(`The format "${type}" has no "${unused}".`);
-  if (!isSupported(locale)) throw refuse(`The locale "${locale}" is not supported.`);
-  if (decimals !== undefined && !(Number.isInteger(decimals) && decimals >= 0)) {
-    throw refuse('"decimals" must be a whole number.');
-  }
-  if (decimals !== undefined && decimals > MOST_DECIMALS) {
-    throw refuse(`There are at most ${MOST_DECIMALS} decimals.`);
-  }
+  if (!NAMES.has(type)) throw renderError('render.unsupported', path, `The format "${type}".`);
+  // A locale is looked up only until its first formatter is made.
+  const key = JSON.stringify([type, locale, decimals, currency, dateStyle]);
+  if (!formatters.has(key)) checkFormat(options, path);
+  else if (formatProblem(options)) checkFormat(options, path);
   if (value === null) return '';
 
+  const formatter = <T extends Intl.NumberFormat | Intl.DateTimeFormat>(make: () => T): T => {
+    let found = formatters.get(key) as T | undefined;
+    if (!found) {
+      found = make();
+      formatters.set(key, found);
+    }
+    return found;
+  };
   const wrong = () => renderError('data.type', path);
+  const tooLong = () => renderError('data.too_long', path);
   const plain = (item: unknown): string => {
     if (item === null) return '';
     if (typeof item === 'string' || typeof item === 'boolean') return String(item);
@@ -120,42 +159,56 @@ export function formatValue(value: Value, format: Format, path: string): string 
     if (typeof item === 'number') return Decimal.fromNumber(item).toString();
     throw wrong();
   };
-  if (type === 'text') return plain(value);
+  const bounded = (text: string) => {
+    if (text.length > MOST_CHARACTERS) throw tooLong();
+    return text;
+  };
+  if (type === 'text') return bounded(plain(value));
   if (type === 'join') {
     if (!Array.isArray(value)) throw wrong();
-    return value.map(plain).join(separator);
+    spend(value.length);
+    // The length is counted before anything that long is built.
+    let length = 0;
+    const parts = value.map((item, i) => {
+      const part = plain(item);
+      length += part.length + (i > 0 ? separator.length : 0);
+      if (length > MOST_CHARACTERS) throw tooLong();
+      return part;
+    });
+    spend(Math.ceil(length / CHARACTERS_A_STEP));
+    return parts.join(separator);
   }
 
   if (type === 'date' || type === 'time' || type === 'dateTime') {
     const found = typeof value === 'string' ? readDate(value) : undefined;
     // A date alone has no time to show.
     if (!found || (type !== 'date' && !found.timed)) throw wrong();
-    return new Intl.DateTimeFormat(locale, {
-      timeZone: 'UTC',
-      ...(type !== 'time' && { dateStyle: dateStyle ?? 'medium' }),
-      ...(type !== 'date' && { timeStyle: 'short' }),
-    }).format(found.at);
+    const make = () =>
+      new Intl.DateTimeFormat(locale, {
+        timeZone: 'UTC',
+        ...(type !== 'time' && { dateStyle: dateStyle ?? 'medium' }),
+        ...(type !== 'date' && { timeStyle: 'short' }),
+      });
+    return formatter(make).format(found.at);
   }
 
   if (!(value instanceof Decimal)) throw wrong();
-  // A number that rounds to nothing has no minus sign.
-  const common: Intl.NumberFormatOptions = { signDisplay: 'negative' };
-  let wanted: Intl.NumberFormatOptions;
-  if (type === 'currency') {
-    if (currency === undefined || !isCurrency(currency)) {
-      throw refuse('A currency format needs a currency code, such as EUR.');
+  const make = () => {
+    let wanted: Intl.NumberFormatOptions;
+    if (type === 'currency') {
+      wanted = { style: 'currency', currency: currency as string };
+    } else if (type === 'percent') {
+      // Every place the number has, unless a count of them is asked for.
+      wanted = { style: 'percent', maximumFractionDigits: MOST_DECIMALS - 2 };
+    } else {
+      wanted = { maximumFractionDigits: type === 'integer' ? 0 : MOST_DECIMALS };
     }
-    wanted = { style: 'currency', currency };
-  } else if (type === 'percent') {
-    // Every place the number has, unless a count of them is asked for.
-    wanted = { style: 'percent', maximumFractionDigits: MOST_DECIMALS - 2 };
-  } else {
-    wanted = { maximumFractionDigits: type === 'integer' ? 0 : MOST_DECIMALS };
-  }
-  if (decimals !== undefined) {
-    wanted.minimumFractionDigits = decimals;
-    wanted.maximumFractionDigits = decimals;
-  }
-  const formatter = new Intl.NumberFormat(locale, { ...common, ...wanted });
-  return formatter.format(value.toString() as Intl.StringNumericLiteral);
+    if (decimals !== undefined) {
+      wanted.minimumFractionDigits = decimals;
+      wanted.maximumFractionDigits = decimals;
+    }
+    // A number that rounds to nothing has no minus sign.
+    return new Intl.NumberFormat(locale, { signDisplay: 'negative', ...wanted });
+  };
+  return formatter(make).format(value.toString() as Intl.StringNumericLiteral);
 }

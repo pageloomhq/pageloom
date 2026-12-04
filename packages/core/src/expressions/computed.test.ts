@@ -70,6 +70,16 @@ describe('computed values', () => {
     expect(run(`c${100 - MAX_COMPUTED_DEPTH}`, chain as never)).toBe('1');
   });
 
+  test('name the computed value that failed, not the one that asked for it', () => {
+    const calculations = { x: 'y + 1', y: '1 + name' };
+    try {
+      run('x', calculations as never, { name: 'text' });
+      throw new Error('no error');
+    } catch (error) {
+      expect((error as ExpressionError).path).toBe('computed.y');
+    }
+  });
+
   test('tell which outer names an expression asks for', () => {
     const names = (source: string) => outerNames(parseExpression(source));
     expect(names('a + round(b, c) + (d ? e : f)')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);

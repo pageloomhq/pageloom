@@ -1,6 +1,6 @@
 // One pass over the template collects what the rules need.
 import { childPath } from '../model/limits';
-import type { TemplateDocument } from '../model/types';
+import type { Format, TableProps, TemplateDocument } from '../model/types';
 import { walkTemplate } from '../model/walk';
 import { type ComponentOrder, orderComponents } from './component-order';
 
@@ -29,7 +29,9 @@ export type TemplateIndex = {
   /** Links other than `#blockId`. */
   links: Found[];
   /** The text of every condition and key; computed values are in the template itself. */
-  expressions: Found[];
+  expressions: (Found & { overItems?: boolean })[];
+  /** The formats of fields and columns. */
+  formats: { format: Format; path: string }[];
   componentOrder: ComponentOrder;
   sections: BlockTree;
   components: Map<string, BlockTree>;
@@ -46,6 +48,7 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     fontUses: [],
     targetUses: [],
     links: [],
+    formats: [],
     expressions: template.sections.flatMap(({ when }, i) =>
       when === undefined ? [] : [{ name: when, path: `sections[${i}].when` }],
     ),
@@ -77,7 +80,21 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
               : [];
         for (const key of keys) {
           const written = conditions[key];
-          if (written !== undefined) use(index.expressions, written, key);
+          // A repeat's own conditions and keys are worked out for each of its items.
+          const overItems = block.t === 'repeat';
+          if (written !== undefined) {
+            index.expressions.push({ name: written, path: childPath(path, key), overItems });
+          }
+        }
+        if (block.t === 'table') {
+          const { columns = [], rowStyleWhen = [] } = block as TableProps;
+          for (const [i, rule] of rowStyleWhen.entries()) {
+            use(index.expressions, rule.when, `rowStyleWhen[${i}].when`);
+          }
+          for (const [i, { format }] of columns.entries()) {
+            if (format === undefined) continue;
+            index.formats.push({ format, path: childPath(path, `columns[${i}].format`) });
+          }
         }
 
         const tree =
@@ -96,6 +113,9 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
       case 'Run': {
         const run = node.value;
         if (run.r === 'ref') use(index.targetUses, run.target, 'target');
+        if (run.r === 'field' && run.format !== undefined) {
+          index.formats.push({ format: run.format, path: childPath(path, 'format') });
+        }
         break;
       }
       default: {

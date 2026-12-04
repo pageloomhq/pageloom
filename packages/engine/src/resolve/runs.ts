@@ -5,6 +5,7 @@ import type { PageNumbers } from '../contracts/pagination';
 import type { ValueReader } from '../contracts/plugin';
 import { renderError } from '../render/error';
 import { formatTime } from './format';
+import { checkFormat } from './format-value';
 
 export interface RunValues {
   values: ValueReader;
@@ -31,7 +32,11 @@ function replace(run: Run, { values, numbers, now }: RunValues, path: string): R
     if (!now || Number.isNaN(now.getTime())) throw renderError('render.generation_time', path);
     return text(formatTime(now, run.format, run.timeZone, path));
   }
-  if (run.r === 'field') return text(values.text(run.path, run.format), run.marks);
+  if (run.r === 'field') {
+    // A format that cannot work is the template's fault, whatever the data holds.
+    if (run.format !== undefined) checkFormat(run.format, path);
+    return text(values.text(run.path, run.format), run.marks);
+  }
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
     if (!numbers) throw renderError('render.unsupported', path, 'Page numbers in the body.');
     if (run.format !== undefined && run.format !== '1') {

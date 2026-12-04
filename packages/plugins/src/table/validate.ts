@@ -1,4 +1,4 @@
-import { type BlockPlugin, RenderError, type ValidationIssue } from '@pageloom/engine';
+import { type BlockPlugin, checkFormat, RenderError, type ValidationIssue } from '@pageloom/engine';
 import { issue, unsupported } from '../shared/issues';
 import type { TableBlock } from './data';
 
@@ -43,11 +43,19 @@ export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, p
     issues.push(issue('render.unsupported', `${path}.binding`, 'A table without a binding.'));
     return issues;
   }
-  try {
-    values.list(block.binding);
-  } catch (error) {
-    if (!(error instanceof RenderError)) throw error;
-    issues.push(...error.errors.map((found) => ({ ...found, severity: 'error' as const })));
-  }
+  const check = (task: () => void) => {
+    try {
+      task();
+    } catch (error) {
+      if (!(error instanceof RenderError)) throw error;
+      issues.push(...error.errors.map((found) => ({ ...found, severity: 'error' as const })));
+    }
+  };
+  // Checked here too, so that a table without rows reports them.
+  block.columns.forEach(({ format }, i) => {
+    if (format !== undefined) check(() => checkFormat(format, `${path}.columns[${i}].format`));
+  });
+  const { binding } = block;
+  check(() => values.list(binding));
   return issues;
 };

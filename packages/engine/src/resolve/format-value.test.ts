@@ -98,4 +98,25 @@ describe('formats', () => {
       { seed: 36 },
     );
   });
+
+  test('bound what a joined list may become, before building it', () => {
+    const list = Array.from({ length: 100_000 }, () => 'x');
+    const separator = ' '.repeat(100_000);
+    expect(() => run(list, { type: 'join', separator })).toThrow('data.too_long');
+    expect(() => run('x'.repeat(100_001), 'text')).toThrow('data.too_long');
+  });
+
+  test('report a format that cannot work even for no value', () => {
+    expect(() => run(null, 'currency')).toThrow('template.format');
+    expect(() => run(null, { type: 'date', locale: 'xx-nowhere-' })).toThrow('template.format');
+  });
+
+  test('make each formatter once, and count joined text as work', () => {
+    let steps = 0;
+    const shared = { formatters: new Map(), spend: (more: number) => (steps += more) };
+    for (let i = 0; i < 3; i++) formatValue(number(`${i}`), 'number', 'f', shared);
+    expect(shared.formatters.size).toBe(1);
+    formatValue(['a', 'b'], 'join', 'f', shared);
+    expect(steps).toBe(3);
+  });
 });

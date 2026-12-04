@@ -6,7 +6,7 @@ export class ExpressionError extends Error {
 
   constructor(
     readonly code: ErrorCode,
-    detail?: string,
+    readonly detail?: string,
     /** The name or dotted path that was looked for. */
     readonly path?: string,
   ) {

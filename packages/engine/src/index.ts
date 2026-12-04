@@ -20,6 +20,7 @@ export {
 } from './render/document';
 export { RenderError, renderError } from './render/error';
 export { readPath, textOf } from './resolve/data';
+export { checkFormat } from './resolve/format-value';
 export { createMemoryResources, type MemoryFont } from './resources/memory';
 export type { Direction } from './text/bidi';
 export { TextError } from './text/error';

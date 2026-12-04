@@ -18,6 +18,8 @@ of adr/0028. A format has no time zone setting.
 - Dates are ISO 8601 text, `2026-01-05` with an optional time. The date and time are shown as written: an offset
   is checked and not applied. A date alone cannot be shown as a time.
 - The locale is `en-US` unless the format names one. A currency format needs its code.
+- The linter reports settings a format cannot work with, but not a missing currency code, which the design's own
+  examples leave out (`model.md`). Rendering reports that and an unknown locale, whether or not there is a value. A formatted value has at most 100,000 characters (`data.too_long`).
 
 ## Consequences
 

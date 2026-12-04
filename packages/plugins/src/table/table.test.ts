@@ -23,6 +23,11 @@ const texts = async (...args: Parameters<typeof render>) => {
 };
 
 describe('table', () => {
+  test('reports a format that cannot work even without rows', async () => {
+    const columns = [build.column('Day', { path: 'd', format: { type: 'date', locale: 'x-y-' } })];
+    await expect(render([table({ columns })], { items: [] })).rejects.toThrow('columns[0].format');
+  });
+
   test('formats its columns and takes a computed list', async () => {
     const columns = [
       build.column('Item', { path: 'name' }),

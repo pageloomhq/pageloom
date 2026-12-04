@@ -6,13 +6,22 @@ import type { LintIssue, Rule } from './issue';
 import { componentCycles } from './rules/component-cycles';
 import { expandedLimits } from './rules/expanded-limits';
 import { expressions } from './rules/expressions';
+import { formats } from './rules/formats';
 import { links } from './rules/links';
 import { references } from './rules/references';
 import { uniqueIds } from './rules/unique-ids';
 
 export type { LintIssue, LintSeverity } from './issue';
 
-const RULES: Rule[] = [uniqueIds, references, links, expressions, componentCycles, expandedLimits];
+const RULES: Rule[] = [
+  uniqueIds,
+  references,
+  links,
+  expressions,
+  formats,
+  componentCycles,
+  expandedLimits,
+];
 
 /** The template must already have passed `validateTemplate`. */
 export function lintTemplate(template: TemplateDocument): LintIssue[] {

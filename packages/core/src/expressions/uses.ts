@@ -9,13 +9,19 @@ const OVER_ITEMS = new Set(['sum', 'count', 'min', 'max', 'avg']);
  * in `$root[key]`, is not seen.
  */
 export function outerNames(expression: Expression): string[] {
+  return namesIn(expression).outer;
+}
+
+/** `outer` as `outerNames` gives them; `items` are the bare names looked up in a list's items. */
+export function namesIn(expression: Expression): { outer: string[]; items: string[] } {
   const found: string[] = [];
+  const items: string[] = [];
   const visit = (node: Expression, lists: number): void => {
     switch (node.kind) {
       case 'literal':
         return;
       case 'name':
-        if (lists === 0 && !node.name.startsWith('$')) found.push(node.name);
+        if (!node.name.startsWith('$')) (lists === 0 ? found : items).push(node.name);
         return;
       case 'member': {
         const { object, key } = node;
@@ -44,5 +50,5 @@ export function outerNames(expression: Expression): string[] {
     }
   };
   visit(expression, 0);
-  return found;
+  return { outer: found, items };
 }

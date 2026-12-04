@@ -1,7 +1,7 @@
 import { MAX_COMPUTED_DEPTH } from '../../expressions/computed';
 import { ExpressionError } from '../../expressions/error';
 import { type Expression, parseExpression } from '../../expressions/parse';
-import { outerNames } from '../../expressions/uses';
+import { namesIn, outerNames } from '../../expressions/uses';
 import { childPath } from '../../model/limits';
 import { type LintIssue, lintError, type Rule } from '../issue';
 
@@ -17,12 +17,38 @@ export const expressions: Rule = ({ template, expressions }) => {
       return undefined;
     }
   };
-  for (const { name, path } of expressions) read(name, path);
+  const names = new Set(Object.keys(template.computed ?? {}));
+  /** Reports a bare computed name where an item of a list would stand before it. */
+  const unshadowed = (found: Expression | undefined, path: string, overItems = false) => {
+    if (!found) return;
+    const { outer, items } = namesIn(found);
+    const shadowed = (overItems ? [...outer, ...items] : items).find((name) => names.has(name));
+    if (shadowed !== undefined) {
+      issues.push(lintError('lint.shadowed_computed', path, { name: shadowed }));
+    }
+  };
+  for (const { name, path, overItems } of expressions) {
+    unshadowed(read(name, path), path, overItems);
+  }
+  /** Whether a name can be written alone and means itself. */
+  const isPlain = (name: string) => {
+    if (name.startsWith('$')) return false;
+    try {
+      const found = parseExpression(name);
+      return found.kind === 'name' && found.name === name;
+    } catch (error) {
+      if (!(error instanceof ExpressionError)) throw error;
+      return false;
+    }
+  };
 
   const computed = Object.entries(template.computed ?? {});
   const uses = new Map(
     computed.map(([name, source]) => {
-      const found = read(source, childPath('computed', name));
+      const path = childPath('computed', name);
+      if (!isPlain(name)) issues.push(lintError('lint.computed_name', path, { name }));
+      const found = read(source, path);
+      unshadowed(found, path);
       return [name, found ? outerNames(found) : []];
     }),
   );

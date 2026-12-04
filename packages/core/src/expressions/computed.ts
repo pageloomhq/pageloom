@@ -38,6 +38,12 @@ export function createCalculations(
       const found = evaluate(parseExpression(computed[name] as string), scope, budget);
       done.set(name, found);
       return found;
+    } catch (error) {
+      // The innermost computed value names itself, unless a path of the data is already given.
+      if (!(error instanceof ExpressionError) || error.path !== undefined) throw error;
+      const where = `In the computed value "${name}".`;
+      const detail = error.detail ? `${error.detail} ${where}` : where;
+      throw new ExpressionError(error.code, detail, `computed.${name}`);
     } finally {
       waiting.delete(name);
     }
