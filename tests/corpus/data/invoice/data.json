@@ -1,0 +1,31 @@
+{
+  "number": "INV-100",
+  "date": "2026-03-05",
+  "customer": {
+    "name": "Asha Traders",
+    "city": "Pune"
+  },
+  "taxRate": 0.18,
+  "discount": 100,
+  "tags": ["Export", "Priority"],
+  "items": [
+    {
+      "name": "Pen",
+      "qty": 12,
+      "price": 10.5,
+      "amount": 126
+    },
+    {
+      "name": "Paper",
+      "qty": 3,
+      "price": 249.99,
+      "amount": 749.97
+    },
+    {
+      "name": "Ink",
+      "qty": 1,
+      "price": 0.1,
+      "amount": 0.1
+    }
+  ]
+}

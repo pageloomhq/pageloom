@@ -1,0 +1,195 @@
+{
+  "formatVersion": 2,
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "openCount": "count(orders, open)",
+    "orderCount": "count(orders)",
+    "worth": "sum(orders, sum(lines, amount))"
+  },
+  "components": {
+    "signature": [
+      {
+        "id": "by",
+        "t": "paragraph",
+        "runs": [
+          {
+            "r": "text",
+            "text": "Reported by "
+          },
+          {
+            "r": "field",
+            "path": "$root.author"
+          }
+        ]
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 40,
+          "right": 40,
+          "bottom": 40,
+          "left": 40
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "field",
+              "path": "openCount"
+            },
+            {
+              "r": "text",
+              "text": " open of "
+            },
+            {
+              "r": "field",
+              "path": "orderCount"
+            },
+            {
+              "r": "text",
+              "text": " orders, worth "
+            },
+            {
+              "r": "field",
+              "path": "worth",
+              "format": {
+                "type": "currency",
+                "currency": "EUR"
+              }
+            }
+          ]
+        },
+        {
+          "id": "each",
+          "t": "repeat",
+          "binding": "orders",
+          "where": "open",
+          "sortBy": "number",
+          "children": [
+            {
+              "id": "title",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Order "
+                },
+                {
+                  "r": "field",
+                  "path": "number"
+                },
+                {
+                  "r": "text",
+                  "text": " at "
+                },
+                {
+                  "r": "field",
+                  "path": "$index"
+                },
+                {
+                  "r": "text",
+                  "text": " of "
+                },
+                {
+                  "r": "field",
+                  "path": "$count"
+                }
+              ]
+            },
+            {
+              "id": "size",
+              "t": "if",
+              "when": "sum(lines, amount) > 500",
+              "children": [
+                {
+                  "id": "large",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Large"
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "id": "small",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Small"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "lines",
+              "t": "table",
+              "binding": "lines",
+              "columns": [
+                {
+                  "header": [
+                    {
+                      "r": "text",
+                      "text": "Item"
+                    }
+                  ],
+                  "path": "item"
+                },
+                {
+                  "header": [
+                    {
+                      "r": "text",
+                      "text": "Qty"
+                    }
+                  ],
+                  "path": "qty"
+                },
+                {
+                  "header": [
+                    {
+                      "r": "text",
+                      "text": "Amount"
+                    }
+                  ],
+                  "path": "amount",
+                  "format": {
+                    "type": "currency",
+                    "currency": "EUR"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "sign",
+              "t": "component",
+              "ref": "signature"
+            }
+          ]
+        },
+        {
+          "id": "end",
+          "t": "component",
+          "ref": "signature"
+        }
+      ]
+    }
+  ]
+}

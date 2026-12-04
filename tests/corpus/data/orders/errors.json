@@ -1,0 +1,14 @@
+[
+  {
+    "change": {
+      "orders": {}
+    },
+    "code": "data.type",
+    "path": "orders"
+  },
+  {
+    "remove": "author",
+    "code": "data.required",
+    "path": "author"
+  }
+]

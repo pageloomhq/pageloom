@@ -1,0 +1,192 @@
+{
+  "formatVersion": 2,
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "gross": "base + (bonus == null ? 0 : bonus)",
+    "pension": "round(gross * rate, 2)",
+    "net": "gross - pension"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 40,
+          "right": 40,
+          "bottom": 40,
+          "left": 40
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "field",
+              "path": "name"
+            },
+            {
+              "r": "text",
+              "text": ", "
+            },
+            {
+              "r": "field",
+              "path": "month",
+              "format": {
+                "type": "date",
+                "locale": "de-DE",
+                "dateStyle": "long"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hindi",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "वेतन पर्ची: "
+            },
+            {
+              "r": "field",
+              "path": "name"
+            }
+          ]
+        },
+        {
+          "id": "gross",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Gross: "
+            },
+            {
+              "r": "field",
+              "path": "gross",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "de-DE"
+              }
+            }
+          ]
+        },
+        {
+          "id": "bonus",
+          "t": "if",
+          "when": "bonus != null",
+          "children": [
+            {
+              "id": "with",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Bonus: "
+                },
+                {
+                  "r": "field",
+                  "path": "bonus",
+                  "format": {
+                    "type": "currency",
+                    "currency": "EUR",
+                    "locale": "de-DE"
+                  }
+                }
+              ]
+            }
+          ],
+          "else": [
+            {
+              "id": "without",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "No bonus"
+                },
+                {
+                  "r": "field",
+                  "path": "bonus",
+                  "format": {
+                    "type": "currency",
+                    "currency": "EUR",
+                    "locale": "de-DE"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "pension",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pension at "
+            },
+            {
+              "r": "field",
+              "path": "rate",
+              "format": {
+                "type": "percent",
+                "locale": "de-DE"
+              }
+            },
+            {
+              "r": "text",
+              "text": ": "
+            },
+            {
+              "r": "field",
+              "path": "pension",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "de-DE"
+              }
+            }
+          ]
+        },
+        {
+          "id": "net",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Net: "
+            },
+            {
+              "r": "field",
+              "path": "net",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "de-DE"
+              }
+            }
+          ],
+          "styleWhen": [
+            {
+              "when": "net < 4000",
+              "style": {
+                "size": 14
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

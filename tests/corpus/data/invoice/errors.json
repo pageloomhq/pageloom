@@ -1,0 +1,27 @@
+[
+  {
+    "change": {
+      "items": null
+    },
+    "code": "data.type",
+    "path": "items"
+  },
+  {
+    "change": {
+      "discount": "100"
+    },
+    "code": "expr.type"
+  },
+  {
+    "remove": "taxRate",
+    "code": "data.required",
+    "path": "taxRate"
+  },
+  {
+    "change": {
+      "date": "05/03/2026"
+    },
+    "code": "data.type",
+    "path": "date"
+  }
+]

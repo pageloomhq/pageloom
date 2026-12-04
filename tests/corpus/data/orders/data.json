@@ -1,0 +1,43 @@
+{
+  "author": "Mira",
+  "orders": [
+    {
+      "number": "B-2",
+      "open": true,
+      "lines": [
+        {
+          "item": "Cable",
+          "qty": 2,
+          "amount": 30
+        }
+      ]
+    },
+    {
+      "number": "A-1",
+      "open": true,
+      "lines": [
+        {
+          "item": "Screen",
+          "qty": 1,
+          "amount": 600
+        },
+        {
+          "item": "Stand",
+          "qty": 2,
+          "amount": 80
+        }
+      ]
+    },
+    {
+      "number": "C-3",
+      "open": false,
+      "lines": [
+        {
+          "item": "Chair",
+          "qty": 4,
+          "amount": 999
+        }
+      ]
+    }
+  ]
+}
