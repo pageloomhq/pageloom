@@ -19,7 +19,7 @@ describe('link addresses', () => {
     expect(linkAddress('https://example.com/a b/é/<x>')).toBe(
       'https://example.com/a%20b/%C3%A9/%3Cx%3E',
     );
-    expect(linkAddress('https://example.com/\\{}')).toBe('https://example.com/%5C%7B%7D');
+    expect(linkAddress('https://example.com/{}?a=\\')).toBe('https://example.com/%7B%7D?a=%5C');
   });
 
   test('refuse other schemes, nothing, controls, halves of characters and great length', () => {
@@ -40,6 +40,13 @@ describe('link addresses', () => {
     ]) {
       expect(() => linkAddress(url)).toThrow(RenderError);
     }
+  });
+
+  test('refuse a backslash before the query, which would change where they lead', () => {
+    for (const url of ['https://good.example\\@evil.example/', 'http://a.test/b\\c']) {
+      expect(() => linkAddress(url)).toThrow('backslash');
+    }
+    expect(linkAddress('https://a.test/#\\')).toBe('https://a.test/#%5C');
   });
 
   test('do not repeat the address in the message', () => {

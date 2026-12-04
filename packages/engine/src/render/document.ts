@@ -249,6 +249,10 @@ export async function layoutDocument(
       return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
     } catch (error) {
       if (error instanceof TextError) throw renderError('render.text', block.id, error.message);
+      // The text service knows the address is wrong, but not which block holds it.
+      if (error instanceof RenderError && error.errors[0]?.code === 'render.link') {
+        throw new RenderError(error.errors.map((found) => ({ path: block.id, ...found })));
+      }
       throw error;
     }
   };
@@ -372,7 +376,9 @@ export async function layoutDocument(
   const displayLists = pages.map((page) => drawPage(page, sources));
   const [missing] = targets;
   if (missing !== undefined) {
-    throw renderError('render.link', missing, 'It leads to a block that the body does not show.');
+    const [target, from] = missing;
+    const detail = `It leads to the block "${target}", which the body does not show.`;
+    throw renderError('render.link', from, detail);
   }
   return {
     pages,

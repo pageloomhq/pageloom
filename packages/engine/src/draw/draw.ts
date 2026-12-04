@@ -18,19 +18,22 @@ export interface DrawSources {
   /** The block that made a box, by its ID. */
   block(id: string): Block | undefined;
   /**
-   * The blocks that links lead to and no page has shown yet. Drawing a page notes the place of
-   * those on it and takes them out, so what is left after the last page is not in the document.
+   * The blocks that links lead to and no page has shown yet, each with a block that links to it.
+   * Drawing a page notes the place of those on it and takes them out, so what is left after the
+   * last page is not in the document.
    */
-  targets?: Set<string>;
+  targets?: Map<string, string>;
 }
 
-/** The IDs of the blocks that links on these pages lead to. */
-export function linkTargets(pages: readonly Page[]): Set<string> {
-  const found = new Set<string>();
+/** The blocks that links on these pages lead to, each with the first block that links to it. */
+export function linkTargets(pages: readonly Page[]): Map<string, string> {
+  const found = new Map<string, string>();
   const visit = (box: LayoutBox) => {
     for (const line of box.lines ?? []) {
       for (const { target } of line.links ?? []) {
-        if ('blockId' in target) found.add(target.blockId);
+        if ('blockId' in target && !found.has(target.blockId)) {
+          found.set(target.blockId, box.source.blockId);
+        }
       }
     }
     for (const child of box.children) visit(child);

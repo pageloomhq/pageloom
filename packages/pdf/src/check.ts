@@ -118,7 +118,10 @@ function checkAddress(url: string): void {
 
 /** The name of a destination, which must survive being written as UTF-8. */
 function checkName(name: string): void {
-  const whole = [...name].every((char) => char < '\ud800' || char > '\udfff');
+  const whole = [...name].every((char) => {
+    const code = char.codePointAt(0) as number;
+    return code < 0xd800 || code > 0xdfff;
+  });
   if (name === '' || !whole) throw new PdfError('a destination needs a name of whole characters');
 }
 

@@ -140,7 +140,44 @@ describe('paragraph and heading', () => {
   test('refuse a link to a block that the body does not show', async () => {
     const jump = paragraph([text('go', { link: '#top' })], { id: 'start' });
     const header = { default: [paragraph('Running', { id: 'top' })] };
-    await expect(render([jump], {}, 600, { header })).rejects.toThrow('render.link');
+    await expect(render([jump], {}, 600, { header })).rejects.toThrow('(start)');
+  });
+
+  test('name the block that holds an address they cannot write', async () => {
+    const bad = paragraph([text('a', { link: 'https://a\\b' })], { id: 'holder' });
+    await expect(render([paragraph('x', { id: 'x' }), bad])).rejects.toThrow('(holder)');
+    const header = { default: [bad] };
+    await expect(render([paragraph('x', { id: 'x' })], {}, 600, { header })).rejects.toThrow(
+      '(holder)',
+    );
+  });
+
+  test('keep the links of headers and footers on every page', async () => {
+    const link = 'https://example.com';
+    const running = (id: string) => ({ default: [paragraph([text('go', { link })], { id })] });
+    const body = Array.from({ length: 30 }, (_, i) => paragraph('line', { id: `l${i}` }));
+    const settings = { header: running('head'), footer: running('foot') };
+    const result = await render(body, {}, 300, settings);
+    expect(result.pages.length).toBeGreaterThan(1);
+    for (const list of result.displayLists) {
+      const found = list.commands.flatMap((c) => (c.op === 'link' ? [c] : []));
+      const [above, below] = found;
+      expect(found).toHaveLength(2);
+      expect(above?.rect.y).toBeLessThan(below?.rect.y as number);
+    }
+  });
+
+  test('part a link at a tab, which is not clickable', async () => {
+    const run = text('ab\tcd', { link: 'https://example.com' });
+    const tabbed = paragraph([run], {
+      id: 'p',
+      paragraph: { tabStops: [{ position: 100, kind: 'left' }] },
+    });
+    const result = await render([tabbed]);
+    const found = result.displayLists[0]?.commands.flatMap((c) => (c.op === 'link' ? [c] : []));
+    expect(found).toHaveLength(2);
+    expect(found?.[1]?.rect.x).toBeCloseTo(110, 4);
+    expect((found?.[0]?.rect.x ?? 0) + (found?.[0]?.rect.width ?? 0)).toBeLessThan(110);
   });
 
   test('apply paragraph settings and marks', async () => {

@@ -269,6 +269,12 @@ describe('createPdfWriter', () => {
     await expect(write([sheet(10, 10, jump('\ud800'))])).rejects.toThrow('name');
   });
 
+  test('names places with characters outside the first plane', async () => {
+    const pdf = await write([sheet(10, 10, jump('😀𠀀'), anchor('😀𠀀'))]);
+    const name = Buffer.from('😀𠀀').toString('hex').toUpperCase();
+    expect(dicts(pdf).some((object) => object.dict.includes(`/Dest <${name}>`))).toBe(true);
+  });
+
   const withFont = async (flags: number, list: DisplayList) => {
     const [font] = resources.fonts;
     if (!font) throw new Error('no font');

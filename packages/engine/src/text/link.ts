@@ -1,8 +1,8 @@
 // The addresses links may have, and how they are written (adr/0033). Nothing is ever fetched.
 import { renderError } from '../render/error';
 
-// Anything else, such as `javascript:` or `file:`, could run or read. The linter has the same list,
-// but rendering does not rely on it.
+// Anything else, such as `javascript:` or `file:`, could run or read. The linter has the same list
+// and stops a template first; this one guards callers that use the text service without it.
 const SCHEMES = ['https:', 'http:', 'mailto:', 'tel:'];
 // As long as the addresses browsers and mail programs can be relied on to take.
 const LONGEST = 2048;
@@ -10,6 +10,12 @@ const LONGEST = 2048;
 const ENCODED = new Set(' "<>\\^`{|}');
 
 const refuse = (reason: string) => renderError('render.link', undefined, reason);
+
+/** An address up to its query or fragment. */
+function beforeQuery(url: string): string {
+  const ends = [url.indexOf('?'), url.indexOf('#')].filter((at) => at >= 0);
+  return url.slice(0, Math.min(url.length, ...ends));
+}
 
 /**
  * An address as ASCII, with other characters percent-encoded as UTF-8. Messages never repeat the
@@ -21,6 +27,10 @@ export function linkAddress(url: string): string {
   if (!scheme) throw refuse('Only https, http, mailto and tel addresses are allowed.');
   if (url.length === scheme.length) throw refuse('There is nothing after the scheme.');
   if (url.length > LONGEST) throw refuse('It is too long.');
+  // Browsers read a backslash there as a slash, and encoded it can name another host.
+  if (scheme.startsWith('http') && beforeQuery(url).includes('\\')) {
+    throw refuse('It has a backslash before its query.');
+  }
   let out = '';
   for (const char of url) {
     const code = char.codePointAt(0) as number;

@@ -5,8 +5,8 @@
 
 ## Context
 
-Marks may link text to an address or to a block. Templates are not trusted, and rendering does not run the
-linter. Item 1.8 also lists links, but a link that cannot be clicked cannot be checked.
+Marks may link text to an address or to a block. Templates are not trusted. Rendering runs the linter, which
+refuses other schemes and unknown block IDs, but the text service and the writer can be used without it. Item 1.8 also lists links, but a link that cannot be clicked cannot be checked.
 
 ## Decision
 
@@ -16,6 +16,9 @@ linter. Item 1.8 also lists links, but a link that cannot be clicked cannot be c
 - The writer names destinations by block ID in a name tree written at the end, so links may point forward
   while pages are still written one at a time. It refuses a missing or repeated name.
 - Only `https:`, `http:`, `mailto:` and `tel:` are written. The engine and the PDF writer each check this.
+  A template with another scheme fails first, with the linter's `lint.unsafe_link`.
+- A backslash before the query of an `http` or `https` address is refused: browsers read it as a slash, and
+  encoded it can name another host. `render.link` errors give the block that holds the link.
 - The engine percent-encodes, as UTF-8, spaces, `"<>\^`{|}` and anything outside ASCII, and keeps `%` as
   written. Control characters, lone surrogates and addresses over 2048 characters are errors (`render.link`).
 - Errors never repeat the address. Nothing is fetched.
