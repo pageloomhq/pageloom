@@ -10,6 +10,13 @@ type IfBlock = Extract<BuiltInBlock, { t: 'if' }> & Block;
 type RepeatBlock = Extract<BuiltInBlock, { t: 'repeat' }> & Block;
 type ComponentBlock = Extract<BuiltInBlock, { t: 'component' }> & Block;
 
+// The block types that hold blocks as `children` and set them as blocks of their own.
+const HOLDERS = new Set(['stack']);
+
+/** A container's children, if the block is one. */
+export const heldBy = (block: Block): readonly Block[] | undefined =>
+  HOLDERS.has(block.t) ? (block as Block & { children: Block[] }).children : undefined;
+
 /** The blocks of each component, by name. */
 export type Components = Readonly<Record<string, readonly Block[]>>;
 
@@ -133,16 +140,23 @@ export function createExpansion(root: Values, components: Components = {}): Expa
           }
         }
       } else {
-        // Only the block itself gets an ID of its own, so one holding others cannot be copied yet.
-        if (suffix && blocksWithin(block).length > 0) {
+        const held = heldBy(block);
+        // Other blocks that hold blocks have no way to give those IDs of their own yet.
+        if (suffix && !held && blocksWithin(block).length > 0) {
           throw renderError('render.unsupported', block.id, 'Blocks within a repeated block.');
         }
         if (++made > LIMITS.blocks) throw renderError('render.block_limit', block.id);
         const id = `${block.id}${suffix}`;
         values.set(id, own);
         if (span) spanOf.set(id, span);
+        // Before what it holds, so that the places of each ID stay in order.
         note(block.id, at, id);
-        into.push(suffix ? { ...block, id } : block);
+        if (held) {
+          const children = walk(held, own, suffix, span, []);
+          into.push({ ...block, id, children } as Block);
+        } else {
+          into.push(suffix ? { ...block, id } : block);
+        }
         continue;
       }
       const shown = into[from];
@@ -177,7 +191,10 @@ export function branches(blocks: readonly Block[], components: Components = {}):
     list.flatMap((block) => {
       if (isIf(block)) return within([...block.children, ...(block.else ?? [])]);
       if (isRepeat(block)) return within(block.children);
-      if (!isComponent(block)) return [block];
+      if (!isComponent(block)) {
+        const held = heldBy(block);
+        return held ? [block, ...within(held)] : [block];
+      }
       if (seen.has(block.ref)) return [];
       seen.add(block.ref);
       return within(blocksOf(components, block));

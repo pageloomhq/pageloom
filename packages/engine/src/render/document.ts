@@ -34,7 +34,7 @@ import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
-import { branches, createExpansion } from '../resolve/expand';
+import { branches, createExpansion, heldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
@@ -171,13 +171,19 @@ export async function layoutDocument(
     const own = expansion.valuesOf(block.id);
     return { data: own.data, values: own };
   };
-  const filled = (block: Block, numbers?: PageNumbers) =>
-    replaceRuns(block, {
+  const filled = (block: Block, numbers?: PageNumbers): Block => {
+    const held = heldBy(block);
+    // What a container holds is filled block by block: each may read an item of its own.
+    const own = held ? ({ ...block, children: [] } as Block) : block;
+    const done = replaceRuns(own, {
       values: expansion.valuesOf(block.id),
       linkTarget: (target) => expansion.linkTarget(block.id, target),
       ...(numbers && { numbers }),
       ...(now && { now }),
     });
+    if (!held) return done;
+    return { ...done, children: held.map((child) => filled(child, numbers)) } as Block;
+  };
   const values = createValues(template.computed, data);
 
   const pluginFor = (block: Block): BlockPlugin<StoredBlock> => {

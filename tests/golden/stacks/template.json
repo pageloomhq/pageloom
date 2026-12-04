@@ -1,0 +1,276 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "banner",
+          "t": "stack",
+          "children": [
+            {
+              "id": "b1",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Delivery note",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "b2",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "डिलीवरी नोट · إشعار التسليم"
+                }
+              ],
+              "style": "body"
+            }
+          ],
+          "padding": {
+            "top": 10,
+            "right": 10,
+            "bottom": 10,
+            "left": 10
+          },
+          "gap": 4,
+          "background": {
+            "kind": "solid",
+            "color": "#eef2f7"
+          },
+          "border": {
+            "left": {
+              "width": 4,
+              "paint": {
+                "kind": "solid",
+                "color": "#2563eb"
+              }
+            }
+          }
+        },
+        {
+          "id": "outer",
+          "t": "stack",
+          "children": [
+            {
+              "id": "intro",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Packed boxes, each in a bordered stack inside this one:"
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "boxes",
+              "t": "repeat",
+              "binding": "boxes",
+              "children": [
+                {
+                  "id": "box",
+                  "t": "stack",
+                  "children": [
+                    {
+                      "id": "title",
+                      "t": "paragraph",
+                      "runs": [
+                        {
+                          "r": "text",
+                          "text": "Box "
+                        },
+                        {
+                          "r": "field",
+                          "path": "name"
+                        }
+                      ],
+                      "style": "body"
+                    },
+                    {
+                      "id": "what",
+                      "t": "paragraph",
+                      "runs": [
+                        {
+                          "r": "field",
+                          "path": "contents"
+                        }
+                      ],
+                      "style": "body"
+                    },
+                    {
+                      "id": "fragile",
+                      "t": "if",
+                      "when": "fragile",
+                      "children": [
+                        {
+                          "id": "note",
+                          "t": "paragraph",
+                          "runs": [
+                            {
+                              "r": "text",
+                              "text": "Fragile: keep upright.",
+                              "marks": {
+                                "color": "#b00020"
+                              }
+                            }
+                          ],
+                          "style": "body"
+                        }
+                      ]
+                    }
+                  ],
+                  "padding": {
+                    "top": 8,
+                    "right": 8,
+                    "bottom": 8,
+                    "left": 8
+                  },
+                  "gap": 3,
+                  "border": {
+                    "top": {
+                      "width": 1,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#334155"
+                      }
+                    },
+                    "right": {
+                      "width": 1,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#334155"
+                      }
+                    },
+                    "bottom": {
+                      "width": 1,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#334155"
+                      }
+                    },
+                    "left": {
+                      "width": 1,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#334155"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "padding": {
+            "top": 12,
+            "right": 12,
+            "bottom": 12,
+            "left": 12
+          },
+          "gap": 10,
+          "background": {
+            "kind": "solid",
+            "color": "#fafaf9"
+          },
+          "border": {
+            "top": {
+              "width": 0.5,
+              "paint": {
+                "kind": "solid",
+                "color": "#94a3b8"
+              },
+              "dash": [
+                3,
+                2
+              ]
+            },
+            "right": {
+              "width": 0.5,
+              "paint": {
+                "kind": "solid",
+                "color": "#94a3b8"
+              },
+              "dash": [
+                3,
+                2
+              ]
+            },
+            "bottom": {
+              "width": 0.5,
+              "paint": {
+                "kind": "solid",
+                "color": "#94a3b8"
+              },
+              "dash": [
+                3,
+                2
+              ]
+            },
+            "left": {
+              "width": 0.5,
+              "paint": {
+                "kind": "solid",
+                "color": "#94a3b8"
+              },
+              "dash": [
+                3,
+                2
+              ]
+            }
+          }
+        },
+        {
+          "id": "end",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "End of the note."
+            }
+          ],
+          "style": "body"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "subtotal": "sum(items, qty * price)",
+    "tax": "round(subtotal * rate, 2)",
+    "total": "subtotal + tax",
+    "lines": "count(items)"
+  }
+}
