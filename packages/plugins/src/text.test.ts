@@ -180,6 +180,33 @@ describe('paragraph and heading', () => {
     expect((found?.[0]?.rect.x ?? 0) + (found?.[0]?.rect.width ?? 0)).toBeLessThan(110);
   });
 
+  test('show computed values and formats in fields', async () => {
+    const money = { type: 'currency', currency: 'EUR' } as const;
+    const runs = [field('total', { format: money }), text(' for '), field('count')];
+    const computed = { total: 'sum(items, qty * price)', count: 'count(items)' };
+    const data = {
+      items: [
+        { qty: 3, price: 0.1 },
+        { qty: 1, price: 0.2 },
+      ],
+      total: 999,
+    };
+    const result = await render([paragraph(runs, { id: 'p' })], data, 600, {}, computed);
+    expect(
+      runsOf(result)
+        .map((run) => run.text)
+        .join(''),
+    ).toBe('€0.50 for 2');
+  });
+
+  test('say where a computed value fails', async () => {
+    const shown = paragraph([field('total')], { id: 'p' });
+    const failing = (computed: Record<string, string>) =>
+      render([shown], { n: 0 }, 600, {}, computed);
+    await expect(failing({ total: '1 / n' })).rejects.toThrow('expr.divide_by_zero');
+    await expect(failing({ total: 'missing + 1' })).rejects.toThrow('(missing)');
+  });
+
   test('apply paragraph settings and marks', async () => {
     const end = paragraph([text('end', { size: 20 })], {
       id: 'p',

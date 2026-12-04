@@ -36,6 +36,7 @@ import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
+import { createValues } from '../resolve/values';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
@@ -72,8 +73,8 @@ function check(input: unknown): TemplateDocument {
   if (!result.ok) throw new RenderError(result.errors);
   const errors = lintTemplate(result.template).filter((issue) => issue.severity === 'error');
   if (errors.length > 0) throw new RenderError(errors);
-  for (const key of ['computed', 'dataSchema'] as const) {
-    if (result.template[key] !== undefined) throw renderError('render.unsupported', key);
+  if (result.template.dataSchema !== undefined) {
+    throw renderError('render.unsupported', 'dataSchema');
   }
   result.template.sections.forEach((section, i) => {
     checkLinked(section, result.template.sections[i - 1], `sections[${i}]`);
@@ -155,6 +156,7 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const sections = template.sections.map(prepare);
+  const values = createValues(template.computed, data);
 
   const pluginFor = (block: Block): BlockPlugin<StoredBlock> => {
     const plugin = plugins.get(block.t);
@@ -179,12 +181,12 @@ export async function layoutDocument(
     }
     const plugin = pluginFor(block);
     const issues = [
-      ...plugin.validate(block, { data, path: block.id }),
+      ...plugin.validate(block, { data, values, path: block.id }),
       ...(plugin.lint?.(block, template) ?? []),
     ];
     const errors = issues.filter((issue) => issue.severity === 'error');
     if (errors.length > 0) throw new RenderError(errors);
-    for (const request of plugin.resources?.(block, data) ?? []) {
+    for (const request of plugin.resources?.(block, data, values) ?? []) {
       if (request.kind !== 'text') {
         throw renderError('render.unsupported', block.id, 'Images and PDF pages.');
       }
@@ -203,10 +205,10 @@ export async function layoutDocument(
     }
   };
   for (const { body, header, footer } of sections) {
-    for (const block of body) collectAll(replaceRuns(block, { data, ...(now && { now }) }));
+    for (const block of body) collectAll(replaceRuns(block, { values, ...(now && { now }) }));
     for (const blocks of [...Object.values(header), ...Object.values(footer)]) {
       for (const block of blocks ?? []) {
-        collectAll(replaceRuns(block, { data, numbers: PROVISIONAL, ...(now && { now }) }));
+        collectAll(replaceRuns(block, { values, numbers: PROVISIONAL, ...(now && { now }) }));
       }
     }
   }
@@ -225,6 +227,7 @@ export async function layoutDocument(
     const style = styleOf(block);
     return {
       data,
+      values,
       style,
       resolveStyle: (value, base = style) => resolveStyle(template, value, base),
       text,
@@ -279,7 +282,7 @@ export async function layoutDocument(
     const runningBox = (blocks: Block[], id: string): RunningBox => {
       const layout = (numbers: PageNumbers): LayoutBox => {
         const { boxes, height } = stack(
-          blocks.map((block) => replaceRuns(block, { data, numbers, ...(now && { now }) })),
+          blocks.map((block) => replaceRuns(block, { values, numbers, ...(now && { now }) })),
           width,
         );
         return {
@@ -319,7 +322,7 @@ export async function layoutDocument(
     };
     const tree = body.length
       ? stack(
-          body.map((block) => replaceRuns(block, { data, ...(now && { now }) })),
+          body.map((block) => replaceRuns(block, { values, ...(now && { now }) })),
           width,
         ).boxes.map((box) => ({ ...box, y: 0 }))
       : [];

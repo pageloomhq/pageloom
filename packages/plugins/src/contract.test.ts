@@ -57,6 +57,7 @@ const image: BlockPlugin<ImageBlock, ImageContent> = {
 
 const context: LayoutContext = {
   data: null,
+  values: { text: () => '', list: () => [] },
   style: {} as never,
   resolveStyle: () => ({}) as never,
   text: {} as never,

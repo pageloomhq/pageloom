@@ -23,6 +23,25 @@ const texts = async (...args: Parameters<typeof render>) => {
 };
 
 describe('table', () => {
+  test('formats its columns and takes a computed list', async () => {
+    const columns = [
+      build.column('Item', { path: 'name' }),
+      build.column('Due', { path: 'due', format: 'date' }),
+      build.column('Price', { path: 'price', format: { type: 'number', decimals: 2 } }),
+    ];
+    const block = table({ columns, binding: 'rows' });
+    const items = [{ name: 'a', due: '2026-01-05', price: 2.5 }];
+    const result = await render([block], { items }, 600, {}, { rows: 'items' });
+    expect(runsOf(result).map((run) => run.text)).toEqual([
+      'Item',
+      'Due',
+      'Price',
+      'a',
+      'Jan 5, 2026',
+      '2.50',
+    ]);
+  });
+
   test('moves the links of its cells with their text, on every page they repeat on', async () => {
     const link = 'https://example.com';
     const columns = [build.column([build.text('Head', { link })], { path: 'name' })];

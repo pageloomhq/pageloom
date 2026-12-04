@@ -1,13 +1,13 @@
 // Replaces field, page-number, `now` and break runs with text before plugins see a block, so only the engine
 // reads data and page numbers into text (docs/design/contracts.md, section 5).
-import type { Block, JsonValue, Marks, Run } from '@pageloom/core';
+import type { Block, Marks, Run } from '@pageloom/core';
 import type { PageNumbers } from '../contracts/pagination';
+import type { ValueReader } from '../contracts/plugin';
 import { renderError } from '../render/error';
-import { readPath, textOf } from './data';
 import { formatTime } from './format';
 
 export interface RunValues {
-  data: JsonValue;
+  values: ValueReader;
   /** Absent in the body, where page numbers are not available (items 2.3 and 2.6). */
   numbers?: PageNumbers;
   /** The generation time, which `now` runs show. */
@@ -23,7 +23,7 @@ const text = (value: string, marks?: Marks): Run => ({
   ...(marks && { marks }),
 });
 
-function replace(run: Run, { data, numbers, now }: RunValues, path: string): Run {
+function replace(run: Run, { values, numbers, now }: RunValues, path: string): Run {
   if (run.r === 'text') return run;
   // A newline ends the line but not the paragraph, whose settings and direction stay.
   if (run.r === 'break') return text('\n');
@@ -31,10 +31,7 @@ function replace(run: Run, { data, numbers, now }: RunValues, path: string): Run
     if (!now || Number.isNaN(now.getTime())) throw renderError('render.generation_time', path);
     return text(formatTime(now, run.format, run.timeZone, path));
   }
-  if (run.r === 'field') {
-    if (run.format !== undefined) throw renderError('render.unsupported', path, 'Field formats.');
-    return text(textOf(readPath(data, run.path), run.path), run.marks);
-  }
+  if (run.r === 'field') return text(values.text(run.path, run.format), run.marks);
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
     if (!numbers) throw renderError('render.unsupported', path, 'Page numbers in the body.');
     if (run.format !== undefined && run.format !== '1') {

@@ -87,7 +87,7 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
     height += next.height;
   };
 
-  const body = bodyRows(block, ctx.data);
+  const body = bodyRows(block, ctx.values);
   const hidden = body.length === 0 && block.whenEmpty === 'hide';
   const header = !hidden && hasHeader(block);
   if (header) {

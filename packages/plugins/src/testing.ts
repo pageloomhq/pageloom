@@ -30,6 +30,7 @@ export function render(
   data: JsonValue = {},
   height = 600,
   settings: Parameters<typeof build.section>[1] = {},
+  computed?: Record<string, string>,
 ) {
   const page = {
     size: { width: 220, height: height + 20 },
@@ -37,6 +38,7 @@ export function render(
   };
   const template = build.template([build.section(body, { ...settings, page })], {
     fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+    ...(computed && { computed }),
   });
   return layoutDocument(template, data, { plugins: builtinPlugins, resources });
 }

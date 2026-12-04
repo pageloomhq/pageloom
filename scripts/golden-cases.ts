@@ -93,6 +93,7 @@ export const CASES: GoldenCase[] = [
   folderCase('super-sub'),
   folderCase('links'),
   folderCase('link-blocks'),
+  folderCase('invoice-values'),
   folderCase('spacing'),
   folderCase('tabs'),
   folderCase('tabs-aligned'),

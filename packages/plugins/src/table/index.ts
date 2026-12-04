@@ -22,9 +22,9 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
     const bound = columns.flatMap(({ path }) => (path ? [`${binding}.${path}`] : []));
     return [...header, binding, ...bound];
   },
-  resources(block, data) {
+  resources(block, _, values) {
     const header = hasHeader(block) ? block.columns.map((column) => column.header ?? []) : [];
-    return textRequests([...header, ...bodyRows(block, data).flat()].flat(), block.id);
+    return textRequests([...header, ...bodyRows(block, values).flat()].flat(), block.id);
   },
   // Columns of fixed width set the least; the others take what there is.
   measure: ({ columns }, _, { maxWidth }) => ({
