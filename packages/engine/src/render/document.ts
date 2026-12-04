@@ -161,6 +161,7 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const written = template.sections.map(prepare);
+  const { components } = template;
   /** What a block reads, and the runs it shows with its data in them. */
   const read = (block: Block) => {
     const own = expansion.valuesOf(block.id);
@@ -200,13 +201,13 @@ export async function layoutDocument(
   // A block type is checked wherever it stands, also where a condition hides it from this data.
   for (const { body, header, footer } of written) {
     const lists = [body, ...Object.values(header), ...Object.values(footer)];
-    for (const block of lists.flatMap((blocks) => branches(blocks ?? []))) {
+    for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components))) {
       // Third-party blocks are refused with their own message, when shown.
       if (!block.t.startsWith('x-')) pluginFor(block);
     }
   }
   // Conditions are decided once: what a header holds does not change from page to page.
-  const expansion = createExpansion(values);
+  const expansion = createExpansion(values, components);
   const shownRunning = (set: Running): Running =>
     Object.fromEntries(
       Object.entries(set).map(([kind, blocks]) => [kind, blocks && expansion.expand(blocks)]),

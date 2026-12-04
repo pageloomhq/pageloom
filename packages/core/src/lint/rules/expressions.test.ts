@@ -147,4 +147,16 @@ describe('the linter on expressions', () => {
     ]);
     expect(found(template({ computed: { total: '1' } }, [styled]))).toEqual([]);
   });
+
+  test('reports bare computed names in components that a repeat uses, however deep', () => {
+    const shown = { id: 'p', t: 'paragraph', runs: [{ r: 'field', path: 'total' }] };
+    const components = { outer: [{ id: 'u', t: 'component', ref: 'inner' }], inner: [shown] };
+    const use = { id: 'c', t: 'component', ref: 'outer' };
+    const computed = { total: '1' };
+    const repeat = { id: 'r', t: 'repeat', binding: 'rows', children: [use] };
+    expect(found(template({ computed, components }, [repeat])).map(([code]) => code)).toEqual([
+      'lint.shadowed_computed',
+    ]);
+    expect(found(template({ computed, components }, [use]))).toEqual([]);
+  });
 });

@@ -1,11 +1,11 @@
-# 0038. Resolving `if` and `repeat`
+# 0038. Resolving `if`, `repeat` and components
 
 - Status: proposed
 - Date: 2026-12-04
 
 ## Context
 
-`if` and `repeat` hold other blocks. The paginator and the plugins work on ordinary blocks, and look them up by
+`if` and `repeat` hold other blocks, and a `component` block stands for a named list of them. The paginator and the plugins work on ordinary blocks, and look them up by
 ID.
 
 ## Decision
@@ -27,6 +27,9 @@ ID.
 - A link to a block goes to the copy in the same item, otherwise to the first. A link to an `if` or `repeat`
   goes to the first block it shows, and fails only if it shows none.
 - `$parent` and the position values mean the same in paths and in expressions.
+- A component's blocks read the data where it is used. Each use copies them with `@` and the ID of the block that
+  uses it, as `title~0@header`. Links, limits and the linter's rule for computed names inside a repeat apply to
+  them as to what a repeat holds. Components have no parameters.
 - `groupBy` is not built. A document has at most 50,000 blocks after expansion (`render.block_limit`), 100,000
   items in all its repeats (`render.item_limit`) and 10 million characters of text in its blocks
   (`render.text_limit`). Every item and every block looked at counts against the step budget, an `if` or `repeat` as ten steps.

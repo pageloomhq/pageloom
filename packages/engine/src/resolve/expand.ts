@@ -1,4 +1,5 @@
-// Turns `if` and `repeat` blocks into the blocks they show, before anything is measured (adr/0038).
+// Turns `if`, `repeat` and `component` blocks into the blocks they show, before anything is
+// measured (adr/0038).
 // Plugins and the paginator see only ordinary blocks.
 import { type Block, type BuiltInBlock, LIMITS } from '@pageloom/core';
 import { renderError } from '../render/error';
@@ -7,12 +8,17 @@ import type { Values } from './values';
 
 type IfBlock = Extract<BuiltInBlock, { t: 'if' }> & Block;
 type RepeatBlock = Extract<BuiltInBlock, { t: 'repeat' }> & Block;
+type ComponentBlock = Extract<BuiltInBlock, { t: 'component' }> & Block;
+
+/** The blocks of each component, by name. */
+export type Components = Readonly<Record<string, readonly Block[]>>;
 
 // What a container may carry that changes nothing on the page. Anything else, such as a style or a
 // page break, would be lost with the container.
 const KEPT: Record<string, ReadonlySet<string>> = {
   if: new Set(['id', 't', 'name', 'meta', 'when', 'children', 'else']),
   repeat: new Set(['id', 't', 'name', 'meta', 'binding', 'where', 'sortBy', 'children']),
+  component: new Set(['id', 't', 'name', 'meta', 'ref']),
 };
 
 // Looking at a container takes far more time than a step of an expression.
@@ -20,6 +26,14 @@ const CONTAINER_STEPS = 10;
 
 const isIf = (block: Block): block is IfBlock => block.t === 'if';
 const isRepeat = (block: Block): block is RepeatBlock => block.t === 'repeat';
+const isComponent = (block: Block): block is ComponentBlock => block.t === 'component';
+const isContainer = (block: Block) => isIf(block) || isRepeat(block) || isComponent(block);
+
+function blocksOf(components: Components, { id, ref }: ComponentBlock): readonly Block[] {
+  const found = Object.hasOwn(components, ref) ? components[ref] : undefined;
+  if (!found) throw renderError('render.unsupported', `${id}.ref`, 'The component does not exist.');
+  return found;
+}
 
 /** The copies made within one item of a repeat, by the ID the template gives each block. */
 type Copies = Map<string, string>;
@@ -31,12 +45,12 @@ export interface Expansion {
   valuesOf(id: string): Values;
   /**
    * The block a link of block `from` to `target` leads to: the copy in the same item, if there is
-   * one, otherwise the first. For an `if` or `repeat`, the first block it shows there.
+   * one, otherwise the first. For a container such as a `repeat`, the first block it shows there.
    */
   linkTarget(from: string, target: string): string;
 }
 
-export function createExpansion(root: Values): Expansion {
+export function createExpansion(root: Values, components: Components = {}): Expansion {
   const values = new Map<string, Values>();
   const copiesOf = new Map<string, readonly Copies[]>();
   const first = new Map<string, string>();
@@ -63,12 +77,17 @@ export function createExpansion(root: Values): Expansion {
   ): Block[] => {
     for (const block of blocks) {
       // Every block looked at is work, also one that shows nothing for these data.
-      own.work(isIf(block) || isRepeat(block) ? CONTAINER_STEPS : 1, block.id);
+      own.work(isContainer(block) ? CONTAINER_STEPS : 1, block.id);
       const from = into.length;
       if (isIf(block)) {
         refuseLost(block);
         const holds = own.condition(block.when, `${block.id}.when`);
         walk(holds ? block.children : (block.else ?? []), own, suffix, copies, into);
+      } else if (isComponent(block)) {
+        refuseLost(block);
+        // `@` is in no ID of a template, and keeps these copies apart from those of a repeat.
+        const used = `${suffix}@${block.id}`;
+        walk(blocksOf(components, block), own, used, [new Map(), ...copies], into);
       } else if (isRepeat(block)) {
         refuseLost(block);
         const { binding, where, sortBy, children } = block;
@@ -109,10 +128,20 @@ export function createExpansion(root: Values): Expansion {
   };
 }
 
-/** Every block inside every `if` and `repeat`, so that no hidden one is of a type unknown. */
-export function branches(blocks: readonly Block[]): Block[] {
-  return blocks.flatMap((block) => {
-    if (isIf(block)) return branches([...block.children, ...(block.else ?? [])]);
-    return isRepeat(block) ? branches(block.children) : [block];
-  });
+/**
+ * Every ordinary block these may show, whatever the data: both branches of every `if`, what a
+ * `repeat` holds, and each component used, once. So no hidden block is of a type unknown.
+ */
+export function branches(blocks: readonly Block[], components: Components = {}): Block[] {
+  const seen = new Set<string>();
+  const within = (list: readonly Block[]): Block[] =>
+    list.flatMap((block) => {
+      if (isIf(block)) return within([...block.children, ...(block.else ?? [])]);
+      if (isRepeat(block)) return within(block.children);
+      if (!isComponent(block)) return [block];
+      if (seen.has(block.ref)) return [];
+      seen.add(block.ref);
+      return within(blocksOf(components, block));
+    });
+  return within(blocks);
 }

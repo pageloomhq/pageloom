@@ -1,0 +1,34 @@
+{
+  "invoices": [
+    {
+      "number": "INV-1",
+      "date": "2026-10-02",
+      "amount": 420,
+      "paid": true
+    },
+    {
+      "number": "INV-2",
+      "date": "2026-10-19",
+      "amount": 1830.5,
+      "paid": false
+    },
+    {
+      "number": "INV-3",
+      "date": "2026-11-07",
+      "amount": 95.25,
+      "paid": false
+    },
+    {
+      "number": "INV-4",
+      "date": "2026-11-30",
+      "amount": 2400,
+      "paid": true
+    },
+    {
+      "number": "INV-5",
+      "date": "2026-12-03",
+      "amount": 610,
+      "paid": false
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "top",
+          "t": "component",
+          "ref": "letterhead"
+        },
+        {
+          "id": "list",
+          "t": "repeat",
+          "binding": "invoices",
+          "children": [
+            {
+              "id": "row",
+              "t": "component",
+              "ref": "invoice"
+            }
+          ]
+        },
+        {
+          "id": "total",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Outstanding: "
+            },
+            {
+              "r": "field",
+              "path": "due",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "en-US"
+              },
+              "marks": {
+                "bold": true
+              }
+            }
+          ],
+          "style": "body",
+          "styleWhen": [
+            {
+              "when": "due > 2000",
+              "style": {
+                "size": 16,
+                "color": "#b00020"
+              }
+            }
+          ]
+        },
+        {
+          "id": "again",
+          "t": "component",
+          "ref": "letterhead"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "due": "sum(invoices, paid ? 0 : amount)"
+  },
+  "components": {
+    "letterhead": [
+      {
+        "id": "name",
+        "t": "paragraph",
+        "runs": [
+          {
+            "r": "text",
+            "text": "Northwind Traders",
+            "marks": {
+              "bold": true
+            }
+          }
+        ],
+        "style": "body"
+      },
+      {
+        "id": "tag",
+        "t": "paragraph",
+        "runs": [
+          {
+            "r": "text",
+            "text": "Statement of account · खाता विवरण · كشف حساب"
+          }
+        ],
+        "style": "body"
+      }
+    ],
+    "invoice": [
+      {
+        "id": "line",
+        "t": "paragraph",
+        "runs": [
+          {
+            "r": "text",
+            "text": "Invoice "
+          },
+          {
+            "r": "field",
+            "path": "number"
+          },
+          {
+            "r": "text",
+            "text": " of "
+          },
+          {
+            "r": "field",
+            "path": "date",
+            "format": "date"
+          },
+          {
+            "r": "text",
+            "text": ": "
+          },
+          {
+            "r": "field",
+            "path": "amount",
+            "format": {
+              "type": "currency",
+              "currency": "EUR",
+              "locale": "en-US"
+            }
+          }
+        ],
+        "style": "body",
+        "styleWhen": [
+          {
+            "when": "not paid",
+            "style": {
+              "color": "#b00020",
+              "weight": 700
+            }
+          },
+          {
+            "when": "paid",
+            "style": {
+              "color": "#2e7d32"
+            }
+          },
+          {
+            "when": "amount >= 1000",
+            "style": {
+              "size": 14
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
