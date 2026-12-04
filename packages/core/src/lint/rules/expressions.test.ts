@@ -93,4 +93,19 @@ describe('the linter on expressions', () => {
       ['lint.format', 'sections[0].body[1].columns[0].format'],
     ]);
   });
+
+  test('reports computed names read bare inside a repeat, once each', () => {
+    const inside = [
+      { id: 'p', t: 'paragraph', runs: [{ r: 'field', path: 'total' }] },
+      { id: 't', t: 'table', binding: 'total', columns: [] },
+      { id: 'i', t: 'if', when: 'total > 0', children: [] },
+      { id: 'q', t: 'paragraph', runs: [{ r: 'field', path: '$root.total' }] },
+    ];
+    const repeat = { id: 'r', t: 'repeat', binding: 'rows', children: inside };
+    expect(found(template({ computed: { total: '1' } }, [repeat]))).toEqual([
+      ['lint.shadowed_computed', 'sections[0].body[0].children[2].when'],
+      ['lint.shadowed_computed', 'sections[0].body[0].children[0].runs[0].path'],
+      ['lint.shadowed_computed', 'sections[0].body[0].children[1].binding'],
+    ]);
+  });
 });

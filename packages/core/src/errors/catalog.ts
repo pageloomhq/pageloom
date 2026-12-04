@@ -89,6 +89,7 @@ export const ERROR_CODES = {
   'image.not_found': 'An image is not available.',
   'render.generation_time': 'A date or time needs the generation time, which was not given.',
   'render.page_limit': 'The document has more pages than allowed.',
+  'render.block_limit': 'The data makes more blocks than a document may have.',
   'render.unsupported': 'The engine cannot render this yet.',
   'render.text': 'The text cannot be set.',
   'render.link': 'A link does not have an address that can be written.',

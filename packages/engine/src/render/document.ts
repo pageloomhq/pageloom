@@ -32,7 +32,7 @@ import type { PreparedResources, ResourceProvider } from '../contracts/resources
 import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
-import { branches, expand } from '../resolve/expand';
+import { branches, createExpansion } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
@@ -157,6 +157,18 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const written = template.sections.map(prepare);
+  /** What a block reads, and the runs it shows with its data in them. */
+  const read = (block: Block) => {
+    const own = expansion.valuesOf(block.id);
+    return { data: own.data, values: own };
+  };
+  const filled = (block: Block, numbers?: PageNumbers) =>
+    replaceRuns(block, {
+      values: expansion.valuesOf(block.id),
+      linkTarget: (target) => expansion.linkTarget(block.id, target),
+      ...(numbers && { numbers }),
+      ...(now && { now }),
+    });
   const values = createValues(template.computed, data);
 
   const pluginFor = (block: Block): BlockPlugin<StoredBlock> => {
@@ -178,14 +190,15 @@ export async function layoutDocument(
     }
   }
   // Conditions are decided once: what a header holds does not change from page to page.
+  const expansion = createExpansion(values);
   const shownRunning = (set: Running): Running =>
     Object.fromEntries(
-      Object.entries(set).map(([kind, blocks]) => [kind, blocks && expand(blocks, values)]),
+      Object.entries(set).map(([kind, blocks]) => [kind, blocks && expansion.expand(blocks)]),
     );
   const sections = written.map(
     (section): PreparedSection => ({
       ...section,
-      body: expand(section.body, values),
+      body: expansion.expand(section.body),
       header: shownRunning(section.header),
       footer: shownRunning(section.footer),
     }),
@@ -204,12 +217,13 @@ export async function layoutDocument(
     }
     const plugin = pluginFor(block);
     const issues = [
-      ...plugin.validate(block, { data, values, path: block.id }),
+      ...plugin.validate(block, { ...read(block), path: block.id }),
       ...(plugin.lint?.(block, template) ?? []),
     ];
     const errors = issues.filter((issue) => issue.severity === 'error');
     if (errors.length > 0) throw new RenderError(errors);
-    for (const request of plugin.resources?.(block, data, values) ?? []) {
+    const own = read(block);
+    for (const request of plugin.resources?.(block, own.data, own.values) ?? []) {
       if (request.kind !== 'text') {
         throw renderError('render.unsupported', block.id, 'Images and PDF pages.');
       }
@@ -228,10 +242,10 @@ export async function layoutDocument(
     }
   };
   for (const { body, header, footer } of sections) {
-    for (const block of body) collectAll(replaceRuns(block, { values, ...(now && { now }) }));
+    for (const block of body) collectAll(filled(block));
     for (const blocks of [...Object.values(header), ...Object.values(footer)]) {
       for (const block of blocks ?? []) {
-        collectAll(replaceRuns(block, { values, numbers: PROVISIONAL, ...(now && { now }) }));
+        collectAll(filled(block, PROVISIONAL));
       }
     }
   }
@@ -249,8 +263,7 @@ export async function layoutDocument(
   const contextFor = (block: Block): LayoutContext => {
     const style = styleOf(block);
     return {
-      data,
-      values,
+      ...read(block),
       style,
       resolveStyle: (value, base = style) => resolveStyle(template, value, base),
       text,
@@ -305,7 +318,7 @@ export async function layoutDocument(
     const runningBox = (blocks: Block[], id: string): RunningBox => {
       const layout = (numbers: PageNumbers): LayoutBox => {
         const { boxes, height } = stack(
-          blocks.map((block) => replaceRuns(block, { values, numbers, ...(now && { now }) })),
+          blocks.map((block) => filled(block, numbers)),
           width,
         );
         return {
@@ -345,7 +358,7 @@ export async function layoutDocument(
     };
     const tree = body.length
       ? stack(
-          body.map((block) => replaceRuns(block, { values, ...(now && { now }) })),
+          body.map((block) => filled(block)),
           width,
         ).boxes.map((box) => ({ ...box, y: 0 }))
       : [];

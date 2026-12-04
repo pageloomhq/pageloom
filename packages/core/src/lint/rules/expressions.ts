@@ -6,7 +6,7 @@ import { childPath } from '../../model/limits';
 import { type LintIssue, lintError, type Rule } from '../issue';
 
 /** Every expression can be read, and computed values neither go round nor too deep. */
-export const expressions: Rule = ({ template, expressions }) => {
+export const expressions: Rule = ({ template, expressions, itemPaths }) => {
   const issues: LintIssue[] = [];
   const read = (source: string, path: string): Expression | undefined => {
     try {
@@ -29,6 +29,10 @@ export const expressions: Rule = ({ template, expressions }) => {
   };
   for (const { name, path, overItems } of expressions) {
     unshadowed(read(name, path), path, overItems);
+  }
+  for (const { name: written, path } of itemPaths) {
+    const [name = ''] = written.split('.');
+    if (names.has(name)) issues.push(lintError('lint.shadowed_computed', path, { name }));
   }
   /** Whether a name can be written alone and means itself. */
   const isPlain = (name: string) => {
@@ -84,5 +88,12 @@ export const expressions: Rule = ({ template, expressions }) => {
       stack.pop();
     }
   }
-  return issues;
+  // A condition inside a repeat is listed twice, and would be reported twice.
+  const seen = new Set<string>();
+  return issues.filter(({ code, path }) => {
+    const key = `${code} ${path}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 };
