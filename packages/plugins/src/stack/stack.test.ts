@@ -129,4 +129,77 @@ describe('stack', () => {
     const header = { default: [stack([line('top'), line('below')])] };
     expect(await shown([line('body')], {}, 600, { header })).toEqual(['top', 'below', 'body']);
   });
+
+  const empty = (id: string) => stack([], {}, id);
+  const tall = (id: string) => stack([line(`${id}a`), line(`${id}b`), line(`${id}c`)], {}, id);
+
+  test('moves to the next page rather than divide after an empty child', async () => {
+    const filler = ['x', 'y', 'z'].map(line);
+    const block = stack([empty('none'), tall('t')], { padding: all(4) });
+    const result = await render([...filler, block], {}, 80);
+    expect(result.pages).toHaveLength(2);
+    expect(runsOf(result, 1).map((run) => run.text)).toEqual(['ta', 'tb', 'tc']);
+  });
+
+  test('adds no page for the empty children at its end', async () => {
+    const block = stack([line('a'), line('b'), empty('none')], { gap: 10, padding: all(4) });
+    const result = await render([block], {}, 50);
+    expect(result.pages.length).toBe(1);
+  });
+
+  test('loses nothing and shows no empty part, whatever its children', async () => {
+    const child = fc.constantFrom('line', 'tall', 'empty');
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(child, { minLength: 1, maxLength: 12 }),
+        fc.integer({ min: 0, max: 5 }),
+        fc.integer({ min: 0, max: 12 }),
+        fc.integer({ min: 0, max: 10 }),
+        fc.integer({ min: 90, max: 160 }),
+        async (kinds, before, gap, space, height) => {
+          const made = kinds.map((kind, i) =>
+            kind === 'line' ? line(`k${i}`) : kind === 'tall' ? tall(`k${i}`) : empty(`k${i}`),
+          );
+          const filler = Array.from({ length: before }, (_, i) => line(`f${i}`));
+          const block = stack(made, { gap, padding: all(space) });
+          const result = await render([...filler, block], {}, height);
+          const expected = kinds.flatMap((kind, i) =>
+            kind === 'line'
+              ? [`k${i}`]
+              : kind === 'tall'
+                ? ['a', 'b', 'c'].map((p) => `k${i}${p}`)
+                : [],
+          );
+          const pages = result.pages.map((_, page) => runsOf(result, page).map((run) => run.text));
+          expect(pages.flat()).toEqual([...filler.map((_, i) => `f${i}`), ...expected]);
+          // Only a stack with nothing in it at all may leave a page without text.
+          if (expected.length > 0) {
+            for (const page of pages) expect(page.length).toBeGreaterThan(0);
+          }
+        },
+      ),
+      { seed: 52, numRuns: 150 },
+    );
+  });
+
+  test('reports a child taller than a page, and moves whole if asked to', async () => {
+    const huge = stack([tall('t')]);
+    await expect(render([huge], {}, 30)).rejects.toThrow('render.block_too_tall');
+    const whole = stack([line('a'), line('b'), line('c')], { keepTogether: true });
+    const result = await render([line('x'), line('y'), whole], {}, 60);
+    expect(result.pages.map((_, page) => runsOf(result, page).length)).toEqual([2, 3]);
+  });
+
+  test('refuses a dash that cannot be drawn', async () => {
+    for (const dash of [[0], [0, 0]]) {
+      const border = { top: { width: 1, paint: grey, dash } };
+      await expect(render([stack([line('a')], { border })])).rejects.toThrow('s.border.top.dash');
+    }
+  });
+
+  test('leaves out a border wider than its box', async () => {
+    const border = { bottom: { width: 10, paint: grey } };
+    const { result } = await boxOf(stack([], { border }));
+    expect(result.displayLists[0]?.commands.filter((c) => c.op === 'path')).toEqual([]);
+  });
 });

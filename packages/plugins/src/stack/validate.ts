@@ -19,6 +19,11 @@ export const validate: BlockPlugin<StackBlock>['validate'] = (block, { path }) =
     if (stroke.paint.kind !== 'solid') {
       issues.push(issue('render.unsupported', `${path}.border.${side}`, 'Only solid colours.'));
     }
+    const { dash = [] } = stroke;
+    if (dash.some((length) => length < 0) || (dash.length > 0 && !dash.some((l) => l > 0))) {
+      const detail = 'A dash needs a length above zero, and none below.';
+      issues.push(issue('render.unsupported', `${path}.border.${side}.dash`, detail));
+    }
   }
   return issues;
 };

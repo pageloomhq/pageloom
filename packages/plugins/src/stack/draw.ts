@@ -55,7 +55,9 @@ export function draw({ content, width, height }: StackBox, { origin, emit }: Dra
   };
   for (const side of ['top', 'right', 'bottom', 'left'] as const) {
     const stroke = border[side];
-    if (!stroke || !(stroke.width > 0)) continue;
+    // Across the box it runs along; a wider one would be painted outside it.
+    const room = side === 'top' || side === 'bottom' ? height : width;
+    if (!stroke || !(stroke.width > 0) || stroke.width > room) continue;
     const [x1 = 0, y1 = 0, x2 = 0, y2 = 0] = sides[side](stroke.width / 2);
     emit({
       op: 'path',

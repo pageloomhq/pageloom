@@ -8,6 +8,7 @@ import { validate } from './validate';
 
 export const stack: BlockPlugin<StackBlock, StackContent> = {
   apiVersion: 1,
+  holdsChildren: true,
   type: 'stack',
   version: 1,
   schema: stackSchema,

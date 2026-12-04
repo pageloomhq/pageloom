@@ -10,12 +10,8 @@ type IfBlock = Extract<BuiltInBlock, { t: 'if' }> & Block;
 type RepeatBlock = Extract<BuiltInBlock, { t: 'repeat' }> & Block;
 type ComponentBlock = Extract<BuiltInBlock, { t: 'component' }> & Block;
 
-// The block types that hold blocks as `children` and set them as blocks of their own.
-const HOLDERS = new Set(['stack']);
-
-/** A container's children, if the block is one. */
-export const heldBy = (block: Block): readonly Block[] | undefined =>
-  HOLDERS.has(block.t) ? (block as Block & { children: Block[] }).children : undefined;
+/** A container's children, if the block is one: its plugin says so. */
+export type HeldBy = (block: Block) => readonly Block[] | undefined;
 
 /** The blocks of each component, by name. */
 export type Components = Readonly<Record<string, readonly Block[]>>;
@@ -82,7 +78,7 @@ export interface Expansion {
   linkTarget(from: string, target: string): string;
 }
 
-export function createExpansion(root: Values, components: Components = {}): Expansion {
+export function createExpansion(root: Values, components: Components, heldBy: HeldBy): Expansion {
   const values = new Map<string, Values>();
   // The innermost item or use around each block, and where each ID of the template was copied to.
   const spanOf = new Map<string, Span>();
@@ -185,7 +181,11 @@ export function createExpansion(root: Values, components: Components = {}): Expa
  * Every ordinary block these may show, whatever the data: both branches of every `if`, what a
  * `repeat` holds, and each component used, once. So no hidden block is of a type unknown.
  */
-export function branches(blocks: readonly Block[], components: Components = {}): Block[] {
+export function branches(
+  blocks: readonly Block[],
+  components: Components,
+  heldBy: HeldBy,
+): Block[] {
   const seen = new Set<string>();
   const within = (list: readonly Block[]): Block[] =>
     list.flatMap((block) => {

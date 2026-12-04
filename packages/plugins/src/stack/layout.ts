@@ -1,11 +1,7 @@
 // Blocks one under another, with padding around them and a gap between them.
 import type { Box, Paint, Stroke } from '@pageloom/core';
-import {
-  type BreakOpportunity,
-  type LayoutBox,
-  type LayoutContext,
-  renderError,
-} from '@pageloom/engine';
+import { type LayoutBox, type LayoutContext, renderError } from '@pageloom/engine';
+import { breaksBetween } from './breaks';
 import { NO_PADDING, type StackBlock } from './data';
 
 /** What a stack's box is drawn from, and what dividing it needs. */
@@ -24,18 +20,18 @@ export function layout(block: StackBlock, ctx: LayoutContext, width: number): St
     throw renderError('render.unsupported', `${block.id}.padding`, 'It leaves no room.');
   }
   let y = padding.top;
-  const children = ctx.layoutChildren(block.children, inner).map((child, i) => {
-    if (i > 0) y += gap;
+  // A child with no height, such as a table hidden for want of rows, adds no gap either.
+  let seen = false;
+  const children = ctx.layoutChildren(block.children, inner).map((child) => {
+    if (child.height > 0) {
+      if (seen) y += gap;
+      seen = true;
+    }
     const placed = { ...child, x: padding.left, y };
     y += child.height;
     return placed;
   });
   const height = y + padding.bottom;
-  // A break leaves the part above with its own padding below.
-  const breaks = children.slice(0, -1).flatMap((child): BreakOpportunity[] => {
-    const at = child.y + child.height + padding.bottom;
-    return at < height ? [{ at, cost: 0, kind: 'between-children' }] : [];
-  });
   return {
     id: block.id,
     type: block.t,
@@ -50,7 +46,7 @@ export function layout(block: StackBlock, ctx: LayoutContext, width: number): St
       ...(border && { border }),
     },
     children,
-    breaks,
+    breaks: breaksBetween(children, padding.bottom),
     keep: {},
     source: { blockId: block.id, path: block.id },
   };

@@ -104,6 +104,11 @@ export interface HtmlContext {
  */
 export interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1;
+  /**
+   * The block's `children` are blocks, which it sets with `layoutChildren`. The engine then
+   * resolves, checks and fills each of them as it does the blocks of a section (adr/0040).
+   */
+  holdsChildren?: true;
   type: string;
   version: number;
   schema: TSchema;
