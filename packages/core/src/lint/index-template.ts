@@ -28,6 +28,8 @@ export type TemplateIndex = {
   targetUses: Found[];
   /** Links other than `#blockId`. */
   links: Found[];
+  /** The text of every condition and key; computed values are in the template itself. */
+  expressions: Found[];
   componentOrder: ComponentOrder;
   sections: BlockTree;
   components: Map<string, BlockTree>;
@@ -44,6 +46,9 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     fontUses: [],
     targetUses: [],
     links: [],
+    expressions: template.sections.flatMap(({ when }, i) =>
+      when === undefined ? [] : [{ name: when, path: `sections[${i}].when` }],
+    ),
     sections: emptyTree(),
     components: new Map(Object.keys(template.components ?? {}).map((name) => [name, emptyTree()])),
   };
@@ -58,6 +63,22 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
         use(index.ids, block.id, 'id');
         index.blockIds.add(block.id);
         if (block.style !== undefined) use(index.styleUses, block.style, 'style');
+        for (const [i, rule] of (block.styleWhen ?? []).entries()) {
+          use(index.expressions, rule.when, `styleWhen[${i}].when`);
+        }
+        const conditions = block as { when?: string; where?: string } & Partial<
+          Record<'sortBy' | 'groupBy', string>
+        >;
+        const keys =
+          block.t === 'if'
+            ? (['when'] as const)
+            : block.t === 'repeat'
+              ? (['where', 'sortBy', 'groupBy'] as const)
+              : [];
+        for (const key of keys) {
+          const written = conditions[key];
+          if (written !== undefined) use(index.expressions, written, key);
+        }
 
         const tree =
           scope.component === undefined

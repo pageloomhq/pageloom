@@ -28,6 +28,7 @@ export {
   type PageloomError,
   type ValidationStage,
 } from './errors/catalog';
+export { type Calculations, createCalculations } from './expressions/computed';
 export {
   Decimal,
   DIVISION_PLACES,

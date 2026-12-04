@@ -13,6 +13,11 @@ export interface Scope {
   item?: { index: number; count: number };
   /** Where `data` stands in the payload, such as `orders[1]`, for messages. */
   path?: string;
+  /**
+   * The template's computed values, of the outermost scope only. A computed name stands before the
+   * data's own, so a payload cannot set what the template works out. Undefined for other names.
+   */
+  computed?: (name: string) => Value | undefined;
 }
 
 /** The work left, which several expressions may share. */
@@ -131,13 +136,30 @@ export function evaluate(
       if (name === '$count') return Decimal.of(BigInt(count));
       return name === '$first' ? index === 0 : index === count - 1;
     }
+    const found = at.computed?.(name);
+    if (found !== undefined) return found;
     if (!isObject(at.data) || !Object.hasOwn(at.data, name)) throw missing(node, at);
     return fromData(at.data[name] as JsonValue);
   };
 
+  /** The scope that `$root` or `$parent` stands for, if the expression is one of them. */
+  const scopeNamed = (node: Expression, at: Scope): Scope | undefined => {
+    if (node.kind !== 'name') return undefined;
+    if (node.name === '$parent') return at.parent;
+    if (node.name !== '$root') return undefined;
+    let top = at;
+    while (top.parent) top = top.parent;
+    return top;
+  };
+
   const member = (node: Expression & { kind: 'member' }, at: Scope): Value => {
-    const object = run(node.object, at);
     const key = run(node.key, at);
+    const computed = scopeNamed(node.object, at)?.computed;
+    if (computed && typeof key === 'string') {
+      const found = computed(key);
+      if (found !== undefined) return found;
+    }
+    const object = run(node.object, at);
     if (typeof key !== 'string' && !(key instanceof Decimal)) {
       throw wrongType('A name or a place in a list was expected.');
     }
