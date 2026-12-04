@@ -14,7 +14,8 @@ disagree.
   (adr/0038), read where the block stands, so inside a repeat they see the item.
 - The block's named style comes first, then `styleWhen`, then the paragraph's own settings and the marks of its
   text. What is written on the text itself is final.
-- Every rule's style is read, whether or not its condition holds.
+- Every rule's style is read, whether or not its condition holds, and each rule counts as five steps of the
+  document's budget.
 - `rowStyleWhen` of tables is not built (item 2.4).
 
 ## Consequences

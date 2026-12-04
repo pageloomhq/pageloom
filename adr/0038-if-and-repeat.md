@@ -14,7 +14,8 @@ ID.
   the paginator never see them.
 - An `if` shows its children where its condition holds, otherwise its `else`. Nothing does not hold; any other
   value than true, false or nothing is an error. Conditions are decided once, also in headers and footers.
-- A block type that no plugin makes is an error wherever it stands, shown or not. Data is read only for what is
+- A block type that no plugin makes is an error wherever it stands in a section or a component that is used,
+  shown or not. Data is read only for what is
   shown.
 - A container may carry a name and `meta`. A style, flow option or other setting on it is `render.unsupported`,
   rather than lost.

@@ -155,6 +155,16 @@ export function createValues(
   };
 
   let taken = 0;
+  // Each condition and key is read once, however many copies ask it.
+  const parsed = new Map<string, Expression>();
+  const parse = (source: string): Expression => {
+    let found = parsed.get(source);
+    if (!found) {
+      found = parseExpression(source);
+      parsed.set(source, found);
+    }
+    return found;
+  };
   const reader = (context: Context): Values => {
     // The data does not change, and blocks ask again for what they have shown. Made on first use,
     // as most copies format nothing.
@@ -236,7 +246,7 @@ export function createValues(
         guarded(path, () => formatting.spend(steps));
       },
       condition(source, path) {
-        return guarded(path, () => holds(parseExpression(source), context.scope));
+        return guarded(path, () => holds(parse(source), context.scope));
       },
       items(binding, { where, sortBy }, path) {
         const found = list(binding);
@@ -245,8 +255,8 @@ export function createValues(
         return guarded(path, () => {
           // Each item is work, even for a repeat that asks nothing of it.
           formatting.spend(found.length);
-          const condition = where === undefined ? undefined : parseExpression(where);
-          const order = sortBy === undefined ? undefined : parseExpression(sortBy);
+          const condition = where === undefined ? undefined : parse(where);
+          const order = sortBy === undefined ? undefined : parse(sortBy);
           const sent = full(context, binding);
           const at = (data: JsonValue, original: number, index: number, count: number) =>
             child({ data, parent: context, path: `${sent}[${original}]`, index, count });

@@ -35,8 +35,33 @@ function blocksOf(components: Components, { id, ref }: ComponentBlock): readonly
   return found;
 }
 
-/** The copies made within one item of a repeat, by the ID the template gives each block. */
-type Copies = Map<string, string>;
+/**
+ * What one item of a repeat, or one use of a component, made: the blocks numbered from `from` up to
+ * `to`, in the order they were made.
+ */
+interface Span {
+  from: number;
+  to: number;
+  around: Span | undefined;
+}
+
+/** A block that links can lead to, and its number. */
+interface Place {
+  at: number;
+  id: string;
+}
+
+/** The first of the places, which are in order, at or after a number. */
+function firstFrom(places: readonly Place[], from: number): Place | undefined {
+  let low = 0;
+  let high = places.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if ((places[middle] as Place).at < from) low = middle + 1;
+    else high = middle;
+  }
+  return places[low];
+}
 
 export interface Expansion {
   /** The ordinary blocks these show. */
@@ -52,8 +77,9 @@ export interface Expansion {
 
 export function createExpansion(root: Values, components: Components = {}): Expansion {
   const values = new Map<string, Values>();
-  const copiesOf = new Map<string, readonly Copies[]>();
-  const first = new Map<string, string>();
+  // The innermost item or use around each block, and where each ID of the template was copied to.
+  const spanOf = new Map<string, Span>();
+  const places = new Map<string, Place[]>();
   let made = 0;
 
   const refuseLost = (block: Block) => {
@@ -61,33 +87,40 @@ export function createExpansion(root: Values, components: Components = {}): Expa
     if (lost) throw renderError('render.unsupported', `${block.id}.${lost}`);
   };
 
-  /** Notes what links to `written` lead to, within each item around it and in the document. */
-  const note = (written: string, id: string, copies: readonly Copies[]) => {
-    for (const around of copies) if (!around.has(written)) around.set(written, id);
-    if (!first.has(written)) first.set(written, id);
+  /** Notes that links to `written` may lead to the block numbered `at`. */
+  const note = (written: string, at: number, id: string) => {
+    const found = places.get(written);
+    if (found) found.push({ at, id });
+    else places.set(written, [{ at, id }]);
   };
 
-  // `copies` are those of the items around the blocks, the innermost first.
+  // `span` is that of the innermost item or use around the blocks.
   const walk = (
     blocks: readonly Block[],
     own: Values,
     suffix: string,
-    copies: readonly Copies[],
+    span: Span | undefined,
     into: Block[],
   ): Block[] => {
+    /** Walks what one item or use holds. */
+    const within = (held: readonly Block[], values: Values, ending: string) => {
+      const inner: Span = { from: made, to: Number.POSITIVE_INFINITY, around: span };
+      walk(held, values, ending, inner, into);
+      inner.to = made;
+    };
     for (const block of blocks) {
       // Every block looked at is work, also one that shows nothing for these data.
       own.work(isContainer(block) ? CONTAINER_STEPS : 1, block.id);
       const from = into.length;
+      const at = made;
       if (isIf(block)) {
         refuseLost(block);
         const holds = own.condition(block.when, `${block.id}.when`);
-        walk(holds ? block.children : (block.else ?? []), own, suffix, copies, into);
+        walk(holds ? block.children : (block.else ?? []), own, suffix, span, into);
       } else if (isComponent(block)) {
         refuseLost(block);
         // `@` is in no ID of a template, and keeps these copies apart from those of a repeat.
-        const used = `${suffix}@${block.id}`;
-        walk(blocksOf(components, block), own, used, [new Map(), ...copies], into);
+        within(blocksOf(components, block), own, `${suffix}@${block.id}`);
       } else if (isRepeat(block)) {
         refuseLost(block);
         const { binding, where, sortBy, children } = block;
@@ -96,7 +129,7 @@ export function createExpansion(root: Values, components: Components = {}): Expa
         if (children.length > 0) {
           for (const [i, item] of items.entries()) {
             // `~` is in no ID of a template, so a copy takes no other block's.
-            walk(children, item(), `${suffix}~${i}`, [new Map(), ...copies], into);
+            within(children, item(), `${suffix}~${i}`);
           }
         }
       } else {
@@ -107,23 +140,29 @@ export function createExpansion(root: Values, components: Components = {}): Expa
         if (++made > LIMITS.blocks) throw renderError('render.block_limit', block.id);
         const id = `${block.id}${suffix}`;
         values.set(id, own);
-        copiesOf.set(id, copies);
-        note(block.id, id, copies);
+        if (span) spanOf.set(id, span);
+        note(block.id, at, id);
         into.push(suffix ? { ...block, id } : block);
         continue;
       }
       const shown = into[from];
-      if (shown) note(block.id, shown.id, copies);
+      if (shown) note(block.id, at, shown.id);
     }
     return into;
   };
 
   return {
-    expand: (blocks) => walk(blocks, root, '', [], []),
+    expand: (blocks) => walk(blocks, root, '', undefined, []),
     valuesOf: (id) => values.get(id) ?? root,
     linkTarget(from, target) {
-      const near = copiesOf.get(from)?.find((copies) => copies.has(target));
-      return near?.get(target) ?? first.get(target) ?? target;
+      const found = places.get(target);
+      if (!found) return target;
+      // The nearest item or use that made a copy of it.
+      for (let span = spanOf.get(from); span; span = span.around) {
+        const near = firstFrom(found, span.from);
+        if (near && near.at < span.to) return near.id;
+      }
+      return (found[0] as Place).id;
     },
   };
 }

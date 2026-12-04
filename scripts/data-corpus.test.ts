@@ -18,6 +18,13 @@ interface Failure {
   path?: string;
 }
 
+/** How the run starting with `text` must be set. */
+interface Styled {
+  text: string;
+  size: number;
+  color: [number, number, number];
+}
+
 const directory = join(import.meta.dir, '../tests/corpus/data');
 const options = await allFontOptions();
 
@@ -44,6 +51,28 @@ describe.each(readdirSync(directory).sort())('data corpus: %s', (name) => {
     expect(await render(await read('data'))).toEqual(await read('expected'));
   });
 
+  // The text alone would not show a style that stopped applying.
+  test('sets the lines named in `styles.json` in their sizes and colours', async () => {
+    const file = Bun.file(join(directory, name, 'styles.json'));
+    if (!(await file.exists())) return;
+    const { displayLists } = await layoutDocument(
+      await read('template'),
+      await read('data'),
+      options,
+    );
+    const runs = displayLists.flatMap((list) =>
+      list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : [])),
+    );
+    for (const { text, size, color } of (await file.json()) as Styled[]) {
+      const run = runs.find((candidate) => candidate.text.startsWith(text));
+      expect({ text, size: run?.size, color: run?.color }).toEqual({
+        text,
+        size,
+        color: { kind: 'solid' as const, color },
+      });
+    }
+  });
+
   test('fails as expected on payloads that are wrong', async () => {
     for (const { change, remove, code, path } of (await read('errors')) as Failure[]) {
       const data = { ...(await read('data')), ...change };
@@ -52,7 +81,9 @@ describe.each(readdirSync(directory).sort())('data corpus: %s', (name) => {
         () => null,
         (error) => error.errors?.[0] ?? error,
       );
-      expect(found?.code ?? null).toBe(code);
+      // No error means it rendered: a crash without a code must not pass for that.
+      if (code === null) expect(found).toBeNull();
+      else expect(found?.code).toBe(code);
       if (path) expect(found?.path).toBe(path);
     }
   });

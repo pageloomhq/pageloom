@@ -7,6 +7,7 @@ import {
   lintTemplate,
   type PageloomError,
   type Section,
+  type Style,
   type TemplateDocument,
   validateTemplate,
 } from '@pageloom/core';
@@ -97,6 +98,9 @@ function checkLinked(section: Section, previous: Section | undefined, path: stri
   }
 }
 
+// A style rule takes more time than a step of an expression, whether or not it holds.
+const RULE_STEPS = 5;
+
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
 
@@ -183,6 +187,17 @@ export async function layoutDocument(
   };
   // A block's style is asked for more than once, and its conditions give one answer.
   const styles = new Map<string, ResolvedStyle>();
+  /** A rule's style over another, with errors that say which rule it is. */
+  const ruleStyle = (style: Style, base: ResolvedStyle, at: string): ResolvedStyle => {
+    try {
+      return resolveStyle(template, style, base);
+    } catch (error) {
+      if (!(error instanceof RenderError)) throw error;
+      throw new RenderError(
+        error.errors.map((found) => ({ ...found, path: `${at}.${found.path ?? 'style'}` })),
+      );
+    }
+  };
   /** The block's named style, with those of its conditions that hold over it (adr/0039). */
   const styleOf = (block: Block): ResolvedStyle => {
     let style = styles.get(block.id);
@@ -190,9 +205,11 @@ export async function layoutDocument(
     style = resolveStyle(template, block.style);
     const { values } = read(block);
     for (const [i, rule] of (block.styleWhen ?? []).entries()) {
+      const at = `${block.id}.styleWhen[${i}]`;
+      values.work(RULE_STEPS, at);
       // Read whether or not it holds, so that a style that cannot be set fails for all data.
-      const over = resolveStyle(template, rule.style, style);
-      if (values.condition(rule.when, `${block.id}.styleWhen[${i}].when`)) style = over;
+      const over = ruleStyle(rule.style, style, at);
+      if (values.condition(rule.when, `${at}.when`)) style = over;
     }
     styles.set(block.id, style);
     return style;
