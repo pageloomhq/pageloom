@@ -13,6 +13,8 @@ export interface RunValues {
   numbers?: PageNumbers;
   /** The generation time, which `now` runs show. */
   now?: Date;
+  /** The block a link to `#target` leads to from here, where a repeat has made copies of it. */
+  linkTarget?(target: string): string;
 }
 
 // Free JSON, in which nothing is a run.
@@ -24,8 +26,19 @@ const text = (value: string, marks?: Marks): Run => ({
   ...(marks && { marks }),
 });
 
-function replace(run: Run, { values, numbers, now }: RunValues, path: string): Run {
-  if (run.r === 'text') return run;
+/** Marks whose link to a block leads to the right copy of it. */
+function relinked(marks: Marks | undefined, { linkTarget }: RunValues): Marks | undefined {
+  const link = marks?.link;
+  if (!linkTarget || !link?.startsWith('#')) return marks;
+  return { ...marks, link: `#${linkTarget(link.slice(1))}` };
+}
+
+function replace(run: Run, context: RunValues, path: string): Run {
+  const { values, numbers, now } = context;
+  if (run.r === 'text') {
+    const marks = relinked(run.marks, context);
+    return marks === run.marks ? run : text(run.text, marks);
+  }
   // A newline ends the line but not the paragraph, whose settings and direction stay.
   if (run.r === 'break') return text('\n');
   if (run.r === 'now') {
@@ -35,7 +48,7 @@ function replace(run: Run, { values, numbers, now }: RunValues, path: string): R
   if (run.r === 'field') {
     // A format that cannot work is the template's fault, whatever the data holds.
     if (run.format !== undefined) checkFormat(run.format, path);
-    return text(values.text(run.path, run.format), run.marks);
+    return text(values.text(run.path, run.format), relinked(run.marks, context));
   }
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
     if (!numbers) throw renderError('render.unsupported', path, 'Page numbers in the body.');

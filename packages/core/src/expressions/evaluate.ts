@@ -129,13 +129,7 @@ export function evaluate(
       if (!at.parent) throw missing(node, at);
       return fromData(at.parent.data);
     }
-    if (name.startsWith('$')) {
-      if (!at.item) throw missing(node, at);
-      const { index, count } = at.item;
-      if (name === '$index') return Decimal.of(BigInt(index));
-      if (name === '$count') return Decimal.of(BigInt(count));
-      return name === '$first' ? index === 0 : index === count - 1;
-    }
+    if (name.startsWith('$')) return position(name, node, at, at);
     const found = at.computed?.(name);
     if (found !== undefined) return found;
     if (!isObject(at.data) || !Object.hasOwn(at.data, name)) throw missing(node, at);
@@ -144,6 +138,12 @@ export function evaluate(
 
   /** The scope that `$root` or `$parent` stands for, if the expression is one of them. */
   const scopeNamed = (node: Expression, at: Scope): Scope | undefined => {
+    // `$parent.$parent` is the scope above the parent's.
+    if (node.kind === 'member') {
+      const { key } = node;
+      if (key.kind !== 'literal' || key.value !== '$parent') return undefined;
+      return scopeNamed(node.object, at)?.parent;
+    }
     if (node.kind !== 'name') return undefined;
     if (node.name === '$parent') return at.parent;
     if (node.name !== '$root') return undefined;
@@ -152,9 +152,28 @@ export function evaluate(
     return top;
   };
 
+  const POSITIONS = new Set(['$index', '$first', '$last', '$count']);
+
+  /** The place of a scope's item in its list. */
+  const position = (name: string, node: Expression, of: Scope, at: Scope): Value => {
+    if (!of.item) throw missing(node, at);
+    const { index, count } = of.item;
+    if (name === '$index') return Decimal.of(BigInt(index));
+    if (name === '$count') return Decimal.of(BigInt(count));
+    return name === '$first' ? index === 0 : index === count - 1;
+  };
+
   const member = (node: Expression & { kind: 'member' }, at: Scope): Value => {
     const key = run(node.key, at);
-    const computed = scopeNamed(node.object, at)?.computed;
+    const from = scopeNamed(node.object, at);
+    if (from && typeof key === 'string') {
+      if (POSITIONS.has(key)) return position(key, node, from, at);
+      if (key === '$parent') {
+        if (!from.parent) throw missing(node, at);
+        return fromData(from.parent.data);
+      }
+    }
+    const computed = from?.computed;
     if (computed && typeof key === 'string') {
       const found = computed(key);
       if (found !== undefined) return found;

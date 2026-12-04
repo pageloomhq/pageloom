@@ -1,0 +1,203 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Open orders: "
+            },
+            {
+              "r": "field",
+              "path": "count"
+            },
+            {
+              "r": "text",
+              "text": ", all orders worth "
+            },
+            {
+              "r": "field",
+              "path": "total",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "en-US"
+              }
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "orders",
+          "t": "repeat",
+          "binding": "orders",
+          "where": "open",
+          "sortBy": "number",
+          "children": [
+            {
+              "id": "title",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Order "
+                },
+                {
+                  "r": "field",
+                  "path": "number",
+                  "marks": {
+                    "bold": true
+                  }
+                },
+                {
+                  "r": "text",
+                  "text": " for "
+                },
+                {
+                  "r": "field",
+                  "path": "customer"
+                },
+                {
+                  "r": "text",
+                  "text": " ("
+                },
+                {
+                  "r": "field",
+                  "path": "$index"
+                },
+                {
+                  "r": "text",
+                  "text": " of "
+                },
+                {
+                  "r": "field",
+                  "path": "$count"
+                },
+                {
+                  "r": "text",
+                  "text": ", from zero)"
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "big",
+              "t": "if",
+              "when": "sum(lines, amount) > 500",
+              "children": [
+                {
+                  "id": "note",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "A large order.",
+                      "marks": {
+                        "color": "#b00020"
+                      }
+                    }
+                  ],
+                  "style": "body"
+                }
+              ]
+            },
+            {
+              "id": "lines",
+              "t": "table",
+              "binding": "lines",
+              "columns": [
+                {
+                  "header": [
+                    {
+                      "r": "text",
+                      "text": "Item"
+                    }
+                  ],
+                  "path": "item"
+                },
+                {
+                  "header": [
+                    {
+                      "r": "text",
+                      "text": "Qty"
+                    }
+                  ],
+                  "path": "qty",
+                  "width": 50,
+                  "align": "end"
+                },
+                {
+                  "header": [
+                    {
+                      "r": "text",
+                      "text": "Amount"
+                    }
+                  ],
+                  "path": "amount",
+                  "width": 90,
+                  "align": "end",
+                  "format": {
+                    "type": "currency",
+                    "currency": "EUR",
+                    "locale": "en-US"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "end",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "End of the report."
+            }
+          ],
+          "style": "body"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(orders, sum(lines, amount))",
+    "count": "count(orders, open)"
+  }
+}

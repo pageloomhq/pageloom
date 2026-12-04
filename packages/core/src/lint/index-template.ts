@@ -1,7 +1,7 @@
 // One pass over the template collects what the rules need.
 import { childPath } from '../model/limits';
-import type { Format, TableProps, TemplateDocument } from '../model/types';
-import { walkTemplate } from '../model/walk';
+import type { Block, BuiltInBlock, Format, TableProps, TemplateDocument } from '../model/types';
+import { walkBlock, walkTemplate } from '../model/walk';
 import { type ComponentOrder, orderComponents } from './component-order';
 
 /** A name or ID found at a path. */
@@ -30,6 +30,8 @@ export type TemplateIndex = {
   links: Found[];
   /** The text of every condition and key; computed values are in the template itself. */
   expressions: (Found & { overItems?: boolean })[];
+  /** The data paths read inside a repeat, where a bare name is the item's. */
+  itemPaths: Found[];
   /** The formats of fields and columns. */
   formats: { format: Format; path: string }[];
   componentOrder: ComponentOrder;
@@ -49,11 +51,38 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     targetUses: [],
     links: [],
     formats: [],
+    itemPaths: [],
     expressions: template.sections.flatMap(({ when }, i) =>
       when === undefined ? [] : [{ name: when, path: `sections[${i}].when` }],
     ),
     sections: emptyTree(),
     components: new Map(Object.keys(template.components ?? {}).map((name) => [name, emptyTree()])),
+  };
+
+  // Blocks already noted as standing inside a repeat, so that nested repeats add no work.
+  const inside = new Set<Block>();
+  /** Notes what a block inside a repeat reads, which its items answer. */
+  const insideRepeat = (top: Block, at: string) => {
+    walkBlock(top, (node, within) => {
+      const path = within ? `${at}.${within}` : at;
+      if (node.kind === 'Run' && node.value.r === 'field') {
+        index.itemPaths.push({ name: node.value.path, path: childPath(path, 'path') });
+      }
+      if (node.kind !== 'Block') return;
+      inside.add(node.value);
+      const block = node.value as Partial<Extract<BuiltInBlock, { t: 'if' }>> & {
+        t: string;
+        binding?: string;
+        styleWhen?: { when: string }[];
+      };
+      if (block.binding !== undefined) {
+        index.itemPaths.push({ name: block.binding, path: childPath(path, 'binding') });
+      }
+      if (block.t === 'if' && block.when !== undefined) {
+        const name = block.when;
+        index.expressions.push({ name, path: childPath(path, 'when'), overItems: true });
+      }
+    });
   };
 
   walkTemplate(template, (node, path, scope) => {
@@ -84,6 +113,12 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
           const overItems = block.t === 'repeat';
           if (written !== undefined) {
             index.expressions.push({ name: written, path: childPath(path, key), overItems });
+          }
+        }
+        if (block.t === 'repeat' && !inside.has(block)) {
+          const { children } = block as Extract<BuiltInBlock, { t: 'repeat' }>;
+          for (const [i, child] of children.entries()) {
+            insideRepeat(child, childPath(path, `children[${i}]`));
           }
         }
         if (block.t === 'table') {
