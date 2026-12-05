@@ -1,5 +1,6 @@
-// A resource provider over fonts already in memory, for scripts, tests and hosts that supply the
+// A resource provider over fonts and images already in memory, for scripts, tests and hosts that supply the
 // bytes themselves. It reads no files and fetches nothing.
+import { imageInfo } from '@pageloom/pdf';
 import type { FontFace, ResourceProvider } from '../contracts/resources';
 import { renderError } from '../render/error';
 import type { Script } from '../text/script';
@@ -18,6 +19,13 @@ export interface MemoryFont {
   data: Uint8Array;
 }
 
+export interface MemoryImage {
+  /** The asset ID that templates and data name. */
+  id: string;
+  /** A PNG or JPEG file. */
+  data: Uint8Array;
+}
+
 const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -25,7 +33,12 @@ const digest = async (data: Uint8Array) => hex(await crypto.subtle.digest('SHA-2
 
 export async function createMemoryResources(
   fonts: readonly MemoryFont[],
+  images: readonly MemoryImage[] = [],
 ): Promise<ResourceProvider> {
+  const files = new Map(images.map(({ id, data }) => [id, data]));
+  if (files.size !== images.length) {
+    throw renderError('image.not_found', undefined, 'Two images have the same ID.');
+  }
   if (new Set(fonts.map((font) => font.id)).size !== fonts.length) {
     throw renderError('resource.font_missing', undefined, 'Two fonts have the same ID.');
   }
@@ -33,7 +46,12 @@ export async function createMemoryResources(
   const entries = await Promise.all(
     fonts.map(async ({ data, ...font }) => ({ ...font, sha256: await digest(data) })),
   );
-  const hash = await digest(new TextEncoder().encode(JSON.stringify(entries)));
+  const pictures = await Promise.all(
+    images.map(async ({ id, data }) => ({ id, sha256: await digest(data) })),
+  );
+  // Without images the hash is that of the fonts alone, as before.
+  const listed = pictures.length > 0 ? [entries, pictures] : entries;
+  const hash = await digest(new TextEncoder().encode(JSON.stringify(listed)));
   const digests = new Map(entries.map(({ id, sha256 }) => [id, sha256]));
   /** The file, saying which face it is if that is not the one wanted. */
   const data = ({ id, data, weight, style }: MemoryFont, wanted: FontFace) => {
@@ -81,8 +99,18 @@ export async function createMemoryResources(
       if (lang) found.sort((a, b) => closeness(b, lang) - closeness(a, lang));
       return found.map((font) => data(font, face));
     },
-    async image() {
-      throw renderError('image.not_found');
+    async image(ref) {
+      const data = ref.kind === 'asset' ? files.get(ref.assetId) : undefined;
+      if (ref.kind !== 'asset' || !data) throw renderError('image.not_found');
+      // What the file is, if it can be told; the engine says what is wrong where it cannot.
+      let info: { format: 'jpeg' | 'png'; width: number; height: number };
+      try {
+        info = imageInfo(data);
+      } catch {
+        info = { format: 'png', width: 0, height: 0 };
+      }
+      const { format, width, height } = info;
+      return { assetId: ref.assetId, format, width, height, data };
     },
     async pdfPage() {
       throw renderError('image.not_found');

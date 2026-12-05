@@ -5,6 +5,7 @@ import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
 import { sha256 } from './hash';
 import { imageObjects } from './image/embed';
+import { ImageError } from './image/error';
 import { encodeObject, type ObjectBody } from './object';
 import { formatNumber, hexByte } from './syntax';
 
@@ -135,7 +136,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
             continue;
           }
           const at = next;
-          const objects = imageObjects(data, (i) => reference(at + i));
+          let objects: ReturnType<typeof imageObjects>;
+          try {
+            objects = imageObjects(data, (i) => reference(at + i));
+          } catch (error) {
+            // Says which of the images it was.
+            if (!(error instanceof ImageError)) throw error;
+            throw new ImageError(error.kind, `${error.message} (${id})`);
+          }
           first.set(hash, at);
           fresh.push({ name, hash, objects });
           next += objects.length;
