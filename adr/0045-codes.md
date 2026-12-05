@@ -20,7 +20,10 @@ of 2,300 took 280 ms, and data can make 50,000 blocks.
   better, Data Matrix 1 module of quiet zone, PDF417 2 and Aztec none; their other settings are the encoder's.
   An Aztec value is at most 1,000 bytes of UTF-8: encoding follows bytes, not characters, and 3,000 took 0.7 s
   each, so a document of them ran for 52 s.
-- Text beyond ASCII is stored as UTF-8 with ECI 26, in every kind but GS1, which holds ASCII only.
+- Text beyond ASCII is stored as UTF-8 with ECI 26, in every 2D kind but GS1, which holds ASCII only. Code 128
+  refuses it: it has no such mark here, and `é` read back as two other characters.
+- Linear codes print their value, or the digits with the check digit, on a centred line under the bars; the usual
+  grouped EAN and UPC layout is left for later. Japan Post prints nothing.
   A value that cannot be encoded is an error (`render.symbol`), and is not repeated in the message.
 - Contract addition: a plugin declares `{ kind: 'symbol', value }` among its resources. A document encodes at most
   6,000 codes with 200,000 bytes of UTF-8 in all (`render.symbol_limit`), counted before anything is encoded. A

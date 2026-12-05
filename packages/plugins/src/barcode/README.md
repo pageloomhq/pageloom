@@ -18,7 +18,24 @@ A code of the kind `symbology` names, of a text from the template or the data, d
 - The encoder chooses error correction and shape; neither can be set.
 - An Aztec value is at most 1,000 bytes of UTF-8 (about 330 Hindi or Chinese characters): a longer one takes
   too long to encode.
-- Linear kinds (`ean13`, `code128` and the rest) are not built yet and are errors.
+## Linear kinds
+
+| `symbology` | Code | Takes | Printed under the bars |
+|---|---|---|---|
+| `ean13`, `ean8`, `upca`, `upce` | EAN and UPC | digits, with or without the check digit | all digits |
+| `itf14` | ITF-14 | 13 or 14 digits | all 14 |
+| `code39` | Code 39 | capitals, digits and ``-. $/+%`` | the value |
+| `code128` | Code 128 | ASCII | the value, control characters as spaces |
+| `nw7` | Codabar | digits and ``-$:/.+``, between A, B, C or D | the value |
+| `japanpost` | Japan Post | digits, capitals and `-` | nothing |
+
+- A missing check digit is added; a wrong one is an error.
+- In flow a module is 1.5 pt, smaller to fit the width, and bars are 36 pt high, with the text under them in the
+  block's style, centred. In a frame the bars and the text fill it. Bars under 8 pt high are an error.
+- Quiet zones are left at each side, none above or below.
+- Japan Post has bars of its own heights, so it keeps its shape, as the 2D codes do.
+- The text is one line centred under the bars: EAN and UPC digits are not split into groups, their guard bars are
+  not longer, and ITF-14 has no bearer bars.
 
 ```json
 { "id": "ticket", "t": "barcode", "symbology": "aztec", "value": { "binding": "ticketCode" } }

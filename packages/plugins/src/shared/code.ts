@@ -10,7 +10,7 @@ type Coded = Extract<BuiltInBlock, { t: 'qr' | 'barcode' }>;
 // No symbol of these kinds holds more characters than this, all digits; most hold far fewer.
 const MOST_CHARACTERS = 7089;
 
-const textOf = ({ value }: Coded, values: ValueReader) =>
+export const textOf = ({ value }: Coded, values: ValueReader) =>
   typeof value === 'string' ? value : values.text(value.binding);
 
 /** Whether half of a surrogate pair stands alone: such a pair is otherwise read as one. */

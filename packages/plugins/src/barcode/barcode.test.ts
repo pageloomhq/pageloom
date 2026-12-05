@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import type { Block } from '@pageloom/core';
 import type { DisplayCommand } from '@pageloom/display-list';
+import type { LayoutBox } from '@pageloom/engine';
 import fc from 'fast-check';
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader';
 import { render } from '../testing';
@@ -38,7 +39,8 @@ async function read({ path }: Path, scale = 4) {
     }
   }
   const [found] = await readBarcodes({ data, width, height } as never, {});
-  return found && { format: found.format, text: found.text, marked: found.hasECI };
+  const bytes = found && new TextDecoder().decode(found.bytes);
+  return found && { format: found.format, text: found.text, marked: found.hasECI, bytes };
 }
 
 /** What a reader finds, and whether the symbol says its character set. */
@@ -113,7 +115,7 @@ describe('barcode', () => {
   });
 
   test('refuses a kind it does not know, and values too long for theirs', async () => {
-    for (const symbology of [undefined, 'ean13', 'constructor']) {
+    for (const symbology of [undefined, 'maxicode', 'constructor']) {
       await expect(render([barcode(symbology, 'abc')])).rejects.toMatchObject({
         errors: [expect.objectContaining({ path: 'b.symbology' })],
       });
@@ -184,5 +186,92 @@ describe('barcode', () => {
     ] as const) {
       await expect(render([barcode('gs1datamatrix', value)])).rejects.toThrow(said);
     }
+  });
+
+  const LINEAR = [
+    ['ean13', '590123412345', 'EAN13', '5901234123457', '5901234123457'],
+    ['ean8', '9638507', 'EAN8', '96385074', '96385074'],
+    // A reader gives a UPC-A as the EAN-13 it is with a 0 before it.
+    ['upca', '03600029145', 'EAN13', '0036000291452', '036000291452'],
+    ['upce', '0123455', 'UPCE', undefined, '01234558'],
+    ['itf14', '0001234560001', 'ITF', '00012345600012', '00012345600012'],
+    ['code39', 'ABC-123 $/+%.', 'Code39', 'ABC-123 $/+%.', 'ABC-123 $/+%.'],
+    ['code128', 'a^b ^FNC1 \\ 42', 'Code128', 'a^b ^FNC1 \\ 42', 'a^b ^FNC1 \\ 42'],
+    ['nw7', 'A1234B', 'Codabar', 'A1234B', 'A1234B'],
+  ] as const;
+  const printed = (box: LayoutBox | undefined) =>
+    box?.children[0]?.lines?.flatMap((line) => line.runs.map((run) => run.text)).join('');
+
+  test('holds its value in bars, with the value and any check digit printed under them', async () => {
+    for (const [symbology, value, format, text, shown] of LINEAR) {
+      const { box, path } = await drawn(barcode(symbology, value));
+      const found = await read(path);
+      expect(found?.format).toBe(format);
+      if (text) expect(found?.text).toBe(text);
+      expect(printed(box)).toBe(shown);
+      // Bars of 36 pt, and the line under them.
+      const [, , top] = path.path.segments[0] as ['M', number, number];
+      const [, , bottom] = path.path.segments[2] as ['L', number, number];
+      expect(bottom - top).toBeCloseTo(36, 6);
+      expect(box?.children[0]?.y).toBeCloseTo(36, 6);
+      expect(box?.height).toBeCloseTo(36 + (box?.children[0]?.height ?? 0), 6);
+    }
+  });
+
+  test('refuses what a linear code cannot hold, without repeating it', async () => {
+    for (const [symbology, value, said] of [
+      ['ean13', '5901234123450', 'check digit'],
+      ['ean13', '12345', 'not as long'],
+      ['code39', 'abc', 'cannot hold'],
+      ['nw7', '1234', 'A, B, C or D'],
+      ['code128', 'café', 'ASCII only'],
+      ['code128', 'a'.repeat(3000), 'too long'],
+      ['japanpost', 'abc', 'cannot hold'],
+    ] as const) {
+      const failure = render([barcode(symbology, value)]);
+      await expect(failure).rejects.toThrow(said);
+      await expect(failure).rejects.not.toThrow(value);
+    }
+    // 100 characters are over 1,100 modules, too fine for a page of 200 pt.
+    await expect(render([barcode('code128', 'a'.repeat(100))])).rejects.toThrow('too small');
+  });
+
+  test('prints a control character as a space, and keeps it in the bars', async () => {
+    const { box, path } = await drawn(barcode('code128', 'a\nb'));
+    expect(printed(box)).toBe('a b');
+    expect((await read(path))?.bytes).toBe('a\nb');
+  });
+
+  test('fills a frame with its bars and the line under them', async () => {
+    const canvas = {
+      id: 'c',
+      t: 'canvas',
+      height: 100,
+      children: [{ frame: { x: 0, y: 0, w: 190, h: 60 }, block: barcode('ean13', '590123412345') }],
+    } as never as Block;
+    const result = await render([canvas]);
+    const [held] = result.pages[0]?.content[0]?.box.children ?? [];
+    expect(held?.height).toBe(60);
+    // 95 modules and 11 on each side.
+    expect(held?.content).toMatchObject({ module: 190 / 117, top: 0 });
+    expect((held?.children[0]?.y ?? 0) + (held?.children[0]?.height ?? 0)).toBeCloseTo(60, 6);
+    const flat = {
+      ...canvas,
+      children: [{ frame: { x: 0, y: 0, w: 190, h: 15 }, block: barcode('ean13', '590123412345') }],
+    };
+    await expect(render([flat as never as Block])).rejects.toThrow('too small');
+  });
+
+  test('draws Japan Post bars of four heights, with nothing printed', async () => {
+    const { box, path } = await drawn(barcode('japanpost', '6540123789-A-K-Z'));
+    expect(box?.children).toEqual([]);
+    const heights = new Set<number>();
+    for (let i = 0; i < path.path.segments.length; i += 5) {
+      const [, , top] = path.path.segments[i] as ['M', number, number];
+      const [, , bottom] = path.path.segments[i + 2] as ['L', number, number];
+      heights.add(Math.round((bottom - top) * 10) / 10);
+    }
+    expect(heights.size).toBe(3);
+    expect(path.path.segments).toHaveLength(67 * 5);
   });
 });

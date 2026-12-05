@@ -38,15 +38,15 @@ export function toModules(
 }
 
 // The side of a module in points: where nothing sets a size, and the least that still scans.
-const MODULE = 1.5;
-const SMALLEST = 0.5;
+export const MODULE = 1.5;
+export const SMALLEST = 0.5;
 
 /**
  * The width a symbol with `quiet` modules around it asks of its column. What shares the column
  * cannot squeeze it below its usual size; only a page or frame too narrow for that does.
  */
-export function symbolSize({ across }: Modules, quiet: number) {
-  const usual = (across + 2 * quiet) * MODULE;
+export function symbolSize({ across }: Modules, quiet: number, module = MODULE) {
+  const usual = (across + 2 * quiet) * module;
   return { min: usual, max: usual };
 }
 
@@ -69,6 +69,7 @@ export function symbolBox(
   width: number,
   modules: Modules,
   quiet: number,
+  usual = MODULE,
 ): LayoutBox<SymbolContent> {
   const { color, spaceBefore = 0, spaceAfter = 0 } = style;
   if (color.kind !== 'solid') {
@@ -76,7 +77,7 @@ export function symbolBox(
   }
   const across = modules.across + 2 * quiet;
   const down = modules.down + 2 * quiet;
-  const module = Math.min(width / across, frameHeight === undefined ? MODULE : frameHeight / down);
+  const module = Math.min(width / across, frameHeight === undefined ? usual : frameHeight / down);
   if (!(module >= SMALLEST)) {
     const detail = 'It would be too small to scan: give it more room, or less to hold.';
     throw renderError('render.symbol', block.id, detail);

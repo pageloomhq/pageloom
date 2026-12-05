@@ -9,17 +9,33 @@ interface Matrix {
   pixy?: number;
 }
 
+/** Bars of a linear code: widths of bars and spaces in turn, from a bar. */
+interface Linear {
+  sbs?: number[];
+  /** The height of each bar, and how far it stands above the foot of the code, in inches. */
+  bhs?: number[];
+  bbs?: number[];
+  /** The readable text, as pieces. */
+  txt?: [string, ...unknown[]][];
+}
+
 // The package's types leave out its default export. The export named `raw` is not this function
 // but an encoder of that name.
 type Options = Record<string, string | boolean>;
-const bwip = (library as unknown as { default: { raw(options: Options): Matrix[] } }).default;
+const bwip = (library as unknown as { default: { raw(options: Options): (Matrix & Linear)[] } })
+  .default;
 
-/** A kind of code made of modules. */
+/** A kind of code. */
 export interface Symbology {
   /** What bwip-js calls it. */
-  bcid: 'qrcode' | 'datamatrix' | 'gs1datamatrix' | 'pdf417' | 'azteccode';
+  bcid: string;
   name: string;
-  /** The empty modules a reader needs around it. */
+  /**
+   * Bars instead of modules. `text` says what is printed under them: the encoder's digits, with the
+   * check digit it added, or the value itself. `heights` bars differ in height and have none.
+   */
+  linear?: { text: 'digits' | 'value' } | 'heights';
+  /** The empty modules a reader needs around it; beside bars, on each side. */
   quiet: number;
   options?: Record<string, string>;
   /** The most bytes of UTF-8 taken, where a value takes longer than the limits allow for. */
@@ -39,6 +55,10 @@ function reason(error: unknown, { name }: Symbology): string {
   if (/(TooLong|TooMuchData|NoValidSymbol)/i.test(message)) {
     return `The value is too long for a ${name} code.`;
   }
+  if (/BadCheckDigit/i.test(message)) return 'Its check digit is wrong.';
+  if (/BadLength/i.test(message)) return `It is not as long as a ${name} code takes.`;
+  if (/BadStartStop/i.test(message)) return 'It starts and ends with A, B, C or D.';
+  if (/BadCharacter/i.test(message)) return `A ${name} code cannot hold some of its characters.`;
   return 'It cannot be encoded.';
 }
 
@@ -50,15 +70,47 @@ const beyondAscii = (text: string) => {
 /**
  * What the encoder is asked to hold. Text beyond ASCII is stored as UTF-8 and marked so (ECI 26),
  * as a reader may otherwise take it for another character set. The mark is written as a command,
- * so a `^` of the value is then written twice. GS1 strings hold ASCII only.
+ * so a `^` of the value is then written twice. GS1 strings and linear codes hold ASCII only.
  */
-function asked({ bcid }: Symbology, value: string): Record<string, string | boolean> {
-  if (bcid === 'gs1datamatrix' || !beyondAscii(value)) return { text: value };
+function asked({ bcid, linear }: Symbology, value: string): Options {
+  if (linear || bcid === 'gs1datamatrix' || !beyondAscii(value)) return { text: value };
   return { text: `^ECI000026${value.replaceAll('^', '^^')}`, parsefnc: true };
 }
 
+function encode(symbology: Symbology, value: string, blockId: string): Matrix & Linear {
+  const { bcid, options, linear } = symbology;
+  let said = 'It cannot be encoded.';
+  try {
+    const digits = typeof linear === 'object' && linear.text === 'digits';
+    const [symbol] = bwip.raw({
+      ...options,
+      ...asked(symbology, value),
+      ...(digits && { includetext: true }),
+      bcid,
+    });
+    if (symbol) return symbol;
+  } catch (error) {
+    said = reason(error, symbology);
+  }
+  throw renderError('render.symbol', blockId, said);
+}
+
 // A document's resources are its own, so this goes when the document does.
-const encoded = new WeakMap<PreparedResources, Map<string, Modules>>();
+const cached = new WeakMap<PreparedResources, Map<string, unknown>>();
+
+function once<T>(document: PreparedResources, key: string, make: () => T): T {
+  let values = cached.get(document);
+  if (!values) {
+    values = new Map();
+    cached.set(document, values);
+  }
+  let made = values.get(key) as T | undefined;
+  if (made === undefined) {
+    made = make();
+    values.set(key, made);
+  }
+  return made;
+}
 
 export function encodeModules(
   document: PreparedResources,
@@ -66,33 +118,55 @@ export function encodeModules(
   value: string,
   blockId: string,
 ): Modules {
-  let values = encoded.get(document);
-  if (!values) {
-    values = new Map();
-    encoded.set(document, values);
-  }
-  const { bcid, options } = symbology;
   // No symbology's name holds a space, so no two keys can meet.
-  const key = `${bcid} ${value}`;
-  let modules = values.get(key);
-  if (!modules) {
-    let symbol: Matrix | undefined;
-    let said = 'It cannot be encoded.';
-    try {
-      [symbol] = bwip.raw({ ...options, ...asked(symbology, value), bcid });
-    } catch (error) {
-      said = reason(error, symbology);
+  return once(document, `${symbology.bcid} ${value}`, () => {
+    const { pixs, pixx, pixy } = encode(symbology, value, blockId);
+    if (!pixs || !pixx || !pixy) {
+      throw renderError('render.symbol', blockId, 'It cannot be encoded.');
     }
-    const { pixs, pixx, pixy } = symbol ?? {};
-    if (!pixs || !pixx || !pixy) throw renderError('render.symbol', blockId, said);
     // The cells hold each row once; `pixy` counts how high they all stand.
     const rows = pixs.length / pixx;
     const tall = pixy / rows;
     if (!Number.isInteger(rows) || !Number.isInteger(tall)) {
       throw renderError('render.symbol', blockId, 'Its modules are not square.');
     }
-    modules = toModules(pixs, pixx, rows, tall);
-    values.set(key, modules);
-  }
-  return modules;
+    return toModules(pixs, pixx, rows, tall);
+  });
+}
+
+export interface Bars {
+  /** The bars as rectangles. Those of equal height are one unit high, whatever that comes to. */
+  modules: Modules;
+  /** The encoder's own readable digits, where it was asked for them. */
+  digits: string;
+}
+
+// Heights and offsets of bars come in inches, widths in points.
+const POINTS = 72;
+
+export function encodeBars(
+  document: PreparedResources,
+  symbology: Symbology,
+  value: string,
+  blockId: string,
+): Bars {
+  return once(document, `${symbology.bcid} ${value}`, () => {
+    const { sbs, bhs = [], bbs = [], txt = [] } = encode(symbology, value, blockId);
+    if (!sbs) throw renderError('render.symbol', blockId, 'It cannot be encoded.');
+    const differ = symbology.linear === 'heights';
+    const reach = bhs.map((height, i) => (height + (bbs[i] ?? 0)) * POINTS);
+    const down = differ ? Math.max(0, ...reach) : 1;
+    const runs: number[] = [];
+    let x = 0;
+    for (const [i, width] of sbs.entries()) {
+      if (i % 2 === 0) {
+        const bar = i / 2;
+        const height = differ ? (bhs[bar] ?? 0) * POINTS : 1;
+        const top = differ ? down - (reach[bar] ?? 0) : 0;
+        runs.push(x, top, width, height);
+      }
+      x += width;
+    }
+    return { modules: { across: x, down, runs }, digits: txt.map(([piece]) => piece).join('') };
+  });
 }
