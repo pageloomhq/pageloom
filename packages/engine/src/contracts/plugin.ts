@@ -71,6 +71,11 @@ export interface MeasureContext {
 }
 
 export interface LayoutContext extends MeasureContext {
+  /**
+   * The height for content on a page of the section, inside its margins, header and footer: the
+   * least of its pages. Absent in a header or footer (adr/0044).
+   */
+  pageRoom?: number;
   /** Lays out blocks held inside this one. */
   layoutChildren(blocks: readonly Block[], width: number): LayoutBox[];
 }
@@ -105,10 +110,12 @@ export interface HtmlContext {
 export interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1;
   /**
-   * The block's `children` are blocks, which it sets with `layoutChildren`. The engine then
-   * resolves, checks and fills each of them as it does the blocks of a section (adr/0040).
+   * The block holds blocks, which it sets with `layoutChildren`. The engine resolves, checks and
+   * fills each of them as it does the blocks of a section (adr/0040). `true`: its `children` are
+   * the blocks. `'items'`: each of its `children` has a `block`, and shows one block or none
+   * (adr/0044).
    */
-  holdsChildren?: true;
+  holdsChildren?: true | 'items';
   type: string;
   version: number;
   schema: TSchema;

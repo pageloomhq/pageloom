@@ -1,0 +1,236 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "page",
+          "t": "canvas",
+          "height": "page",
+          "children": [
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 250,
+                "h": 20
+              },
+              "block": {
+                "id": "title",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "Invoice",
+                    "marks": {
+                      "bold": true
+                    }
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 350,
+                "y": 0,
+                "w": 130,
+                "h": 20
+              },
+              "block": {
+                "id": "no",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "No. "
+                  },
+                  {
+                    "r": "field",
+                    "path": "number"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 30,
+                "w": 200,
+                "h": 40
+              },
+              "block": {
+                "id": "from",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "Northwind Traders, 12 Harbour Road, Kochi 682 001, India"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 280,
+                "y": 30,
+                "w": 200,
+                "h": 40
+              },
+              "block": {
+                "id": "note",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "field",
+                    "path": "note"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 110,
+                "w": 480,
+                "h": 30
+              },
+              "block": {
+                "id": "lines",
+                "t": "table",
+                "binding": "lines",
+                "columns": [
+                  {
+                    "header": [
+                      {
+                        "r": "text",
+                        "text": "Item"
+                      }
+                    ],
+                    "path": "item"
+                  },
+                  {
+                    "header": [
+                      {
+                        "r": "text",
+                        "text": "Amount"
+                      }
+                    ],
+                    "path": "amount",
+                    "width": 100,
+                    "align": "end",
+                    "format": {
+                      "type": "currency",
+                      "currency": "EUR",
+                      "locale": "en-US"
+                    }
+                  }
+                ]
+              },
+              "pushDown": true
+            },
+            {
+              "frame": {
+                "x": 280,
+                "y": 150,
+                "w": 200,
+                "h": 20
+              },
+              "block": {
+                "id": "total",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "Total: "
+                  },
+                  {
+                    "r": "field",
+                    "path": "total",
+                    "format": {
+                      "type": "currency",
+                      "currency": "EUR",
+                      "locale": "en-US"
+                    }
+                  }
+                ],
+                "style": "body"
+              },
+              "pushDown": true
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 180,
+                "w": 300,
+                "h": 20
+              },
+              "block": {
+                "id": "thanks",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "धन्यवाद · شكرا · Thank you"
+                  }
+                ],
+                "style": "body"
+              },
+              "pushDown": true
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 600,
+                "w": 480,
+                "h": 20
+              },
+              "block": {
+                "id": "foot",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "This line stays where its frame puts it."
+                  }
+                ],
+                "style": "body"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

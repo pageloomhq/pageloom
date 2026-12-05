@@ -10,8 +10,15 @@ type IfBlock = Extract<BuiltInBlock, { t: 'if' }> & Block;
 type RepeatBlock = Extract<BuiltInBlock, { t: 'repeat' }> & Block;
 type ComponentBlock = Extract<BuiltInBlock, { t: 'component' }> & Block;
 
-/** A container's children, if the block is one: its plugin says so. */
-export type HeldBy = (block: Block) => readonly Block[] | undefined;
+/** The blocks a container holds, and how to put back what each of them shows. */
+export interface Held {
+  blocks: readonly Block[];
+  /** The container with what each of `blocks` shows in its place. */
+  with(shown: readonly (readonly Block[])[]): Block;
+}
+
+/** What a container holds, if the block is one: its plugin says so. */
+export type HeldBy = (block: Block) => Held | undefined;
 
 /** The blocks of each component, by name. */
 export type Components = Readonly<Record<string, readonly Block[]>>;
@@ -148,8 +155,8 @@ export function createExpansion(root: Values, components: Components, heldBy: He
         // Before what it holds, so that the places of each ID stay in order.
         note(block.id, at, id);
         if (held) {
-          const children = walk(held, own, suffix, span, []);
-          into.push({ ...block, id, children } as Block);
+          const shown = held.blocks.map((child) => walk([child], own, suffix, span, []));
+          into.push({ ...held.with(shown), id });
         } else {
           into.push(suffix ? { ...block, id } : block);
         }
@@ -193,7 +200,7 @@ export function branches(
       if (isRepeat(block)) return within(block.children);
       if (!isComponent(block)) {
         const held = heldBy(block);
-        return held ? [block, ...within(held)] : [block];
+        return held ? [block, ...within(held.blocks)] : [block];
       }
       if (seen.has(block.ref)) return [];
       seen.add(block.ref);

@@ -166,7 +166,7 @@ values in range. Neither direction checks that saves, groups and tags are balanc
 // B is the block as stored (built-in blocks keep their properties beside `t`); C is what boxes are drawn from
 interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1; type: string; version: number;
-  holdsChildren?: true;   // `children` are blocks the engine resolves, checks and fills one by one (adr/0040)
+  holdsChildren?: true | 'items'; // `children` are blocks, or items with a `block`; resolved by the engine (adr/0040, 0044)
   schema: TSchema; defaults: Omit<B, keyof BlockBase | 't'>; migrate?(block: unknown, from: number): B;
   validate(block: B, ctx: ValidationContext): ValidationIssue[];         // config and data checks
   dataPaths(block: B): string[];
@@ -188,7 +188,10 @@ interface MeasureContext {
   resources: PreparedResources;                                          // synchronous, already loaded
   measureChildren(blocks: readonly Block[], c: Constraints): Measurement;
 }
-interface LayoutContext extends MeasureContext { layoutChildren(blocks: readonly Block[], width: number): LayoutBox[]; }
+interface LayoutContext extends MeasureContext {
+  layoutChildren(blocks: readonly Block[], width: number): LayoutBox[];
+  pageRoom?: number; // height for content on a page of the section; absent in headers and footers (adr/0044)
+}
 type ResourceRequest =
   | { kind: 'image'; source: ImageSource } | { kind: 'pdfPage'; ref: PdfPageRef }
   | { kind: 'text'; text: string; style?: string | Style };              // every string it will set

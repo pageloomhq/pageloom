@@ -1,3 +1,4 @@
+import type { CanvasItem } from '@pageloom/core';
 // The engine's entry points: template and data in, pages, display lists or a PDF out
 // (docs/design/engine.md, "Pipeline").
 import {
@@ -33,7 +34,7 @@ import type {
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
-import { createPaginator, variantFor } from '../paginate/paginator';
+import { contentArea, createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
@@ -166,10 +167,30 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const written = template.sections.map(prepare);
-  const heldBy: HeldBy = (block) =>
-    plugins.get(block.t)?.holdsChildren
-      ? (block as Block & { children: Block[] }).children
-      : undefined;
+  const heldBy: HeldBy = (block) => {
+    const mode = plugins.get(block.t)?.holdsChildren;
+    if (!mode) return undefined;
+    if (mode === true) {
+      const { children } = block as Block & { children: Block[] };
+      return { blocks: children, with: (shown) => ({ ...block, children: shown.flat() }) as Block };
+    }
+    const { children: items } = block as Block & { children: CanvasItem[] };
+    return {
+      blocks: items.map((item) => item.block),
+      // An item that shows nothing is left out; one that would show several has one place.
+      with: (shown) => {
+        const children = items.flatMap((item, i) => {
+          const [first, second] = shown[i] ?? [];
+          if (second) {
+            const detail = 'An item shows one block: put several in a stack.';
+            throw renderError('render.unsupported', item.block.id, detail);
+          }
+          return first ? [{ ...item, block: first }] : [];
+        });
+        return { ...block, children } as Block;
+      },
+    };
+  };
   const { components = {} } = template;
   /** What a block reads, and the runs it shows with its data in them. */
   // The lists already counted, as a block asks for one more than once.
@@ -199,7 +220,9 @@ export async function layoutDocument(
       ...(now && { now }),
     });
     if (!held) return done;
-    return { ...done, children: held.map((child) => filled(child, numbers)) } as Block;
+    // The runs of the container itself, then each block it holds, put back where it stood.
+    const filledHeld = held.blocks.map((child) => [filled(child, numbers)]);
+    return { ...done, ...held.with(filledHeld) } as Block;
   };
   const values = createValues(template.computed, data);
 
@@ -358,6 +381,8 @@ export async function layoutDocument(
       throw error;
     }
   };
+  // The room for content of the section whose body is being laid out.
+  let pageRoom: number | undefined;
   const contextFor = (block: Block): LayoutContext => {
     const style = styleOf(block);
     return {
@@ -376,6 +401,7 @@ export async function layoutDocument(
         );
       },
       layoutChildren: (blocks, width) => blocks.map((child) => layoutBlock(child, width)),
+      ...(pageRoom !== undefined && { pageRoom }),
     };
   };
   const layoutBlock = (block: Block, width: number): LayoutBox => {
@@ -445,12 +471,20 @@ export async function layoutDocument(
       overlay: [],
       numbering: section.numbering ?? 'document',
     };
+    // The first, even and other pages may differ in their headers and footers.
+    pageRoom = Math.min(
+      ...[0, 1, 2].map((index) => {
+        const { top, bottom } = contentArea(setup, index, pageCount);
+        return bottom - top;
+      }),
+    );
     const tree = body.length
       ? stack(
           body.map((block) => filled(block)),
           width,
         ).boxes.map((box) => ({ ...box, y: 0 }))
       : [];
+    pageRoom = undefined;
     const pages = paginator.paginate(tree, setup, {
       firstPage: pageCount,
       record: (decision) => trace.push(decision),

@@ -1,5 +1,6 @@
 // The plugins that come with Pageloom, which hosts give to the engine at start-up.
 import type { BlockPlugin, PluginRegistry, StoredBlock } from '@pageloom/engine';
+import { canvas } from './canvas';
 import { grid } from './grid';
 import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
@@ -21,6 +22,7 @@ const PLUGINS = new Map(
       grid,
       horizontalRule,
       keyValue,
+      canvas,
     ] as unknown as BlockPlugin<StoredBlock>[]
   ).map((plugin) => [plugin.type, plugin]),
 );
