@@ -28,6 +28,8 @@ jobs:
       - run: bun run typecheck
       - run: bun run test
       - run: bun run golden
+      # The identity check runs the engine in a browser too.
+      - run: bun run browser:install --with-deps
       - run: bun run check:identity
       - run: bun run build
       - run: bun run check:size
