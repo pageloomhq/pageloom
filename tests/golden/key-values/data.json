@@ -1,0 +1,225 @@
+{
+  "number": "INV-2041",
+  "date": "2026-12-05",
+  "reference": "",
+  "facts": [
+    {
+      "label": "Weight:",
+      "value": "12.4 kg"
+    },
+    {
+      "label": "Boxes:",
+      "value": 3
+    }
+  ],
+  "lines": [
+    {
+      "label": "Item 1",
+      "value": "Part number 1000, checked and packed"
+    },
+    {
+      "label": "Item 2",
+      "value": "Part number 1007, checked and packed"
+    },
+    {
+      "label": "Item 3",
+      "value": "Part number 1014, checked and packed"
+    },
+    {
+      "label": "Item 4",
+      "value": "Part number 1021, checked and packed"
+    },
+    {
+      "label": "Item 5",
+      "value": "Part number 1028, checked and packed"
+    },
+    {
+      "label": "Item 6",
+      "value": "Part number 1035, checked and packed"
+    },
+    {
+      "label": "Item 7",
+      "value": "Part number 1042, checked and packed"
+    },
+    {
+      "label": "Item 8",
+      "value": "Part number 1049, checked and packed"
+    },
+    {
+      "label": "Item 9",
+      "value": "Part number 1056, checked and packed"
+    },
+    {
+      "label": "Item 10",
+      "value": "Part number 1063, checked and packed"
+    },
+    {
+      "label": "Item 11",
+      "value": "Part number 1070, checked and packed"
+    },
+    {
+      "label": "Item 12",
+      "value": "Part number 1077, checked and packed"
+    },
+    {
+      "label": "Item 13",
+      "value": "Part number 1084, checked and packed"
+    },
+    {
+      "label": "Item 14",
+      "value": "Part number 1091, checked and packed"
+    },
+    {
+      "label": "Item 15",
+      "value": "Part number 1098, checked and packed"
+    },
+    {
+      "label": "Item 16",
+      "value": "Part number 1105, checked and packed"
+    },
+    {
+      "label": "Item 17",
+      "value": "Part number 1112, checked and packed"
+    },
+    {
+      "label": "Item 18",
+      "value": "Part number 1119, checked and packed"
+    },
+    {
+      "label": "Item 19",
+      "value": "Part number 1126, checked and packed"
+    },
+    {
+      "label": "Item 20",
+      "value": "Part number 1133, checked and packed"
+    },
+    {
+      "label": "Item 21",
+      "value": "Part number 1140, checked and packed"
+    },
+    {
+      "label": "Item 22",
+      "value": "Part number 1147, checked and packed"
+    },
+    {
+      "label": "Item 23",
+      "value": "Part number 1154, checked and packed"
+    },
+    {
+      "label": "Item 24",
+      "value": "Part number 1161, checked and packed"
+    },
+    {
+      "label": "Item 25",
+      "value": "Part number 1168, checked and packed"
+    },
+    {
+      "label": "Item 26",
+      "value": "Part number 1175, checked and packed"
+    },
+    {
+      "label": "Item 27",
+      "value": "Part number 1182, checked and packed"
+    },
+    {
+      "label": "Item 28",
+      "value": "Part number 1189, checked and packed"
+    },
+    {
+      "label": "Item 29",
+      "value": "Part number 1196, checked and packed"
+    },
+    {
+      "label": "Item 30",
+      "value": "Part number 1203, checked and packed"
+    },
+    {
+      "label": "Item 31",
+      "value": "Part number 1210, checked and packed"
+    },
+    {
+      "label": "Item 32",
+      "value": "Part number 1217, checked and packed"
+    },
+    {
+      "label": "Item 33",
+      "value": "Part number 1224, checked and packed"
+    },
+    {
+      "label": "Item 34",
+      "value": "Part number 1231, checked and packed"
+    },
+    {
+      "label": "Item 35",
+      "value": "Part number 1238, checked and packed"
+    },
+    {
+      "label": "Item 36",
+      "value": "Part number 1245, checked and packed"
+    },
+    {
+      "label": "Item 37",
+      "value": "Part number 1252, checked and packed"
+    },
+    {
+      "label": "Item 38",
+      "value": "Part number 1259, checked and packed"
+    },
+    {
+      "label": "Item 39",
+      "value": "Part number 1266, checked and packed"
+    },
+    {
+      "label": "Item 40",
+      "value": "Part number 1273, checked and packed"
+    },
+    {
+      "label": "Item 41",
+      "value": "Part number 1280, checked and packed"
+    },
+    {
+      "label": "Item 42",
+      "value": "Part number 1287, checked and packed"
+    },
+    {
+      "label": "Item 43",
+      "value": "Part number 1294, checked and packed"
+    },
+    {
+      "label": "Item 44",
+      "value": "Part number 1301, checked and packed"
+    },
+    {
+      "label": "Item 45",
+      "value": "Part number 1308, checked and packed"
+    },
+    {
+      "label": "Item 46",
+      "value": "Part number 1315, checked and packed"
+    },
+    {
+      "label": "Item 47",
+      "value": "Part number 1322, checked and packed"
+    },
+    {
+      "label": "Item 48",
+      "value": "Part number 1329, checked and packed"
+    },
+    {
+      "label": "Item 49",
+      "value": "Part number 1336, checked and packed"
+    },
+    {
+      "label": "Item 50",
+      "value": "Part number 1343, checked and packed"
+    },
+    {
+      "label": "Item 51",
+      "value": "Part number 1350, checked and packed"
+    },
+    {
+      "label": "Item 52",
+      "value": "Part number 1357, checked and packed"
+    }
+  ]
+}

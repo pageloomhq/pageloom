@@ -3,6 +3,7 @@ import type { BlockPlugin, PluginRegistry, StoredBlock } from '@pageloom/engine'
 import { grid } from './grid';
 import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
+import { keyValue } from './key-value';
 import { paragraph } from './paragraph';
 import { row } from './row';
 import { stack } from './stack';
@@ -19,6 +20,7 @@ const PLUGINS = new Map(
       row,
       grid,
       horizontalRule,
+      keyValue,
     ] as unknown as BlockPlugin<StoredBlock>[]
   ).map((plugin) => [plugin.type, plugin]),
 );

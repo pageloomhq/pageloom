@@ -7,7 +7,7 @@ import {
   decorationOf,
   innerWidth,
 } from '../shared/container';
-import { breaksBetween } from './breaks';
+import { breaksBetween } from '../shared/divide';
 
 export type StackBlock = ContainerBlock & BuiltInBlock;
 export type StackBox = LayoutBox<Decoration>;

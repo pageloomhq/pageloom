@@ -1,0 +1,260 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "h",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Invoice details",
+              "marks": {
+                "bold": true
+              }
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "meta",
+          "t": "keyValue",
+          "layout": "columns",
+          "style": "body",
+          "items": [
+            {
+              "label": [
+                {
+                  "r": "text",
+                  "text": "Invoice no.",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "value": [
+                {
+                  "r": "field",
+                  "path": "number"
+                }
+              ]
+            },
+            {
+              "label": [
+                {
+                  "r": "text",
+                  "text": "Date of issue",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "value": [
+                {
+                  "r": "field",
+                  "path": "date",
+                  "format": {
+                    "type": "date",
+                    "dateStyle": "long"
+                  }
+                }
+              ]
+            },
+            {
+              "label": [
+                {
+                  "r": "text",
+                  "text": "Payment terms",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "value": [
+                {
+                  "r": "text",
+                  "text": "Thirty days from the date of issue, by bank transfer to the account printed on the last page."
+                }
+              ]
+            },
+            {
+              "label": [
+                {
+                  "r": "text",
+                  "text": "Reference",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "value": [
+                {
+                  "r": "field",
+                  "path": "reference"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "r1",
+          "t": "horizontalRule"
+        },
+        {
+          "id": "i",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Inline, from data:"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "bound",
+          "t": "keyValue",
+          "layout": "inline",
+          "style": "body",
+          "binding": "facts"
+        },
+        {
+          "id": "r2",
+          "t": "horizontalRule"
+        },
+        {
+          "id": "cols",
+          "t": "row",
+          "gap": 16,
+          "children": [
+            {
+              "id": "hi",
+              "t": "keyValue",
+              "layout": "columns",
+              "style": "body",
+              "labelWidth": 70,
+              "items": [
+                {
+                  "label": [
+                    {
+                      "r": "text",
+                      "text": "नाम",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "value": [
+                    {
+                      "r": "text",
+                      "text": "मीरा नायर"
+                    }
+                  ]
+                },
+                {
+                  "label": [
+                    {
+                      "r": "text",
+                      "text": "शहर",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "value": [
+                    {
+                      "r": "text",
+                      "text": "कोच्चि"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "ar",
+              "t": "keyValue",
+              "layout": "columns",
+              "style": "rtl",
+              "items": [
+                {
+                  "label": [
+                    {
+                      "r": "text",
+                      "text": "الاسم",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "value": [
+                    {
+                      "r": "text",
+                      "text": "ليلى"
+                    }
+                  ]
+                },
+                {
+                  "label": [
+                    {
+                      "r": "text",
+                      "text": "المدينة",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "value": [
+                    {
+                      "r": "text",
+                      "text": "دبي"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "r3",
+          "t": "horizontalRule"
+        },
+        {
+          "id": "long",
+          "t": "keyValue",
+          "layout": "columns",
+          "style": "body",
+          "binding": "lines"
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

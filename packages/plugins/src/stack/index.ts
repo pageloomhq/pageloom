@@ -1,6 +1,6 @@
 import type { BlockPlugin } from '@pageloom/engine';
 import { type Decoration, drawDecoration, NO_PADDING } from '../shared/container';
-import { fragment } from './fragment';
+import { divide } from '../shared/divide';
 import { layout, type StackBlock } from './layout';
 import { stackSchema } from './schema';
 import { validate } from './validate';
@@ -21,7 +21,7 @@ export const stack: BlockPlugin<StackBlock, Decoration> = {
     return { min: inner.min + left + right, max: inner.max + left + right };
   },
   layout,
-  fragment,
+  fragment: divide,
   draw: drawDecoration,
   tags: () => 'Div',
 };
