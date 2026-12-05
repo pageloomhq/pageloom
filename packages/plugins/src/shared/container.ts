@@ -45,14 +45,20 @@ export function containerIssues(
     issues.push(issue('render.unsupported', `${path}.background`, 'Only solid colours.'));
   }
   for (const [side, stroke] of Object.entries(block.border ?? {})) {
-    if (stroke.paint.kind !== 'solid') {
-      issues.push(issue('render.unsupported', `${path}.border.${side}`, 'Only solid colours.'));
-    }
-    const { dash = [] } = stroke;
-    if (dash.some((length) => length < 0) || (dash.length > 0 && !dash.some((l) => l > 0))) {
-      const detail = 'A dash needs a length above zero, and none below.';
-      issues.push(issue('render.unsupported', `${path}.border.${side}.dash`, detail));
-    }
+    issues.push(...strokeIssues(stroke, `${path}.border.${side}`));
+  }
+  return issues;
+}
+
+/** Issues with a line that is drawn. */
+export function strokeIssues({ paint, dash = [] }: Stroke, path: string): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (paint.kind !== 'solid') {
+    issues.push(issue('render.unsupported', path, 'Only solid colours.'));
+  }
+  if (dash.some((length) => length < 0) || (dash.length > 0 && !dash.some((l) => l > 0))) {
+    const detail = 'A dash needs a length above zero, and none below.';
+    issues.push(issue('render.unsupported', `${path}.dash`, detail));
   }
   return issues;
 }
@@ -61,13 +67,13 @@ export function containerIssues(
 const colour = (value: string): Color =>
   [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16) / 255) as Color;
 
-const solid = (paint: Paint) => {
+export const solid = (paint: Paint) => {
   // Other paints are refused when the block is checked.
   const value = paint.kind === 'solid' ? paint.color : '#000000';
   return { kind: 'solid' as const, color: colour(value) };
 };
 
-const line = ({ paint, width, dash, cap, join }: Stroke) => ({
+export const drawnStroke = ({ paint, width, dash, cap, join }: Stroke) => ({
   paint: solid(paint),
   width,
   ...(dash && { dash }),
@@ -118,7 +124,7 @@ export function drawDecoration(
           ['L', x2, y2],
         ],
       },
-      stroke: line(stroke),
+      stroke: drawnStroke(stroke),
     });
   }
 }

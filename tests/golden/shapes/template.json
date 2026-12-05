@@ -1,0 +1,353 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "underlay": [
+        {
+          "frame": {
+            "x": 20,
+            "y": 20,
+            "w": 555.28,
+            "h": 24
+          },
+          "block": {
+            "id": "band",
+            "t": "shape",
+            "kind": "rect",
+            "fill": {
+              "kind": "solid",
+              "color": "#dbe7f5"
+            }
+          }
+        },
+        {
+          "frame": {
+            "x": 20,
+            "y": 20,
+            "w": 555.28,
+            "h": 801.89
+          },
+          "block": {
+            "id": "edge",
+            "t": "shape",
+            "kind": "rect",
+            "stroke": {
+              "width": 0.75,
+              "paint": {
+                "kind": "solid",
+                "color": "#777777"
+              }
+            }
+          }
+        },
+        {
+          "frame": {
+            "x": 56.69,
+            "y": 25,
+            "w": 300,
+            "h": 16
+          },
+          "block": {
+            "id": "mark",
+            "t": "paragraph",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Northwind Traders · "
+              },
+              {
+                "r": "field",
+                "path": "number"
+              }
+            ],
+            "style": "body"
+          }
+        }
+      ],
+      "overlay": [
+        {
+          "frame": {
+            "x": 56.69,
+            "y": 794,
+            "w": 481.9,
+            "h": 0
+          },
+          "block": {
+            "id": "rule",
+            "t": "shape",
+            "kind": "line",
+            "stroke": {
+              "width": 0.5,
+              "paint": {
+                "kind": "solid",
+                "color": "#777777"
+              }
+            }
+          }
+        },
+        {
+          "frame": {
+            "x": 56.69,
+            "y": 798,
+            "w": 200,
+            "h": 16
+          },
+          "block": {
+            "id": "count",
+            "t": "paragraph",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Page "
+              },
+              {
+                "r": "pageNumber"
+              },
+              {
+                "r": "text",
+                "text": " of "
+              },
+              {
+                "r": "pageCount"
+              }
+            ],
+            "style": "body"
+          }
+        }
+      ],
+      "body": [
+        {
+          "id": "drawing",
+          "t": "canvas",
+          "height": 200,
+          "children": [
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 150,
+                "h": 80
+              },
+              "block": {
+                "id": "filled",
+                "t": "shape",
+                "kind": "rect",
+                "fill": {
+                  "kind": "solid",
+                  "color": "#dbe7f5"
+                },
+                "stroke": {
+                  "width": 1,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#1f4e8c"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 10,
+                "y": 30,
+                "w": 130,
+                "h": 20
+              },
+              "block": {
+                "id": "inside",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "Text over a rectangle"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 170,
+                "y": 0,
+                "w": 140,
+                "h": 80
+              },
+              "block": {
+                "id": "oval",
+                "t": "shape",
+                "kind": "ellipse",
+                "fill": {
+                  "kind": "solid",
+                  "color": "#fbe3c0"
+                },
+                "stroke": {
+                  "width": 2,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#a35c00"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 330,
+                "y": 0,
+                "w": 150,
+                "h": 80
+              },
+              "block": {
+                "id": "dashed",
+                "t": "shape",
+                "kind": "rect",
+                "stroke": {
+                  "width": 1.5,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#333333"
+                  },
+                  "dash": [
+                    4,
+                    3
+                  ]
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 100,
+                "w": 150,
+                "h": 60
+              },
+              "block": {
+                "id": "slant",
+                "t": "shape",
+                "kind": "line",
+                "stroke": {
+                  "width": 1,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#b00020"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 170,
+                "y": 130,
+                "w": 140,
+                "h": 0
+              },
+              "block": {
+                "id": "across",
+                "t": "shape",
+                "kind": "line",
+                "stroke": {
+                  "width": 4,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#1b7f3b"
+                  },
+                  "cap": "round"
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 400,
+                "y": 100,
+                "w": 0,
+                "h": 60
+              },
+              "block": {
+                "id": "down",
+                "t": "shape",
+                "kind": "line",
+                "stroke": {
+                  "width": 2,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#1f4e8c"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 430,
+                "y": 100,
+                "w": 50,
+                "h": 50
+              },
+              "block": {
+                "id": "circle",
+                "t": "shape",
+                "kind": "ellipse",
+                "fill": {
+                  "kind": "solid",
+                  "color": "#1f4e8c"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lines",
+          "t": "table",
+          "binding": "lines",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "item"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Quantity"
+                }
+              ],
+              "path": "quantity",
+              "width": 100,
+              "align": "end"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}
