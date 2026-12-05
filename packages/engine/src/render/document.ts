@@ -34,7 +34,7 @@ import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { createPaginator, variantFor } from '../paginate/paginator';
 import { blocksWithin } from '../resolve/blocks';
-import { branches, createExpansion } from '../resolve/expand';
+import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
@@ -165,19 +165,29 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const written = template.sections.map(prepare);
-  const { components } = template;
+  const heldBy: HeldBy = (block) =>
+    plugins.get(block.t)?.holdsChildren
+      ? (block as Block & { children: Block[] }).children
+      : undefined;
+  const { components = {} } = template;
   /** What a block reads, and the runs it shows with its data in them. */
   const read = (block: Block) => {
     const own = expansion.valuesOf(block.id);
     return { data: own.data, values: own };
   };
-  const filled = (block: Block, numbers?: PageNumbers) =>
-    replaceRuns(block, {
+  const filled = (block: Block, numbers?: PageNumbers): Block => {
+    const held = heldBy(block);
+    // What a container holds is filled block by block: each may read an item of its own.
+    const own = held ? ({ ...block, children: [] } as Block) : block;
+    const done = replaceRuns(own, {
       values: expansion.valuesOf(block.id),
       linkTarget: (target) => expansion.linkTarget(block.id, target),
       ...(numbers && { numbers }),
       ...(now && { now }),
     });
+    if (!held) return done;
+    return { ...done, children: held.map((child) => filled(child, numbers)) } as Block;
+  };
   const values = createValues(template.computed, data);
 
   const pluginFor = (block: Block): BlockPlugin<StoredBlock> => {
@@ -218,13 +228,13 @@ export async function layoutDocument(
   // A block type is checked wherever it stands, also where a condition hides it from this data.
   for (const { body, header, footer } of written) {
     const lists = [body, ...Object.values(header), ...Object.values(footer)];
-    for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components))) {
+    for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components, heldBy))) {
       // Third-party blocks are refused with their own message, when shown.
       if (!block.t.startsWith('x-')) pluginFor(block);
     }
   }
   // Conditions are decided once: what a header holds does not change from page to page.
-  const expansion = createExpansion(values, components);
+  const expansion = createExpansion(values, components, heldBy);
   const shownRunning = (set: Running): Running =>
     Object.fromEntries(
       Object.entries(set).map(([kind, blocks]) => [kind, blocks && expansion.expand(blocks)]),

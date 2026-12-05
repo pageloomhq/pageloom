@@ -1,0 +1,74 @@
+{
+  "boxes": [
+    {
+      "name": "alpha",
+      "contents": "2 items of stock, checked and sealed before dispatch.",
+      "fragile": true
+    },
+    {
+      "name": "bravo",
+      "contents": "3 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "charlie",
+      "contents": "4 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "delta",
+      "contents": "5 items of stock, checked and sealed before dispatch.",
+      "fragile": true
+    },
+    {
+      "name": "echo",
+      "contents": "6 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "foxtrot",
+      "contents": "7 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "golf",
+      "contents": "8 items of stock, checked and sealed before dispatch.",
+      "fragile": true
+    },
+    {
+      "name": "hotel",
+      "contents": "9 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "india",
+      "contents": "10 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "juliett",
+      "contents": "11 items of stock, checked and sealed before dispatch.",
+      "fragile": true
+    },
+    {
+      "name": "kilo",
+      "contents": "12 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "lima",
+      "contents": "13 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    },
+    {
+      "name": "mike",
+      "contents": "14 items of stock, checked and sealed before dispatch.",
+      "fragile": true
+    },
+    {
+      "name": "november",
+      "contents": "15 items of stock, checked and sealed before dispatch.",
+      "fragile": false
+    }
+  ]
+}
