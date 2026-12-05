@@ -27,15 +27,17 @@ export function encodeQr(document: PreparedResources, value: string, blockId: st
   let modules = values.get(value);
   if (!modules) {
     let symbol: Matrix | undefined;
+    let full = false;
     try {
       [symbol] = bwip.raw({ bcid: 'qrcode', text: value, eclevel: 'M' });
-    } catch {
-      // The library's own message may repeat the value, which is never passed on.
-      symbol = undefined;
+    } catch (error) {
+      // The library's own message may repeat the value, so only its kind is read.
+      full = error instanceof Error && error.message.includes('qrcodeNoValidSymbol');
     }
     const { pixs, pixx, pixy } = symbol ?? {};
     if (!pixs || !pixx || !pixy) {
-      throw renderError('render.symbol', blockId, 'The value is too long for a QR code.');
+      const detail = full ? 'The value is too long for a QR code.' : 'It cannot be encoded.';
+      throw renderError('render.symbol', blockId, detail);
     }
     modules = toModules(pixs, pixx, pixy);
     values.set(value, modules);

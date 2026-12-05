@@ -11,9 +11,6 @@ export function createDrawBudget(most = MOST_SEGMENTS): (command: DisplayCommand
   return (command) => {
     if (command.op !== 'path') return;
     segments += command.path.segments.length;
-    if (segments > most) {
-      const detail = 'The document draws more lines and shapes than it may.';
-      throw renderError('render.block_limit', undefined, detail);
-    }
+    if (segments > most) throw renderError('render.draw_limit');
   };
 }

@@ -95,6 +95,8 @@ export const ERROR_CODES = {
   'render.unsupported': 'The engine cannot render this yet.',
   'render.text': 'The text cannot be set.',
   'render.symbol': 'The value cannot be shown as this code.',
+  'render.symbol_limit': 'The document has more codes, or more in them, than it may encode.',
+  'render.draw_limit': 'The document draws more lines and shapes than it may.',
   'render.link': 'A link does not have an address that can be written.',
   'render.block_too_tall': 'Part of a block is taller than a page.',
   'render.running_height': 'A header or footer changes its height between pages.',

@@ -13,6 +13,15 @@ const QUIET = 4;
 // No QR code holds more characters than this, all digits; others hold fewer.
 const MOST_CHARACTERS = 7089;
 
+/** Whether half of a surrogate pair stands alone: such a pair is otherwise read as one. */
+function halved(text: string): boolean {
+  for (const character of text) {
+    const code = character.codePointAt(0) as number;
+    if (code >= 0xd800 && code <= 0xdfff) return true;
+  }
+  return false;
+}
+
 const textOf = ({ value }: QrBlock, values: ValueReader) =>
   typeof value === 'string' ? value : values.text(value.binding);
 
@@ -28,8 +37,13 @@ export const qr: BlockPlugin<QrBlock, SymbolContent> = {
   // Nothing is encoded here: the engine has yet to count what there is to encode.
   validate(block, { path, values }) {
     const issues = unsupported(block, ['symbology'], path);
-    const { length } = textOf(block, values);
-    if (length === 0) {
+    const text = textOf(block, values);
+    const { length } = text;
+    if (halved(text)) {
+      // Such as half of an emoji, where something cut the text short.
+      const detail = 'It holds half of a character.';
+      issues.push(issue('render.symbol', `${path}.value`, detail));
+    } else if (length === 0) {
       issues.push(issue('render.symbol', `${path}.value`, 'It is empty.'));
     } else if (length > MOST_CHARACTERS) {
       issues.push(issue('render.symbol', `${path}.value`, 'It is too long for a QR code.'));

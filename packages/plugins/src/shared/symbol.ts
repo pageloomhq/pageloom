@@ -33,11 +33,14 @@ export function toModules(cells: ArrayLike<number>, across: number, down: number
 const MODULE = 1.5;
 const SMALLEST = 0.5;
 
-/** The least and the usual width of a symbol with `quiet` modules around it. */
-export const symbolSize = ({ across }: Modules, quiet: number) => ({
-  min: (across + 2 * quiet) * SMALLEST,
-  max: (across + 2 * quiet) * MODULE,
-});
+/**
+ * The width a symbol with `quiet` modules around it asks of its column. What shares the column
+ * cannot squeeze it below its usual size; only a page or frame too narrow for that does.
+ */
+export function symbolSize({ across }: Modules, quiet: number) {
+  const usual = (across + 2 * quiet) * MODULE;
+  return { min: usual, max: usual };
+}
 
 export interface SymbolContent {
   color: Paint;

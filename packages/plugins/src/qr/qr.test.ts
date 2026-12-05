@@ -117,16 +117,62 @@ describe('qr', () => {
     });
   });
 
+  const each = (values: string[]) =>
+    render(
+      [
+        {
+          id: 'r',
+          t: 'repeat',
+          binding: 'rows',
+          children: [qr({ binding: 'v' })],
+        } as never as Block,
+      ],
+      { rows: values.map((v) => ({ v })) },
+    );
+
   test('counts every code before it encodes any', async () => {
-    const repeated = (value: string, rows: number) =>
-      render([{ id: 'r', t: 'repeat', binding: 'rows', children: [qr(value)] } as never as Block], {
-        rows: Array.from({ length: rows }, () => ({})),
+    // Too long to encode, and first: encoding it before counting would give its own error.
+    const bad = 'x'.repeat(5000);
+    const many = Array.from({ length: 6000 }, (_, i) => `${i}`);
+    const long = Array.from({ length: 100 }, (_, i) => `${i}`.padEnd(2000, 'a'));
+    for (const values of [
+      [bad, ...many],
+      [bad, ...long],
+    ]) {
+      await expect(each(values)).rejects.toMatchObject({
+        errors: [expect.objectContaining({ code: 'render.symbol_limit' })],
       });
-    const started = performance.now();
-    await expect(repeated('a', 10_001)).rejects.toThrow('more codes');
-    await expect(repeated('a'.repeat(2000), 251)).rejects.toThrow('more codes');
-    expect(performance.now() - started).toBeLessThan(10_000);
+    }
   }, 30_000);
+
+  test('stops a document that would draw more than it may', async () => {
+    const header = { default: [qr('a'.repeat(2300))] };
+    const body = Array.from(
+      { length: 200 },
+      (_, i) =>
+        ({ ...build.paragraph('x', { id: `p${i}` }), breakBefore: 'page' }) as never as Block,
+    );
+    await expect(render(body, {}, 600, { header } as never)).rejects.toMatchObject({
+      errors: [expect.objectContaining({ code: 'render.draw_limit' })],
+    });
+  }, 30_000);
+
+  test('says that half of a character is what is wrong', async () => {
+    await expect(each(['a\ud800'])).rejects.toThrow('half of a character');
+  });
+
+  test('is not squeezed by what shares its row', async () => {
+    const row = {
+      id: 'w',
+      t: 'row',
+      widths: ['auto', 'auto'],
+      children: [qr('abc'), build.paragraph('word '.repeat(60), { id: 'p' })],
+    } as never as Block;
+    const result = await render([row]);
+    const [held] = result.pages[0]?.content[0]?.box.children ?? [];
+    expect(held?.width).toBeCloseTo(29 * 1.5, 6);
+    expect(held?.content).toMatchObject({ module: 1.5 });
+  });
 
   test('is encoded once for each value, and repeats in a header on every page', async () => {
     const header = { default: [qr({ binding: 'v' })] };

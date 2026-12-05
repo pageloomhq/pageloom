@@ -109,8 +109,8 @@ const RULE_STEPS = 5;
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
 // The most symbols a document encodes, and the most characters in all of them (adr/0045).
-const MOST_SYMBOLS = 10_000;
-const MOST_SYMBOL_TEXT = 500_000;
+const MOST_SYMBOLS = 6000;
+const MOST_SYMBOL_TEXT = 200_000;
 
 // What a block asks of the paginator.
 const FLOW = [
@@ -324,8 +324,7 @@ export async function layoutDocument(
         symbols += 1;
         symbolCharacters += request.value.length;
         if (symbols > MOST_SYMBOLS || symbolCharacters > MOST_SYMBOL_TEXT) {
-          const detail = 'The document has more codes, or more in them, than it may encode.';
-          throw renderError('render.block_limit', block.id, detail);
+          throw renderError('render.symbol_limit', block.id);
         }
         continue;
       }

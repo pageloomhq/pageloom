@@ -19,14 +19,14 @@ of 2,300 took 280 ms, and data can make 50,000 blocks.
 - The quiet zone is part of the block; modules take the style's colour, with no background. QR uses level M or
   better. A value that cannot be encoded is an error (`render.symbol`), and is not repeated in the message.
 - Contract addition: a plugin declares `{ kind: 'symbol', value }` among its resources. A document encodes at most
-  10,000 codes with 500,000 characters in all, counted before anything is encoded. A plugin encodes each value
-  once per document.
-- A document draws at most 5,000,000 path segments (`render.block_limit`). About 450 MB was in use when a run
+  6,000 codes with 200,000 characters in all (`render.symbol_limit`), counted before anything is encoded. A
+  plugin encodes each value once per document.
+- A document draws at most 5,000,000 path segments (`render.draw_limit`). About 450 MB was in use when a run
   reached it.
 
 ## Consequences
 
 - The encoder adds about 266 KB gzipped to a bundle with these plugins.
-- The segment limit is reached before the code limit: about 6,000 QR codes of a short address fit in a document.
+- About 6,000 QR codes of a short address reach both the code limit and the segment limit.
 - Readers guess that non-Latin QR text is UTF-8, as the symbol does not say so.
 - Not read by `zxing-wasm`, so checked only by hand: Japan Post.
