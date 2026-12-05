@@ -175,7 +175,7 @@ describe('canvas', () => {
     await expect(render([canvas([turned])])).rejects.toThrow('rotation');
     const many = Array.from({ length: 2001 }, (_, i) => at(0, line(`i${i}`)));
     await expect(render([canvas(many)])).rejects.toThrow('c.children');
-    const unknown = at(0, { id: 'q', t: 'qr', value: 'x' } as never as Block);
+    const unknown = at(0, { id: 'q', t: 'signature', field: 'x' } as never as Block);
     await expect(render([canvas([unknown])])).rejects.toThrow('template.block_type');
   });
 });

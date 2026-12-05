@@ -23,6 +23,8 @@ export interface DrawSources {
    * last page is not in the document.
    */
   targets?: Map<string, string>;
+  /** Told of each command before it is kept, and throws once there are too many. */
+  count?(command: DisplayCommand): void;
 }
 
 /** The blocks that links on these pages lead to, each with the first block that links to it. */
@@ -68,9 +70,13 @@ function stroked({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCo
   return { op: 'path', path: { segments }, stroke };
 }
 
-export function drawPage(page: Page, { plugins, block, targets }: DrawSources): DisplayList {
+export function drawPage(page: Page, sources: DrawSources): DisplayList {
+  const { plugins, block, targets, count } = sources;
   const commands: DisplayCommand[] = [];
-  const emit = (command: DisplayCommand) => void commands.push(command);
+  const emit = (command: DisplayCommand) => {
+    count?.(command);
+    commands.push(command);
+  };
 
   const box = (target: LayoutBox, origin: Point, tagged: boolean) => {
     let plugin: ReturnType<PluginRegistry['get']>;

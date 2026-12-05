@@ -101,6 +101,9 @@ export const CASES: GoldenCase[] = [
   folderCase('key-values'),
   folderCase('canvas'),
   folderCase('shapes'),
+  folderCase('qr'),
+  folderCase('barcodes'),
+  folderCase('linear-barcodes'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.

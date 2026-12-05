@@ -30,7 +30,8 @@ test('two runs rasterize to identical pixels', async () => {
   }
   const results = await runGolden(CASES, where);
   expect(results.map((result) => result.passed)).toEqual(CASES.map(() => true));
-}, 30_000);
+  // It builds every case twice, so it takes longer with each case added.
+}, 90_000);
 
 test('golden cannot approve', async () => {
   const run = Bun.spawn(

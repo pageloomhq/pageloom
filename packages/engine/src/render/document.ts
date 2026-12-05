@@ -46,6 +46,7 @@ import { createValues } from '../resolve/values';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
+import { createDrawBudget } from './drawn';
 import { RenderError, renderError } from './error';
 import { createRepeatBudget } from './repeated';
 
@@ -107,6 +108,11 @@ const RULE_STEPS = 5;
 
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
+// The most symbols a document encodes, and the most bytes of UTF-8 in all of them, which the time
+// to encode follows (adr/0045).
+const MOST_SYMBOLS = 6000;
+const MOST_SYMBOL_BYTES = 200_000;
+const utf8 = new TextEncoder();
 
 // What a block asks of the paginator.
 const FLOW = [
@@ -296,6 +302,8 @@ export async function layoutDocument(
   // Everything is checked and loaded before anything is measured.
   const needs: TextNeed[] = [];
   let characters = 0;
+  let symbols = 0;
+  let symbolBytes = 0;
   const collect = (block: Block) => {
     if (block.t.startsWith('x-')) {
       throw renderError('render.unsupported', block.id, 'Third-party blocks.');
@@ -314,6 +322,14 @@ export async function layoutDocument(
     if (errors.length > 0) throw new RenderError(errors);
     const own = read(block);
     for (const request of plugin.resources?.(block, own.data, own.values) ?? []) {
+      if (request.kind === 'symbol') {
+        symbols += 1;
+        symbolBytes += utf8.encode(request.value).length;
+        if (symbols > MOST_SYMBOLS || symbolBytes > MOST_SYMBOL_BYTES) {
+          throw renderError('render.symbol_limit', block.id);
+        }
+        continue;
+      }
       if (request.kind !== 'text') {
         throw renderError('render.unsupported', block.id, 'Images and PDF pages.');
       }
@@ -574,7 +590,12 @@ export async function layoutDocument(
   const pages = results.flatMap((result) => result.pages);
   // Running blocks are laid out again for every page, so the last layout's block stands for all.
   const targets = linkTargets(pages);
-  const sources = { plugins, block: (id: string) => laidOut.get(id)?.block, targets };
+  const sources = {
+    plugins,
+    block: (id: string) => laidOut.get(id)?.block,
+    targets,
+    count: createDrawBudget(),
+  };
   const displayLists = pages.map((page) => drawPage(page, sources));
   const [missing] = targets;
   if (missing !== undefined) {

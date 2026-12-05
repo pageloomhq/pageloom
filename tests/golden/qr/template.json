@@ -1,0 +1,172 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Invoice "
+            },
+            {
+              "r": "field",
+              "path": "number"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "pay",
+          "t": "qr",
+          "value": {
+            "binding": "payUrl"
+          },
+          "style": "ink"
+        },
+        {
+          "id": "head",
+          "t": "canvas",
+          "height": 170,
+          "children": [
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 120,
+                "h": 120
+              },
+              "block": {
+                "id": "big",
+                "t": "qr",
+                "value": {
+                  "binding": "note"
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 140,
+                "y": 0,
+                "w": 330,
+                "h": 60
+              },
+              "block": {
+                "id": "note",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "field",
+                    "path": "note"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 140,
+                "y": 70,
+                "w": 60,
+                "h": 90
+              },
+              "block": {
+                "id": "tall",
+                "t": "qr",
+                "value": "https://example.com/terms"
+              }
+            },
+            {
+              "frame": {
+                "x": 230,
+                "y": 70,
+                "w": 180,
+                "h": 50
+              },
+              "block": {
+                "id": "wide",
+                "t": "qr",
+                "value": "PAGELOOM-0042"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tickets",
+          "t": "repeat",
+          "binding": "tickets",
+          "children": [
+            {
+              "id": "ticket",
+              "t": "row",
+              "gap": 10,
+              "children": [
+                {
+                  "id": "code",
+                  "t": "qr",
+                  "value": {
+                    "binding": "code"
+                  }
+                },
+                {
+                  "id": "seat",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Seat "
+                    },
+                    {
+                      "r": "field",
+                      "path": "seat"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ],
+              "widths": [
+                "auto",
+                "fill"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    },
+    "ink": {
+      "color": "#1f4e8c",
+      "spaceBefore": 6,
+      "spaceAfter": 6
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

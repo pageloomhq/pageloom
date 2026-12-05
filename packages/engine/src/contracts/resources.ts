@@ -40,7 +40,12 @@ export type ResourceRequest =
    * Text the plugin will set. A plugin asks for every string, including text from data and
    * formatted values, so that fonts for all its characters are loaded.
    */
-  | { kind: 'text'; text: string; style?: string | Style };
+  | { kind: 'text'; text: string; style?: string | Style }
+  /**
+   * A value the plugin will encode, such as that of a QR code. Nothing is loaded: the engine counts
+   * them before anything is encoded, as encoding takes long (adr/0045).
+   */
+  | { kind: 'symbol'; value: string };
 
 /** The resources already loaded. A resource that was not requested throws a catalog error. */
 export interface PreparedResources {

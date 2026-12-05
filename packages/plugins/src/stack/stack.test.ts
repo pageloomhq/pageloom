@@ -118,7 +118,7 @@ describe('stack', () => {
       id: 'c',
       t: 'if',
       when: 'false',
-      children: [{ id: 'q', t: 'qr', value: 'x' }],
+      children: [{ id: 'q', t: 'signature', field: 'x' }],
     };
     await expect(render([stack([hidden as never as Block])])).rejects.toThrow(
       'template.block_type',

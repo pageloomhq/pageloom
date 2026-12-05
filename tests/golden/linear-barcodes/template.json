@@ -1,0 +1,352 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "r1",
+          "t": "row",
+          "gap": 24,
+          "widths": [
+            "50%",
+            "50%"
+          ],
+          "children": [
+            {
+              "id": "a",
+              "t": "stack",
+              "gap": 2,
+              "children": [
+                {
+                  "id": "al",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "EAN-13"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "ean13",
+                  "t": "barcode",
+                  "symbology": "ean13",
+                  "value": {
+                    "binding": "ean13"
+                  },
+                  "style": "body"
+                }
+              ]
+            },
+            {
+              "id": "b",
+              "t": "stack",
+              "gap": 2,
+              "children": [
+                {
+                  "id": "bl",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "EAN-8"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "ean8",
+                  "t": "barcode",
+                  "symbology": "ean8",
+                  "value": "9638507",
+                  "style": "body"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "r2",
+          "t": "row",
+          "gap": 24,
+          "widths": [
+            "50%",
+            "50%"
+          ],
+          "children": [
+            {
+              "id": "c",
+              "t": "stack",
+              "gap": 2,
+              "children": [
+                {
+                  "id": "cl",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "UPC-A"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "upca",
+                  "t": "barcode",
+                  "symbology": "upca",
+                  "value": "03600029145",
+                  "style": "body"
+                }
+              ]
+            },
+            {
+              "id": "d",
+              "t": "stack",
+              "gap": 2,
+              "children": [
+                {
+                  "id": "dl",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "UPC-E"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "upce",
+                  "t": "barcode",
+                  "symbology": "upce",
+                  "value": "0123455",
+                  "style": "body"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "r3",
+          "t": "row",
+          "gap": 24,
+          "widths": [
+            "50%",
+            "50%"
+          ],
+          "children": [
+            {
+              "id": "e",
+              "t": "stack",
+              "gap": 2,
+              "children": [
+                {
+                  "id": "el",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "ITF-14"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "itf14",
+                  "t": "barcode",
+                  "symbology": "itf14",
+                  "value": "0001234560001",
+                  "style": "body"
+                }
+              ]
+            },
+            {
+              "id": "f",
+              "t": "stack",
+              "gap": 2,
+              "children": [
+                {
+                  "id": "fl",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Codabar"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "nw7",
+                  "t": "barcode",
+                  "symbology": "nw7",
+                  "value": "A1234B",
+                  "style": "body"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g",
+          "t": "stack",
+          "gap": 2,
+          "children": [
+            {
+              "id": "gl",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Code 128"
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "code128",
+              "t": "barcode",
+              "symbology": "code128",
+              "value": {
+                "binding": "serial"
+              },
+              "style": "body"
+            }
+          ]
+        },
+        {
+          "id": "h",
+          "t": "stack",
+          "gap": 2,
+          "children": [
+            {
+              "id": "hl",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Code 39"
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "code39",
+              "t": "barcode",
+              "symbology": "code39",
+              "value": "PAGELOOM-0042",
+              "style": "body"
+            }
+          ]
+        },
+        {
+          "id": "i",
+          "t": "stack",
+          "gap": 2,
+          "children": [
+            {
+              "id": "il",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Japan Post"
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "japanpost",
+              "t": "barcode",
+              "symbology": "japanpost",
+              "value": "6540123789-A-K-Z",
+              "style": "body"
+            }
+          ]
+        },
+        {
+          "id": "jl",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "In frames"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "frames",
+          "t": "canvas",
+          "height": 90,
+          "children": [
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 220,
+                "h": 70
+              },
+              "block": {
+                "id": "f1",
+                "t": "barcode",
+                "symbology": "ean13",
+                "value": "400638133393",
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 250,
+                "y": 0,
+                "w": 220,
+                "h": 40
+              },
+              "block": {
+                "id": "f2",
+                "t": "barcode",
+                "symbology": "code128",
+                "value": "FRAMED-128",
+                "style": "body"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    },
+    "ink": {
+      "color": "#1f4e8c",
+      "spaceBefore": 6,
+      "spaceAfter": 6
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "number": "INV-2043",
+  "payUrl": "https://example.com/pay/INV-2043?amount=1234.50",
+  "note": "धन्यवाद · شكرا · Thank you · नमस्ते",
+  "tickets": [
+    {
+      "code": "TICKET-0001",
+      "seat": "A1"
+    },
+    {
+      "code": "TICKET-0002",
+      "seat": "A2"
+    },
+    {
+      "code": "TICKET-0003",
+      "seat": "A3"
+    }
+  ]
+}
