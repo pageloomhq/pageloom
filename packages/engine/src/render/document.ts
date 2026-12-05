@@ -105,6 +105,8 @@ const RULE_STEPS = 5;
 
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
+// The most items of an underlay or overlay, which are laid out again for every page.
+const MOST_FRAMED = 2000;
 
 // What a block asks of the paginator.
 const FLOW = [
@@ -131,6 +133,35 @@ interface PreparedSection {
   body: Block[];
   header: Running;
   footer: Running;
+  underlay: CanvasItem[];
+  overlay: CanvasItem[];
+}
+
+/** The items of an underlay or overlay, which stand on every page where their frames say. */
+function framed(items: CanvasItem[] = [], path: string): CanvasItem[] {
+  if (items.length > MOST_FRAMED) {
+    const detail = `It has at most ${MOST_FRAMED} items.`;
+    throw renderError('render.unsupported', path, detail);
+  }
+  for (const [i, { frame, pushDown }] of items.entries()) {
+    // The PDF writer draws no transforms yet.
+    if (frame.rotation) throw renderError('render.unsupported', `${path}[${i}].frame.rotation`);
+    // Nothing moves on what is the same on every page.
+    if (pushDown) throw renderError('render.unsupported', `${path}[${i}].pushDown`);
+  }
+  return items;
+}
+
+/** What each item shows: one that shows nothing is left out, and none may show several. */
+function inFrames(items: readonly CanvasItem[], shown: readonly (readonly Block[])[]) {
+  return items.flatMap((item, i) => {
+    const [first, second] = shown[i] ?? [];
+    if (second) {
+      const detail = 'An item shows one block: put several in a stack.';
+      throw renderError('render.unsupported', item.block.id, detail);
+    }
+    return first ? [{ ...item, block: first }] : [];
+  });
 }
 
 function running(set: Section['header'], path: string): Running {
@@ -141,14 +172,7 @@ function running(set: Section['header'], path: string): Running {
 
 function prepare(section: Section, index: number): PreparedSection {
   const path = `sections[${index}]`;
-  for (const key of [
-    'underlay',
-    'overlay',
-    'orderBinding',
-    'fitToPages',
-    'when',
-    'forEach',
-  ] as const) {
+  for (const key of ['orderBinding', 'fitToPages', 'when', 'forEach'] as const) {
     if (section[key] !== undefined) throw renderError('render.unsupported', `${path}.${key}`);
   }
   return {
@@ -157,6 +181,8 @@ function prepare(section: Section, index: number): PreparedSection {
     body: section.body,
     header: running(section.header, `${path}.header`),
     footer: running(section.footer, `${path}.footer`),
+    underlay: framed(section.underlay, `${path}.underlay`),
+    overlay: framed(section.overlay, `${path}.overlay`),
   };
 }
 
@@ -177,18 +203,7 @@ export async function layoutDocument(
     const { children: items } = block as Block & { children: CanvasItem[] };
     return {
       blocks: items.map((item) => item.block),
-      // An item that shows nothing is left out; one that would show several has one place.
-      with: (shown) => {
-        const children = items.flatMap((item, i) => {
-          const [first, second] = shown[i] ?? [];
-          if (second) {
-            const detail = 'An item shows one block: put several in a stack.';
-            throw renderError('render.unsupported', item.block.id, detail);
-          }
-          return first ? [{ ...item, block: first }] : [];
-        });
-        return { ...block, children } as Block;
-      },
+      with: (shown) => ({ ...block, children: inFrames(items, shown) }) as Block,
     };
   };
   const { components = {} } = template;
@@ -262,8 +277,9 @@ export async function layoutDocument(
   };
 
   // A block type is checked wherever it stands, also where a condition hides it from this data.
-  for (const { body, header, footer } of written) {
-    const lists = [body, ...Object.values(header), ...Object.values(footer)];
+  for (const { body, header, footer, underlay, overlay } of written) {
+    const placed = [...underlay, ...overlay].map((item) => [item.block]);
+    const lists = [body, ...Object.values(header), ...Object.values(footer), ...placed];
     for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components, heldBy))) {
       // Third-party blocks are refused with their own message, when shown.
       if (!block.t.startsWith('x-')) pluginFor(block);
@@ -275,12 +291,19 @@ export async function layoutDocument(
     Object.fromEntries(
       Object.entries(set).map(([kind, blocks]) => [kind, blocks && expansion.expand(blocks)]),
     );
+  const shownFramed = (items: CanvasItem[]) =>
+    inFrames(
+      items,
+      items.map((item) => expansion.expand([item.block])),
+    );
   const sections = written.map(
     (section): PreparedSection => ({
       ...section,
       body: expansion.expand(section.body),
       header: shownRunning(section.header),
       footer: shownRunning(section.footer),
+      underlay: shownFramed(section.underlay),
+      overlay: shownFramed(section.overlay),
     }),
   );
 
@@ -326,15 +349,18 @@ export async function layoutDocument(
     }
   };
   const running = new Map<string, Block>();
-  for (const { body, header, footer } of sections) {
+  for (const { body, header, footer, underlay, overlay } of sections) {
     for (const block of body) collectAll(filled(block));
-    for (const blocks of [...Object.values(header), ...Object.values(footer)]) {
-      for (const block of blocks ?? []) {
-        const provisional = filled(block, PROVISIONAL);
-        collectAll(provisional);
-        for (const found of [provisional, ...blocksWithin(provisional)]) {
-          running.set(found.id, found);
-        }
+    // What stands on every page, and may show the number of the page.
+    const repeated = [
+      ...[...Object.values(header), ...Object.values(footer)].flatMap((blocks) => blocks ?? []),
+      ...[...underlay, ...overlay].map((item) => item.block),
+    ];
+    for (const block of repeated) {
+      const provisional = filled(block, PROVISIONAL);
+      collectAll(provisional);
+      for (const found of [provisional, ...blocksWithin(provisional)]) {
+        running.set(found.id, found);
       }
     }
   }
@@ -383,7 +409,7 @@ export async function layoutDocument(
   };
   // The room for content of the section whose body is being laid out.
   let pageRoom: number | undefined;
-  const contextFor = (block: Block): LayoutContext => {
+  const contextFor = (block: Block, frameHeight?: number): LayoutContext => {
     const style = styleOf(block);
     return {
       ...read(block),
@@ -400,12 +426,14 @@ export async function layoutDocument(
           { min: 0, max: 0 },
         );
       },
-      layoutChildren: (blocks, width) => blocks.map((child) => layoutBlock(child, width)),
+      layoutChildren: (blocks, width, height) =>
+        blocks.map((child) => layoutBlock(child, width, height)),
       ...(pageRoom !== undefined && { pageRoom }),
+      ...(frameHeight !== undefined && { frameHeight }),
     };
   };
-  const layoutBlock = (block: Block, width: number): LayoutBox => {
-    const ctx = contextFor(block);
+  const layoutBlock = (block: Block, width: number, frameHeight?: number): LayoutBox => {
+    const ctx = contextFor(block, frameHeight);
     laidOut.set(block.id, { block, ctx });
     const box = atBlock(block, () => pluginFor(block).layout(block, ctx, width));
     return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
@@ -422,11 +450,21 @@ export async function layoutDocument(
     return { boxes, height };
   };
 
+  /** An item of an underlay or overlay, which is not stretched or clipped to its frame. */
+  const framedBox = ({ frame, block }: CanvasItem): RunningBox => ({
+    height: frame.h,
+    layout: (numbers) => ({
+      ...layoutBlock(filled(block, numbers), frame.w, frame.h),
+      x: frame.x,
+      y: frame.y,
+    }),
+  });
+
   const trace: BreakDecision[] = [];
   const paginator = createPaginator();
   const results: { setup: SectionSetup; pages: Page[] }[] = [];
   let pageCount = 0;
-  for (const { section, geometry, body, header, footer } of sections) {
+  for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
     const { size, margins } = geometry;
     const width = size.width - margins.left - margins.right;
 
@@ -467,8 +505,8 @@ export async function layoutDocument(
       continuous: false,
       header: variants(header, `${section.id}.header`),
       footer: variants(footer, `${section.id}.footer`),
-      underlay: [],
-      overlay: [],
+      underlay: underlay.map(framedBox),
+      overlay: overlay.map(framedBox),
       numbering: section.numbering ?? 'document',
     };
     // The first, even and other pages may differ in their headers and footers.
@@ -528,6 +566,8 @@ export async function layoutDocument(
       );
       if (header) page.header = header;
       if (footer) page.footer = footer;
+      page.underlay = setup.underlay.map((item) => item.layout(numbers));
+      page.overlay = setup.overlay.map((item) => item.layout(numbers));
     }
   }
 

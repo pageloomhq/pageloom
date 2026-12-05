@@ -76,8 +76,10 @@ export interface LayoutContext extends MeasureContext {
    * least of its pages. Absent in a header or footer (adr/0044).
    */
   pageRoom?: number;
-  /** Lays out blocks held inside this one. */
-  layoutChildren(blocks: readonly Block[], width: number): LayoutBox[];
+  /** The height of the frame this block stands in, if it was given one (adr/0044). */
+  frameHeight?: number;
+  /** Lays out blocks held inside this one, each in a frame of that height if one is given. */
+  layoutChildren(blocks: readonly Block[], width: number, frameHeight?: number): LayoutBox[];
 }
 
 export interface DrawContext {

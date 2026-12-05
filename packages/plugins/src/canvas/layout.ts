@@ -15,7 +15,7 @@ export function layout(block: CanvasBlock, ctx: LayoutContext, width: number): L
     throw renderError('render.unsupported', `${block.id}.height`, detail);
   }
   const made = block.children.map(({ frame, block: held, pushDown }) => {
-    const [box] = ctx.layoutChildren([held], frame.w);
+    const [box] = ctx.layoutChildren([held], frame.w, frame.h);
     const content = box as LayoutBox;
     // Content shorter than its frame stays at the top; taller content runs on below.
     const growth = Math.max(0, content.height - frame.h);
@@ -28,8 +28,10 @@ export function layout(block: CanvasBlock, ctx: LayoutContext, width: number): L
     y: frame.y + (shift[i] as number),
   }));
   for (const [i, child] of children.entries()) {
-    // A frame may reach below the canvas while what it holds does not.
-    if (child.height > 0 && child.y + child.height > height + SLACK) {
+    // A frame may reach below the canvas while what it holds does not. A shape draws at any
+    // height, as a line across has none.
+    const draws = child.height > 0 || child.type === 'shape';
+    if (draws && child.y + child.height > height + SLACK) {
       const held = block.children[i]?.block.id ?? block.id;
       throw renderError('render.block_too_tall', held, 'It ends below its canvas.');
     }
