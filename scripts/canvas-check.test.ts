@@ -6,6 +6,7 @@ import {
   changeGlyph,
   matches,
   moveGlyph,
+  shardOf,
   smallestGlyphs,
   TILE_LIMIT,
   tint,
@@ -89,4 +90,19 @@ test('fails on either limit', () => {
   expect(matches(limits)).toBe(true);
   expect(matches({ ...limits, worstTile: TILE_LIMIT + 1 })).toBe(false);
   expect(matches({ ...limits, worstColour: COLOUR_LIMIT + 0.1 })).toBe(false);
+});
+
+test('the shards of the cases share none and miss none', () => {
+  const cases = Array.from({ length: 10 }, (_, i) => i);
+  const parts = [1, 2, 3].map((part) => shardOf(cases, [`--shard=${part}/3`]));
+  expect(parts.flat().sort((a, b) => a - b)).toEqual(cases);
+  expect(parts.map((part) => part.length)).toEqual([4, 3, 3]);
+  expect(shardOf(cases, ['--report'])).toEqual(cases);
+});
+
+test('a shard that would check nothing is an error', () => {
+  for (const shard of ['--shard=0/3', '--shard=4/3', '--shard=1/0', '--shard=3', '--shard']) {
+    expect(() => shardOf([1, 2], [shard])).toThrow('shard');
+  }
+  expect(() => shardOf([1, 2], ['--shard=3/3'])).toThrow('shard');
 });

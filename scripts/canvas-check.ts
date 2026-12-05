@@ -1,5 +1,5 @@
 // Compares the canvas backend in Chromium with mupdf's rendering of the PDF.
-// bun run check:canvas [--report]
+// bun run check:canvas [--report] [--shard=1/3]
 import { join } from 'node:path';
 import {
   type Color,
@@ -15,7 +15,7 @@ import { type Comparison, compareRasters } from '../packages/testing/src/compare
 import { decodePng, downsample, encodePng } from '../packages/testing/src/image';
 import { rasterizePdf } from '../packages/testing/src/raster';
 import { MANIFEST } from './fonts';
-import { CANVAS_CASES } from './golden-cases';
+import { CANVAS_CASES, type GoldenCase } from './golden-cases';
 import { fontPath, wasmPath } from './spike-scripts';
 
 const root = join(import.meta.dir, '..');
@@ -141,7 +141,22 @@ const SMALL = 6;
 const measured = ({ differing, worstTile, worstColour }: Comparison) =>
   `${differing} pixels differ, worst tile ${worstTile}, worst colour ${worstColour.toFixed(2)}`;
 
-async function main(report: boolean): Promise<number> {
+/**
+ * One part of the cases, as `--shard=2/3` asks, or all of them without it. The parts share no case
+ * and miss none. A part that would check nothing is an error, so that it cannot pass.
+ */
+export function shardOf<T>(cases: readonly T[], args: readonly string[]): readonly T[] {
+  const given = args.find((arg) => arg.startsWith('--shard'));
+  if (given === undefined) return cases;
+  const [, part = 0, parts = 0] = (/^--shard=(\d+)\/(\d+)$/.exec(given) ?? []).map(Number);
+  const taken = cases.filter((_, i) => i % parts === part - 1);
+  if (part < 1 || part > parts || taken.length === 0) {
+    throw new Error(`not a shard with cases to check: ${given}`);
+  }
+  return taken;
+}
+
+async function main(report: boolean, cases: readonly GoldenCase[]): Promise<number> {
   const files = new Map([
     [
       '/',
@@ -173,7 +188,7 @@ async function main(report: boolean): Promise<number> {
     };
 
     let failed = false;
-    for (const golden of CANVAS_CASES) {
+    for (const golden of cases) {
       const { pages, pdf, fonts } = await golden.build();
       const scale = golden.canvasScale ?? SCALE;
       const rendered = rasterizePdf(pdf, scale);
@@ -227,4 +242,7 @@ async function main(report: boolean): Promise<number> {
   });
 }
 
-if (import.meta.main) process.exit(await main(process.argv.includes('--report')));
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  process.exit(await main(args.includes('--report'), shardOf(CANVAS_CASES, args)));
+}
