@@ -17,7 +17,9 @@ of 2,300 took 280 ms, and data can make 50,000 blocks.
 - In a frame a 2D symbol keeps its shape and is centred; linear bars fill the frame. In flow a module is 1.5 pt,
   smaller to fit the width, and linear bars are 36 pt high. Under 0.5 pt a module is an error.
 - The quiet zone is part of the block; modules take the style's colour, with no background. QR uses level M or
-  better. A value that cannot be encoded is an error (`render.symbol`), and is not repeated in the message.
+  better, Data Matrix 1 module of quiet zone, PDF417 2 and Aztec none; their other settings are the encoder's.
+  An Aztec value is at most 1,000 characters: 3,000 took 0.7 s each, so a document of them ran for 52 s.
+  A value that cannot be encoded is an error (`render.symbol`), and is not repeated in the message.
 - Contract addition: a plugin declares `{ kind: 'symbol', value }` among its resources. A document encodes at most
   6,000 codes with 200,000 characters in all (`render.symbol_limit`), counted before anything is encoded. A
   plugin encodes each value once per document.

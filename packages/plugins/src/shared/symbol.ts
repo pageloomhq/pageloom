@@ -11,22 +11,30 @@ import {
 export interface Modules {
   across: number;
   down: number;
-  /** Runs of dark modules along each row, as column, row and length, one after another. */
+  /** Rectangles of dark modules, as column, row, length and height, one after another. */
   runs: readonly number[];
 }
 
-/** The runs of a matrix given row by row, where anything but 0 is dark. */
-export function toModules(cells: ArrayLike<number>, across: number, down: number): Modules {
+/**
+ * The rectangles of a matrix given row by row, where anything but 0 is dark. Each row given is
+ * `tall` modules high, as the rows of a PDF417 are three.
+ */
+export function toModules(
+  cells: ArrayLike<number>,
+  across: number,
+  rows: number,
+  tall = 1,
+): Modules {
   const runs: number[] = [];
-  for (let y = 0; y < down; y++) {
+  for (let y = 0; y < rows; y++) {
     for (let x = 0; x < across; x++) {
       if (!cells[y * across + x]) continue;
       const from = x;
       while (x + 1 < across && cells[y * across + x + 1]) x++;
-      runs.push(from, y, x + 1 - from);
+      runs.push(from, y * tall, x + 1 - from, tall);
     }
   }
-  return { across, down, runs };
+  return { across, down: rows * tall, runs };
 }
 
 // The side of a module in points: where nothing sets a size, and the least that still scans.
@@ -105,12 +113,13 @@ export function drawSymbol(
   const { color, module, modules } = content;
   const { runs } = modules;
   const segments: PathSegment[] = [];
-  for (let i = 0; i < runs.length; i += 3) {
-    const [column = 0, row = 0, length = 0] = [runs[i], runs[i + 1], runs[i + 2]];
+  for (let i = 0; i < runs.length; i += 4) {
+    const [column = 0, row = 0, length = 0, height = 0] = runs.slice(i, i + 4);
     const x = origin.x + content.left + column * module;
     const y = origin.y + content.top + row * module;
     const right = x + length * module;
-    segments.push(['M', x, y], ['L', right, y], ['L', right, y + module], ['L', x, y + module]);
+    const bottom = y + height * module;
+    segments.push(['M', x, y], ['L', right, y], ['L', right, bottom], ['L', x, bottom]);
     segments.push(['Z']);
   }
   emit({ op: 'path', path: { segments }, fill: color });

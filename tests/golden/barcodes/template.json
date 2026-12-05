@@ -1,0 +1,178 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "t1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Data Matrix"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "dm",
+          "t": "barcode",
+          "symbology": "datamatrix",
+          "value": {
+            "binding": "serial"
+          }
+        },
+        {
+          "id": "t2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "GS1 Data Matrix"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "gs1",
+          "t": "barcode",
+          "symbology": "gs1datamatrix",
+          "value": {
+            "binding": "gs1"
+          }
+        },
+        {
+          "id": "t3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "PDF417"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "pdf",
+          "t": "barcode",
+          "symbology": "pdf417",
+          "value": {
+            "binding": "note"
+          }
+        },
+        {
+          "id": "t4",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Aztec"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "az",
+          "t": "barcode",
+          "symbology": "aztec",
+          "value": {
+            "binding": "ticket"
+          }
+        },
+        {
+          "id": "t5",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "In frames"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "frames",
+          "t": "canvas",
+          "height": 100,
+          "children": [
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 90,
+                "h": 90
+              },
+              "block": {
+                "id": "f1",
+                "t": "barcode",
+                "symbology": "aztec",
+                "value": "FRAMED-AZTEC"
+              }
+            },
+            {
+              "frame": {
+                "x": 110,
+                "y": 0,
+                "w": 90,
+                "h": 90
+              },
+              "block": {
+                "id": "f2",
+                "t": "barcode",
+                "symbology": "datamatrix",
+                "value": "FRAMED-MATRIX"
+              }
+            },
+            {
+              "frame": {
+                "x": 220,
+                "y": 0,
+                "w": 250,
+                "h": 90
+              },
+              "block": {
+                "id": "f3",
+                "t": "barcode",
+                "symbology": "pdf417",
+                "value": "FRAMED PDF417 IN A WIDE FRAME"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    },
+    "ink": {
+      "color": "#1f4e8c",
+      "spaceBefore": 6,
+      "spaceAfter": 6
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

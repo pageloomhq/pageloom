@@ -188,7 +188,9 @@ describe('qr', () => {
     expect(new Set(modules).size).toBe(1);
   });
 
-  test('turns a matrix into runs along its rows', () => {
-    expect(toModules([1, 1, 0, 1, 0, 0, 1, 1], 4, 2).runs).toEqual([0, 0, 2, 3, 0, 1, 2, 1, 2]);
+  test('turns a matrix into rectangles along its rows, as high as each row is', () => {
+    const cells = [1, 1, 0, 1, 0, 0, 1, 1];
+    expect(toModules(cells, 4, 2).runs).toEqual([0, 0, 2, 1, 3, 0, 1, 1, 2, 1, 2, 1]);
+    expect(toModules(cells, 4, 2, 3)).toMatchObject({ down: 6, runs: expect.arrayContaining([3]) });
   });
 });

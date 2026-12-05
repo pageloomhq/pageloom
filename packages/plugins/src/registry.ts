@@ -1,5 +1,6 @@
 // The plugins that come with Pageloom, which hosts give to the engine at start-up.
 import type { BlockPlugin, PluginRegistry, StoredBlock } from '@pageloom/engine';
+import { barcode } from './barcode';
 import { canvas } from './canvas';
 import { grid } from './grid';
 import { heading } from './heading';
@@ -27,6 +28,7 @@ const PLUGINS = new Map(
       canvas,
       shape,
       qr,
+      barcode,
     ] as unknown as BlockPlugin<StoredBlock>[]
   ).map((plugin) => [plugin.type, plugin]),
 );
