@@ -9,8 +9,14 @@ A PNG or JPEG from an asset (`{ "kind": "asset", "assetId": "logo" }`) or one th
   by `align`. What reaches outside the frame is cut off.
 - `opacity` and `cornerRadius` apply to what shows. Never divided between pages.
 - In an `auto` column it may be squeezed, to no less than 36 pt.
+- It is made smaller for the page's room, not for what stands around it: a picture nearly as high as a page in a
+  stack or row with padding is an error (`render.block_too_tall`), until containers pass on what room is left
+  (item 2.2). In a header or footer it is not limited by height.
+- An asset ID from data has at most 256 letters, digits, `.`, `_` or `-`.
 - Errors: web addresses and inline data (not built), `maxDpi` and `adjust` (not built), and the engine's own
-  `image.*` codes. A document holds at most 500 different images of 100 megapixels together.
+  `image.*` codes. A document holds at most 500 different images; each distinct file counts once towards 100
+  megapixels and 100 MB together.
+- Spacing that leaves no room on a page, and a picture that would be far larger than any page, are errors.
 - `alt` is not yet written to the PDF (item 1.8).
 
 ```json

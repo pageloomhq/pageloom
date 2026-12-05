@@ -175,6 +175,36 @@ describe('drawPage', () => {
     expect(() => drawPage(surface, page(flat), known)).toThrow('needs a size');
   });
 
+  test('smooths a picture shown smaller either way, and not an enlarged one', () => {
+    const { calls, options, surface } = record();
+    Object.assign(surface, { drawImage: () => {} });
+    Object.defineProperty(surface, 'imageSmoothingEnabled', {
+      set: (value: boolean) => void calls.push(`smooth ${value}`),
+    });
+    const sizes = [
+      { width: 10, height: 10 },
+      { width: 100, height: 10 },
+      { width: 10, height: 100 },
+    ];
+    // The page is drawn at 2 pixels a point, and each picture takes 20 by 20 of them.
+    for (const size of sizes) {
+      const image: DisplayCommand = {
+        op: 'image',
+        assetId: 'a',
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+      };
+      drawPage(surface, page(image), { ...options, images: new Map([['a', size]]) });
+    }
+    expect(calls.filter((call) => call.startsWith('smooth'))).toEqual([
+      'smooth false',
+      'smooth true',
+      'smooth true',
+    ]);
+  });
+
   test('rejects what the PDF writer rejects, and restores the canvas', () => {
     const bad: DisplayList[] = [
       { ...page(), pageSize: { width: 0, height: 1 } },

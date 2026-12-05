@@ -140,6 +140,22 @@ describe('image', () => {
     expect(rounded({ x: 0, y: 0, width: 10, height: 4 }, 50)[0]).toEqual(['M', 2, 0]);
   });
 
+  test('draws nothing too small to write, and refuses what is too large or has no room', async () => {
+    const harfbuzz = Bun.resolveSync('harfbuzzjs', import.meta.dir);
+    const subsetter = await Bun.file(new URL('harfbuzz-subset.wasm', `file://${harfbuzz}`)).bytes();
+    const options = { plugins: builtinPlugins, resources, subsetter };
+    // 40 by 2000 pixels in a frame of half a point: far narrower than the file can say.
+    const sliver = canvas(image('tall'), 200, 0.001);
+    await expect(generatePdf(template([sliver]), {}, options)).resolves.toBeDefined();
+    const huge = canvas(image('tall', { fit: 'cover' }), 100_000, 10);
+    await expect(lay([huge])).rejects.toThrow('far larger than any page');
+    const spaced = build.template([build.section([image('small', { style: 'apart' })])], {
+      fonts: [{ id: 'body', family: 'None', source: 'builtin' }],
+      styles: { apart: { spaceBefore: 900 } },
+    });
+    await expect(layoutDocument(spaced, {}, options)).rejects.toThrow('no room on a page');
+  });
+
   test('shows what the data names for each item, and refuses what is not built', async () => {
     const bound = {
       id: 'b',

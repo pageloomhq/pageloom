@@ -66,8 +66,11 @@ export interface LaidOutDocument {
   /** The pagination trace. */
   trace: BreakDecision[];
   fonts: DocumentFonts['data'];
-  /** The files of the images the pages show, by the IDs their commands give. */
-  images: { id: string; data: Uint8Array }[];
+  /**
+   * The files of the images the blocks asked for, by the IDs their commands give: also those of a
+   * header or footer variant that no page uses. Each names the first block that asked.
+   */
+  images: { id: string; data: Uint8Array; blockId: string }[];
   /** What was used in place of what the template asks for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
@@ -548,7 +551,8 @@ export async function layoutDocument(
         const found = laidOut.get(box.source.blockId);
         const plugin = plugins.get(box.type);
         if (!found || !plugin?.fragment) {
-          throw renderError('render.block_too_tall', box.id, 'The block cannot be split.');
+          const detail = 'The block cannot be split: what it holds is not made smaller to fit it.';
+          throw renderError('render.block_too_tall', box.id, detail);
         }
         return plugin.fragment(box, at, found.ctx);
       },
@@ -644,7 +648,9 @@ export async function writeDocument(
   } catch (error) {
     // Only decoding shows that the picture inside a file is damaged.
     if (!(error instanceof ImageError)) throw error;
-    throw renderError(`image.${error.kind}`, undefined, error.message);
+    // The block is named, and not the asset, whose ID may come from the data.
+    const path = images.find((file) => file.id === error.image)?.blockId;
+    throw renderError(`image.${error.kind}`, path, error.message);
   }
   await writer.finish();
   return document;

@@ -17,7 +17,9 @@ engine must still be safe with any bytes.
   a soft mask. 16-bit samples keep their upper byte. Rows are written with PNG's "up" predictor.
 - No new dependency. At most 50 megapixels and 16,384 px a side, checked from the header before any pixel is read,
   and no more is unpacked than the header's size asks.
-- A document holds at most 100 megapixels of images and 500 distinct ones, and each file at most 20 MB. One 49-megapixel PNG took 5 to 18 s and 0.5 to 1.7 GB to decode and compress.
+- A document holds at most 500 distinct images, 100 megapixels and 100 MB of image files, each file at most 20 MB.
+  The totals count each file once. Every header and footer variant is loaded, used or not. An ID from data has at
+  most 256 letters, digits, `.`, `_` or `-`. One 49-megapixel PNG took 5 to 18 s and 0.5 to 1.7 GB to decode and compress.
 - One object for each file, by the hash of its bytes, however many pages and IDs show it. An image is read when a
   page first shows it, before any of that page is written.
 - The engine loads each asset once before layout and reads what it is from its bytes, whatever the provider says.

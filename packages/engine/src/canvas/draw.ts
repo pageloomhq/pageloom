@@ -112,8 +112,11 @@ export function drawPage<P>(
         const { x, y, width: wide, height: high } = command;
         // As a PDF reader does: pixels are averaged where the picture is shown smaller than it
         // is, and not smoothed where it is enlarged.
-        const { width: pixels = 0 } = image as { width?: number };
-        surface.imageSmoothingEnabled = pixels > wide * scale;
+        const { width: across = 0, height: down = 0 } = image as {
+          width?: number;
+          height?: number;
+        };
+        surface.imageSmoothingEnabled = across > wide * scale || down > high * scale;
         surface.drawImage(image as never, x, y, wide, high);
       } else if (command.op === 'path') {
         const { fill, stroke, path } = command;

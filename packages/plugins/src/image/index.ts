@@ -1,7 +1,7 @@
 // A picture from an asset of the template or one the data names (adr/0046).
 import type { BuiltInBlock } from '@pageloom/core';
 import type { Rect } from '@pageloom/display-list';
-import { assetOf, type BlockPlugin, type MeasureContext } from '@pageloom/engine';
+import { assetOf, type BlockPlugin, type MeasureContext, renderError } from '@pageloom/engine';
 import { unsupported } from '../shared/issues';
 import { inFlow, inFrame, PIXEL, rounded } from './place';
 import { imageSchema } from './schema';
@@ -19,6 +19,9 @@ export interface ImageContent {
 
 // The narrowest a column is asked to leave a picture, in points.
 const NARROWEST = 36;
+// What the PDF writes as a size of nought is not drawn, and nothing is placed past what it holds.
+const SMALLEST = 0.001;
+const FARTHEST = 1_000_000;
 
 const sourceOf = ({ source, id }: ImageBlock, { values }: Pick<MeasureContext, 'values'>) =>
   assetOf(source, values, id);
@@ -54,6 +57,10 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
     let height: number;
     if (frameHeight === undefined) {
       const room = (pageRoom ?? Number.POSITIVE_INFINITY) - spaceBefore - spaceAfter;
+      if (!(room >= 1)) {
+        const detail = 'The spacing of its style leaves the picture no room on a page.';
+        throw renderError('render.block_too_tall', id, detail);
+      }
       const placed = inFlow(natural, width, room, align);
       picture = { ...placed, y: spaceBefore };
       shown = picture;
@@ -70,6 +77,11 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
         height: Math.min(frameHeight, picture.y + picture.height) - top,
       };
       height = frameHeight;
+    }
+    const { x, y, width: wide, height: high } = picture;
+    if ([x, y, wide, high].some((value) => Math.abs(value) > FARTHEST)) {
+      const detail = 'The picture would be far larger than any page: change its fit or frame.';
+      throw renderError('render.unsupported', id, detail);
     }
     return {
       id,
@@ -95,7 +107,8 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
   draw({ content }, { origin, emit }) {
     if (!content) return;
     const { assetId, picture, shown, radius, opacity } = content;
-    if (!(shown.width > 0 && shown.height > 0)) return;
+    const sides = [shown.width, shown.height, picture.width, picture.height];
+    if (!sides.every((side) => side >= SMALLEST)) return;
     const at = ({ x, y, width, height }: Rect) => ({
       x: origin.x + x,
       y: origin.y + y,

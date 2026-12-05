@@ -5,8 +5,19 @@ import { ImageError, imageInfo } from '@pageloom/pdf';
 import type { PreparedImage, ResourceProvider } from '../contracts/resources';
 import { RenderError, renderError } from '../render/error';
 
-/** What a document may hold; the sizes of one image are the reader's own (`imageInfo`). */
-export const MOST_IMAGES = { distinct: 500, pixels: 100_000_000, fileBytes: 20_000_000 };
+/**
+ * What a document may hold; the sides and pixels of one image are the reader's own (`imageInfo`).
+ * The totals count each file once, however many IDs name it.
+ */
+export const MOST_IMAGES = {
+  distinct: 500,
+  pixels: 100_000_000,
+  fileBytes: 20_000_000,
+  totalBytes: 100_000_000,
+};
+
+const hashOf = async (data: Uint8Array) =>
+  new Uint8Array(await crypto.subtle.digest('SHA-256', data.slice())).join(' ');
 
 export interface DocumentImages {
   /** Notes an image that a block shows. */
@@ -15,8 +26,8 @@ export interface DocumentImages {
   load(resources: ResourceProvider): Promise<void>;
   /** One that was requested, after `load`. */
   image(source: ImageSource): PreparedImage;
-  /** The files, for whatever writes the document. */
-  files(): { id: string; data: Uint8Array }[];
+  /** The files, for whatever writes the document, each with the first block that asked for it. */
+  files(): { id: string; data: Uint8Array; blockId: string }[];
 }
 
 export function createDocumentImages(most = MOST_IMAGES): DocumentImages {
@@ -52,6 +63,9 @@ export function createDocumentImages(most = MOST_IMAGES): DocumentImages {
     },
     async load(resources) {
       let pixels = 0;
+      let bytes = 0;
+      // The bytes already held, by their hash: files alike are held once.
+      const held = new Map<string, Uint8Array>();
       for (const [assetId, path] of asked) {
         let found: PreparedImage;
         try {
@@ -62,11 +76,23 @@ export function createDocumentImages(most = MOST_IMAGES): DocumentImages {
           throw new RenderError(error.errors.map((one) => ({ path, ...one })));
         }
         const image = checked(assetId, found, path);
+        const hash = await hashOf(image.data);
+        const same = held.get(hash);
+        if (same) {
+          loaded.set(assetId, { ...image, data: same });
+          continue;
+        }
         pixels += image.width * image.height;
         if (pixels > most.pixels) {
           const detail = `The images of a document have at most ${most.pixels} pixels together.`;
           throw renderError('image.too_large', path, detail);
         }
+        bytes += image.data.length;
+        if (bytes > most.totalBytes) {
+          const detail = `The image files of a document have at most ${most.totalBytes} bytes together.`;
+          throw renderError('image.too_large', path, detail);
+        }
+        held.set(hash, image.data);
         loaded.set(assetId, image);
       }
     },
@@ -75,6 +101,7 @@ export function createDocumentImages(most = MOST_IMAGES): DocumentImages {
       if (!found) throw renderError('image.not_found');
       return found;
     },
-    files: () => [...loaded].map(([id, { data }]) => ({ id, data })),
+    files: () =>
+      [...loaded].map(([id, { data }]) => ({ id, data, blockId: asked.get(id) as string })),
   };
 }

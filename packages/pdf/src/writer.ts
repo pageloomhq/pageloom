@@ -61,6 +61,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   // The object of each image written, by resource name, and by the hash of its file.
   const written = new Map<string, number>();
   const byHash = new Map<string, number>();
+  const hashes = new WeakMap<Uint8Array, string>();
   // By name, which is made from the number as written, so that two never share one.
   const opacities = new Map<string, string>();
 
@@ -128,7 +129,11 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         for (const id of drawn.shown) {
           const { name, data } = images.get(id) as { name: string; data: Uint8Array };
           if (written.has(name)) continue;
-          const hash = [...(await sha256(new Uint8Array(data)))].map(hexByte).join('');
+          let hash = hashes.get(data);
+          if (hash === undefined) {
+            hash = [...(await sha256(new Uint8Array(data)))].map(hexByte).join('');
+            hashes.set(data, hash);
+          }
           // The same file under another ID is held once.
           const same = byHash.get(hash) ?? first.get(hash);
           if (same !== undefined) {
@@ -140,9 +145,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           try {
             objects = imageObjects(data, (i) => reference(at + i));
           } catch (error) {
-            // Says which of the images it was.
-            if (!(error instanceof ImageError)) throw error;
-            throw new ImageError(error.kind, `${error.message} (${id})`);
+            // Says which of the images it was, apart from the message.
+            if (error instanceof ImageError) error.image = id;
+            throw error;
           }
           first.set(hash, at);
           fresh.push({ name, hash, objects });

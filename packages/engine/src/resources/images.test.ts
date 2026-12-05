@@ -138,6 +138,33 @@ describe('images of a document', () => {
     }
   });
 
+  test('count a file once however many IDs name it, and hold its bytes once', async () => {
+    const data = await png(20, 10);
+    const twins = await createMemoryResources(
+      [],
+      ['a', 'b', 'c'].map((id) => ({ id, data: data.slice() })),
+    );
+    const images = createDocumentImages({ ...MOST_IMAGES, pixels: 200, totalBytes: data.length });
+    for (const assetId of ['a', 'b', 'c']) images.request({ kind: 'asset', assetId }, 'i');
+    await images.load(twins);
+    expect(new Set(images.files().map((file) => file.data)).size).toBe(1);
+  });
+
+  test('take only short, plain IDs from the data', async () => {
+    const bound = image({ kind: 'binding', path: 'p' });
+    for (const id of ['a'.repeat(257), 'a/b', 'a b', 'é', '\ud800']) {
+      await expect(lay([bound], { p: `asset:${id}` })).rejects.toThrow('asset ID has at most');
+    }
+    await expect(lay([bound], { p: `asset:${'a'.repeat(256)}` })).rejects.toMatchObject(
+      fails('image.not_found'),
+    );
+  });
+
+  test('are listed for each page that shows them', async () => {
+    const result = await lay([asset('logo', 'a'), asset('logo', 'b'), asset('other', 'c')]);
+    expect(result.displayLists[0]?.resources.images).toEqual(['logo', 'other']);
+  });
+
   test('are limited in number, in pixels together and in bytes each', async () => {
     const load = async (most: Partial<typeof MOST_IMAGES>, ids: string[]) => {
       const images = createDocumentImages({ ...MOST_IMAGES, ...most });
@@ -149,6 +176,7 @@ describe('images of a document', () => {
     await expect(load({ pixels: 500 }, ['logo', 'other'])).resolves.toBeUndefined();
     await expect(load({ pixels: 499 }, ['logo', 'other'])).rejects.toThrow('together');
     await expect(load({ fileBytes: 10 }, ['logo'])).rejects.toThrow('file is too large');
+    await expect(load({ totalBytes: 100 }, ['logo', 'other'])).rejects.toThrow('bytes together');
   });
 
   test('are held once in the PDF, however many pages show them', async () => {
@@ -165,7 +193,8 @@ describe('images of a document', () => {
     // Only decoding finds this one out, and it still has a code.
     const hollow = generatePdf(template([asset('hollow')]), {}, options);
     await expect(hollow).rejects.toMatchObject({
-      errors: [expect.objectContaining({ code: 'image.corrupt' })],
+      errors: [expect.objectContaining({ code: 'image.corrupt', path: 'i' })],
     });
+    await expect(hollow).rejects.not.toThrow('(hollow)');
   });
 });
