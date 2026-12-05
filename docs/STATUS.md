@@ -2,11 +2,13 @@
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
-- **Last item worked on:** 1.5 Layout, slices L3 (`horizontalRule`) and L4 (`keyValue`)
-- **State:** 1.1 to 1.4 done. 1.5 in progress (`plan_status` shows it done: ignore). L1 to L4 merged (PR #46 to #48)
-- **Next item:** L5 `canvas` with push-down and shapes, which ends 1.5 (settle its open questions first)
+- **Last item worked on:** 1.5 Layout, slice L5 (`canvas` with push-down, `shape`, section `underlay`/`overlay`)
+- **State:** 1.1 to 1.4 done. 1.5 built and committed on `feat/1.5-canvas`, not pushed; done once its PR merges
+- **Next item:** 1.6 QR and barcodes (settle open questions first; a new dependency needs approval)
 - **Open problems:**
   - Decide soon: currency code required? (`docs/design/model.md:139` fails to render); one-based item number; ADR 0034-40
+  - Canvas (ADR 0044): repeat limit hit uses about 1 GB (`engine/src/render/repeated.ts:6`, set with worker memory);
+    underlays laid out again per page; no rotation, `path` shapes or push-down check against pdfme; L5 fixes not re-reviewed
   - Containers (ADR 0040, 0041): only a grid divides inside (2.2); wide stacks, long `keyValue` lists divide
     quadratically (2.4/2.7); no nested `stretch`, container styles, inner flow rules; L2, L4 review fixes not re-reviewed
   - Resolver: no row calculation, `rowStyleWhen`, `groupBy` (2.4), section `when`/`forEach`, `amountInWords`, `dataSchema`
@@ -23,16 +25,15 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   - Text: RTL cluster across fonts rejected (`text/itemize.ts:100`); Thai, Lao, Khmer, Myanmar need dictionaries;
     U+2028 resets direction (`text/break.ts:70`); RTL above U+FFFF not drawn; a mark may change font after a space;
     unseeded tests can fail; `.claude/settings.json:10` allows the agent to run `golden:approve`
-  - Fonts: HarfBuzz objects freed late (ADR 0018, 3.3), language tags kept (`text/shape.ts:212`); wrong provider hash can
-    give an unreadable PDF; render warnings dropped (`render/document.ts:539`, ADR 0015)
-  - Slice (ADR 0013): `cell` rejected (`engine/src/resolve/runs.ts:74`, 2.4); registry type cast
-    (`plugins/src/registry.ts:24`); long tables quadratic (`plugins/src/table/data.ts:13`, 2.4/2.7). TrueType only
+  - Fonts: HarfBuzz freed late (ADR 0018, 3.3), language tags kept (`text/shape.ts:212`); a wrong provider hash can give
+    an unreadable PDF; warnings dropped (ADR 0015). Slice (ADR 0013): `cell` rejected (`engine/src/resolve/runs.ts:74`,
+    2.4); registry type cast; long tables quadratic (`plugins/src/table/data.ts:13`, 2.4/2.7). TrueType only
   - Not built: paragraph splitting (`render.block_too_tall`, 2.2), RTL tabs, lists, linked or `last` headers, body page
     numbers, number styles, keep rules, orphans, widows, images, flow `shape`, `address` (2.9), gradients, transparency
   - Design doc needs model v2 changes; canvas check misses sub-point shifts (`scripts/canvas-check.ts:31`); display list
     lacks balance checks and size limit (`display-list/src/binary.ts:259`); `TextError`, `LayoutError`, `PdfError` no codes
   - pdfme (ADR 0008): no real export tried; import (3.10) needs a size limit; gaps in alignment, auto size, radius.
     Linter misses pattern-fill cycles; Compose never run; commands have no delete; HTML must enforce the link list
-- **Decisions made this session:** ADR 0042, 0043 (accepted); lists blocks read count to 100,000 items, tables too
-- **Notes for next session:** fonts in `assets/fonts/manifest.json`; corpus in `tests/corpus`; ask before downloading;
-  user approves goldens and pushes; branches with `--no-track`; `PATH="$HOME/.bun/bin:$PATH"` (1.4.5, 1.4.4 pinned)
+- **Decisions made this session:** ADR 0044: opt-in push-down, `frameHeight`, repeat caps (5M glyphs, 500k boxes)
+- **Notes for next session:** ask before downloading; user approves goldens and pushes; branches with `--no-track`;
+  fonts in `assets/fonts/manifest.json`; `PATH="$HOME/.bun/bin:$PATH"` (1.4.5, 1.4.4 pinned); corpus in `tests/corpus`
