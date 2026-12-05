@@ -26,7 +26,8 @@ engine must still be safe with any bytes.
   `image.too_large`. A laid-out document carries the files it shows, for the writer.
 - A picture damaged inside is only found when the PDF is written, after earlier pages have gone to the sink.
 - `clip` narrows what is drawn until `restore`. `opacity` replaces the opacity set before, for fill and stroke.
-- Neither backend turns an image by its EXIF data or converts its colours, and an enlarged image is not smoothed.
+- Neither backend turns an image by its EXIF data or converts its colours, and an enlarged image is not smoothed. One shown
+  smaller than its pixels is averaged.
   A browser turns a picture by its EXIF data even when asked not to, so a preview decodes `forPreview` of the file.
 - A shape that is filled and stroked while see-through is filled and then stroked, so the stroke blends with the
   fill under it, as on a canvas.

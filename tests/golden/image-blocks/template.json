@@ -1,0 +1,403 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "header": {
+        "default": [
+          {
+            "id": "mark",
+            "t": "image",
+            "source": {
+              "kind": "asset",
+              "assetId": "logo"
+            },
+            "align": {
+              "x": "end",
+              "y": "start"
+            }
+          }
+        ]
+      },
+      "body": [
+        {
+          "id": "t1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "In flow, at its own size and centred"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "flow",
+          "t": "image",
+          "source": {
+            "kind": "asset",
+            "assetId": "logo"
+          }
+        },
+        {
+          "id": "t2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Rounded corners, and the same at half opacity"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "pair",
+          "t": "row",
+          "gap": 12,
+          "widths": [
+            "50%",
+            "50%"
+          ],
+          "children": [
+            {
+              "id": "round",
+              "t": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "photo"
+              },
+              "cornerRadius": 18
+            },
+            {
+              "id": "faint",
+              "t": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "photo"
+              },
+              "cornerRadius": 18,
+              "opacity": 0.4
+            }
+          ]
+        },
+        {
+          "id": "t3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "In frames"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "frames",
+          "t": "canvas",
+          "height": 150,
+          "children": [
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "contain",
+                "t": "image",
+                "source": {
+                  "kind": "asset",
+                  "assetId": "photo"
+                },
+                "fit": "contain"
+              }
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "containb",
+                "t": "shape",
+                "kind": "rect",
+                "stroke": {
+                  "width": 0.5,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#777777"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 0,
+                "y": 114,
+                "w": 110,
+                "h": 16
+              },
+              "block": {
+                "id": "containt",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "contain"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 122,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "cover",
+                "t": "image",
+                "source": {
+                  "kind": "asset",
+                  "assetId": "photo"
+                },
+                "fit": "cover"
+              }
+            },
+            {
+              "frame": {
+                "x": 122,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "coverb",
+                "t": "shape",
+                "kind": "rect",
+                "stroke": {
+                  "width": 0.5,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#777777"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 122,
+                "y": 114,
+                "w": 110,
+                "h": 16
+              },
+              "block": {
+                "id": "covert",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "cover"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 244,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "stretch",
+                "t": "image",
+                "source": {
+                  "kind": "asset",
+                  "assetId": "photo"
+                },
+                "fit": "stretch"
+              }
+            },
+            {
+              "frame": {
+                "x": 244,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "stretchb",
+                "t": "shape",
+                "kind": "rect",
+                "stroke": {
+                  "width": 0.5,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#777777"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 244,
+                "y": 114,
+                "w": 110,
+                "h": 16
+              },
+              "block": {
+                "id": "stretcht",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "stretch"
+                  }
+                ],
+                "style": "body"
+              }
+            },
+            {
+              "frame": {
+                "x": 366,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "none",
+                "t": "image",
+                "source": {
+                  "kind": "asset",
+                  "assetId": "photo"
+                },
+                "fit": "none"
+              }
+            },
+            {
+              "frame": {
+                "x": 366,
+                "y": 0,
+                "w": 110,
+                "h": 110
+              },
+              "block": {
+                "id": "noneb",
+                "t": "shape",
+                "kind": "rect",
+                "stroke": {
+                  "width": 0.5,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#777777"
+                  }
+                }
+              }
+            },
+            {
+              "frame": {
+                "x": 366,
+                "y": 114,
+                "w": 110,
+                "h": 16
+              },
+              "block": {
+                "id": "nonet",
+                "t": "paragraph",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "none"
+                  }
+                ],
+                "style": "body"
+              }
+            }
+          ]
+        },
+        {
+          "id": "t4",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Named by the data"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "people",
+          "t": "repeat",
+          "binding": "people",
+          "children": [
+            {
+              "id": "person",
+              "t": "row",
+              "gap": 10,
+              "widths": [
+                60,
+                "fill"
+              ],
+              "children": [
+                {
+                  "id": "face",
+                  "t": "image",
+                  "source": {
+                    "kind": "binding",
+                    "path": "picture"
+                  }
+                },
+                {
+                  "id": "who",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "A person"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

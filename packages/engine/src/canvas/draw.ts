@@ -110,8 +110,10 @@ export function drawPage<P>(
         const image = images?.get(command.assetId);
         if (image === undefined) throw new TextError(`unknown image: ${command.assetId}`);
         const { x, y, width: wide, height: high } = command;
-        // As a PDF reader enlarges an image that does not ask to be smoothed.
-        surface.imageSmoothingEnabled = false;
+        // As a PDF reader does: pixels are averaged where the picture is shown smaller than it
+        // is, and not smoothed where it is enlarged.
+        const { width: pixels = 0 } = image as { width?: number };
+        surface.imageSmoothingEnabled = pixels > wide * scale;
         surface.drawImage(image as never, x, y, wide, high);
       } else if (command.op === 'path') {
         const { fill, stroke, path } = command;

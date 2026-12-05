@@ -5,6 +5,7 @@ import { canvas } from './canvas';
 import { grid } from './grid';
 import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
+import { image } from './image';
 import { keyValue } from './key-value';
 import { paragraph } from './paragraph';
 import { qr } from './qr';
@@ -29,6 +30,7 @@ const PLUGINS = new Map(
       shape,
       qr,
       barcode,
+      image,
     ] as unknown as BlockPlugin<StoredBlock>[]
   ).map((plugin) => [plugin.type, plugin]),
 );

@@ -1,0 +1,10 @@
+{
+  "people": [
+    {
+      "picture": "asset:photo"
+    },
+    {
+      "picture": "asset:logo"
+    }
+  ]
+}

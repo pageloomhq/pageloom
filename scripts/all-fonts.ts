@@ -1,5 +1,5 @@
 // Every font of the manifest, read from disk.
-import type { PdfOptions } from '../packages/engine/src/index';
+import type { MemoryImage, PdfOptions } from '../packages/engine/src/index';
 import { faces, MANIFEST } from './fonts';
 import { renderOptions } from './slice-doc';
 import { fontPath, wasmPath } from './spike-scripts';
@@ -10,7 +10,7 @@ export async function allFontFiles() {
   );
 }
 
-export async function allFontOptions(): Promise<PdfOptions> {
+export async function allFontOptions(images: readonly MemoryImage[] = []): Promise<PdfOptions> {
   const subsetter = await Bun.file(wasmPath('harfbuzz-subset.wasm')).bytes();
-  return renderOptions(faces(await allFontFiles()), subsetter);
+  return renderOptions(faces(await allFontFiles()), subsetter, images);
 }
