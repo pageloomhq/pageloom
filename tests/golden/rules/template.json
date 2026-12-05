@@ -1,0 +1,225 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Terms of delivery",
+              "marks": {
+                "bold": true
+              }
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "r1",
+          "t": "horizontalRule",
+          "style": "accent"
+        },
+        {
+          "id": "a",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Goods are delivered to the address on the order. नियम और शर्तें · الشروط والأحكام"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "r2",
+          "t": "horizontalRule"
+        },
+        {
+          "id": "b",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A rule with its own colour and little room:"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "r3",
+          "t": "horizontalRule",
+          "style": "tight"
+        },
+        {
+          "id": "c",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "text right below it."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "cols",
+          "t": "row",
+          "gap": 14,
+          "children": [
+            {
+              "id": "left",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "l",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Left column"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "r4",
+                  "t": "horizontalRule"
+                },
+                {
+                  "id": "l2",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "below its rule"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ]
+            },
+            {
+              "id": "right",
+              "t": "stack",
+              "padding": {
+                "top": 8,
+                "right": 8,
+                "bottom": 8,
+                "left": 8
+              },
+              "background": {
+                "kind": "solid",
+                "color": "#eef2f7"
+              },
+              "children": [
+                {
+                  "id": "r",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Padded column"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "r5",
+                  "t": "horizontalRule",
+                  "style": "accent"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "auto",
+          "t": "row",
+          "gap": 14,
+          "widths": [
+            "auto"
+          ],
+          "children": [
+            {
+              "id": "sig",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "r6",
+                  "t": "horizontalRule"
+                },
+                {
+                  "id": "s",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Authorised signature"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ]
+            },
+            {
+              "id": "rest",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": ""
+                }
+              ],
+              "style": "body"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    },
+    "accent": {
+      "color": "#2563eb"
+    },
+    "tight": {
+      "color": "#b00020",
+      "spaceBefore": 1,
+      "spaceAfter": 1
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "subtotal": "sum(items, qty * price)",
+    "tax": "round(subtotal * rate, 2)",
+    "total": "subtotal + tax",
+    "lines": "count(items)"
+  }
+}
