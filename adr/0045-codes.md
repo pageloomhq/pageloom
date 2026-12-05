@@ -22,8 +22,11 @@ of 2,300 took 280 ms, and data can make 50,000 blocks.
   each, so a document of them ran for 52 s.
 - Text beyond ASCII is stored as UTF-8 with ECI 26, in every 2D kind but GS1, which holds ASCII only. Code 128
   refuses it: it has no such mark here, and `é` read back as two other characters.
-- Linear codes print their value, or the digits with the check digit, on a centred line under the bars; the usual
-  grouped EAN and UPC layout is left for later. Japan Post prints nothing.
+- Linear codes print their value, or the digits with the check digit, on a centred line under the bars, left to
+  right and shrunk to fit them down to 5 pt; the usual grouped EAN and UPC layout is left for later.
+- EAN, UPC and ITF-14 take digits only: the encoder reads a space as the start of an add-on, or drops it.
+- Japan Post prints nothing. Only the way each bar reaches is taken from the encoder; the measures, the 8 to 11.5
+  point sizes, the 2 mm clear space and the hyphens left out are those of Japan Post's manual.
   A value that cannot be encoded is an error (`render.symbol`), and is not repeated in the message.
 - Contract addition: a plugin declares `{ kind: 'symbol', value }` among its resources. A document encodes at most
   6,000 codes with 200,000 bytes of UTF-8 in all (`render.symbol_limit`), counted before anything is encoded. A
@@ -38,4 +41,4 @@ of 2,300 took 280 ms, and data can make 50,000 blocks.
 - The encoder adds about 266 KB gzipped to a bundle with these plugins.
 - About 6,000 QR codes of a short address reach both the code limit and the segment limit.
 - A GS1 value may not hold `(` within a field, and the encoder's rules on which identifiers go together apply.
-- Not read by `zxing-wasm`, so checked only by hand: Japan Post.
+- Japan Post is read by no reader here: its bar patterns and check digit are unverified.

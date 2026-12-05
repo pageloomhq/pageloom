@@ -17,13 +17,18 @@ type Block = Extract<BuiltInBlock, { t: 'qr' | 'barcode' }>;
 // The height of bars in points where nothing sets one, and the least that still scans.
 const BARS = 36;
 const SHORTEST = 8;
+// The smallest the text under the bars is made to fit them, in points.
+const LEAST_TEXT = 5;
 
-/** The value as it can be printed: a control character, which a code may hold, shows as a space. */
+/**
+ * The value as it is printed. A control character, which a code may hold, shows as a space, and
+ * every space is one that is kept and never broken at, as the bars hold them all.
+ */
 function printable(value: string): string {
   let shown = '';
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
-    shown += code < 32 || code === 127 ? ' ' : value[i];
+    shown += code <= 32 || code === 127 ? '\u00a0' : value[i];
   }
   return shown;
 }
@@ -66,8 +71,19 @@ export function layoutBars(
   };
   if (!(module >= SMALLEST)) throw tooSmall();
   const shown = typeof linear === 'object' && linear.text === 'digits' ? digits : printable(value);
-  const content = textContent(runsOf(shown), { ...style, align: 'center' }, ctx, block.id);
-  const line = text.layout(content, across * module);
+  // Left to right whatever the style says, as bidi order would move its punctuation.
+  const centred = { ...style, align: 'center' as const, direction: 'ltr' as const };
+  const set = (size: number) => textContent(runsOf(shown), { ...centred, size }, ctx, block.id);
+  const room = across * module;
+  const wanted = text.measure(set(style.size)).max;
+  // Made smaller to stand on one line; a hair under, as widths do not scale exactly.
+  const size = wanted > room ? style.size * (room / wanted) * 0.999 : style.size;
+  if (size < Math.min(style.size, LEAST_TEXT)) {
+    const detail =
+      'The text under the bars would be too small: give it more room, or less to hold.';
+    throw renderError('render.symbol', block.id, detail);
+  }
+  const line = text.layout(set(size), room);
   const height = framed ? frameHeight - line.height : BARS;
   if (!(height >= SHORTEST)) throw tooSmall();
   const top = framed ? 0 : spaceBefore;
@@ -91,7 +107,7 @@ export function layoutBars(
     type: GROUP_BOX_TYPE,
     x: 0,
     y: top + height,
-    width: across * module,
+    width: room,
     height: line.height,
     lines: line.lines,
   };

@@ -208,7 +208,7 @@ describe('barcode', () => {
       const found = await read(path);
       expect(found?.format).toBe(format);
       if (text) expect(found?.text).toBe(text);
-      expect(printed(box)).toBe(shown);
+      expect(printed(box)).toBe(shown.replaceAll(' ', '\u00a0'));
       // Bars of 36 pt, and the line under them.
       const [, , top] = path.path.segments[0] as ['M', number, number];
       const [, , bottom] = path.path.segments[2] as ['L', number, number];
@@ -226,7 +226,7 @@ describe('barcode', () => {
       ['nw7', '1234', 'A, B, C or D'],
       ['code128', 'café', 'ASCII only'],
       ['code128', 'a'.repeat(3000), 'too long'],
-      ['japanpost', 'abc', 'cannot hold'],
+      ['japanpost', 'abc', 'postal code'],
     ] as const) {
       const failure = render([barcode(symbology, value)]);
       await expect(failure).rejects.toThrow(said);
@@ -238,7 +238,7 @@ describe('barcode', () => {
 
   test('prints a control character as a space, and keeps it in the bars', async () => {
     const { box, path } = await drawn(barcode('code128', 'a\nb'));
-    expect(printed(box)).toBe('a b');
+    expect(printed(box)).toBe('a\u00a0b');
     expect((await read(path))?.bytes).toBe('a\nb');
   });
 
@@ -262,16 +262,118 @@ describe('barcode', () => {
     await expect(render([flat as never as Block])).rejects.toThrow('too small');
   });
 
-  test('draws Japan Post bars of four heights, with nothing printed', async () => {
-    const { box, path } = await drawn(barcode('japanpost', '6540123789-A-K-Z'));
-    expect(box?.children).toEqual([]);
-    const heights = new Set<number>();
-    for (let i = 0; i < path.path.segments.length; i += 5) {
-      const [, , top] = path.path.segments[i] as ['M', number, number];
-      const [, , bottom] = path.path.segments[i + 2] as ['L', number, number];
-      heights.add(Math.round((bottom - top) * 10) / 10);
+  const inCanvas = (block: Block, w: number, h: number) =>
+    ({
+      id: 'c',
+      t: 'canvas',
+      height: 200,
+      children: [{ frame: { x: 0, y: 0, w, h }, block }],
+    }) as never as Block;
+
+  test('takes only digits where the encoder would read a space as something else', async () => {
+    for (const [symbology, value] of [
+      ['ean13', '590123412345 12'],
+      ['upca', '03600029145 12345'],
+      ['upce', '0123455 12'],
+      ['itf14', ' 0001234560001'],
+    ] as const) {
+      await expect(render([barcode(symbology, value)])).rejects.toThrow('digits only');
     }
-    expect(heights.size).toBe(3);
-    expect(path.path.segments).toHaveLength(67 * 5);
+  });
+
+  test('prints every space, and left to right whatever the style', async () => {
+    const styles = { rtl: { direction: 'rtl' as const } };
+    for (const value of ['ABC-123.', '  A    B  ', '-12 (34)']) {
+      const block = { ...(barcode('code128', value) as object), style: 'rtl' } as never as Block;
+      const result = await render([block], {}, 600, {}, undefined, undefined, styles);
+      const box = result.pages[0]?.content[0]?.box;
+      expect(printed(box)).toBe(value.replaceAll(' ', '\u00a0'));
+      expect(box?.children[0]?.lines).toHaveLength(1);
+    }
+  });
+
+  test('makes the text smaller to stand on one line under the bars, down to 5 pt', async () => {
+    const digits = '12345678 '.repeat(4).trim();
+    for (const block of [
+      barcode('code128', '1'.repeat(40)),
+      barcode('code128', digits),
+      inCanvas(barcode('code128', '1'.repeat(20)), 100, 60),
+      inCanvas(barcode('ean13', '590123412345'), 70, 60),
+    ]) {
+      const { box } = await drawn(block);
+      const held = box?.type === 'canvas' ? box.children[0] : box;
+      const [line, second] = held?.children[0]?.lines ?? [];
+      expect(second).toBeUndefined();
+      expect(line?.runs[0]?.size).toBeGreaterThanOrEqual(5);
+    }
+    // Only spacing the bars cannot make up for asks for less than 5 pt.
+    const spaced = { ...(barcode('ean13', '590123412345') as object), style: 'wide' };
+    const styles = { wide: { letterSpacing: 30 } };
+    const failure = render([spaced as never], {}, 600, {}, undefined, undefined, styles);
+    await expect(failure).rejects.toThrow('text under the bars');
+  });
+
+  const barsOf = async (value: string, wrap = (block: Block) => block) => {
+    const result = await render([wrap(barcode('japanpost', value))]);
+    const [path] = (result.displayLists[0]?.commands ?? []).filter(
+      (c): c is Path => c.op === 'path',
+    );
+    const top = result.pages[0]?.content[0]?.box;
+    const bars = [];
+    const segments = (path as Path).path.segments;
+    for (let i = 0; i < segments.length; i += 5) {
+      const [, x, y] = segments[i] as ['M', number, number];
+      const [, right, bottom] = segments[i + 2] as ['L', number, number];
+      bars.push({ x, y, width: right - x, height: bottom - y });
+    }
+    return { bars, box: top };
+  };
+  const MM = 72 / 25.4;
+
+  test("draws Japan Post's four bars to its measures, with 2 mm clear around them", async () => {
+    const { bars, box } = await barsOf('100-00131-3-2-503');
+    expect(box?.children).toEqual([]);
+    expect(bars).toHaveLength(67);
+    // The page is narrower than the code at its usual size, so it is made smaller, but not below
+    // the 8 point size.
+    const { module } = (box as NonNullable<typeof box>).content as { module: number };
+    expect(module).toBeLessThan(1);
+    expect(module).toBeGreaterThanOrEqual(0.8);
+    const unit = 1.2 * MM * module;
+    // Which way each reaches: full, up, down or neither, from the middle of the code.
+    const full = bars[0] as (typeof bars)[number];
+    const state = ({ y, height }: (typeof bars)[number]) =>
+      `${Math.round((y - full.y) / unit)}${Math.round(height / unit)}`;
+    expect(new Set(bars.map(state))).toEqual(new Set(['03', '02', '12', '11']));
+    // The start code: a full bar, then one that reaches down only.
+    expect(bars.slice(0, 2).map(state)).toEqual(['03', '12']);
+    for (const [i, bar] of bars.entries()) {
+      expect(bar.width).toBeCloseTo(unit / 2, 6);
+      expect(bar.x - full.x).toBeCloseTo(i * unit, 6);
+    }
+    expect(full.height).toBeCloseTo(3 * unit, 6);
+    // The page has margins of 10 pt, and at least 2 mm are left clear above the bars.
+    expect(full.y - 10).toBeCloseTo(2.5 * MM * module, 6);
+    expect(full.y - 10).toBeGreaterThanOrEqual(2 * MM - 1e-9);
+  });
+
+  test('leaves out of a Japan Post code the hyphens its manual leaves out', async () => {
+    const plain = (await barsOf('10000131-3-2-503')).bars;
+    for (const value of ['100-0013-1-3-2-503', '1000013-1-3-2-503', '100-00131-3-2-503']) {
+      expect((await barsOf(value)).bars).toEqual(plain);
+    }
+    expect((await barsOf('1000013132503')).bars).not.toEqual(plain);
+    for (const bad of ['1', 'ABCDEFG', '-------', '123-456', '100-0013a']) {
+      await expect(render([barcode('japanpost', bad)])).rejects.toThrow('postal code');
+    }
+  });
+
+  test('keeps Japan Post within the sizes it allows', async () => {
+    const large = await barsOf('1000013', (block) => inCanvas(block, 200, 190));
+    // The page is narrower than the largest size allows, so the width decides.
+    expect(large.bars[0]?.width).toBeLessThanOrEqual(0.6 * MM * 1.15 + 1e-9);
+    await expect(render([inCanvas(barcode('japanpost', '1000013'), 150, 60)])).rejects.toThrow(
+      'too small',
+    );
   });
 });

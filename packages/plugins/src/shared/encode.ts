@@ -42,6 +42,8 @@ export interface Symbology {
   mostBytes?: number;
   /** Why a value is refused before encoding, if the encoder would not refuse it. */
   refuses?(value: string): string | undefined;
+  /** What the encoder is given for a value, where that is not the value itself. */
+  encodes?(value: string): string;
 }
 
 /** Why the library refused a value. Its message may repeat the value, so only its kind is read. */
@@ -53,12 +55,14 @@ function reason(error: unknown, { name }: Symbology): string {
     return `It is not a GS1 element string, ${such}: check its identifiers, digits and lengths.`;
   }
   if (/(TooLong|TooMuchData|NoValidSymbol)/i.test(message)) {
-    return `The value is too long for a ${name} code.`;
+    return `The value is too long for this code (${name}).`;
   }
   if (/BadCheckDigit/i.test(message)) return 'Its check digit is wrong.';
-  if (/BadLength/i.test(message)) return `It is not as long as a ${name} code takes.`;
+  if (/BadLength/i.test(message)) return `It is not as long as this code takes (${name}).`;
   if (/BadStartStop/i.test(message)) return 'It starts and ends with A, B, C or D.';
-  if (/BadCharacter/i.test(message)) return `A ${name} code cannot hold some of its characters.`;
+  if (/BadCharacter/i.test(message)) {
+    return `This code cannot hold some of its characters (${name}).`;
+  }
   return 'It cannot be encoded.';
 }
 
@@ -84,7 +88,7 @@ function encode(symbology: Symbology, value: string, blockId: string): Matrix & 
     const digits = typeof linear === 'object' && linear.text === 'digits';
     const [symbol] = bwip.raw({
       ...options,
-      ...asked(symbology, value),
+      ...asked(symbology, symbology.encodes?.(value) ?? value),
       ...(digits && { includetext: true }),
       bcid,
     });
@@ -141,8 +145,33 @@ export interface Bars {
   digits: string;
 }
 
-// Heights and offsets of bars come in inches, widths in points.
-const POINTS = 72;
+// Japan Post's measures at its usual 10 pt size, from its manual: bars 0.6 mm wide at centres
+// 1.2 mm apart. A full bar is three such units high, a half bar two and the tracker one. The
+// encoder's own heights do not keep to these, so only which way each bar reaches is taken.
+const UNIT = (1.2 / 25.4) * 72;
+
+function stateBars(bhs: readonly number[], bbs: readonly number[]): Modules {
+  const runs: number[] = [];
+  for (const [i, height] of bhs.entries()) {
+    // In inches from the foot, where a bar that reaches the top ends at 0.175.
+    const down = bbs[i] === 0;
+    const up = (bbs[i] ?? 0) + height > 0.15;
+    const top = up ? 0 : UNIT;
+    runs.push(i * UNIT, top, UNIT / 2, (down ? 3 : 2) * UNIT - top);
+  }
+  return { across: (bhs.length - 0.5) * UNIT, down: 3 * UNIT, runs };
+}
+
+/** The bars of widths in turn with spaces, each one unit high. */
+function widthBars(sbs: readonly number[]): Modules {
+  const runs: number[] = [];
+  let x = 0;
+  for (const [i, width] of sbs.entries()) {
+    if (i % 2 === 0) runs.push(x, 0, width, 1);
+    x += width;
+  }
+  return { across: x, down: 1, runs };
+}
 
 export function encodeBars(
   document: PreparedResources,
@@ -151,22 +180,12 @@ export function encodeBars(
   blockId: string,
 ): Bars {
   return once(document, `${symbology.bcid} ${value}`, () => {
-    const { sbs, bhs = [], bbs = [], txt = [] } = encode(symbology, value, blockId);
-    if (!sbs) throw renderError('render.symbol', blockId, 'It cannot be encoded.');
+    const { sbs, bhs, bbs, txt = [] } = encode(symbology, value, blockId);
     const differ = symbology.linear === 'heights';
-    const reach = bhs.map((height, i) => (height + (bbs[i] ?? 0)) * POINTS);
-    const down = differ ? Math.max(0, ...reach) : 1;
-    const runs: number[] = [];
-    let x = 0;
-    for (const [i, width] of sbs.entries()) {
-      if (i % 2 === 0) {
-        const bar = i / 2;
-        const height = differ ? (bhs[bar] ?? 0) * POINTS : 1;
-        const top = differ ? down - (reach[bar] ?? 0) : 0;
-        runs.push(x, top, width, height);
-      }
-      x += width;
+    if (!sbs || (differ && !(bhs && bbs))) {
+      throw renderError('render.symbol', blockId, 'It cannot be encoded.');
     }
-    return { modules: { across: x, down, runs }, digits: txt.map(([piece]) => piece).join('') };
+    const modules = differ ? stateBars(bhs ?? [], bbs ?? []) : widthBars(sbs);
+    return { modules, digits: txt.map(([piece]) => piece).join('') };
   });
 }

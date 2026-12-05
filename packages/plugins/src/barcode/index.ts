@@ -4,7 +4,7 @@ import type { BlockPlugin } from '@pageloom/engine';
 import { codeParts, textOf } from '../shared/code';
 import { encodeBars, type Symbology } from '../shared/encode';
 import { issue } from '../shared/issues';
-import { type SymbolContent, symbolBox, symbolSize } from '../shared/symbol';
+import { type Scale, type SymbolContent, symbolBox, symbolSize } from '../shared/symbol';
 import { layoutBars, readableRequests } from './linear';
 import { barcodeSchema } from './schema';
 
@@ -14,6 +14,49 @@ function ascii(text: string): boolean {
   for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) > 127) return false;
   return true;
 }
+
+function digitsOnly(text: string): boolean {
+  for (const character of text) if (character < '0' || character > '9') return false;
+  return true;
+}
+
+/** A kind that holds digits and prints them all. */
+function digitKind(bcid: string, name: string, quiet: number): Symbology {
+  return {
+    bcid,
+    name,
+    quiet,
+    linear: { text: 'digits' },
+    // The encoder takes a space and what follows for something else, or leaves spaces out.
+    refuses: (value) => (digitsOnly(value) ? undefined : `This code takes digits only (${name}).`),
+  };
+}
+
+/**
+ * A postal code and address number as the code holds them, or nothing if the value is not such.
+ * Japan Post's manual leaves out the hyphen within the postal code and the one that joins it to
+ * the address number; those within the address number stay.
+ */
+function japanPost(value: string): string | undefined {
+  let at = 0;
+  let code = '';
+  for (const length of [3, 4]) {
+    const part = value.slice(at, at + length);
+    if (part.length !== length || !digitsOnly(part)) return undefined;
+    code += part;
+    at += length;
+    if (value[at] === '-') at++;
+  }
+  const address = value.slice(at);
+  for (const character of address) {
+    const letter = character >= 'A' && character <= 'Z';
+    if (!letter && !digitsOnly(character) && character !== '-') return undefined;
+  }
+  return code + address;
+}
+
+// The sizes Japan Post allows, 8 to 11.5 point, as shares of the usual 10.
+const JAPAN_POST: Scale = { usual: 1, least: 0.8, most: 1.15 };
 
 // A map, so that no name a template gives can find what every object has.
 export const SYMBOLOGIES: ReadonlyMap<string, Symbology> = new Map<string, Symbology>([
@@ -32,11 +75,11 @@ export const SYMBOLOGIES: ReadonlyMap<string, Symbology> = new Map<string, Symbo
   // Its finder is in the middle, so it needs no empty modules around it.
   // Aztec takes several times as long as the others to encode a long value.
   ['aztec', { bcid: 'azteccode', name: 'Aztec', quiet: 0, mostBytes: 1000 }],
-  ['ean13', { bcid: 'ean13', name: 'EAN-13', quiet: 11, linear: { text: 'digits' } }],
-  ['ean8', { bcid: 'ean8', name: 'EAN-8', quiet: 7, linear: { text: 'digits' } }],
-  ['upca', { bcid: 'upca', name: 'UPC-A', quiet: 9, linear: { text: 'digits' } }],
-  ['upce', { bcid: 'upce', name: 'UPC-E', quiet: 9, linear: { text: 'digits' } }],
-  ['itf14', { bcid: 'itf14', name: 'ITF-14', quiet: 10, linear: { text: 'digits' } }],
+  ['ean13', digitKind('ean13', 'EAN-13', 11)],
+  ['ean8', digitKind('ean8', 'EAN-8', 7)],
+  ['upca', digitKind('upca', 'UPC-A', 9)],
+  ['upce', digitKind('upce', 'UPC-E', 9)],
+  ['itf14', digitKind('itf14', 'ITF-14', 10)],
   ['code39', { bcid: 'code39', name: 'Code 39', quiet: 10, linear: { text: 'value' } }],
   [
     'code128',
@@ -50,8 +93,21 @@ export const SYMBOLOGIES: ReadonlyMap<string, Symbology> = new Map<string, Symbo
     },
   ],
   ['nw7', { bcid: 'rationalizedCodabar', name: 'Codabar', quiet: 10, linear: { text: 'value' } }],
-  // About 2 mm of quiet zone, in the points its bars come in.
-  ['japanpost', { bcid: 'japanpost', name: 'Japan Post', quiet: 6, linear: 'heights' }],
+  [
+    'japanpost',
+    {
+      bcid: 'japanpost',
+      name: 'Japan Post',
+      // 2.5 mm in points at the usual size, so that 2 mm are left at the smallest.
+      quiet: (2.5 / 25.4) * 72,
+      linear: 'heights',
+      refuses: (value) =>
+        japanPost(value) === undefined
+          ? 'It starts with a postal code of 7 digits, such as 100-0013, then capitals, digits and -.'
+          : undefined,
+      encodes: (value) => japanPost(value) as string,
+    },
+  ],
 ]);
 
 const parts = codeParts<BarcodeBlock>(
@@ -93,6 +149,6 @@ export const barcode: BlockPlugin<BarcodeBlock, SymbolContent> = {
     if (linear !== 'heights') return layoutBars(block, symbology, ctx, width);
     const value = textOf(block, ctx.values);
     const { modules } = encodeBars(ctx.resources, symbology, value, block.id);
-    return symbolBox(block, ctx, width, modules, quiet, 1);
+    return symbolBox(block, ctx, width, modules, quiet, JAPAN_POST);
   },
 };
