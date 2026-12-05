@@ -3,7 +3,7 @@
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
 - **Last item worked on:** 1.5 Layout, slice L5 (`canvas` with push-down, `shape`, section `underlay`/`overlay`)
-- **State:** 1.1 to 1.4 done. 1.5 built and committed on `feat/1.5-canvas`, not pushed; done once its PR merges
+- **State:** 1.1 to 1.5 done, 1.5 merged in PR #46 to #49. The canvas check runs in CI as three parallel jobs
 - **Next item:** 1.6 QR and barcodes (settle open questions first; a new dependency needs approval)
 - **Open problems:**
   - Decide soon: currency code required? (`docs/design/model.md:139` fails to render); one-based item number; ADR 0034-40
