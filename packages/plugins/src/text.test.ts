@@ -255,7 +255,7 @@ describe('paragraph and heading', () => {
   });
 
   test('refuse an unknown type of block wherever it stands', async () => {
-    const hidden = [{ id: 'q', t: 'qr', value: 'x' }];
+    const hidden = [{ id: 'q', t: 'barcode', value: 'x' }];
     await expect(shown([when('c', 'false', hidden)])).rejects.toThrow('template.block_type');
   });
 

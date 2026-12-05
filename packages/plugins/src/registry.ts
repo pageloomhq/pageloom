@@ -6,6 +6,7 @@ import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
 import { keyValue } from './key-value';
 import { paragraph } from './paragraph';
+import { qr } from './qr';
 import { row } from './row';
 import { shape } from './shape';
 import { stack } from './stack';
@@ -25,6 +26,7 @@ const PLUGINS = new Map(
       keyValue,
       canvas,
       shape,
+      qr,
     ] as unknown as BlockPlugin<StoredBlock>[]
   ).map((plugin) => [plugin.type, plugin]),
 );

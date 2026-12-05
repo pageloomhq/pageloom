@@ -42,7 +42,7 @@ export type Block = { id: string; name?: string; style?: string } & BlockCommon 
   | { t: 'canvas'; height: number | 'page'; children: CanvasItem[] }                     // design mode
   | { t: 'image'; source: ImageSource; fit: Fit; alt?: string }
   | { t: 'formula'; mode: 'math' | 'chem'; latex: string; display: 'block'; numbered?: boolean }
-  | { t: 'qr' | 'barcode'; value: Value; symbology?: string }      // incl. Data Matrix, PDF417, Aztec
+  | { t: 'qr' | 'barcode'; value: Value; symbology?: string }      // incl. Data Matrix, PDF417, Aztec (adr/0045)
   | { t: 'shape'; kind: 'line' | 'rect' | 'ellipse' | 'path'; d?: string; stroke?: Stroke; fill?: Paint }   // Paint, Stroke: extensions.md
   | { t: 'signature' | 'formField'; kind?: string; field: string }
   | { t: 'chart'; kind: 'bar' | 'line' | 'pie'; binding: string; props: ChartProps }

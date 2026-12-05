@@ -1,0 +1,114 @@
+// What codes made of square modules do alike: how large they stand, and how they are drawn.
+import type { Paint, PathSegment } from '@pageloom/display-list';
+import {
+  type DrawContext,
+  type LayoutBox,
+  type LayoutContext,
+  renderError,
+} from '@pageloom/engine';
+
+/** The dark modules of a symbol, without its quiet zone. */
+export interface Modules {
+  across: number;
+  down: number;
+  /** Runs of dark modules along each row, as column, row and length, one after another. */
+  runs: readonly number[];
+}
+
+/** The runs of a matrix given row by row, where anything but 0 is dark. */
+export function toModules(cells: ArrayLike<number>, across: number, down: number): Modules {
+  const runs: number[] = [];
+  for (let y = 0; y < down; y++) {
+    for (let x = 0; x < across; x++) {
+      if (!cells[y * across + x]) continue;
+      const from = x;
+      while (x + 1 < across && cells[y * across + x + 1]) x++;
+      runs.push(from, y, x + 1 - from);
+    }
+  }
+  return { across, down, runs };
+}
+
+// The side of a module in points: where nothing sets a size, and the least that still scans.
+const MODULE = 1.5;
+const SMALLEST = 0.5;
+
+/** The least and the usual width of a symbol with `quiet` modules around it. */
+export const symbolSize = ({ across }: Modules, quiet: number) => ({
+  min: (across + 2 * quiet) * SMALLEST,
+  max: (across + 2 * quiet) * MODULE,
+});
+
+export interface SymbolContent {
+  color: Paint;
+  /** The top left of the first module, from that of the box. */
+  left: number;
+  top: number;
+  module: number;
+  modules: Modules;
+}
+
+/**
+ * A symbol in a frame keeps its shape, as large as fits, in the middle. In flow it stands at its
+ * usual size, or smaller to fit the width.
+ */
+export function symbolBox(
+  block: { id: string; t: string },
+  { style, frameHeight }: LayoutContext,
+  width: number,
+  modules: Modules,
+  quiet: number,
+): LayoutBox<SymbolContent> {
+  const { color, spaceBefore = 0, spaceAfter = 0 } = style;
+  if (color.kind !== 'solid') {
+    throw renderError('render.unsupported', block.id, 'Only solid colours.');
+  }
+  const across = modules.across + 2 * quiet;
+  const down = modules.down + 2 * quiet;
+  const module = Math.min(width / across, frameHeight === undefined ? MODULE : frameHeight / down);
+  if (!(module >= SMALLEST)) {
+    const detail = 'It would be too small to scan: give it more room, or less to hold.';
+    throw renderError('render.symbol', block.id, detail);
+  }
+  const framed = frameHeight !== undefined;
+  return {
+    id: block.id,
+    type: block.t,
+    kind: 'atomic',
+    x: 0,
+    y: 0,
+    width,
+    height: framed ? frameHeight : spaceBefore + down * module + spaceAfter,
+    content: {
+      color,
+      left: (framed ? (width - across * module) / 2 : 0) + quiet * module,
+      top: (framed ? (frameHeight - down * module) / 2 : spaceBefore) + quiet * module,
+      module,
+      modules,
+    },
+    children: [],
+    breaks: [],
+    keep: { allowSplit: false },
+    source: { blockId: block.id, path: block.id },
+  };
+}
+
+/** The dark modules as one filled path, so that no seams show between them. */
+export function drawSymbol(
+  { content }: LayoutBox<SymbolContent>,
+  { origin, emit }: DrawContext,
+): void {
+  if (!content) return;
+  const { color, module, modules } = content;
+  const { runs } = modules;
+  const segments: PathSegment[] = [];
+  for (let i = 0; i < runs.length; i += 3) {
+    const [column = 0, row = 0, length = 0] = [runs[i], runs[i + 1], runs[i + 2]];
+    const x = origin.x + content.left + column * module;
+    const y = origin.y + content.top + row * module;
+    const right = x + length * module;
+    segments.push(['M', x, y], ['L', right, y], ['L', right, y + module], ['L', x, y + module]);
+    segments.push(['Z']);
+  }
+  emit({ op: 'path', path: { segments }, fill: color });
+}

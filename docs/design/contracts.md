@@ -195,7 +195,8 @@ interface LayoutContext extends MeasureContext {
 }
 type ResourceRequest =
   | { kind: 'image'; source: ImageSource } | { kind: 'pdfPage'; ref: PdfPageRef }
-  | { kind: 'text'; text: string; style?: string | Style };              // every string it will set
+  | { kind: 'text'; text: string; style?: string | Style }               // every string it will set
+  | { kind: 'symbol'; value: string };                                  // every value it will encode (adr/0045)
 ```
 
 Before calling a plugin, the engine replaces `field`, `pageNumber`, `pageCount`, `now` and `break` runs with text runs (page

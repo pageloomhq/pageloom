@@ -68,9 +68,9 @@ describe('components', () => {
     await expect(lay([use('a', 'name', { breakBefore: 'page' })], name)).rejects.toThrow(
       'a.breakBefore',
     );
-    const qr = { code: [{ id: 'q', t: 'qr', value: 'x' } as never as Block] };
+    const codes = { code: [{ id: 'q', t: 'barcode', value: 'x' } as never as Block] };
     const hidden = { id: 'c', t: 'if', when: 'false', children: [use('a', 'code')] };
-    await expect(lay([hidden as never as Block], qr)).rejects.toThrow('template.block_type');
+    await expect(lay([hidden as never as Block], codes)).rejects.toThrow('template.block_type');
   });
 
   test('work in headers and footers', async () => {
