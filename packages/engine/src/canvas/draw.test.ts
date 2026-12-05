@@ -144,6 +144,34 @@ describe('drawPage', () => {
     expect(() => drawPage(surface, list, options)).toThrow('unknown font');
   });
 
+  test('clips, sets opacity and draws the images it was given', () => {
+    const { calls, options, surface } = record();
+    Object.assign(surface, {
+      clip: (path: string, rule: string) => void calls.push(`clip ${path} ${rule}`),
+      drawImage: (...values: unknown[]) => void calls.push(`image ${values.join(' ')}`),
+    });
+    Object.defineProperty(surface, 'globalAlpha', {
+      set: (value: number) => void calls.push(`alpha ${value}`),
+    });
+    const image: DisplayCommand = {
+      op: 'image',
+      assetId: 'a',
+      x: 1,
+      y: 2,
+      width: 3,
+      height: 4,
+    };
+    const clip: DisplayCommand = { op: 'clip', path: box.path };
+    const list = page(clip, { op: 'opacity', value: 0.5 }, image);
+    drawPage(surface, list, { ...options, images: new Map([['a', 'bitmap']]) });
+    expect(calls.filter((call) => /^(clip|alpha|image)/.test(call))).toEqual([
+      'clip path1 nonzero',
+      'alpha 0.5',
+      'image bitmap 1 2 3 4',
+    ]);
+    expect(() => drawPage(surface, page(image), options)).toThrow('unknown image');
+  });
+
   test('rejects what the PDF writer rejects, and restores the canvas', () => {
     const bad: DisplayList[] = [
       { ...page(), pageSize: { width: 0, height: 1 } },
@@ -151,7 +179,9 @@ describe('drawPage', () => {
       page({ ...box, fill: solid(2, 0, 0) }),
       page({ op: 'restore' }),
       page({ op: 'save' }),
-      page({ op: 'opacity', value: 0.5 }),
+      page({ op: 'opacity', value: 2 }),
+      page({ op: 'transform', m: [1, 0, 0, 1, 0, 0] }),
+      page({ op: 'image', assetId: 'a', x: 0, y: 0, width: 0, height: 1 }),
       page(run([glyph], [0], { size: 0 })),
       page(run([999_999], [0])),
       page(run([font.glyphCount], [0])),

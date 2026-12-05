@@ -4,6 +4,7 @@ import type { DisplayList } from '../packages/display-list/src/index';
 import { allFontFiles, allFontOptions } from './all-fonts';
 import { drawingPage } from './drawing-doc';
 import { readSlice } from './identity-check';
+import { IMAGES, imagesPage, writeImagesPdf } from './images-doc';
 import { renderScripts } from './scripts-doc';
 import { renderDocument, sliceOptions } from './slice-doc';
 import { taffyPath } from './spike-layout';
@@ -26,8 +27,13 @@ export interface GoldenCase {
   name: string;
   /** Pixels per point both sides of the canvas comparison are drawn at, if not the usual. */
   canvasScale?: number;
-  /** The pages as display lists and as the PDF made from them, with the fonts they use. */
-  build(): Promise<{ pages: DisplayList[]; fonts: FontFile[]; pdf: Uint8Array }>;
+  /** The pages as display lists and as the PDF made from them, with what they use. */
+  build(): Promise<{
+    pages: DisplayList[];
+    fonts: FontFile[];
+    pdf: Uint8Array;
+    images?: { id: string; data: Uint8Array }[];
+  }>;
 }
 
 /** A case of one page, built in code. */
@@ -72,6 +78,13 @@ const folderCase = (name: string, now?: Date, canvasScale?: number): GoldenCase 
   },
 });
 
+const images: GoldenCase = {
+  name: 'images',
+  async build() {
+    return { pages: [imagesPage], fonts: [], pdf: await writeImagesPdf(), images: IMAGES };
+  },
+};
+
 const scripts: GoldenCase = {
   name: 'scripts',
   // Many small glyphs, which the renderers place between pixels differently (adr/0016).
@@ -89,6 +102,7 @@ export const CASES: GoldenCase[] = [
   ),
   slice,
   scripts,
+  images,
   folderCase('mixed-styles'),
   folderCase('decorations'),
   folderCase('super-sub'),

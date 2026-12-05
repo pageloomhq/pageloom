@@ -1,9 +1,10 @@
 import type { DisplayList } from '@pageloom/display-list';
-import { type FontSlot, type FontUse, pageContent } from './content';
+import { type FontSlot, type FontUse, opacityName, pageContent } from './content';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
 import { sha256 } from './hash';
+import { imageObjects } from './image/embed';
 import { encodeObject, type ObjectBody } from './object';
 import { formatNumber, hexByte } from './syntax';
 
@@ -15,6 +16,8 @@ export interface PdfResources {
   fonts: { id: string; data: Uint8Array }[];
   /** The content of `harfbuzzjs/dist/harfbuzz-subset.wasm`. */
   subsetter: Uint8Array;
+  /** PNG and JPEG files, which the platform has cleaned (adr/0046). */
+  images?: { id: string; data: Uint8Array }[];
 }
 
 export interface PdfWriter {
@@ -47,6 +50,17 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     if (fonts.has(id)) throw new PdfError(`duplicate font: ${id}`);
     fonts.set(id, { name: `F${fonts.size}`, info: parseFont(data), data });
   }
+
+  const images = new Map<string, { name: string; data: Uint8Array }>();
+  for (const { id, data } of resources.images ?? []) {
+    if (images.has(id)) throw new PdfError(`duplicate image: ${id}`);
+    images.set(id, { name: `Im${images.size}`, data });
+  }
+  const imageNames = new Map([...images].map(([id, { name }]) => [id, name]));
+  // The object of each image written, by resource name, and by the hash of its file.
+  const written = new Map<string, number>();
+  const byHash = new Map<string, number>();
+  const opacities = new Set<number>();
 
   const used = new Map<string, FontUse>();
   const pages: number[] = [];
@@ -94,7 +108,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
-      const drawn = pageContent(page, fonts, used);
+      const drawn = pageContent(page, fonts, used, imageNames);
       const { content, used: pageUse, annotations } = drawn;
       const here = new Set(drawn.anchors.map(({ name }) => name));
       if (here.size < drawn.anchors.length || [...here].some((name) => destinations.has(name))) {
@@ -102,7 +116,38 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       }
       const { width, height } = page.pageSize;
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
+      // Images are read here, so that a damaged one also rejects the page before its first byte.
+      const fresh: { name: string; hash: string; objects: ReturnType<typeof imageObjects> }[] = [];
+      const first = new Map<string, number>();
+      let next = nextId;
+      for (const id of drawn.shown) {
+        const { name, data } = images.get(id) as { name: string; data: Uint8Array };
+        if (written.has(name)) continue;
+        const hash = [...(await sha256(data.slice()))].map(hexByte).join('');
+        // The same file under another ID is held once.
+        const same = byHash.get(hash) ?? first.get(hash);
+        if (same !== undefined) {
+          fresh.push({ name, hash, objects: [] });
+          continue;
+        }
+        const at = next;
+        const objects = imageObjects(data, (i) => reference(at + i));
+        first.set(hash, at);
+        fresh.push({ name, hash, objects });
+        next += objects.length;
+      }
       await run(async () => {
+        for (const { name, hash, objects } of fresh) {
+          const same = byHash.get(hash);
+          if (objects.length === 0) {
+            written.set(name, same as number);
+            continue;
+          }
+          written.set(name, nextId);
+          byHash.set(hash, nextId);
+          for (const body of objects) await writeObject(nextId++, body);
+        }
+        for (const value of drawn.opacities) opacities.add(value);
         for (const [id, use] of pageUse) {
           const total = used.get(id);
           if (!total) {
@@ -157,7 +202,25 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           for (const body of objects) await writeObject(nextId++, body);
           entries.push(`/${font.name} ${reference(first)}`);
         }
-        await writeObject(RESOURCES, { dict: `/Font << ${entries.join(' ')} >>` });
+        let resourceDict = `/Font << ${entries.join(' ')} >>`;
+        if (written.size > 0) {
+          // In the order the images were given, like fonts.
+          const shown = [...images.values()].flatMap(({ name }) => {
+            const id = written.get(name);
+            return id === undefined ? [] : [`/${name} ${reference(id)}`];
+          });
+          resourceDict += ` /XObject << ${shown.join(' ')} >>`;
+        }
+        if (opacities.size > 0) {
+          const states = [...opacities]
+            .sort((a, b) => a - b)
+            .map((value) => {
+              const alpha = formatNumber(value);
+              return `/${opacityName(value)} << /ca ${alpha} /CA ${alpha} >>`;
+            });
+          resourceDict += ` /ExtGState << ${states.join(' ')} >>`;
+        }
+        await writeObject(RESOURCES, { dict: resourceDict });
         await writeObject(PAGES, {
           dict: `/Type /Pages /Count ${pages.length} /Kids [${pages.map(reference).join(' ')}]`,
         });
