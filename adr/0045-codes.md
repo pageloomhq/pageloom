@@ -18,17 +18,21 @@ of 2,300 took 280 ms, and data can make 50,000 blocks.
   smaller to fit the width, and linear bars are 36 pt high. Under 0.5 pt a module is an error.
 - The quiet zone is part of the block; modules take the style's colour, with no background. QR uses level M or
   better, Data Matrix 1 module of quiet zone, PDF417 2 and Aztec none; their other settings are the encoder's.
-  An Aztec value is at most 1,000 characters: 3,000 took 0.7 s each, so a document of them ran for 52 s.
+  An Aztec value is at most 1,000 bytes of UTF-8: encoding follows bytes, not characters, and 3,000 took 0.7 s
+  each, so a document of them ran for 52 s.
+- Text beyond ASCII is stored as UTF-8 with ECI 26, in every kind but GS1, which holds ASCII only.
   A value that cannot be encoded is an error (`render.symbol`), and is not repeated in the message.
 - Contract addition: a plugin declares `{ kind: 'symbol', value }` among its resources. A document encodes at most
-  6,000 codes with 200,000 characters in all (`render.symbol_limit`), counted before anything is encoded. A
+  6,000 codes with 200,000 bytes of UTF-8 in all (`render.symbol_limit`), counted before anything is encoded. A
   plugin encodes each value once per document.
-- A document draws at most 5,000,000 path segments (`render.draw_limit`). About 450 MB was in use when a run
-  reached it.
+- A document draws at most 5,000,000 path segments (`render.draw_limit`). Runs that reached it held up to
+  about 650 MB.
+- Measured at these limits, the slowest documents took about 22 s (86 QR codes of 2,300 characters; 199 Aztec
+  codes of 1,000 bytes took 17 to 20 s).
 
 ## Consequences
 
 - The encoder adds about 266 KB gzipped to a bundle with these plugins.
 - About 6,000 QR codes of a short address reach both the code limit and the segment limit.
-- Readers guess that non-Latin QR text is UTF-8, as the symbol does not say so.
+- A GS1 value may not hold `(` within a field, and the encoder's rules on which identifiers go together apply.
 - Not read by `zxing-wasm`, so checked only by hand: Japan Post.

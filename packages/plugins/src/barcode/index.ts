@@ -13,11 +13,20 @@ export type BarcodeBlock = Extract<BuiltInBlock, { t: 'qr' | 'barcode' }>;
 // A map, so that no name a template gives can find what every object has.
 export const SYMBOLOGIES: ReadonlyMap<string, Symbology> = new Map<string, Symbology>([
   ['datamatrix', { bcid: 'datamatrix', name: 'Data Matrix', quiet: 1 }],
-  ['gs1datamatrix', { bcid: 'gs1datamatrix', name: 'GS1 Data Matrix', quiet: 1 }],
+  [
+    'gs1datamatrix',
+    {
+      bcid: 'gs1datamatrix',
+      name: 'GS1 Data Matrix',
+      quiet: 1,
+      // The encoder drops it, and so would print another value than the one given.
+      refuses: (value) => (value.endsWith('(') ? 'It ends in the middle of a field.' : undefined),
+    },
+  ],
   ['pdf417', { bcid: 'pdf417', name: 'PDF417', quiet: 2 }],
   // Its finder is in the middle, so it needs no empty modules around it.
   // Aztec takes several times as long as the others to encode a long value.
-  ['aztec', { bcid: 'azteccode', name: 'Aztec', quiet: 0, most: 1000 }],
+  ['aztec', { bcid: 'azteccode', name: 'Aztec', quiet: 0, mostBytes: 1000 }],
 ]);
 
 export const barcode: BlockPlugin<BarcodeBlock, SymbolContent> = {

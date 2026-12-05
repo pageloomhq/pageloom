@@ -135,9 +135,12 @@ describe('qr', () => {
     const bad = 'x'.repeat(5000);
     const many = Array.from({ length: 6000 }, (_, i) => `${i}`);
     const long = Array.from({ length: 100 }, (_, i) => `${i}`.padEnd(2000, 'a'));
+    // 80,000 characters, which are 240,000 bytes of UTF-8.
+    const wide = Array.from({ length: 80 }, (_, i) => `${i}`.padEnd(1000, 'न'));
     for (const values of [
       [bad, ...many],
       [bad, ...long],
+      [bad, ...wide],
     ]) {
       await expect(each(values)).rejects.toMatchObject({
         errors: [expect.objectContaining({ code: 'render.symbol_limit' })],
@@ -191,6 +194,9 @@ describe('qr', () => {
   test('turns a matrix into rectangles along its rows, as high as each row is', () => {
     const cells = [1, 1, 0, 1, 0, 0, 1, 1];
     expect(toModules(cells, 4, 2).runs).toEqual([0, 0, 2, 1, 3, 0, 1, 1, 2, 1, 2, 1]);
-    expect(toModules(cells, 4, 2, 3)).toMatchObject({ down: 6, runs: expect.arrayContaining([3]) });
+    expect(toModules(cells, 4, 2, 3)).toMatchObject({
+      down: 6,
+      runs: [0, 0, 2, 3, 3, 0, 1, 3, 2, 3, 2, 3],
+    });
   });
 });

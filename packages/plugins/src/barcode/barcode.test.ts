@@ -38,7 +38,13 @@ async function read({ path }: Path, scale = 4) {
     }
   }
   const [found] = await readBarcodes({ data, width, height } as never, {});
-  return found && { format: found.format, text: found.text };
+  return found && { format: found.format, text: found.text, marked: found.hasECI };
+}
+
+/** What a reader finds, and whether the symbol says its character set. */
+async function readMark(path: Path) {
+  const found = await read(path);
+  return found && { text: found.text, marked: found.marked };
 }
 
 const KINDS = [
@@ -52,7 +58,7 @@ describe('barcode', () => {
     for (const [symbology, format] of KINDS) {
       for (const value of ['HELLO 123', 'नमस्ते ₹ شكرا é 😀', 'a^b ^FNC1^065 \\ ()']) {
         const { path } = await drawn(barcode(symbology, value));
-        expect(await read(path)).toEqual({ format, text: value });
+        expect(await read(path)).toMatchObject({ format, text: value });
       }
     }
   });
@@ -69,12 +75,12 @@ describe('barcode', () => {
       ),
       { seed: 16, numRuns: 30 },
     );
-  });
+  }, 30_000);
 
   test('holds GS1 element strings, and refuses what is not one', async () => {
     const value = '(01)09521234543213(10)AB12';
     const { path } = await drawn(barcode('gs1datamatrix', value));
-    expect(await read(path)).toEqual({ format: 'DataMatrix', text: value });
+    expect(await read(path)).toMatchObject({ format: 'DataMatrix', text: value });
     for (const bad of ['plain', '(01)09521234543210']) {
       const failure = render([barcode('gs1datamatrix', bad)]);
       await expect(failure).rejects.toThrow('GS1 element string');
@@ -130,7 +136,53 @@ describe('barcode', () => {
 
   test('keeps apart the same value in two kinds', async () => {
     const result = await render([barcode('datamatrix', 'x', 'a'), barcode('aztec', 'x', 'c')]);
-    const [a, c] = result.pages[0]?.content.map((found) => found.box.content) ?? [];
+    const [a, c] =
+      result.pages[0]?.content.map(
+        (found) => (found.box.content as { modules: unknown }).modules,
+      ) ?? [];
     expect(a).not.toEqual(c);
+  });
+
+  test('marks text beyond ASCII as UTF-8, and keeps every ^ of it', async () => {
+    const value = 'é a^b ^FNC1 ^094 ^^ ^ECI000009 ^';
+    for (const [symbology] of KINDS) {
+      const { path } = await drawn(barcode(symbology, value));
+      expect(await readMark(path)).toEqual({ text: value, marked: true });
+      const plain = await drawn(barcode(symbology, 'a^b ^^'));
+      expect(await readMark(plain.path)).toEqual({ text: 'a^b ^^', marked: false });
+    }
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...KINDS),
+        fc.array(fc.constantFrom('^', 'é', '0', '9', 'E', 'C', 'I', 'F', ' ', '\\'), {
+          minLength: 1,
+          maxLength: 24,
+        }),
+        async ([symbology], parts) => {
+          const v = `é${parts.join('')}`;
+          const { path } = await drawn(barcode(symbology, { binding: 'v' }), { v });
+          expect((await read(path))?.text).toBe(v);
+        },
+      ),
+      { seed: 17, numRuns: 40 },
+    );
+    // Each reading draws and searches an image, which is slow beside the other tests.
+  }, 30_000);
+
+  test('limits Aztec by the bytes of its value', async () => {
+    await expect(render([barcode('aztec', 'न'.repeat(333))])).resolves.toBeDefined();
+    await expect(render([barcode('aztec', 'न'.repeat(334))])).rejects.toThrow('1000 bytes');
+  });
+
+  test('says that a GS1 field is wrong, and refuses what would be cut off', async () => {
+    const product = '(01)09521234543213';
+    for (const [value, said] of [
+      [`${product} `, 'GS1 element string'],
+      [`${product}(10)${'A'.repeat(21)}`, 'GS1 element string'],
+      [`${product}(10)AB(`, 'middle of a field'],
+      [`${product}(`, 'middle of a field'],
+    ] as const) {
+      await expect(render([barcode('gs1datamatrix', value)])).rejects.toThrow(said);
+    }
   });
 });

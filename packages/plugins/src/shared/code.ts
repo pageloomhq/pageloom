@@ -28,12 +28,16 @@ function valueIssues(text: string, path: string, symbology?: Symbology): Validat
   // Half of an emoji, say, where something cut the text short.
   if (halved(text)) return [issue('render.symbol', at, 'It holds half of a character.')];
   if (text.length === 0) return [issue('render.symbol', at, 'It is empty.')];
-  const { most = MOST_CHARACTERS, name = '' } = symbology ?? {};
-  if (text.length > most) {
-    const detail = `The value is too long for a ${name} code: at most ${most} characters.`;
+  if (text.length > MOST_CHARACTERS) {
+    return [issue('render.symbol', at, 'It is too long for a code.')];
+  }
+  const { mostBytes, name = '', refuses } = symbology ?? {};
+  if (mostBytes !== undefined && new TextEncoder().encode(text).length > mostBytes) {
+    const detail = `The value is too long for a ${name} code: at most ${mostBytes} bytes of UTF-8.`;
     return [issue('render.symbol', at, detail)];
   }
-  return [];
+  const refused = refuses?.(text);
+  return refused ? [issue('render.symbol', at, refused)] : [];
 }
 
 /**

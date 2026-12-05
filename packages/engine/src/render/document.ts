@@ -108,9 +108,11 @@ const RULE_STEPS = 5;
 
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
-// The most symbols a document encodes, and the most characters in all of them (adr/0045).
+// The most symbols a document encodes, and the most bytes of UTF-8 in all of them, which the time
+// to encode follows (adr/0045).
 const MOST_SYMBOLS = 6000;
-const MOST_SYMBOL_TEXT = 200_000;
+const MOST_SYMBOL_BYTES = 200_000;
+const utf8 = new TextEncoder();
 
 // What a block asks of the paginator.
 const FLOW = [
@@ -301,7 +303,7 @@ export async function layoutDocument(
   const needs: TextNeed[] = [];
   let characters = 0;
   let symbols = 0;
-  let symbolCharacters = 0;
+  let symbolBytes = 0;
   const collect = (block: Block) => {
     if (block.t.startsWith('x-')) {
       throw renderError('render.unsupported', block.id, 'Third-party blocks.');
@@ -322,8 +324,8 @@ export async function layoutDocument(
     for (const request of plugin.resources?.(block, own.data, own.values) ?? []) {
       if (request.kind === 'symbol') {
         symbols += 1;
-        symbolCharacters += request.value.length;
-        if (symbols > MOST_SYMBOLS || symbolCharacters > MOST_SYMBOL_TEXT) {
+        symbolBytes += utf8.encode(request.value).length;
+        if (symbols > MOST_SYMBOLS || symbolBytes > MOST_SYMBOL_BYTES) {
           throw renderError('render.symbol_limit', block.id);
         }
         continue;
