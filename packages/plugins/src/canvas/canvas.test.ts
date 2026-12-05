@@ -142,6 +142,31 @@ describe('canvas', () => {
     expect(runsOf(copies).map((run) => run.text)).toEqual(['x!', 'y!']);
   });
 
+  test('checks the frames as written, whatever the data shows', async () => {
+    const hidden = { id: 'h', t: 'if', when: 'false', children: [line('no')] } as never as Block;
+    const turned = { frame: { ...frame(0, 0, 10, 10), rotation: 90 }, block: hidden };
+    const far = { frame: frame(3e9, 0, 10, 10), block: line('far') };
+    for (const [items, path] of [
+      [[at(0, line('a')), turned], 'c.children[1].frame.rotation'],
+      [[far], 'c.children[0].frame.x'],
+    ] as const) {
+      await expect(render([canvas([...items])])).rejects.toMatchObject({
+        errors: [expect.objectContaining({ path })],
+      });
+    }
+  });
+
+  test('sees what is drawn below it however deep, and a page with no room', async () => {
+    const rule = { id: 's', t: 'shape', kind: 'line' } as never as Block;
+    const inner = canvas([{ frame: frame(0, 0, 40, 0), block: rule }], 0, 'in');
+    const outer = canvas([{ frame: frame(0, 50, 40, 0), block: inner }], 20);
+    await expect(render([outer])).rejects.toThrow('below its canvas');
+    const header = { default: [lines('h', 20)] };
+    await expect(render([canvas([], 'page')], {}, 100, { header } as never)).rejects.toThrow(
+      'no room',
+    );
+  });
+
   test('works in a header, and refuses rotation, too many items and unknown blocks', async () => {
     const header = { default: [canvas([at(0, line('head'))], 30)] };
     const result = await render([line('body')], {}, 300, { header });

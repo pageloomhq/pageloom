@@ -38,6 +38,7 @@ import { contentArea, createPaginator, variantFor } from '../paginate/paginator'
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
+import { checkFrames, inFrames } from '../resolve/frames';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
@@ -46,6 +47,7 @@ import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
 import { RenderError, renderError } from './error';
+import { createRepeatBudget } from './repeated';
 
 export interface RenderOptions {
   plugins: PluginRegistry;
@@ -105,8 +107,6 @@ const RULE_STEPS = 5;
 
 /** The most characters of text the blocks of a document may show together. */
 const MOST_TEXT = 10_000_000;
-// The most items of an underlay or overlay, which are laid out again for every page.
-const MOST_FRAMED = 2000;
 
 // What a block asks of the paginator.
 const FLOW = [
@@ -137,37 +137,19 @@ interface PreparedSection {
   overlay: CanvasItem[];
 }
 
-/** The items of an underlay or overlay, which stand on every page where their frames say. */
-function framed(items: CanvasItem[] = [], path: string): CanvasItem[] {
-  if (items.length > MOST_FRAMED) {
-    const detail = `It has at most ${MOST_FRAMED} items.`;
-    throw renderError('render.unsupported', path, detail);
-  }
-  for (const [i, { frame, pushDown }] of items.entries()) {
-    // The PDF writer draws no transforms yet.
-    if (frame.rotation) throw renderError('render.unsupported', `${path}[${i}].frame.rotation`);
-    // Nothing moves on what is the same on every page.
-    if (pushDown) throw renderError('render.unsupported', `${path}[${i}].pushDown`);
-  }
-  return items;
-}
-
-/** What each item shows: one that shows nothing is left out, and none may show several. */
-function inFrames(items: readonly CanvasItem[], shown: readonly (readonly Block[])[]) {
-  return items.flatMap((item, i) => {
-    const [first, second] = shown[i] ?? [];
-    if (second) {
-      const detail = 'An item shows one block: put several in a stack.';
-      throw renderError('render.unsupported', item.block.id, detail);
-    }
-    return first ? [{ ...item, block: first }] : [];
-  });
-}
-
 function running(set: Section['header'], path: string): Running {
   // Which page is last is known only after breaking (item 2.3).
   if (set?.last) throw renderError('render.unsupported', `${path}.last`);
   return set ?? {};
+}
+
+/** The items of an underlay or overlay, which stand on every page where their frames say. */
+function framed(items: CanvasItem[] = [], path: string): CanvasItem[] {
+  checkFrames(items, path);
+  // Nothing moves on what is the same on every page.
+  const pushed = items.findIndex((item) => item.pushDown);
+  if (pushed >= 0) throw renderError('render.unsupported', `${path}[${pushed}].pushDown`);
+  return items;
 }
 
 function prepare(section: Section, index: number): PreparedSection {
@@ -282,7 +264,11 @@ export async function layoutDocument(
     const lists = [body, ...Object.values(header), ...Object.values(footer), ...placed];
     for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components, heldBy))) {
       // Third-party blocks are refused with their own message, when shown.
-      if (!block.t.startsWith('x-')) pluginFor(block);
+      if (block.t.startsWith('x-')) continue;
+      if (pluginFor(block).holdsChildren === 'items') {
+        const { children } = block as Block & { children: CanvasItem[] };
+        checkFrames(children, `${block.id}.children`);
+      }
     }
   }
   // Conditions are decided once: what a header holds does not change from page to page.
@@ -356,6 +342,11 @@ export async function layoutDocument(
       ...[...Object.values(header), ...Object.values(footer)].flatMap((blocks) => blocks ?? []),
       ...[...underlay, ...overlay].map((item) => item.block),
     ];
+    // A rule on how an item breaks between pages would be lost: it stands where its frame says.
+    for (const { block } of [...underlay, ...overlay]) {
+      const [rule] = Object.keys(flowOptions(block));
+      if (rule) throw renderError('render.unsupported', `${block.id}.${rule}`);
+    }
     for (const block of repeated) {
       const provisional = filled(block, PROVISIONAL);
       collectAll(provisional);
@@ -540,6 +531,7 @@ export async function layoutDocument(
   }
 
   // Now that the pages are counted, headers and footers can show their numbers.
+  const countRepeated = createRepeatBudget();
   for (const { setup, pages } of results) {
     for (const [index, page] of pages.entries()) {
       const inSection = { number: index + 1, count: pages.length };
@@ -566,8 +558,16 @@ export async function layoutDocument(
       );
       if (header) page.header = header;
       if (footer) page.footer = footer;
-      page.underlay = setup.underlay.map((item) => item.layout(numbers));
-      page.overlay = setup.overlay.map((item) => item.layout(numbers));
+      // Counted as each is made, so that no more is made than may be.
+      const placed = (item: RunningBox) => {
+        const box = item.layout(numbers);
+        countRepeated(box);
+        return box;
+      };
+      page.underlay = setup.underlay.map(placed);
+      page.overlay = setup.overlay.map(placed);
+      if (header) countRepeated(header);
+      if (footer) countRepeated(footer);
     }
   }
 

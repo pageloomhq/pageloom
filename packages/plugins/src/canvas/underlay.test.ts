@@ -86,6 +86,13 @@ describe('underlay and overlay', () => {
     await expect(set({ underlay: [item(unknown as never as Block)] })).rejects.toThrow();
   });
 
+  test('refuse rules on breaking between pages, which they would lose', async () => {
+    const broken = { ...line('p'), breakBefore: 'page' } as never as Block;
+    await expect(set({ underlay: [item(broken)] })).rejects.toMatchObject({
+      errors: [expect.objectContaining({ path: 'p.breakBefore' })],
+    });
+  });
+
   test('cannot be as high as the page', async () => {
     const whole = { id: 'w', t: 'canvas', height: 'page', children: [] } as never as Block;
     await expect(set({ underlay: [item(whole)] })).rejects.toThrow('as high as the page');

@@ -9,7 +9,8 @@ margins, header and footer. Not `page` in a header or footer.
 - `pushDown`: the item moves down by the most that any item whose frame ends at or above its top has grown,
   together with what pushed that item. Sideways position does not matter. Nothing is ever pulled up.
 - Content that ends below the canvas, and a canvas taller than a page, are errors. A canvas never divides.
-- At most 2,000 items. Rotation is not built.
+- Content may stand above the canvas's top (a negative `y`), and is drawn there.
+- At most 2,000 items, and frames within 1,000,000 pt. Rotation is not built.
 
 ```json
 { "id": "c", "t": "canvas", "height": "page", "children": [

@@ -20,8 +20,13 @@ pdfme conversion marks items below growing content with `pushDown` (adr/0008).
   shape is as high as its frame (adr/0042) and blocks were only told a width.
 - A section's `underlay` and `overlay` are set by the engine, not by the canvas plugin: items stand where their
   frames say, in page coordinates, on every page of the section, under or over the content, as artifacts. They may
-  show page numbers. Content is neither clipped nor pushed; `pushDown` and rotation are errors.
-- At most 2,000 items. Rotation waits for transforms in the PDF writer.
+  show page numbers. Content is neither clipped nor pushed; `pushDown`, rotation and rules on breaking between
+  pages are errors.
+- At most 2,000 items, and frames within 1,000,000 pt. Rotation waits for transforms in the PDF writer. The
+  engine checks this on the items as written, so no data decides whether a template is valid.
+- Content above a canvas's top is allowed and drawn: a negative `y` can reach into the margin.
+- Headers, footers, underlays and overlays together set at most 5,000,000 glyphs and 500,000 boxes and lines in
+  a document (`render.text_limit`, `render.block_limit`).
 
 ## Consequences
 
