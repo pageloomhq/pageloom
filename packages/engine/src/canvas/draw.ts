@@ -22,6 +22,10 @@ export interface CanvasSurface<P> {
   fillRect(x: number, y: number, width: number, height: number): void;
   fill(path: P, rule?: 'nonzero' | 'evenodd'): void;
   stroke(path: P): void;
+  clip(path: P, rule?: 'nonzero' | 'evenodd'): void;
+  globalAlpha: number;
+  imageSmoothingEnabled: boolean;
+  drawImage(image: never, x: number, y: number, width: number, height: number): void;
 }
 
 export interface DrawOptions<P> {
@@ -30,6 +34,11 @@ export interface DrawOptions<P> {
   scale: number;
   /** Makes a path from SVG path data, such as `new Path2D(data)`. */
   createPath(data: string): P;
+  /**
+   * The images already decoded, by ID. Each is to be decoded from `forPreview` of its file and
+   * without converting its colours, so that it is turned and coloured as in the PDF.
+   */
+  images?: ReadonlyMap<string, unknown>;
 }
 
 const css = (color: Color) => `rgb(${color.map((part) => Math.round(part * 255)).join(', ')})`;
@@ -40,7 +49,7 @@ const svg = ({ segments }: PathData) => segments.map((segment) => segment.join('
 export function drawPage<P>(
   surface: CanvasSurface<P>,
   list: DisplayList,
-  { fonts, scale, createPath }: DrawOptions<P>,
+  { fonts, scale, createPath, images }: DrawOptions<P>,
 ): void {
   const outlines = new Map<LoadedFont, Map<number, P>>();
   const outline = (font: LoadedFont, glyph: number): P => {
@@ -92,6 +101,23 @@ export function drawPage<P>(
         saved--;
       } else if (command.op === 'text') {
         text(command.run);
+      } else if (command.op === 'clip') {
+        surface.clip(createPath(svg(command.path)), command.path.rule ?? 'nonzero');
+      } else if (command.op === 'opacity') {
+        // As in the PDF, it replaces what was set before.
+        surface.globalAlpha = command.value;
+      } else if (command.op === 'image') {
+        const image = images?.get(command.assetId);
+        if (image === undefined) throw new TextError(`unknown image: ${command.assetId}`);
+        const { x, y, width: wide, height: high } = command;
+        // As a PDF reader does: pixels are averaged where the picture is shown smaller than it
+        // is, and not smoothed where it is enlarged.
+        const { width: across = 0, height: down = 0 } = image as {
+          width?: number;
+          height?: number;
+        };
+        surface.imageSmoothingEnabled = across > wide * scale || down > high * scale;
+        surface.drawImage(image as never, x, y, wide, high);
       } else if (command.op === 'path') {
         const { fill, stroke, path } = command;
         const shape = createPath(svg(path));

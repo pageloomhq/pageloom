@@ -5,6 +5,7 @@ import {
   createMemoryResources,
   type LaidOutDocument,
   type MemoryFont,
+  type MemoryImage,
   type PdfOptions,
   writeDocument,
 } from '../packages/engine/src/index';
@@ -15,8 +16,10 @@ import { FONT_FILES, type SpikeResources } from './spike-scripts-doc';
 export async function renderOptions(
   fonts: readonly MemoryFont[],
   subsetter: Uint8Array,
+  images: readonly MemoryImage[] = [],
 ): Promise<PdfOptions> {
-  return { plugins: builtinPlugins, resources: await createMemoryResources(fonts), subsetter };
+  const resources = await createMemoryResources(fonts, images);
+  return { plugins: builtinPlugins, resources, subsetter };
 }
 
 /** Options with the fonts of the slice and the spikes: `FONT_FILES`, in that order. */

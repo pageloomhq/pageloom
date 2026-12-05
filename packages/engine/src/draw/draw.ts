@@ -129,9 +129,10 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
   artifact(page.overlay);
 
   const fonts = commands.flatMap((command) => (command.op === 'text' ? [command.run.fontId] : []));
+  const images = commands.flatMap((command) => (command.op === 'image' ? [command.assetId] : []));
   return {
     pageSize: page.size,
     commands,
-    resources: { fonts: [...new Set(fonts)], images: [] },
+    resources: { fonts: [...new Set(fonts)], images: [...new Set(images)] },
   };
 }

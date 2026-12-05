@@ -150,6 +150,21 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         if (command.fill) solidColor(command.fill);
         if (command.stroke) checkStroke(command.stroke);
         break;
+      case 'clip':
+        checkPath(command.path);
+        break;
+      case 'opacity':
+        if (!(command.value >= 0 && command.value <= 1)) {
+          throw new PdfError('opacity must be from 0 to 1');
+        }
+        break;
+      case 'image': {
+        const { x, y, width, height, mask } = command;
+        if (mask !== undefined) throw new PdfError('an image mask is not supported yet');
+        if (!(positive(width) && positive(height))) throw new PdfError('an image needs a size');
+        checkNumbers(x, y, x + width, pageSize.height - y - height);
+        break;
+      }
       case 'beginTag':
       case 'endTag':
         break;

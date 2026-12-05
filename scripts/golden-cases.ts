@@ -2,8 +2,10 @@
 import { join } from 'node:path';
 import type { DisplayList } from '../packages/display-list/src/index';
 import { allFontFiles, allFontOptions } from './all-fonts';
+import { readAssets } from './assets';
 import { drawingPage } from './drawing-doc';
 import { readSlice } from './identity-check';
+import { IMAGES, imagesPage, writeImagesPdf } from './images-doc';
 import { renderScripts } from './scripts-doc';
 import { renderDocument, sliceOptions } from './slice-doc';
 import { taffyPath } from './spike-layout';
@@ -26,8 +28,13 @@ export interface GoldenCase {
   name: string;
   /** Pixels per point both sides of the canvas comparison are drawn at, if not the usual. */
   canvasScale?: number;
-  /** The pages as display lists and as the PDF made from them, with the fonts they use. */
-  build(): Promise<{ pages: DisplayList[]; fonts: FontFile[]; pdf: Uint8Array }>;
+  /** The pages as display lists and as the PDF made from them, with what they use. */
+  build(): Promise<{
+    pages: DisplayList[];
+    fonts: FontFile[];
+    pdf: Uint8Array;
+    images?: { id: string; data: Uint8Array }[];
+  }>;
 }
 
 /** A case of one page, built in code. */
@@ -65,12 +72,20 @@ const folderCase = (name: string, now?: Date, canvasScale?: number): GoldenCase 
     const folder = join(import.meta.dir, '../tests/golden', name);
     const read = (file: string) => Bun.file(join(folder, file)).json();
     const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
-    const options = { ...(await allFontOptions()), ...(now && { now }) };
-    const { displayLists, pdf } = await renderDocument(options, template, data);
+    const assets = await readAssets(folder);
+    const options = { ...(await allFontOptions(assets)), ...(now && { now }) };
+    const { displayLists, pdf, images } = await renderDocument(options, template, data);
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
-    return { pages: displayLists, fonts, pdf };
+    return { pages: displayLists, fonts, pdf, images };
   },
 });
+
+const images: GoldenCase = {
+  name: 'images',
+  async build() {
+    return { pages: [imagesPage], fonts: [], pdf: await writeImagesPdf(), images: IMAGES };
+  },
+};
 
 const scripts: GoldenCase = {
   name: 'scripts',
@@ -89,6 +104,7 @@ export const CASES: GoldenCase[] = [
   ),
   slice,
   scripts,
+  images,
   folderCase('mixed-styles'),
   folderCase('decorations'),
   folderCase('super-sub'),
@@ -104,6 +120,7 @@ export const CASES: GoldenCase[] = [
   folderCase('qr'),
   folderCase('barcodes'),
   folderCase('linear-barcodes'),
+  folderCase('image-blocks'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.

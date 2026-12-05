@@ -224,7 +224,7 @@ small shapes the engine declares itself, because it cannot depend on `html`.
 interface ResourceProvider {
   font(ref: FontRef, face: { weight: number; style: 'normal' | 'italic' }): Promise<FontData>;   // cached by hash
   fallbackFonts(script: string, face: { weight: number; style: 'normal' | 'italic' }, lang?: string): Promise<FontData[]>;
-  image(ref: ImageSource): Promise<PreparedImage>;   // already cleaned and normalized by the platform
+  image(ref: ImageSource): Promise<PreparedImage>;   // already cleaned and normalized; assets only so far (adr/0046)
   pdfPage(ref: PdfPageRef): Promise<PdfPageData>;
   hash(): string;                                // identifies the exact resource set (determinism, repro bundles)
 }

@@ -78,6 +78,15 @@ async function bundle(): Promise<string> {
   return output.text();
 }
 
+/** The page with the image drawn by the command at `index` moved by `distance` points. */
+function moveImage(page: DisplayList, index: number, distance: number): DisplayList {
+  const copy = structuredClone(page);
+  const command = copy.commands[index];
+  if (command?.op !== 'image') throw new Error('no such image');
+  command.x += distance;
+  return copy;
+}
+
 /**
  * The `count` glyphs with the smallest outlines, such as the dots that tell Arabic letters apart:
  * the hardest differences to find.
@@ -174,14 +183,19 @@ async function main(report: boolean, cases: readonly GoldenCase[]): Promise<numb
 
   return withPage(files, async (tab) => {
     await tab.waitForFunction('typeof window.drawPageloomPage === "function"');
-    const canvas = async (page: DisplayList, fontIds: string[], scale: number) => {
+    const canvas = async (
+      page: DisplayList,
+      fontIds: string[],
+      scale: number,
+      images: [string, string][],
+    ) => {
       const encoded = Buffer.from(encodeDisplayList(page)).toString('base64');
       const url = await tab.evaluate(
-        ([p, scale, ids]) =>
+        ([p, scale, ids, images]) =>
           (
             window as unknown as { drawPageloomPage: (...a: unknown[]) => Promise<string> }
-          ).drawPageloomPage(p, scale, ids),
-        [encoded, scale, fontIds] as const,
+          ).drawPageloomPage(p, scale, ids, images),
+        [encoded, scale, fontIds, images] as const,
       );
       const png = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
       return downsample(decodePng(png), scale / COMPARED_SCALE);
@@ -189,7 +203,11 @@ async function main(report: boolean, cases: readonly GoldenCase[]): Promise<numb
 
     let failed = false;
     for (const golden of cases) {
-      const { pages, pdf, fonts } = await golden.build();
+      const { pages, pdf, fonts, images = [] } = await golden.build();
+      const pictures = images.map(({ id, data }): [string, string] => [
+        id,
+        Buffer.from(data).toString('base64'),
+      ]);
       const scale = golden.canvasScale ?? SCALE;
       const rendered = rasterizePdf(pdf, scale);
       // A page on one side only would go unchecked.
@@ -206,7 +224,7 @@ async function main(report: boolean, cases: readonly GoldenCase[]): Promise<numb
           rendered[index] as (typeof rendered)[number],
           scale / COMPARED_SCALE,
         );
-        const actual = await canvas(page, ids, scale);
+        const actual = await canvas(page, ids, scale, pictures);
         const result = compareRasters(expected, actual, OPTIONS);
         console.log(`${matches(result) ? '✓' : '✗'} ${name}: ${measured(result)}`);
 
@@ -216,9 +234,15 @@ async function main(report: boolean, cases: readonly GoldenCase[]): Promise<numb
         if (result.diff) await Bun.write(join(output, 'diff.png'), encodePng(result.diff));
         failed ||= !matches(result);
 
-        // The check proves it can fail: on glyphs missing or out of place, and on a wrong colour.
+        // The check proves it can fail: on glyphs missing or out of place, on a wrong colour, and
+        // on images out of place.
+        const picks = textRuns(page).length > 0 ? PICKS : [];
         const wrong: [string, DisplayList][] = [
-          ...PICKS.map((pick): [string, DisplayList] => [
+          ...page.commands.flatMap((command, at): [string, DisplayList][] => {
+            if (command.op !== 'image') return [];
+            return [[`image ${at} moved by 1 pt`, moveImage(page, at, 1)]];
+          }),
+          ...picks.map((pick): [string, DisplayList] => [
             `a glyph moved by 1 pt (${pick})`,
             moveGlyph(page, 1, pick),
           ]),
@@ -229,7 +253,8 @@ async function main(report: boolean, cases: readonly GoldenCase[]): Promise<numb
           ['a wrong colour', tint(page)],
         ];
         for (const [change, other] of wrong) {
-          const comparison = compareRasters(expected, await canvas(other, ids, scale), OPTIONS);
+          const drawn = await canvas(other, ids, scale, pictures);
+          const comparison = compareRasters(expected, drawn, OPTIONS);
           if (report) console.log(`  ${change}: ${measured(comparison)}`);
           if (matches(comparison)) {
             console.log(`✗ ${name}: ${change} went unnoticed`);

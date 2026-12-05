@@ -19,9 +19,11 @@ export {
   writeDocument,
 } from './render/document';
 export { RenderError, renderError } from './render/error';
+export { assetOf } from './resolve/asset';
 export { readPath, textOf } from './resolve/data';
 export { checkFormat } from './resolve/format-value';
-export { createMemoryResources, type MemoryFont } from './resources/memory';
+export { MOST_IMAGES } from './resources/images';
+export { createMemoryResources, type MemoryFont, type MemoryImage } from './resources/memory';
 export type { Direction } from './text/bidi';
 export { firstStrong } from './text/bidi';
 export { TextError } from './text/error';

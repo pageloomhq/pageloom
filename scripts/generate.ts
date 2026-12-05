@@ -1,12 +1,14 @@
 // bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>]
 // `now` runs show the time given, such as 2026-01-05T09:30:00Z, or else the time of the command.
-// Fonts are those in assets/fonts/manifest.json.
-import { resolve } from 'node:path';
+// Fonts are those in assets/fonts/manifest.json. Images are those of the `assets` folder beside the
+// template, each named by its asset ID: `assets/logo.png` is the asset `logo`.
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { RenderError } from '../packages/engine/src/index';
 import { encodePng } from '../packages/testing/src/image';
 import { rasterizePdf } from '../packages/testing/src/raster';
 import { allFontOptions } from './all-fonts';
+import { readAssets } from './assets';
 import { renderDocument } from './slice-doc';
 import { sha256Hex } from './spike-scripts-doc';
 
@@ -50,7 +52,8 @@ async function main(args: string[]): Promise<number> {
     return 1;
   }
   const input = [await readJson(template), await readJson(data)] as const;
-  const options = { ...(await allFontOptions()), now };
+  const images = await readAssets(dirname(resolve(template)));
+  const options = { ...(await allFontOptions(images)), now };
   const start = performance.now();
   const result = await renderDocument(options, ...input);
   const ms = Math.round(performance.now() - start);

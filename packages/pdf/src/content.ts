@@ -71,11 +71,16 @@ function strokeOperators({ paint, width, dash = [], cap = 'butt', join = 'miter'
 /** A string's UTF-8 bytes in hex, which sort as the bytes do. */
 const nameHex = (text: string) => Array.from(new TextEncoder().encode(text), hexByte).join('');
 
+/** The name of the graphics state that sets an opacity, which is made from the value. */
+export const opacityName = (value: number) => `A${formatNumber(value).replace('.', '_')}`;
+
 /** `known` is the use of each font on earlier pages; it is not changed. */
 export function pageContent(
   list: DisplayList,
   fonts: ReadonlyMap<string, FontSlot>,
   known: ReadonlyMap<string, FontUse>,
+  /** The resource name of each image the writer was given, by its ID. */
+  images: ReadonlyMap<string, string> = new Map(),
 ): {
   content: string;
   used: Map<string, FontUse>;
@@ -83,6 +88,9 @@ export function pageContent(
   /** Places that links lead to, by name, and the names that links of this page lead to. */
   anchors: { name: string; x: number; y: number }[];
   wanted: string[];
+  /** The images shown, by ID, in the order of their first use, and the opacities set. */
+  shown: string[];
+  opacities: number[];
 } {
   checkDisplayList(list);
   const { height } = list.pageSize;
@@ -91,6 +99,11 @@ export function pageContent(
   const annotations: string[] = [];
   const anchors: { name: string; x: number; y: number }[] = [];
   const wanted: string[] = [];
+  const shownImages = new Set<string>();
+  const opacities = new Set<number>();
+  // The opacity in effect, and those saved with the rest of the graphics state.
+  let alpha = 1;
+  const saved: number[] = [];
 
   const text = (run: GlyphRun) => {
     const font = fonts.get(run.fontId);
@@ -170,16 +183,38 @@ export function pageContent(
   };
 
   for (const command of list.commands) {
-    if (command.op === 'save') content += 'q\n';
-    else if (command.op === 'restore') content += 'Q\n';
-    else if (command.op === 'text') text(command.run);
+    if (command.op === 'save') {
+      saved.push(alpha);
+      content += 'q\n';
+    } else if (command.op === 'clip') {
+      const evenOdd = command.path.rule === 'evenodd' ? '*' : '';
+      content += `${pathOperators(command.path, height)}W${evenOdd} n\n`;
+    } else if (command.op === 'opacity') {
+      alpha = command.value;
+      opacities.add(command.value);
+      content += `/${opacityName(command.value)} gs\n`;
+    } else if (command.op === 'image') {
+      const name = images.get(command.assetId);
+      if (!name) throw new PdfError(`unknown image: ${command.assetId}`);
+      shownImages.add(command.assetId);
+      const { x, y, width: wide, height: high } = command;
+      // An image is one unit square, which this stretches and places.
+      content += `q\n${numbers(wide, 0, 0, high, x, height - y - high)} cm\n/${name} Do\nQ\n`;
+    } else if (command.op === 'restore') {
+      alpha = saved.pop() ?? 1;
+      content += 'Q\n';
+    } else if (command.op === 'text') text(command.run);
     else if (command.op === 'path') {
       const { path, fill, stroke } = command;
       const evenOdd = path.rule === 'evenodd' ? '*' : '';
       if (fill) content += `${numbers(...solidColor(fill))} rg\n`;
+      // `B` keeps the stroke from blending with its own fill, which a canvas cannot do, so a
+      // see-through shape is filled and then stroked.
+      const apart = fill !== undefined && stroke !== undefined && alpha < 1;
+      if (apart) content += `${pathOperators(path, height)}f${evenOdd}\n`;
       // The stroke settings must not reach later commands.
       if (stroke) content += `q\n${strokeOperators(stroke)}`;
-      const paint = !stroke ? `f${evenOdd}` : fill ? `B${evenOdd}` : 'S';
+      const paint = !stroke ? `f${evenOdd}` : fill && !apart ? `B${evenOdd}` : 'S';
       content += `${pathOperators(path, height)}${paint}\n`;
       if (stroke) content += 'Q\n';
     } else if (command.op === 'anchor') {
@@ -199,5 +234,13 @@ export function pageContent(
       annotations.push(`/Type /Annot /Subtype /Link /Rect [${area}] /Border [0 0 0] ${action}`);
     }
   }
-  return { content, used, annotations, anchors, wanted };
+  return {
+    content,
+    used,
+    annotations,
+    anchors,
+    wanted,
+    shown: [...shownImages],
+    opacities: [...opacities],
+  };
 }

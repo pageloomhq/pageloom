@@ -13,7 +13,7 @@ import {
   validateTemplate,
 } from '@pageloom/core';
 import type { DisplayList } from '@pageloom/display-list';
-import { createPdfWriter, type PdfSink } from '@pageloom/pdf';
+import { createPdfWriter, ImageError, type PdfSink } from '@pageloom/pdf';
 import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
@@ -43,6 +43,7 @@ import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues } from '../resolve/values';
+import { createDocumentImages } from '../resources/images';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
@@ -65,6 +66,11 @@ export interface LaidOutDocument {
   /** The pagination trace. */
   trace: BreakDecision[];
   fonts: DocumentFonts['data'];
+  /**
+   * The files of the images the blocks asked for, by the IDs their commands give: also those of a
+   * header or footer variant that no page uses. Each names the first block that asked.
+   */
+  images: { id: string; data: Uint8Array; blockId: string }[];
   /** What was used in place of what the template asks for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
@@ -303,6 +309,7 @@ export async function layoutDocument(
   const needs: TextNeed[] = [];
   let characters = 0;
   let symbols = 0;
+  const images = createDocumentImages();
   let symbolBytes = 0;
   const collect = (block: Block) => {
     if (block.t.startsWith('x-')) {
@@ -330,8 +337,12 @@ export async function layoutDocument(
         }
         continue;
       }
+      if (request.kind === 'image') {
+        images.request(request.source, block.id);
+        continue;
+      }
       if (request.kind !== 'text') {
-        throw renderError('render.unsupported', block.id, 'Images and PDF pages.');
+        throw renderError('render.unsupported', block.id, 'PDF pages.');
       }
       // Counted before anything is laid out: a repeat can copy one long text into every item.
       characters += request.text.length;
@@ -374,10 +385,13 @@ export async function layoutDocument(
   const fonts = await loadFonts(template, resources, needs, fontCache);
   const text = createTextService(fonts.chain);
 
-  const none = (): never => {
-    throw renderError('image.not_found');
+  await images.load(resources);
+  const prepared: PreparedResources = {
+    image: images.image,
+    pdfPage: () => {
+      throw renderError('image.not_found');
+    },
   };
-  const prepared: PreparedResources = { image: none, pdfPage: none };
 
   // The blocks as their plugins saw them, and the context each was laid out in.
   const laidOut = new Map<string, { block: Block; ctx: LayoutContext }>();
@@ -537,7 +551,8 @@ export async function layoutDocument(
         const found = laidOut.get(box.source.blockId);
         const plugin = plugins.get(box.type);
         if (!found || !plugin?.fragment) {
-          throw renderError('render.block_too_tall', box.id, 'The block cannot be split.');
+          const detail = 'The block cannot be split: what it holds is not made smaller to fit it.';
+          throw renderError('render.block_too_tall', box.id, detail);
         }
         return plugin.fragment(box, at, found.ctx);
       },
@@ -608,6 +623,7 @@ export async function layoutDocument(
     displayLists,
     trace,
     fonts: fonts.data,
+    images: images.files(),
     warnings: fonts.warnings,
   };
 }
@@ -625,8 +641,17 @@ export async function writeDocument(
   options: PdfOptions,
 ): Promise<LaidOutDocument> {
   const document = await layoutDocument(template, data, options);
-  const writer = createPdfWriter(sink, { fonts: document.fonts, subsetter: options.subsetter });
-  for (const list of document.displayLists) await writer.addPage(list);
+  const { fonts, images } = document;
+  const writer = createPdfWriter(sink, { fonts, images, subsetter: options.subsetter });
+  try {
+    for (const list of document.displayLists) await writer.addPage(list);
+  } catch (error) {
+    // Only decoding shows that the picture inside a file is damaged.
+    if (!(error instanceof ImageError)) throw error;
+    // The block is named, and not the asset, whose ID may come from the data.
+    const path = images.find((file) => file.id === error.image)?.blockId;
+    throw renderError(`image.${error.kind}`, path, error.message);
+  }
   await writer.finish();
   return document;
 }
