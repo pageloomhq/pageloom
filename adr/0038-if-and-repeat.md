@@ -32,7 +32,7 @@ ID.
   uses it, as `title~0@header`. Links, limits and the linter's rule for computed names inside a repeat apply to
   them as to what a repeat holds. Components have no parameters.
 - `groupBy` is not built. A document has at most 50,000 blocks after expansion (`render.block_limit`), 100,000
-  items in all its repeats (`render.item_limit`) and 10 million characters of text in its blocks
+  items in all its repeats and the lists its blocks read (`render.item_limit`, adr/0043) and 10 million characters of text in its blocks
   (`render.text_limit`). Every item and every block looked at counts against the step budget, an `if` or `repeat` as ten steps.
 - Blocks held inside another block cannot be copied yet: such a block in a repeat is `render.unsupported`.
 

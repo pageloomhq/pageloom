@@ -73,7 +73,10 @@ export const keyValue = (
   layout: 'columns',
   ...options,
   t: 'keyValue',
-  items: items.map(([label, value]) => ({ label: runs(label), value: runs(value) })),
+  // A list bound to data has no items of its own.
+  ...(options.binding === undefined && {
+    items: items.map(([label, value]) => ({ label: runs(label), value: runs(value) })),
+  }),
 });
 
 export const image = (source: ImageSource, options: Options<'image', 'source'> = {}): Block => ({

@@ -1,5 +1,5 @@
 // Renders documents with the built-in plugins, for their tests.
-import { type Block, build, type JsonValue } from '@pageloom/core';
+import { type Block, build, type JsonValue, type Style } from '@pageloom/core';
 import type { GlyphRun } from '@pageloom/display-list';
 import { createMemoryResources, type LaidOutDocument, layoutDocument } from '@pageloom/engine';
 import { builtinPlugins } from './registry';
@@ -32,6 +32,7 @@ export function render(
   settings: Parameters<typeof build.section>[1] = {},
   computed?: Record<string, string>,
   components?: Record<string, Block[]>,
+  styles?: Record<string, Style>,
 ) {
   const page = {
     size: { width: 220, height: height + 20 },
@@ -41,6 +42,7 @@ export function render(
     fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
     ...(computed && { computed }),
     ...(components && { components }),
+    ...(styles && { styles }),
   });
   return layoutDocument(template, data, { plugins: builtinPlugins, resources });
 }

@@ -29,6 +29,8 @@ export interface Values extends ValueReader {
   data: JsonValue;
   /** Counts work against the document's budget. */
   work(steps: number, path: string): void;
+  /** Counts items against the most a document may have. */
+  take(items: number, path: string): void;
   /** Whether a condition holds. Nothing does not. */
   condition(source: string, path: string): boolean;
   /**
@@ -155,6 +157,10 @@ export function createValues(
   };
 
   let taken = 0;
+  const take = (items: number, path: string) => {
+    taken += items;
+    if (taken > MOST_ITEMS) throw renderError('render.item_limit', path);
+  };
   // Each condition and key is read once, however many copies ask it.
   const parsed = new Map<string, Expression>();
   const parse = (source: string): Expression => {
@@ -242,6 +248,7 @@ export function createValues(
         return text;
       },
       list,
+      take,
       work(steps, path) {
         guarded(path, () => formatting.spend(steps));
       },
@@ -250,8 +257,7 @@ export function createValues(
       },
       items(binding, { where, sortBy }, path) {
         const found = list(binding);
-        taken += found.length;
-        if (taken > MOST_ITEMS) throw renderError('render.item_limit', path);
+        take(found.length, path);
         return guarded(path, () => {
           // Each item is work, even for a repeat that asks nothing of it.
           formatting.spend(found.length);

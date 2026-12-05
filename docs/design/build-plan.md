@@ -33,7 +33,7 @@ Gate: the end-to-end slice passes; canvas equals PDF; output is deterministic.
 | 1.2 | Text engine: itemize, bidi, shape, break, hyphenate, align, justify, tab stops, auto-shrink | Golden per script and option |
 | 1.3 | Runs: rich text, fields, page number/count, `now`, links | Golden per run |
 | 1.4 | Resolver: bindings, expressions, calculations, conditional formatting, repeat, if, components, styles | Property tests; data corpus |
-| 1.5 | Layout: stack, row, grid, canvas with push-down, shapes, rules, key-value, address | Layout golden |
+| 1.5 | Layout: stack, row, grid, canvas with push-down, shapes, rules, key-value | Layout golden |
 | 1.6 | QR and barcodes incl. Data Matrix, PDF417, Aztec | Scan at 100% and 50% |
 | 1.7 | Images I0, as blocks and as inline image runs | Logo on 50 pages embedded once |
 | 1.8 | Writer: subset CID fonts, ToUnicode, links, metadata, structure tree, page boxes, no print scaling, attachment hook | Three readers; copy text works |
@@ -57,7 +57,7 @@ Gate and internal alpha: golden pass, canvas = PDF, deterministic, budgets.
 | 2.6 | Lists, captions, cross-references, TOC, bookmarks, internal links | Update after edits |
 | 2.7 | Per-record sections, two-pass counts, streaming | 50,000-page merge, flat memory |
 | 2.8 | Fit to pages | One-page resume |
-| 2.9 | Validator complete with patterns and packs | Pass and fail cases per rule |
+| 2.9 | Validator complete with patterns and packs; `address` blocks, from the country packs | Pass and fail cases per rule |
 | 2.10 | Stamps, watermarks, components | Golden |
 | 2.11 | Formulas M0–M2 | Formula corpus |
 | 2.12 | Regression checks, engine side | Detects a one-point change |

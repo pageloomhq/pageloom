@@ -172,9 +172,21 @@ export async function layoutDocument(
       : undefined;
   const { components = {} } = template;
   /** What a block reads, and the runs it shows with its data in them. */
+  // The lists already counted, as a block asks for one more than once.
+  const counted = new Set<string>();
   const read = (block: Block) => {
     const own = expansion.valuesOf(block.id);
-    return { data: own.data, values: own };
+    const list = (path: string) => {
+      const found = own.list(path);
+      const key = `${block.id}\n${path}`;
+      if (!counted.has(key)) {
+        // Every block that shows a list makes something of each item (adr/0043).
+        own.take(found.length, block.id);
+        counted.add(key);
+      }
+      return found;
+    };
+    return { data: own.data, values: { ...own, list } };
   };
   const filled = (block: Block, numbers?: PageNumbers): Block => {
     const held = heldBy(block);

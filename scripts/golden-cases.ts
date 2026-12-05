@@ -97,6 +97,8 @@ export const CASES: GoldenCase[] = [
   folderCase('invoice-values'),
   folderCase('components'),
   folderCase('stacks'),
+  folderCase('rules'),
+  folderCase('key-values'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.
