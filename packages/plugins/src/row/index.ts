@@ -1,4 +1,5 @@
 import type { BlockPlugin } from '@pageloom/engine';
+import { sizeOfColumns } from '../shared/columns';
 import {
   type ContainerBlock,
   containerIssues,
@@ -19,13 +20,14 @@ export const row: BlockPlugin<ContainerBlock, Decoration> = {
   // Dividing a row between pages is item 2.2.
   validate: (block, { path }) => containerIssues(block, path, ['columns', 'allowSplit']),
   dataPaths: () => [],
-  measure({ children, gap = 0, padding = NO_PADDING }, ctx, constraints) {
-    const around = padding.left + padding.right + gap * Math.max(0, children.length - 1);
-    const sizes = children.map((child) => ctx.measureChildren([child], constraints));
-    return {
-      min: sizes.reduce((sum, { min }) => sum + min, around),
-      max: sizes.reduce((sum, { max }) => sum + max, around),
-    };
+  measure({ children, widths = [], gap = 0, padding = NO_PADDING }, ctx, constraints) {
+    const size = sizeOfColumns(
+      children.map((_, at) => widths[at]),
+      (at) => ctx.measureChildren(children.slice(at, at + 1), constraints),
+      gap * Math.max(0, children.length - 1),
+    );
+    const around = padding.left + padding.right;
+    return { min: size.min + around, max: size.max + around };
   },
   layout,
   draw: drawDecoration,

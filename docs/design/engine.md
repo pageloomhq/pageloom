@@ -13,7 +13,7 @@ Data (JSON)          ┘
 ```
 
 1. **Resolve:** bind data, evaluate expressions and calculations, expand `repeat`/`if`, apply styles, components and conditional formatting.
-2. **Layout:** Taffy lays out stacks, rows, grids, columns; text shaped and measured by our text engine (HarfBuzz); tables, formulas and images report sizes.
+2. **Layout:** stacks, rows and grids are our own (adr/0040, 0041); Taffy is for CSS layout and flowing columns; text shaped and measured by our text engine (HarfBuzz); tables, formulas and images report sizes.
 3. **Paginate:** fragment across pages (see `pagination.md`); second pass fills page numbers, counts and references.
 4. **Display list:** per-page draw commands: glyph runs, paths, images, links, structure tags.
 5. **Output:** PDF writer or canvas backend.

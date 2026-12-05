@@ -36,7 +36,8 @@ export type Block = { id: string; name?: string; style?: string } & BlockCommon 
   | { t: 'list'; ordered: boolean; items: Block[][]; binding?: string }
   | { t: 'table' } & TableBlock                              // see tables-lists.md
   | { t: 'stack' | 'row' | 'grid'; children: Block[]; gap: number; align?: Align; padding?: Box;
-      background?: Fill; border?: Border; columns?: number }
+      background?: Fill; border?: Border; columns?: number;
+      widths?: Width[] }                                    // columns of a row or grid (adr/0041)
   | { t: 'columns'; count: number; widths?: number[]; gap: number; children: Block[] }   // flows across pages
   | { t: 'canvas'; height: number | 'page'; children: CanvasItem[] }                     // design mode
   | { t: 'image'; source: ImageSource; fit: Fit; alt?: string }

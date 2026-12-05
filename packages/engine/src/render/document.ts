@@ -24,6 +24,7 @@ import type {
 } from '../contracts/pagination';
 import type {
   BlockPlugin,
+  Constraints,
   LayoutContext,
   Measurement,
   PluginRegistry,
@@ -289,11 +290,16 @@ export async function layoutDocument(
       collect(inner);
     }
   };
+  const running = new Map<string, Block>();
   for (const { body, header, footer } of sections) {
     for (const block of body) collectAll(filled(block));
     for (const blocks of [...Object.values(header), ...Object.values(footer)]) {
       for (const block of blocks ?? []) {
-        collectAll(filled(block, PROVISIONAL));
+        const provisional = filled(block, PROVISIONAL);
+        collectAll(provisional);
+        for (const found of [provisional, ...blocksWithin(provisional)]) {
+          running.set(found.id, found);
+        }
       }
     }
   }
@@ -308,6 +314,38 @@ export async function layoutDocument(
   // The blocks as their plugins saw them, and the context each was laid out in.
   const laidOut = new Map<string, { block: Block; ctx: LayoutContext }>();
 
+  // The blocks of headers and footers as filled with placeholder numbers, by ID. They are measured
+  // in place of those of each page, so that a width does not move with a page number.
+  const measuredAs = running;
+  const sizes = new WeakMap<Block, Map<number, Measurement>>();
+  /** A block's size, worked out once for each width. */
+  const measureBlock = (written: Block, constraints: Constraints): Measurement => {
+    const block = measuredAs.get(written.id) ?? written;
+    let known = sizes.get(block);
+    if (!known) {
+      known = new Map();
+      sizes.set(block, known);
+    }
+    let size = known.get(constraints.maxWidth);
+    if (!size) {
+      size = atBlock(block, () => pluginFor(block).measure(block, contextFor(block), constraints));
+      known.set(constraints.maxWidth, size);
+    }
+    return size;
+  };
+  /** Runs what a plugin does for a block, with errors that say which block it was. */
+  const atBlock = <T>(block: Block, task: () => T): T => {
+    try {
+      return task();
+    } catch (error) {
+      if (error instanceof TextError) throw renderError('render.text', block.id, error.message);
+      // The text service knows the address is wrong, but not which block holds it.
+      if (error instanceof RenderError && error.errors[0]?.code === 'render.link') {
+        throw new RenderError(error.errors.map((found) => ({ path: block.id, ...found })));
+      }
+      throw error;
+    }
+  };
   const contextFor = (block: Block): LayoutContext => {
     const style = styleOf(block);
     return {
@@ -319,7 +357,7 @@ export async function layoutDocument(
       measureChildren(blocks, constraints) {
         return blocks.reduce<Measurement>(
           (total, child) => {
-            const size = pluginFor(child).measure(child, contextFor(child), constraints);
+            const size = measureBlock(child, constraints);
             return { min: Math.max(total.min, size.min), max: Math.max(total.max, size.max) };
           },
           { min: 0, max: 0 },
@@ -331,17 +369,8 @@ export async function layoutDocument(
   const layoutBlock = (block: Block, width: number): LayoutBox => {
     const ctx = contextFor(block);
     laidOut.set(block.id, { block, ctx });
-    try {
-      const box = pluginFor(block).layout(block, ctx, width);
-      return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
-    } catch (error) {
-      if (error instanceof TextError) throw renderError('render.text', block.id, error.message);
-      // The text service knows the address is wrong, but not which block holds it.
-      if (error instanceof RenderError && error.errors[0]?.code === 'render.link') {
-        throw new RenderError(error.errors.map((found) => ({ path: block.id, ...found })));
-      }
-      throw error;
-    }
+    const box = atBlock(block, () => pluginFor(block).layout(block, ctx, width));
+    return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
   };
   /** Blocks one under another. */
   const stack = (blocks: readonly Block[], width: number) => {

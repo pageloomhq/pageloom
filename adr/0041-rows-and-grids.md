@@ -15,7 +15,11 @@ block; using it needs its WebAssembly passed with the render options and a new s
   `auto` columns. No change to the render options or the plugin contract. This replaces Taffy for rows and grids
   in adr/0010.
 - Percentages are of the width left by the gaps, so two columns of 50% fit with a gap between them.
-- `auto` shrinks from its content's widest towards its narrowest; `fill` shares the rest equally.
+- `auto` shrinks from its content's widest towards its narrowest; `fill` shares the rest equally. A column
+  with nothing that would take room may have no width.
+- A row, grid or table reports its size from its widths and what its columns hold. Headers and footers are
+  measured with placeholder page numbers on every page, so that widths do not move.
+- A grid has at most 100 columns.
 - A row is never divided. A grid divides between rows.
 - Taffy remains for CSS flex and grid in the HTML renderer.
 

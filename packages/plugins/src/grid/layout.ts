@@ -1,6 +1,5 @@
 // Cells in columns, filled row by row. Each row is as high as its highest cell.
-import type { Width } from '@pageloom/core';
-import { type LayoutBox, type LayoutContext, renderError } from '@pageloom/engine';
+import type { LayoutBox, LayoutContext } from '@pageloom/engine';
 import { columnLefts, placeCells } from '../shared/cells';
 import { columnWidths } from '../shared/columns';
 import {
@@ -9,6 +8,8 @@ import {
   decorationOf,
   innerWidth,
 } from '../shared/container';
+import { laidOut } from '../shared/laid';
+import { cellsByColumn, columnsOf } from './columns';
 import { breaksOf, type GridRow } from './rows';
 
 export interface GridContent extends Decoration {
@@ -18,16 +19,6 @@ export interface GridContent extends Decoration {
 
 export type GridBox = LayoutBox<GridContent>;
 
-/** The widths asked for, one for each column. */
-export function columnsOf({ id, columns, widths }: ContainerBlock): (Width | undefined)[] {
-  const count = columns ?? widths?.length ?? 0;
-  if (count < 1 || (widths && widths.length !== count)) {
-    const detail = 'A grid needs a count of columns, or a width for each.';
-    throw renderError('render.unsupported', `${id}.columns`, detail);
-  }
-  return Array.from({ length: count }, (_, i) => widths?.[i]);
-}
-
 export function layout(block: ContainerBlock, ctx: LayoutContext, width: number): GridBox {
   const { children, gap = 0, align = 'stretch' } = block;
   const decoration = decorationOf(block);
@@ -35,14 +26,11 @@ export function layout(block: ContainerBlock, ctx: LayoutContext, width: number)
   const inner = innerWidth(block, width);
   const wanted = columnsOf(block);
   const count = wanted.length;
+  const byColumn = cellsByColumn(children, count);
   const widths = columnWidths(
     wanted,
     inner - gap * (count - 1),
-    (column) =>
-      ctx.measureChildren(
-        children.filter((_, i) => i % count === column),
-        { maxWidth: inner },
-      ),
+    (column) => ctx.measureChildren(byColumn[column] ?? [], { maxWidth: inner }),
     block.id,
   );
   const lefts = columnLefts(widths, gap, padding.left);
@@ -50,10 +38,9 @@ export function layout(block: ContainerBlock, ctx: LayoutContext, width: number)
   const rows: GridRow[] = [];
   let y = padding.top;
   for (let start = 0; start < children.length; start += count) {
-    const made = children.slice(start, start + count).map((child, i) => {
-      const [box] = ctx.layoutChildren([child], widths[i] as number);
-      return box as LayoutBox;
-    });
+    const made = children
+      .slice(start, start + count)
+      .map((child, i) => laidOut(ctx, child, widths[i] as number));
     // A row with nothing to show adds no gap.
     const shows = made.some((box) => box.height > 0);
     if (shows && rows.length > 0) y += gap;

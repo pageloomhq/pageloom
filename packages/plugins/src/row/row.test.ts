@@ -165,3 +165,75 @@ describe('grid', () => {
     expect(result.displayLists[0]?.commands.filter((c) => c.op === 'path')).toHaveLength(1);
   });
 });
+
+describe('auto widths', () => {
+  const field = (path: string, id: string) => paragraph([build.field(path)], { id });
+  const inner = (id: string, children: Block[], options: object = {}) =>
+    ({ id, t: 'row', children, ...options }) as never as Block;
+
+  test('hold rows and grids nested in them, by their own widths', async () => {
+    const words = [line('a'), line('b', 'abcdefghijkl')];
+    for (const block of [
+      inner('in', words),
+      inner('in', [line('a'), line('b')], { widths: [60, 60] }),
+      inner('in', words, { widths: ['10%', 'fill'] }),
+      grid([line('a'), line('b', 'abcdefghijkl')], { columns: 2 }),
+    ]) {
+      const outer = row([block, line('z')], { widths: ['auto', 'fill'] });
+      await expect(render([outer])).resolves.toBeDefined();
+    }
+  });
+
+  test('give nothing no room, and do not fail for it', async () => {
+    const cases = [
+      row([field('none', 'n'), line('b')], { widths: ['auto', 'fill'] }),
+      row([empty('e'), line('b')], { widths: ['auto', 'fill'] }),
+      grid([line('a'), line('b')], { widths: ['auto', 'auto', 'auto'] }),
+    ];
+    for (const block of cases) {
+      await expect(render([block], { none: '' })).resolves.toBeDefined();
+    }
+  });
+
+  test('size a table by what it holds, and none that is hidden', async () => {
+    const table = (options: object) =>
+      build.block({
+        t: 'table',
+        id: 't',
+        binding: 'items',
+        columns: [build.column('Qty', { path: 'q' })],
+        ...options,
+      });
+    const long = 'a long note that would take the whole width of the page if it could';
+    const beside = async (options: object, items: { q: string }[]) => {
+      const outer = row([table(options), line('n', long)], { widths: ['auto', 'fill'] });
+      const result = await render([outer], { items });
+      return result.pages[0]?.content[0]?.box.children[0]?.width;
+    };
+    expect(await beside({}, [{ q: '1' }])).toBeLessThan(60);
+    expect(await beside({ whenEmpty: 'hide' }, [])).toBe(0);
+  });
+
+  test('keep a header the same height on every page with page numbers', async () => {
+    const number = paragraph(
+      [{ r: 'pageNumber' }, build.text(' of '), { r: 'pageCount' }] as never,
+      { id: 'num' },
+    );
+    const body = Array.from({ length: 20 }, (_, i) => line(`l${i}`));
+    for (let words = 2; words < 24; words++) {
+      const note = line('note', 'word '.repeat(words).trim());
+      const footer = { default: [row([number, note], { widths: ['auto', 'fill'] })] };
+      await expect(render(body, {}, 160, { footer })).resolves.toBeDefined();
+    }
+  });
+
+  test('name the block at fault when measuring', async () => {
+    const bad = paragraph('x', { id: 'bad', paragraph: { indent: { firstLine: 2, hanging: 2 } } });
+    await expect(render([row([bad], { widths: ['auto'] })])).rejects.toThrow('(bad)');
+  });
+
+  test('limits the columns of a grid', async () => {
+    await expect(render([grid([], { columns: 101 })])).rejects.toThrow('g.columns');
+    await expect(render([grid([], { columns: 100 })])).resolves.toBeDefined();
+  });
+});

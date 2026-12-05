@@ -8,6 +8,7 @@ import {
   decorationOf,
   innerWidth,
 } from '../shared/container';
+import { laidOut } from '../shared/laid';
 
 export function layout(
   block: ContainerBlock,
@@ -31,10 +32,7 @@ export function layout(
           },
           block.id,
         );
-  const boxes = children.map((child, i) => {
-    const [box] = ctx.layoutChildren([child], widths[i] as number);
-    return box as LayoutBox;
-  });
+  const boxes = children.map((child, i) => laidOut(ctx, child, widths[i] as number));
   const lefts = columnLefts(widths, gap, padding.left);
   const { cells, height } = placeCells(boxes, lefts, padding.top, align);
   return {

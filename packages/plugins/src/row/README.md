@@ -8,6 +8,7 @@ Blocks side by side, as high as the highest.
   up: give the `if` an `else` to keep them in place.
 - `align`: `stretch` (default), `start`, `center` or `end`, down the row.
 - `gap`, `padding`, `background` and `border` as for a stack.
+- `stretch` does not reach into a row inside a row: its own cells keep their height (item 2.2).
 - A row moves to the next page whole; one taller than a page is an error. Dividing a row is item 2.2.
 
 ```json

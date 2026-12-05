@@ -4,6 +4,7 @@ import { bodyRows, hasHeader, type TableBlock } from './data';
 import { draw } from './draw';
 import { fragment } from './fragment';
 import { type CellContent, layout } from './layout';
+import { measure } from './measure';
 import { tableSchema } from './schema';
 import { validate } from './validate';
 
@@ -26,11 +27,7 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
     const header = hasHeader(block) ? block.columns.map((column) => column.header ?? []) : [];
     return textRequests([...header, ...bodyRows(block, values).flat()].flat(), block.id);
   },
-  // Columns of fixed width set the least; the others take what there is.
-  measure: ({ columns }, _, { maxWidth }) => ({
-    min: columns.reduce((sum, { width }) => sum + (typeof width === 'number' ? width : 0), 0),
-    max: maxWidth,
-  }),
+  measure,
   layout,
   fragment,
   draw,
