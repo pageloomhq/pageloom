@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { type Block, build, type JsonValue } from '@pageloom/core';
 import fc from 'fast-check';
 import { render, runsOf } from '../testing';
+import { keyValue } from '.';
 
 const { text, field } = build;
 const pair = (label: string, value: string) => ({ label: [text(label)], value: [text(value)] });
@@ -112,5 +113,87 @@ describe('key-value list', () => {
     };
     const box = await boxOf(row as never as Block);
     expect(box?.children[0]?.width).toBeLessThan(60);
+  });
+
+  test('gives a value whose word needs it more than half the width', async () => {
+    const long = 'the reference to quote when paying';
+    const items = [pair(long, 'ABCDEFGHIJKLMNOPQRST')];
+    const box = await boxOf(list({ items }));
+    const [label, value] = box?.children[0]?.children ?? [];
+    expect(label?.width).toBeLessThan(96);
+    expect((value?.x ?? 0) + (value?.width ?? 0)).toBeCloseTo(200, 6);
+    const auto = (id: string) => ({ ...(list({ items }) as object), id }) as never as Block;
+    const row = { id: 'r', t: 'row', widths: ['auto', 'auto'], children: [auto('a'), auto('b')] };
+    await expect(render([row as never as Block])).rejects.toThrow('do not fit');
+  });
+
+  test('does not wrap a label when there is room for it', async () => {
+    for (const label of ['Due date', 'Invoice number']) {
+      const row = {
+        id: 'r',
+        t: 'row',
+        widths: ['auto'],
+        children: [list({ items: [pair(label, '1')] }), build.paragraph('x', { id: 'p' })],
+      };
+      const box = await boxOf(row as never as Block);
+      expect(box?.children[0]?.children[0]?.children[0]?.lines).toHaveLength(1);
+    }
+  });
+
+  test('puts its space and indents around the list, not around each item', async () => {
+    const style = { spaced: { spaceBefore: 10, spaceAfter: 6, indent: { start: 5, end: 3 } } };
+    const block = list({ items: [pair('a', 'b'), pair('c', 'd')], style: 'spaced' });
+    const result = await render([block], {}, 600, {}, undefined, undefined, style);
+    const box = result.pages[0]?.content[0]?.box;
+    const [first, second] = box?.children ?? [];
+    expect([first?.x, first?.y, first?.width]).toEqual([5, 10, 192]);
+    expect(second?.y).toBeCloseTo(10 + (first?.height ?? 0), 6);
+    expect(box?.height).toBeCloseTo(16 + 2 * (first?.height ?? 0), 6);
+  });
+
+  test('stands labels on the right for auto direction, by their first letter', async () => {
+    const style = { any: { direction: 'auto' as const } };
+    const lay = async (label: string) => {
+      const block = list({ items: [pair(label, 'x')], style: 'any' });
+      const result = await render([block], {}, 600, {}, undefined, undefined, style);
+      const [l, v] = result.pages[0]?.content[0]?.box.children[0]?.children ?? [];
+      return (l?.x ?? 0) > (v?.x ?? 0);
+    };
+    expect(await lay('اسم')).toBe(true);
+    expect(await lay('Name')).toBe(false);
+  });
+
+  test('counts the items of every list against those of the document', async () => {
+    const rows = Array.from({ length: 10_000 }, () => ({ label: '', value: '' }));
+    const inside = {
+      id: 'r',
+      t: 'repeat',
+      binding: 'groups',
+      children: [list({ binding: '$root.rows' })],
+    };
+    const groups = Array.from({ length: 100 }, () => ({}));
+    await expect(render([inside as never as Block], { rows, groups })).rejects.toThrow(
+      'render.item_limit',
+    );
+    const many = Array.from({ length: 100_001 }, () => ({}));
+    const one = build.block({
+      t: 'table',
+      id: 't',
+      binding: 'rows',
+      columns: [build.column('A', { path: 'a' })],
+    });
+    await expect(render([one], { rows: many })).rejects.toThrow('render.item_limit');
+  });
+
+  test('is built bound or with items, and names the data it reads', async () => {
+    const bound = build.keyValue([], { id: 'b', binding: 'rows' });
+    expect(await shown([bound], { rows: [{ label: 'a', value: 'b' }] })).toEqual(['a', 'b']);
+    const own = {
+      id: 'k',
+      t: 'keyValue',
+      layout: 'columns',
+      items: [{ label: [text('By')], value: [field('who')] }],
+    };
+    expect(keyValue.dataPaths(own as never)).toEqual(['who']);
   });
 });

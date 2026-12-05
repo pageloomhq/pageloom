@@ -33,7 +33,11 @@ export const keyValue: BlockPlugin<KeyValueBlock> = {
     }
     return issues;
   },
-  dataPaths: ({ binding }) => (binding === undefined ? [] : [binding]),
+  dataPaths({ binding, items = [] }) {
+    if (binding !== undefined) return [binding];
+    const runs = items.flatMap(({ label, value }) => [...label, ...value]);
+    return runs.flatMap((run) => (run.r === 'field' ? [run.path] : []));
+  },
   resources(block, _, values) {
     const runs = itemsOf(block, values).flatMap(({ label, value }) => [...label, ...value]);
     // The space that parts an inline label from its value.
