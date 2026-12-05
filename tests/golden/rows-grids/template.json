@@ -1,0 +1,435 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 150,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "row",
+          "gap": 16,
+          "widths": [
+            "fill",
+            "auto"
+          ],
+          "children": [
+            {
+              "id": "from",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "n",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Northwind Traders",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "a",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "12 Harbour Road, Kochi 682 001, India"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ],
+              "gap": 2
+            },
+            {
+              "id": "meta",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "no",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Invoice INV-2041",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "d",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "5 December 2026"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ],
+              "gap": 2,
+              "padding": {
+                "top": 8,
+                "right": 8,
+                "bottom": 8,
+                "left": 8
+              },
+              "background": {
+                "kind": "solid",
+                "color": "#eef2f7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "parties",
+          "t": "row",
+          "gap": 10,
+          "widths": [
+            "50%",
+            "50%"
+          ],
+          "children": [
+            {
+              "id": "bill",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "bt",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Bill to",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "b1",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Contoso Ltd, 4 Long Street, a longer address that wraps over more than one line"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ],
+              "padding": {
+                "top": 8,
+                "right": 8,
+                "bottom": 8,
+                "left": 8
+              },
+              "border": {
+                "top": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                },
+                "right": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                },
+                "bottom": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                },
+                "left": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                }
+              }
+            },
+            {
+              "id": "ship",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "st",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Ship to",
+                      "marks": {
+                        "bold": true
+                      }
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "s1",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "गोदाम 7, पुणे · مستودع ٧"
+                    }
+                  ],
+                  "style": "body"
+                }
+              ],
+              "padding": {
+                "top": 8,
+                "right": 8,
+                "bottom": 8,
+                "left": 8
+              },
+              "border": {
+                "top": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                },
+                "right": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                },
+                "bottom": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                },
+                "left": {
+                  "width": 0.75,
+                  "paint": {
+                    "kind": "solid",
+                    "color": "#64748b"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "labels",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Labels, three across:"
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "grid",
+          "t": "grid",
+          "columns": 3,
+          "gap": 8,
+          "children": [
+            {
+              "id": "each",
+              "t": "repeat",
+              "binding": "items",
+              "children": [
+                {
+                  "id": "label",
+                  "t": "stack",
+                  "children": [
+                    {
+                      "id": "name",
+                      "t": "paragraph",
+                      "runs": [
+                        {
+                          "r": "field",
+                          "path": "name"
+                        }
+                      ],
+                      "style": "body"
+                    },
+                    {
+                      "id": "price",
+                      "t": "paragraph",
+                      "runs": [
+                        {
+                          "r": "field",
+                          "path": "price",
+                          "format": {
+                            "type": "currency",
+                            "currency": "EUR",
+                            "locale": "en-US"
+                          }
+                        }
+                      ],
+                      "style": "body"
+                    }
+                  ],
+                  "gap": 2,
+                  "padding": {
+                    "top": 6,
+                    "right": 6,
+                    "bottom": 6,
+                    "left": 6
+                  },
+                  "background": {
+                    "kind": "solid",
+                    "color": "#fafaf9"
+                  },
+                  "border": {
+                    "top": {
+                      "width": 0.5,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#94a3b8"
+                      }
+                    },
+                    "right": {
+                      "width": 0.5,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#94a3b8"
+                      }
+                    },
+                    "bottom": {
+                      "width": 0.5,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#94a3b8"
+                      }
+                    },
+                    "left": {
+                      "width": 0.5,
+                      "paint": {
+                        "kind": "solid",
+                        "color": "#94a3b8"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "foot",
+          "t": "row",
+          "align": "end",
+          "widths": [
+            "fill",
+            150
+          ],
+          "children": [
+            {
+              "id": "note",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Bottom aligned beside the total."
+                }
+              ],
+              "style": "body"
+            },
+            {
+              "id": "total",
+              "t": "stack",
+              "children": [
+                {
+                  "id": "tl",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "text",
+                      "text": "Total"
+                    }
+                  ],
+                  "style": "body"
+                },
+                {
+                  "id": "tv",
+                  "t": "paragraph",
+                  "runs": [
+                    {
+                      "r": "field",
+                      "path": "total",
+                      "format": {
+                        "type": "currency",
+                        "currency": "EUR",
+                        "locale": "en-US"
+                      }
+                    }
+                  ],
+                  "style": "body"
+                }
+              ],
+              "padding": {
+                "top": 10,
+                "right": 10,
+                "bottom": 10,
+                "left": 10
+              },
+              "background": {
+                "kind": "solid",
+                "color": "#dbeafe"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, price)"
+  }
+}
