@@ -1,12 +1,11 @@
 import type { BlockPlugin } from '@pageloom/engine';
-import { NO_PADDING, type StackBlock } from './data';
-import { draw } from './draw';
+import { type Decoration, drawDecoration, NO_PADDING } from '../shared/container';
 import { fragment } from './fragment';
-import { layout, type StackContent } from './layout';
+import { layout, type StackBlock } from './layout';
 import { stackSchema } from './schema';
 import { validate } from './validate';
 
-export const stack: BlockPlugin<StackBlock, StackContent> = {
+export const stack: BlockPlugin<StackBlock, Decoration> = {
   apiVersion: 1,
   holdsChildren: true,
   type: 'stack',
@@ -23,6 +22,6 @@ export const stack: BlockPlugin<StackBlock, StackContent> = {
   },
   layout,
   fragment,
-  draw,
+  draw: drawDecoration,
   tags: () => 'Div',
 };
