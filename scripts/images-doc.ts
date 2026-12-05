@@ -38,7 +38,16 @@ const grey = png({
   raw: rows(64, 32, (x) => [x < 32 ? 64 : 192]),
 });
 
+// The photo with EXIF data that says to turn it a quarter, which neither backend is to do.
+const turned = Uint8Array.from([
+  ...JPEG.subarray(0, 2),
+  ...[0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0],
+  ...[0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0],
+  ...JPEG.subarray(2),
+]);
+
 export const IMAGES = [
+  { id: 'turned', data: turned },
   { id: 'photo', data: JPEG },
   { id: 'disc', data: disc },
   { id: 'board', data: board },
@@ -83,6 +92,16 @@ const commands: DisplayCommand[] = [
   image('photo', 80, 126, 64, 32),
   { op: 'restore' },
   { op: 'path', path: box(10, 160, 204, 4), fill: { kind: 'solid', color: [0, 0, 0] } },
+  image('turned', 10, 176, 128, 64),
+  { op: 'save' },
+  { op: 'opacity', value: 0.5 },
+  {
+    op: 'path',
+    path: box(160, 186, 44, 44),
+    fill: { kind: 'solid', color: [1, 0, 0] },
+    stroke: { width: 16, paint: { kind: 'solid', color: [0, 0, 1] } },
+  },
+  { op: 'restore' },
 ];
 
 export const imagesPage: DisplayList = {

@@ -1,5 +1,6 @@
 // The objects that hold an image: a JPEG as it is, and a PNG as its samples, with a soft mask
 // where some of it is see-through (adr/0046).
+import { zlibSync } from 'fflate';
 import type { ObjectBody } from '../object';
 import { imageInfo } from './info';
 import { decodePng } from './png';
@@ -32,7 +33,9 @@ function flate(width: number, height: number, channels: 1 | 3, samples: Uint8Arr
   const parms = `/Predictor 12 /Colors ${channels} /BitsPerComponent 8 /Columns ${width}`;
   return {
     dict: `${dictionary(width, height, channels)} /DecodeParms << ${parms} >>`,
-    stream: predicted(samples, width * channels),
+    // Compressed at once, so that the images of a page are not all held as samples together.
+    stream: zlibSync(predicted(samples, width * channels), { level: 6 }),
+    filter: 'FlateDecode',
   };
 }
 

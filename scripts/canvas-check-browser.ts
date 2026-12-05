@@ -4,6 +4,7 @@
 import { decodeDisplayList } from '../packages/display-list/src/index';
 import { drawPage } from '../packages/engine/src/canvas/draw';
 import { type LoadedFont, loadFont } from '../packages/engine/src/text/shape';
+import { forPreview } from '../packages/pdf/src/image/preview';
 
 // Each font is fetched and parsed once.
 const fonts = new Map<string, Promise<LoadedFont>>();
@@ -27,8 +28,8 @@ const load = (ids: string[]) =>
 async function decode(images: [string, string][]): Promise<Map<string, ImageBitmap>> {
   const made = images.map(async ([id, base64]): Promise<[string, ImageBitmap]> => {
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-    const options = { imageOrientation: 'none', colorSpaceConversion: 'none' } as never;
-    return [id, await createImageBitmap(new Blob([bytes]), options)];
+    const options = { colorSpaceConversion: 'none' } as const;
+    return [id, await createImageBitmap(new Blob([forPreview(bytes).slice()]), options)];
   });
   return new Map(await Promise.all(made));
 }
@@ -49,8 +50,6 @@ export async function draw(
   // The page may end inside the last row or column of pixels.
   context.fillStyle = 'white';
   context.fillRect(0, 0, canvas.width, canvas.height);
-  // As a PDF reader enlarges an image that does not ask to be smoothed.
-  context.imageSmoothingEnabled = false;
   drawPage(context, list, {
     images: await decode(images),
     fonts: await load(fontIds),

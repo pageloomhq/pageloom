@@ -24,6 +24,7 @@ export interface CanvasSurface<P> {
   stroke(path: P): void;
   clip(path: P, rule?: 'nonzero' | 'evenodd'): void;
   globalAlpha: number;
+  imageSmoothingEnabled: boolean;
   drawImage(image: never, x: number, y: number, width: number, height: number): void;
 }
 
@@ -34,8 +35,8 @@ export interface DrawOptions<P> {
   /** Makes a path from SVG path data, such as `new Path2D(data)`. */
   createPath(data: string): P;
   /**
-   * The images already decoded, by ID, as the canvas draws them: without turning them by their
-   * EXIF data or converting their colours, which the PDF does not do either.
+   * The images already decoded, by ID. Each is to be decoded from `forPreview` of its file and
+   * without converting its colours, so that it is turned and coloured as in the PDF.
    */
   images?: ReadonlyMap<string, unknown>;
 }
@@ -109,6 +110,8 @@ export function drawPage<P>(
         const image = images?.get(command.assetId);
         if (image === undefined) throw new TextError(`unknown image: ${command.assetId}`);
         const { x, y, width: wide, height: high } = command;
+        // As a PDF reader enlarges an image that does not ask to be smoothed.
+        surface.imageSmoothingEnabled = false;
         surface.drawImage(image as never, x, y, wide, high);
       } else if (command.op === 'path') {
         const { fill, stroke, path } = command;

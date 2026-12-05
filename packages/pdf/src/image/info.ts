@@ -36,6 +36,9 @@ function jpegInfo(data: Uint8Array): ImageInfo {
   const corrupt = () => new ImageError('corrupt', 'a JPEG is damaged');
   let at = 2;
   let found: ImageInfo | undefined;
+  // The quantisation tables defined, and those the components of the frame name.
+  const tables = new Set<number>();
+  let named: number[] = [];
   while (at + 1 < data.length) {
     if (data[at] !== 0xff) throw corrupt();
     const marker = data[at + 1] as number;
@@ -44,12 +47,25 @@ function jpegInfo(data: Uint8Array): ImageInfo {
       at += 1;
       continue;
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+    // A second start, or an end before the picture.
+    if (marker === 0xd8 || marker === 0xd9) throw corrupt();
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
       at += 2;
       continue;
     }
     const length = word(data, at + 2);
     if (length < 2 || at + 2 + length > data.length) throw corrupt();
+    // Quantisation tables: one or several, each of 64 values of one or two bytes.
+    if (marker === 0xdb) {
+      let table = at + 4;
+      while (table < at + 2 + length) {
+        const [precision, id] = [(data[table] as number) >> 4, (data[table] as number) & 15];
+        if (precision > 1 || id > 3) throw corrupt();
+        tables.add(id);
+        table += 1 + 64 * (precision + 1);
+      }
+      if (table !== at + 2 + length) throw corrupt();
+    }
     // Start of frame: baseline, extended and progressive are what a reader of PDF decodes.
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
       if (marker > 0xc2) throw new ImageError('unsupported', 'a JPEG of an unusual kind');
@@ -58,7 +74,14 @@ function jpegInfo(data: Uint8Array): ImageInfo {
       if (channels !== 1 && channels !== 3) {
         throw new ImageError('unsupported', 'a CMYK JPEG, which is to be converted first');
       }
-      if (length < 8 + 3 * channels) throw corrupt();
+      if (found || length !== 8 + 3 * channels) throw corrupt();
+      named = Array.from({ length: channels }, (_, i) => {
+        // Each component says how often it is sampled across and down, and which table it uses.
+        const sampling = data[at + 11 + 3 * i] as number;
+        const [across, down] = [sampling >> 4, sampling & 15];
+        if (across < 1 || across > 4 || down < 1 || down > 4) throw corrupt();
+        return data[at + 12 + 3 * i] as number;
+      });
       const [height, width] = [word(data, at + 5), word(data, at + 7)];
       checkSize(width, height);
       found = { format: 'jpeg', width, height, channels };
@@ -67,7 +90,7 @@ function jpegInfo(data: Uint8Array): ImageInfo {
     if (marker === 0xda) {
       let end = data.length - 2;
       while (end > at && !(data[end] === 0xff && data[end + 1] === 0xd9)) end -= 1;
-      if (!found || end <= at) throw corrupt();
+      if (!found || end <= at || !named.every((table) => tables.has(table))) throw corrupt();
       return found;
     }
     at += 2 + length;

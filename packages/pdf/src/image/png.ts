@@ -90,15 +90,26 @@ function inflate(parts: readonly Uint8Array[], size: number): Uint8Array {
     out.set(chunk, length);
     length += chunk.length;
   });
-  // A little at a time: a small part can unpack to very much.
-  const STEP = 4096;
+  // In blocks of one size: a small block can unpack to very much, and pushing many tiny parts
+  // one by one takes time that grows far faster than they do.
+  const block = new Uint8Array(16_384);
+  let held = 0;
+  const push = (last: boolean) => {
+    // A copy, as the stream may keep what it is given.
+    stream.push(block.slice(0, held), last);
+    held = 0;
+  };
   try {
     for (const part of parts) {
-      for (let at = 0; at < part.length; at += STEP) {
-        stream.push(part.subarray(at, at + STEP));
+      for (let at = 0; at < part.length; ) {
+        const taken = Math.min(part.length - at, block.length - held);
+        block.set(part.subarray(at, at + taken), held);
+        held += taken;
+        at += taken;
+        if (held === block.length) push(false);
       }
     }
-    stream.push(new Uint8Array(0), true);
+    push(true);
   } catch (error) {
     if (error instanceof ImageError) throw error;
     throw corrupt('cannot be unpacked');
@@ -165,14 +176,24 @@ export function decodePng(file: Uint8Array): Samples {
   // A palette, a colour key or a channel of its own may make pixels see-through.
   const seeThrough = type === 4 || type === 6 || transparency !== undefined;
   const alpha = seeThrough ? new Uint8Array(width * height).fill(255) : undefined;
+  const most = 2 ** depth - 1;
+  const keyed = type === 0 || type === 2;
+  const entries = type === 3 ? (palette as Uint8Array).length / 3 : 0;
+  if (transparency && (keyed ? transparency.length !== channels * 2 : false)) {
+    throw corrupt('names a see-through colour of the wrong size');
+  }
+  if (transparency && type === 3 && transparency.length > entries) {
+    throw corrupt('has more transparency than colours');
+  }
+  // Only the bits the depth has count.
   const key =
-    transparency && (type === 0 || type === 2)
+    transparency && keyed
       ? Array.from(
           { length: channels },
-          (_, i) => ((transparency[i * 2] ?? 0) << 8) | (transparency[i * 2 + 1] ?? 0),
+          (_, i) =>
+            (((transparency[i * 2] as number) << 8) | (transparency[i * 2 + 1] as number)) & most,
         )
       : undefined;
-  const most = 2 ** depth - 1;
   const scaled = (value: number) =>
     depth === 16 ? value >> 8 : depth === 8 ? value : Math.round((value * 255) / most);
   const step = Math.max(1, (samples * depth) >> 3);

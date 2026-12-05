@@ -33,4 +33,11 @@ test('a reader of the PDF shows each image, clipped and see-through as asked', a
   expect(at(182, 122)).not.toEqual([255, 255, 255]);
   // The JPEG at 0.4 over white.
   near(90, 142, [255, 153, 153]);
+  // Not turned by its EXIF data: red at the left and blue at the right still.
+  near(30, 208, [255, 0, 0]);
+  near(120, 208, [0, 0, 255]);
+  // Half see-through: the fill, and the border where it lies over the fill and beside it.
+  near(182, 208, [255, 127, 127]);
+  near(164, 208, [127, 63, 191]);
+  near(156, 208, [127, 127, 255]);
 });

@@ -104,6 +104,54 @@ describe('images in a PDF', () => {
     );
   });
 
+  test('names each opacity once, as it is written', async () => {
+    const { objects } = await write(
+      sheet({ op: 'opacity', value: 0.3 }, { op: 'opacity', value: 0.1 + 0.2 }),
+    );
+    const [dict] = objects.filter((object) => object.dict.includes('/ExtGState'));
+    expect(dict?.dict.match(/\/A0_3 /g)).toHaveLength(1);
+  });
+
+  test('fills and then strokes a shape that is see-through, and only then', async () => {
+    const shape: DisplayCommand = {
+      op: 'path',
+      path: { segments: [['M', 0, 0], ['L', 10, 0], ['L', 10, 10], ['Z']] },
+      fill: { kind: 'solid', color: [1, 0, 0] },
+      stroke: { width: 2, paint: { kind: 'solid', color: [0, 0, 1] } },
+    };
+    const { objects } = await write(
+      sheet({ op: 'save' }, { op: 'opacity', value: 0.5 }, shape, { op: 'restore' }, shape),
+    );
+    const text = objects.map((object) => latin1(object.stream ?? new Uint8Array())).join('');
+    expect(text.match(/\nf\n/g)).toHaveLength(1);
+    expect(text.match(/\nS\n/g)).toHaveLength(1);
+    // After the restore the shape is opaque again, and drawn in one.
+    expect(text.match(/\nB\n/g)).toHaveLength(1);
+  });
+
+  test('refuses a second call while a page is being written', async () => {
+    const chunks: Uint8Array[] = [];
+    const writer = createPdfWriter((chunk) => void chunks.push(chunk), resources);
+    const first = writer.addPage(sheet(show('logo')));
+    await expect(writer.addPage(sheet(show('photo')))).rejects.toThrow('in progress');
+    await expect(writer.finish()).rejects.toThrow('in progress');
+    await first;
+    await writer.finish();
+    expect(images([...readPdf(concat(chunks)).objects.values()])).toHaveLength(2);
+  });
+
+  test("never hands the sink the caller's own bytes", async () => {
+    const data = Buffer.from(JPEG);
+    const chunks: Uint8Array[] = [];
+    const writer = createPdfWriter((chunk) => void chunks.push(chunk), {
+      ...resources,
+      images: [{ id: 'photo', data }],
+    });
+    await writer.addPage(sheet(show('photo')));
+    await writer.finish();
+    expect(chunks.some((chunk) => chunk.buffer === data.buffer)).toBe(false);
+  });
+
   test('are the same file for the same pages', async () => {
     const pages = [sheet(show('photo'), show('logo'))];
     expect((await write(...pages)).bytes).toEqual((await write(...pages)).bytes);

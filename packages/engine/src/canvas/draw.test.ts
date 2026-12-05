@@ -170,6 +170,9 @@ describe('drawPage', () => {
       'image bitmap 1 2 3 4',
     ]);
     expect(() => drawPage(surface, page(image), options)).toThrow('unknown image');
+    const flat: DisplayCommand = { ...image, width: 0 };
+    const known = { ...options, images: new Map([['a', 'bitmap']]) };
+    expect(() => drawPage(surface, page(flat), known)).toThrow('needs a size');
   });
 
   test('rejects what the PDF writer rejects, and restores the canvas', () => {
@@ -181,7 +184,6 @@ describe('drawPage', () => {
       page({ op: 'save' }),
       page({ op: 'opacity', value: 2 }),
       page({ op: 'transform', m: [1, 0, 0, 1, 0, 0] }),
-      page({ op: 'image', assetId: 'a', x: 0, y: 0, width: 0, height: 1 }),
       page(run([glyph], [0], { size: 0 })),
       page(run([999_999], [0])),
       page(run([font.glyphCount], [0])),

@@ -60,7 +60,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   // The object of each image written, by resource name, and by the hash of its file.
   const written = new Map<string, number>();
   const byHash = new Map<string, number>();
-  const opacities = new Set<number>();
+  // By name, which is made from the number as written, so that two never share one.
+  const opacities = new Map<string, string>();
 
   const used = new Map<string, FontUse>();
   const pages: number[] = [];
@@ -117,24 +118,35 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       const { width, height } = page.pageSize;
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
       // Images are read here, so that a damaged one also rejects the page before its first byte.
+      // Busy from here on, as reading them takes turns with whatever else is called.
+      state = 'busy';
       const fresh: { name: string; hash: string; objects: ReturnType<typeof imageObjects> }[] = [];
       const first = new Map<string, number>();
       let next = nextId;
-      for (const id of drawn.shown) {
-        const { name, data } = images.get(id) as { name: string; data: Uint8Array };
-        if (written.has(name)) continue;
-        const hash = [...(await sha256(data.slice()))].map(hexByte).join('');
-        // The same file under another ID is held once.
-        const same = byHash.get(hash) ?? first.get(hash);
-        if (same !== undefined) {
-          fresh.push({ name, hash, objects: [] });
-          continue;
+      const prepare = async () => {
+        for (const id of drawn.shown) {
+          const { name, data } = images.get(id) as { name: string; data: Uint8Array };
+          if (written.has(name)) continue;
+          const hash = [...(await sha256(new Uint8Array(data)))].map(hexByte).join('');
+          // The same file under another ID is held once.
+          const same = byHash.get(hash) ?? first.get(hash);
+          if (same !== undefined) {
+            fresh.push({ name, hash, objects: [] });
+            continue;
+          }
+          const at = next;
+          const objects = imageObjects(data, (i) => reference(at + i));
+          first.set(hash, at);
+          fresh.push({ name, hash, objects });
+          next += objects.length;
         }
-        const at = next;
-        const objects = imageObjects(data, (i) => reference(at + i));
-        first.set(hash, at);
-        fresh.push({ name, hash, objects });
-        next += objects.length;
+      };
+      try {
+        await prepare();
+      } catch (error) {
+        // Nothing has been written, so the writer can go on.
+        state = 'ready';
+        throw error;
       }
       await run(async () => {
         for (const { name, hash, objects } of fresh) {
@@ -147,7 +159,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           byHash.set(hash, nextId);
           for (const body of objects) await writeObject(nextId++, body);
         }
-        for (const value of drawn.opacities) opacities.add(value);
+        for (const value of drawn.opacities) opacities.set(opacityName(value), formatNumber(value));
         for (const [id, use] of pageUse) {
           const total = used.get(id);
           if (!total) {
@@ -213,11 +225,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         }
         if (opacities.size > 0) {
           const states = [...opacities]
-            .sort((a, b) => a - b)
-            .map((value) => {
-              const alpha = formatNumber(value);
-              return `/${opacityName(value)} << /ca ${alpha} /CA ${alpha} >>`;
-            });
+            .sort(([, a], [, b]) => Number(a) - Number(b))
+            .map(([name, alpha]) => `/${name} << /ca ${alpha} /CA ${alpha} >>`);
           resourceDict += ` /ExtGState << ${states.join(' ')} >>`;
         }
         await writeObject(RESOURCES, { dict: resourceDict });

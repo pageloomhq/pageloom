@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { zlibSync } from 'fflate';
 import { ImageError } from './error';
 import { chunk, JPEG, type PngSpec, png } from './fixtures';
 import { imageInfo } from './info';
@@ -143,6 +144,31 @@ describe('decodePng', () => {
     expect([...(decodePng(grey).alpha ?? [])]).toEqual([0, 255]);
   });
 
+  test('reads a file cut into the smallest parts in good time', () => {
+    const [width, height] = [512, 512];
+    const raw = new Uint8Array(height * (1 + width));
+    // Stored blocks, which the compressed stream holds back until each is whole.
+    const packed = zlibSync(raw, { level: 0 });
+    const parts = Array.from(packed, (byte) => chunk('IDAT', [byte]));
+    const head = png({ width, height, type: 0, raw: [0] }).subarray(0, 33);
+    const cut = Uint8Array.from([...head, ...parts.flat(), ...chunk('IEND', [])]);
+    const started = performance.now();
+    expect(decodePng(cut).color).toHaveLength(width * height);
+    expect(performance.now() - started).toBeLessThan(2000);
+  }, 20_000);
+
+  test('refuses see-through colours of the wrong size, and reads only their bits', () => {
+    const grey = { width: 2, height: 1, type: 0, raw: [0, 7, 8] };
+    for (const transparency of [[], [0], [0, 1, 2]]) {
+      expect(() => decodePng(png({ ...grey, transparency }))).toThrow('wrong size');
+    }
+    const palette = { width: 1, height: 1, type: 3, palette: [1, 2, 3], raw: [0, 0] };
+    expect(() => decodePng(png({ ...palette, transparency: [0, 0] }))).toThrow('more transparency');
+    // The upper byte means nothing at 8 bits.
+    const found = decodePng(png({ ...grey, transparency: [1, 7] }));
+    expect([...(found.alpha ?? [])]).toEqual([0, 255]);
+  });
+
   test('refuses what is damaged, and never unpacks more than the size asks', () => {
     const good = { width: 2, height: 1, raw: [0, 1, 2, 3, 4, 5, 6] };
     const cases: [Uint8Array, string][] = [
@@ -193,13 +219,17 @@ describe('decodePng', () => {
 });
 
 describe('imageInfo', () => {
+  const table = (id = 0) => [0xff, 0xdb, 0, 67, id, ...new Array(64).fill(1)];
   // A frame header for the marker, depth and number of components given.
+  const frame = (marker: number, depth: number, components: number, sampling = 0x11, uses = 0) => [
+    ...[0xff, marker, 0, 8 + 3 * components, depth, 0, 8, 0, 16, components],
+    ...Array.from({ length: components }, (_, i) => [i + 1, sampling, uses]).flat(),
+  ];
+  const START = [0xff, 0xd8];
+  const SCAN = [0xff, 0xda, 0, 2, 0xff, 0xd9];
+  const file = (...parts: number[][]) => Uint8Array.from(parts.flat());
   const jpeg = (marker: number, depth: number, components: number) =>
-    Uint8Array.from([
-      ...[0xff, 0xd8, 0xff, marker, 0, 8 + 3 * components, depth, 0, 8, 0, 16, components],
-      ...new Array(3 * components).fill(0),
-      ...[0xff, 0xda, 0, 2, 0xff, 0xd9],
-    ]);
+    file(START, table(), frame(marker, depth, components), SCAN);
 
   test('reads the size and channels of a JPEG', () => {
     expect(imageInfo(JPEG)).toEqual({ format: 'jpeg', width: 128, height: 64, channels: 3 });
@@ -214,6 +244,28 @@ describe('imageInfo', () => {
     expect(() => imageInfo(JPEG.subarray(0, JPEG.length - 40))).toThrow('damaged');
     expect(() => imageInfo(JPEG.subarray(0, 100))).toThrow('damaged');
     expect(() => imageInfo(new TextEncoder().encode('<svg/>'))).toThrow('neither');
+  });
+
+  test('refuses a JPEG whose parts do not make a picture', () => {
+    const good = frame(0xc0, 8, 3);
+    for (const broken of [
+      file(START, table(), good, good, SCAN),
+      file(START, START, table(), good, SCAN),
+      file(START, table(), good, [0xff, 0xd9], SCAN),
+      file(START, good, SCAN),
+      file(START, table(1), good, SCAN),
+      file(START, table(), frame(0xc0, 8, 3, 0x01), SCAN),
+      file(START, table(), frame(0xc0, 8, 3, 0x51), SCAN),
+      file(START, [0xff, 0xdb, 0, 4, 0, 1], good, SCAN),
+      file(
+        START,
+        table(),
+        [...good.slice(0, 3), (good[3] as number) + 1, ...good.slice(4), 0],
+        SCAN,
+      ),
+    ]) {
+      expect(() => imageInfo(broken)).toThrow('damaged');
+    }
   });
 
   test('gives only its own errors for any bytes', () => {

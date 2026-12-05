@@ -101,6 +101,9 @@ export function pageContent(
   const wanted: string[] = [];
   const shownImages = new Set<string>();
   const opacities = new Set<number>();
+  // The opacity in effect, and those saved with the rest of the graphics state.
+  let alpha = 1;
+  const saved: number[] = [];
 
   const text = (run: GlyphRun) => {
     const font = fonts.get(run.fontId);
@@ -180,11 +183,14 @@ export function pageContent(
   };
 
   for (const command of list.commands) {
-    if (command.op === 'save') content += 'q\n';
-    else if (command.op === 'clip') {
+    if (command.op === 'save') {
+      saved.push(alpha);
+      content += 'q\n';
+    } else if (command.op === 'clip') {
       const evenOdd = command.path.rule === 'evenodd' ? '*' : '';
       content += `${pathOperators(command.path, height)}W${evenOdd} n\n`;
     } else if (command.op === 'opacity') {
+      alpha = command.value;
       opacities.add(command.value);
       content += `/${opacityName(command.value)} gs\n`;
     } else if (command.op === 'image') {
@@ -194,15 +200,21 @@ export function pageContent(
       const { x, y, width: wide, height: high } = command;
       // An image is one unit square, which this stretches and places.
       content += `q\n${numbers(wide, 0, 0, high, x, height - y - high)} cm\n/${name} Do\nQ\n`;
-    } else if (command.op === 'restore') content += 'Q\n';
-    else if (command.op === 'text') text(command.run);
+    } else if (command.op === 'restore') {
+      alpha = saved.pop() ?? 1;
+      content += 'Q\n';
+    } else if (command.op === 'text') text(command.run);
     else if (command.op === 'path') {
       const { path, fill, stroke } = command;
       const evenOdd = path.rule === 'evenodd' ? '*' : '';
       if (fill) content += `${numbers(...solidColor(fill))} rg\n`;
+      // `B` keeps the stroke from blending with its own fill, which a canvas cannot do, so a
+      // see-through shape is filled and then stroked.
+      const apart = fill !== undefined && stroke !== undefined && alpha < 1;
+      if (apart) content += `${pathOperators(path, height)}f${evenOdd}\n`;
       // The stroke settings must not reach later commands.
       if (stroke) content += `q\n${strokeOperators(stroke)}`;
-      const paint = !stroke ? `f${evenOdd}` : fill ? `B${evenOdd}` : 'S';
+      const paint = !stroke ? `f${evenOdd}` : fill && !apart ? `B${evenOdd}` : 'S';
       content += `${pathOperators(path, height)}${paint}\n`;
       if (stroke) content += 'Q\n';
     } else if (command.op === 'anchor') {

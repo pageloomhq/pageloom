@@ -23,11 +23,15 @@ engine must still be safe with any bytes.
   page first shows it, before any of that page is written.
 - `clip` narrows what is drawn until `restore`. `opacity` replaces the opacity set before, for fill and stroke.
 - Neither backend turns an image by its EXIF data or converts its colours, and an enlarged image is not smoothed.
+  A browser turns a picture by its EXIF data even when asked not to, so a preview decodes `forPreview` of the file.
+- A shape that is filled and stroked while see-through is filled and then stroked, so the stroke blends with the
+  fill under it, as on a canvas.
 - Not part of 1.7: SVG (built separately), web addresses and base64 data (stage I2), `maxDpi` and `adjust` (stage
   I3, refused until then).
 
 ## Consequences
 
 - Metadata in a JPEG, such as a place of a photograph, stays in the PDF: removing it is the platform's job.
+- A JPEG's headers are checked, not its picture: one cut short within the picture is drawn as flat grey.
 - Two JPEG decoders smooth colour edges differently, which shows when a very small JPEG is enlarged many times.
 - An image's colour profile is not carried into the PDF.
