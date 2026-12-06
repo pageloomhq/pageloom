@@ -82,4 +82,5 @@ These were the original ideas; many have since moved into the v2 design and buil
 | 31 | Background removal | Document tool on assets | After launch, with caution |
 | 32 | Image filter presets and saved adjustment presets | Object tool | After launch |
 | 33 | Pageloom PDF tools for existing PDFs: links, bookmarks, attachments, metadata, layers, redaction, font inspection and replacement, accessibility tags, comparison | Separate product on the PDF package | After launch |
-
+| 34 | Import PowerPoint (.pptx) and PDF as editable templates | Import | Phase 5 or after launch |
+| 35 | Growth pages: llms.txt, comparison and use-case pages, template gallery, one-line installers | Marketing | Launch |

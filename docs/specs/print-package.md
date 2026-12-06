@@ -340,7 +340,7 @@ packages/print-fonts-noto/  Noto fallback fonts by script
 | PR.7 | Links, bookmarks, TOC; watermark; merge, append, attachments | 0.2 |
 | PR.8 | Data templates and helpers | 0.2 |
 | PR.9 | `print-images` add-on; image options (maxDpi, colour) | 0.2 |
-| PR.10 | Puppeteer and wkhtmltopdf compatibility; migration guides; batch and worker pool; Docker server; playground and preview component → **0.2** | 0.2 |
+| PR.10 | Puppeteer and wkhtmltopdf compatibility; migration guides; batch and worker pool; Docker server; playground and preview component → **0.2** (the MCP `print_html` tool, OT.1, ships with 0.2 or right after) | 0.2 |
 | PR.11 | MathML and LaTeX, chemistry → **0.3** | 0.3 |
 | PR.12 | Print CSS v2; PDF/A-2b/3b; passwords; colour emoji; conformance suite published → **1.0** | 1.0 |
 | PR.13 | Digital signatures; linearized output; footnotes | 1.x |
@@ -350,4 +350,4 @@ packages/print-fonts-noto/  Noto fallback fonts by script
 
 Docs site and playground live · conformance results published · benchmarks published against browser-based tools
 (same documents, honest methodology) · licence and pricing final · Docker image signed · npm provenance enabled ·
-security review done · support channels ready · launch posts and migration guides.
+security review done · support channels ready · launch posts and migration guides · llms.txt and comparison pages (Puppeteer alternative, HTML to PDF without Chrome).

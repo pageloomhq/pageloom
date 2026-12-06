@@ -103,6 +103,23 @@ Gate and developer beta (paid, API only).
 | 4.12 | Starters, components editor, form-fill, public links | Invoice in < 5 minutes |
 | 4.13 | Admin panel, API playground | Support without DB access |
 | 4.14 | Header and footer editing per `pagination.md` (double-click, options bar, first/even/last variants, page numbers, links between sections) | Variant golden tests; editor tests |
+| 4.15 | Design check panel and markers (`docs/specs/design-check.md`); rules also run in the linter | Rules flag the seeded faults |
+| 4.16 | Templates as code: styles × layouts, build script, golden previews (`docs/specs/templates-as-code.md`) | Build validates and previews every template |
+
+## OpenTempl learnings
+
+Ideas adopted from OpenTempl (`docs/design/opentempl-learnings.md`); patterns only, not its rendering pipeline.
+
+| ID | Idea | Spec | Phase |
+|---|---|---|---|
+| OT.1 | MCP server: draft → engine-rendered preview → "open in studio" link | `docs/specs/mcp-server.md` | Print tools after print 0.2; template tools after Phase 3 API |
+| OT.2 | Design check: contrast, tiny text, low-resolution images and more | `docs/specs/design-check.md` | Phase 4 (rules in core earlier) |
+| OT.3 | Templates as code: styles separate from layouts, helper kit, validating build | `docs/specs/templates-as-code.md` | Phase 4 (with starters, 4.12) |
+| OT.4 | End-to-end encrypted sharing for co-editing | `opentempl-learnings.md` | Phase 5 (with 5.9) |
+| OT.5 | Import PowerPoint and PDF as editable templates | Backlog 34 | Phase 5 or after launch |
+| OT.6 | Growth: `llms.txt`, comparison and use-case pages, template gallery pages, one-line installers | Launch checklist | Print 1.0 launch and Phase 6 |
+
+On the print-first track, OT.1's `print_html` tool comes after `@pageloom/print` 0.2.
 
 ## Phase 5 · Ecosystem, AI, enterprise (12–16 weeks)
 
