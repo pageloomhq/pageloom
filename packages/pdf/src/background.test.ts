@@ -170,6 +170,73 @@ describe('what a copy leaves behind', () => {
   });
 });
 
+describe('what a copy costs', () => {
+  const make = (data: Uint8Array) => () =>
+    createPdfWriter(() => {}, {
+      fonts: [],
+      subsetter: new Uint8Array(),
+      pdfPages: [{ id: 'a', data, page: 1 }],
+    });
+
+  test('a value used over and over is charged each time, and refused as too large', () => {
+    // A string of a megabyte, in an array that names it forty times: 80 million characters from a small file.
+    const objects = simpleObjects();
+    objects[2] = {
+      num: 3,
+      body: '<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Fonts 7 0 R >> >>',
+    };
+    objects.push(
+      { num: 6, body: `(${'A'.repeat(1_000_000)})` },
+      { num: 7, body: `[${Array.from({ length: 40 }, () => '6 0 R').join(' ')}]` },
+    );
+    let found: unknown;
+    try {
+      make(source('', objects))();
+    } catch (error) {
+      found = error;
+    }
+    expect(found).toBeInstanceOf(BackgroundError);
+    expect((found as BackgroundError).kind).toBe('too_large');
+  });
+
+  test('an object that one page copies and another reads as content is nothing to the other', async () => {
+    // Object 7 is a form on page 1 and the content of page 2, which also names it among its resources.
+    const objects: TestObject[] = [
+      { num: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+      { num: 2, body: '<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 /MediaBox [0 0 100 100] >>' },
+      { num: 3, body: '<< /Type /Page /Parent 2 0 R /Resources << /XObject << /X 7 0 R >> >> >>' },
+      {
+        num: 5,
+        body: '<< /Type /Page /Parent 2 0 R /Contents 7 0 R /Resources << /XObject << /X 7 0 R >> >> >>',
+      },
+      {
+        num: 7,
+        body: '/Type /XObject /Subtype /Form /BBox [0 0 1 1]',
+        data: new TextEncoder().encode('q Q'),
+      },
+    ];
+    const data = source('', objects);
+    const size = { width: 100, height: 100 };
+    const out = await write(
+      [
+        { id: 'a', data, page: 1 },
+        { id: 'b', data, page: 2 },
+      ],
+      [list(['a'], size), list(['b'], size)],
+    );
+    // All pages share one set of resources, which names the forms in the order given: Fm0 is a, Fm1 is b.
+    const doc = parsePdf(out);
+    const named = dict(dict(doc.resolve(doc.page(1).resources)).map.get('XObject'));
+    const form = doc.resolve(named.map.get('Fm1')) as PdfStream;
+    const x = dict(dict(form.dict.map.get('Resources')).map.get('XObject')).map.get('X');
+    expect(x).toBeNull();
+    // Page 1 still has its own copy.
+    const first = formOf(out).form;
+    const own = dict(dict(first.dict.map.get('Resources')).map.get('XObject')).map.get('X');
+    expect(own).toMatchObject({ kind: 'ref' });
+  });
+});
+
 describe('a background that cannot be used', () => {
   test('a file that is refused fails when the writer is made', () => {
     const encrypted = buildTable(simpleObjects(), '/Root 1 0 R /Encrypt 5 0 R');

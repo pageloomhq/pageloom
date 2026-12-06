@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { PdfPageData, ResourceProvider } from '../contracts/resources';
 import { RenderError } from '../render/error';
-import { createDocumentPdfPages } from './pdf-pages';
+import { createDocumentPdfPages, MOST_BACKGROUNDS } from './pdf-pages';
 
 /** A file the parser accepts: no pages at all would be refused, so it holds one empty page. */
 const file = (extra = ''): Uint8Array =>
@@ -38,6 +38,13 @@ describe('the PDF pages of a document', () => {
     for (let page = 1; page <= 3; page++) pages.request({ assetId: 'a', page }, 'p');
     pages.request({ assetId: 'a', page: 2 }, 'p');
     expect(() => pages.request({ assetId: 'a', page: 4 }, 'p')).toThrow(RenderError);
+  });
+
+  test('the limits a document has are 100 distinct pages and 100 MB of files', () => {
+    expect(MOST_BACKGROUNDS).toEqual({ distinct: 100, totalBytes: 100_000_000 });
+    const pages = createDocumentPdfPages();
+    for (let page = 1; page <= 100; page++) pages.request({ assetId: 'a', page }, 'p');
+    expect(() => pages.request({ assetId: 'a', page: 101 }, 'p')).toThrow(RenderError);
   });
 
   test('a file is asked for once, however many of its pages are shown', async () => {

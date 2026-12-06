@@ -113,9 +113,10 @@ describe('work that a file makes the parser do', () => {
     for (let n = 3; n < 30_000; n++) text += `${n} 0 obj\n<< /Length 1 >>\nstream\nxx\n`;
     text += 'endstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n';
     const bytes = new TextEncoder().encode(text);
-    const start = performance.now();
-    expect(parsePdf(bytes).pageCount).toBe(0);
-    expect(performance.now() - start).toBeLessThan(5000);
+    // Read in a few steps for each stream; had every scan been charged in full, the budget would be gone.
+    expect(parsePdf(bytes, { maxSteps: 3_000_000 }).pageCount).toBe(0);
+    // And the scan is charged: with next to no steps the file is refused.
+    expect(codeOf(() => parsePdf(bytes, { maxSteps: 1000 }))).toBe('pdf.limit');
   });
 
   test('white space and comments are charged', () => {

@@ -27,7 +27,10 @@ reads such files; this decides how a page reaches the display list, the writer a
   The objects it reaches are copied with new numbers, shared by the other pages of the same file. Streams are
   copied as stored, with their filters. Dropped: `Parent`, `StructParent(s)`, `Metadata`, `PieceInfo`,
   `LastModified`, `AF`, and what only they led to is not copied; a stream with its data in another file is
-  refused. The copy is held compressed until it is written. Objects that are neither dictionaries
+  refused. The copy is held compressed until it is written. The text of copied values is charged each time a
+  value is used, 32 MB in all for a document, so that a small file cannot make a large one by naming a long
+  string many times; past that the page is `pdf.too_large`. An object that a page reads as its content stream is
+  nothing among its resources, even if another page copies it. Objects that are neither dictionaries
   nor streams are written where they are used, and a loop among them is refused.
 - **Not copied:** annotations, form fields, the page's transparency `Group` and the document's optional-content
   settings. A background is how the page looks.
@@ -42,6 +45,8 @@ reads such files; this decides how a page reaches the display list, the writer a
 
 - A background with values drawn as form-field appearances only (no page content) does not show them.
 - Fonts and images of the source are embedded again and cost bytes; a file used under two IDs is not shared.
+- Each file is read twice, once by the engine to check it and once by the writer to copy it; and the writer's
+  loops over pages are quadratic in the pages shown (at most 100). Both are cheap at these sizes.
 - A page used on 50 pages of the output is written once.
 - The canvas is not equal to the PDF here. A real renderer waits for a use in the editor.
 - Format 3 changes the number of `link` and the later commands, so format 2 files are not read.

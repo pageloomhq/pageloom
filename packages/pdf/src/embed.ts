@@ -20,6 +20,8 @@ const DROPPED = new Set([
 const EXTERNAL = ['F', 'FFilter', 'FDecodeParms'];
 /** Values of one page are written at most this many times over, however they refer to each other. */
 const MOST_NODES = 5_000_000;
+/** Characters of copied dictionaries and values, for all the pages of a document: what is kept until written. */
+const MOST_TEXT = 32 * 1024 * 1024;
 const MOST_DEPTH = 64;
 
 /** A page of another PDF that cannot be copied. `id` is the one the display list gave it. */
@@ -101,6 +103,16 @@ export interface Embedder {
 
 export function createEmbedder(): Embedder {
   let next = 0;
+  // What the copied values have cost so far, in characters, however often a value is used.
+  let text = 0;
+  const charge = (characters: number): void => {
+    text += characters;
+    if (text > MOST_TEXT) throw new PdfParseError('pdf.limit', 'the pages to copy hold too much');
+  };
+  const counted = (piece: string): string => {
+    charge(piece.length);
+    return piece;
+  };
   // The slot of each object of each file, so that pages of one file share what they have in common.
   const shared = new Map<PdfDocument, Map<number, number>>();
   const drafts = new Map<number, Draft>();
@@ -125,6 +137,7 @@ export function createEmbedder(): Embedder {
       }
       slots.push(slot);
     }
+    const here = new Set(slots);
     let nodes = 0;
     const value = (v: PdfValue, depth: number): string => {
       if (++nodes > MOST_NODES || depth > MOST_DEPTH) {
@@ -132,12 +145,14 @@ export function createEmbedder(): Embedder {
       }
       if (v === null) return 'null';
       if (typeof v === 'boolean') return String(v);
-      if (typeof v === 'number') return real(v);
+      if (typeof v === 'number') return counted(real(v));
       if (Array.isArray(v)) return `[${v.map((item) => value(item, depth + 1)).join(' ')}]`;
       switch (v.kind) {
         case 'name':
-          return name(v.value);
+          return counted(name(v.value));
         case 'string':
+          // Before it is made, as it may be longer than anything else the page holds.
+          charge(v.bytes.length * 2 + 2);
           return `<${Array.from(v.bytes, hexByte).join('')}>`;
         case 'dict':
           return `<< ${entries(v.map, depth + 1)} >>`;
@@ -151,8 +166,10 @@ export function createEmbedder(): Embedder {
             !Array.isArray(target) &&
             (target.kind === 'dict' || target.kind === 'stream')
           ) {
+            // Only what this page copied: an object another page has, but this one reads as a content
+            // stream, is nothing here, whether or not the other page is ever shown.
             const slot = slotsOf.get(v.num);
-            return slot === undefined ? 'null' : token(slot);
+            return slot === undefined || !here.has(slot) ? 'null' : counted(token(slot));
           }
           return value(target, depth + 1);
         }
