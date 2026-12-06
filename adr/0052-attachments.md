@@ -17,8 +17,11 @@ What such a file means, and whether a file conforms, is not for the writer to de
   ASCII, other characters as `_`), `UF` (the whole name), `EF`, `AFRelationship` and `Desc`. The catalog lists them in
   the `EmbeddedFiles` names, by the bytes of their names, and in `AF`.
 - Checked before anything is written: at most 100 files, 20 MB each and 100 MB together; a name of 1 to 255
-  characters without a path separator, a control character or any of `:*?"<>|`, and not `.` or `..`; no two names
-  alike without regard to case; a media type of the form `type/subtype`.
+  characters without a path separator, a control, format or separator character (which includes those that turn
+  the order of what is shown), or any of `:*?"<>|`; not `.` or `..`, not ending in a dot or a space, not the name
+  of a Windows device such as `CON` or `LPT1`, with or without an extension; no two names alike without regard to
+  case or to accents written two ways; a media type of `type/subtype`, each beginning with a letter or a digit.
+  The list is copied when the writer is made and checked again before the file is finished.
 - Nothing reads the clock: an attachment has a date only if the caller gives one.
 - `bun run generate` takes `--attach <file>`, repeatable, under the file's own name and the type its extension says.
 

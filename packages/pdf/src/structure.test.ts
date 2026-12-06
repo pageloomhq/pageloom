@@ -297,4 +297,35 @@ describe('the structure tree', () => {
     const { tree } = treeOf(objects);
     expect(JSON.stringify(tree)).toContain('"role":"TR"');
   });
+
+  test('writes a scope only of the two kinds, and only on a header cell', async () => {
+    const scoped = (role: string, scope: string) =>
+      ({ op: 'beginTag', role, scope }) as never as DisplayCommand;
+    for (const [role, scope] of [
+      ['TD', 'Column'],
+      ['P', 'Row'],
+      ['TH', 'Both'],
+      ['TH', '/X >> /Y'],
+    ] as const) {
+      await expect(write([sheet(scoped(role, scope), close)])).rejects.toThrow(
+        'only a header cell',
+      );
+    }
+    await expect(write([sheet(scoped('TH', 'Row'), box(), close)])).resolves.toBeDefined();
+  });
+
+  test('keeps the names that links lead to in the order of their bytes, a name before those it begins', async () => {
+    const destination = (name: string): DisplayCommand => ({
+      op: 'anchor',
+      blockId: name,
+      x: 0,
+      y: 0,
+    });
+    const { objects } = await write([sheet(destination('ab'), destination('a'), destination('B'))]);
+    const names =
+      [...objects.values()].find((o) => o.dict.includes('/Names [') && o.dict.includes('<42>'))
+        ?.dict ?? '';
+    const keys = [...names.matchAll(/<([0-9A-F]+)> \[/g)].map(([, hex]) => hex);
+    expect(keys).toEqual(['42', '61', '6162']);
+  });
 });

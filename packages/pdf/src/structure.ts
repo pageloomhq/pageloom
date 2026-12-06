@@ -239,7 +239,9 @@ export function createStructure(): Structure {
           `/K [${kids.join(' ')}]`,
           ...(node.alt !== undefined ? [`/Alt ${textString(node.alt)}`] : []),
           ...(node.lang !== undefined ? [`/Lang ${textString(node.lang)}`] : []),
-          ...(node.scope !== undefined ? [`/A << /O /Table /Scope /${node.scope} >>`] : []),
+          ...(node.scope !== undefined
+            ? [`/A << /O /Table /Scope ${formatName(node.scope)} >>`]
+            : []),
         ];
         await put(base + i, entries.join(' '));
       }

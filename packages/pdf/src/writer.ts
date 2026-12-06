@@ -17,7 +17,7 @@ import {
 } from './metadata';
 import { encodeObject, type ObjectBody } from './object';
 import { createStructure, recordTags } from './structure';
-import { formatNumber, hexByte } from './syntax';
+import { formatNumber, hexByte, utf16Hex } from './syntax';
 
 /** Receives the file in order. A returned promise is awaited before the next chunk. */
 export type PdfSink = (chunk: Uint8Array) => void | Promise<void>;
@@ -86,7 +86,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
 
   // Checked at the start, so that nothing is written before a bad value is found.
   checkAttachments(resources.attachments);
-  const attachments = resources.attachments ?? [];
+  // A copy of the list, which is checked again at the end: the caller may change what it holds.
+  const attachments = [...(resources.attachments ?? [])];
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
 
   const used = new Map<string, FontUse>();
@@ -247,6 +248,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async finish() {
       assertReady();
       if (pages.length === 0) throw new PdfError('the document has no pages');
+      checkAttachments(attachments);
       if ([...asked].some((name) => !destinations.has(name))) {
         throw new PdfError('a link leads to a destination that no page has');
       }
@@ -301,9 +303,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           specifications.push({ name: attachment.name, id });
         }
         if (specifications.length > 0) {
-          // Sorted by the bytes of the names as they are written.
-          const keyed = specifications.map(({ name, id }) => ({ key: textString(name), id }));
-          keyed.sort((a, b) => (a.key < b.key ? -1 : 1));
+          // Sorted by the bytes of the names as they are written: by their hex digits alone, as `>`
+          // would put a name after those it begins.
+          const keyed = specifications.map(({ name, id }) => ({
+            sort: utf16Hex(name),
+            key: textString(name),
+            id,
+          }));
+          keyed.sort((a, b) => (a.sort < b.sort ? -1 : 1));
           const list = keyed.map(({ key, id }) => `${key} ${reference(id)}`).join(' ');
           trees.push(`/EmbeddedFiles ${reference(nextId)}`);
           await writeObject(nextId++, { dict: `/Names [${list}]` });

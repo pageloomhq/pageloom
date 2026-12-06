@@ -1,7 +1,7 @@
 // Files carried inside a PDF (adr/0052). The writer holds them as the caller gave them: what an
 // attachment means, such as the XML of an invoice, is for the caller to say.
 import { PdfError } from './error';
-import { textString } from './metadata';
+import { checkedDate, pdfDate, textString } from './metadata';
 import type { ObjectBody } from './object';
 import { formatName, formatNumber, hexByte } from './syntax';
 
@@ -32,20 +32,37 @@ const LONGEST_NAME = 255;
 const RELATIONSHIPS = new Set(['Data', 'Source', 'Alternative', 'Supplement', 'Unspecified']);
 
 /** The characters of a MIME token, which are those of a media type's type and subtype. */
-const isToken = (char: string) =>
-  (char >= 'a' && char <= 'z') ||
-  (char >= 'A' && char <= 'Z') ||
-  (char >= '0' && char <= '9') ||
-  '!#$&-^_.+'.includes(char);
+const isAlphanumeric = (char: string) =>
+  (char >= 'a' && char <= 'z') || (char >= 'A' && char <= 'Z') || (char >= '0' && char <= '9');
+const isToken = (char: string) => isAlphanumeric(char) || '!#$&-^_.+'.includes(char);
 
 function checkMime(mime: string): void {
   const [type, subtype, more] = mime.split('/');
   const token = (part: string | undefined) =>
-    part !== undefined && part.length > 0 && part.length <= 127 && [...part].every(isToken);
+    part !== undefined &&
+    part.length > 0 &&
+    part.length <= 127 &&
+    // RFC 6838: each begins with a letter or a digit.
+    isAlphanumeric(part[0] as string) &&
+    [...part].every(isToken);
   if (more !== undefined || !token(type) || !token(subtype)) {
     throw new PdfError('an attachment needs a media type such as application/xml');
   }
 }
+
+// Names that Windows takes for devices, with or without an extension.
+const DEVICES = new Set([
+  'CON',
+  'PRN',
+  'AUX',
+  'NUL',
+  ...Array.from({ length: 10 }, (_, i) => `COM${i}`),
+  ...Array.from({ length: 10 }, (_, i) => `LPT${i}`),
+]);
+
+// Control, format and separator characters: invisible ones, or ones that turn the order of what is
+// shown around, which can make a name look like another.
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
 function checkName(name: string): void {
   if (name === '' || name.length > LONGEST_NAME) {
@@ -53,15 +70,22 @@ function checkName(name: string): void {
   }
   for (const char of name) {
     const code = char.codePointAt(0) as number;
-    if (code >= 0xd800 && code <= 0xdfff)
+    if (code >= 0xd800 && code <= 0xdfff) {
       throw new PdfError('an attachment name has a lone surrogate');
+    }
     // A path separator would take the file out of the folder it is saved in, and the rest
     // are not characters of a file's name.
-    if (code < 0x20 || code === 0x7f || '/\\:*?"<>|'.includes(char)) {
+    if (INVISIBLE.test(char) || '/\\:*?"<>|'.includes(char)) {
       throw new PdfError('an attachment name has a character a file name cannot hold');
     }
   }
   if (name === '.' || name === '..') throw new PdfError('an attachment needs a name of its own');
+  // Windows takes a dot or a space off the end of a name.
+  if (name.endsWith('.') || name.endsWith(' ')) {
+    throw new PdfError('an attachment name ends in a dot or a space');
+  }
+  const stem = (name.split('.')[0] as string).trimEnd().toUpperCase();
+  if (DEVICES.has(stem)) throw new PdfError('an attachment name is that of a device on Windows');
 }
 
 export function checkAttachments(files: readonly PdfAttachment[] = []): void {
@@ -74,7 +98,8 @@ export function checkAttachments(files: readonly PdfAttachment[] = []): void {
     checkName(file.name);
     checkMime(file.mime);
     // Names are compared as a reader's file list is, without regard to case.
-    const key = file.name.toLowerCase();
+    // Names that look alike are one on a disk: letters of other cases, and accents written two ways.
+    const key = file.name.normalize('NFC').toLowerCase();
     if (names.has(key)) throw new PdfError('two attachments have the same name');
     names.add(key);
     if (file.data.length > LARGEST_ATTACHMENT) {
@@ -91,16 +116,8 @@ export function checkAttachments(files: readonly PdfAttachment[] = []): void {
         throw new PdfError('an attachment description is too long');
       textString(file.description);
     }
-    if (file.modified && Number.isNaN(file.modified.getTime())) {
-      throw new PdfError('an attachment has a date that is not a date');
-    }
+    if (file.modified) checkedDate(file.modified, 'attachment');
   }
-}
-
-/** A date as a PDF writes it, to the second and in UTC. */
-function pdfDate(d: Date): string {
-  const pad = (n: number, size = 2) => String(n).padStart(size, '0');
-  return `D:${pad(d.getUTCFullYear(), 4)}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
 }
 
 /** The name as a byte string that old readers can read: other characters are `_`. */

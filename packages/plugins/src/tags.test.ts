@@ -194,4 +194,23 @@ describe('tags of the blocks', () => {
       '</>',
     ]);
   });
+
+  test('refuse a description that the file could not hold, naming the block', async () => {
+    const own: Record<string, object> = {
+      qr: { value: 'v' },
+      barcode: { value: 'v', symbology: 'aztec' },
+      image: { source: { kind: 'asset', assetId: 'logo' } },
+    };
+    const withAlt = (t: string, alt: string) => ({ id: 'x', t, ...own[t], alt }) as never as Block;
+    for (const t of ['qr', 'barcode', 'image']) {
+      for (const alt of ['a\ud800b', 'a\u0001b', 'x'.repeat(4097)]) {
+        await expect(renderWithImages([withAlt(t, alt)])).rejects.toMatchObject({
+          errors: [expect.objectContaining({ path: 'x.alt' })],
+        });
+      }
+      await expect(
+        renderWithImages([withAlt(t, 'A\tdescription\nof two lines')]),
+      ).resolves.toBeDefined();
+    }
+  });
 });

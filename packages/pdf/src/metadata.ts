@@ -58,7 +58,7 @@ export function checkedLanguage(value: string): string {
   return value;
 }
 
-function checkedDate(value: Date, what: string): Date {
+export function checkedDate(value: Date, what: string): Date {
   const year = value.getUTCFullYear();
   if (Number.isNaN(value.getTime()) || year < 1 || year > 9999) {
     throw new PdfError(`the ${what} date is not a date`);
@@ -69,7 +69,7 @@ function checkedDate(value: Date, what: string): Date {
 const pad = (n: number, size = 2) => String(n).padStart(size, '0');
 
 /** `D:20261206093000Z`, as the Info dictionary writes a date. */
-const pdfDate = (d: Date) =>
+export const pdfDate = (d: Date) =>
   `D:${pad(d.getUTCFullYear(), 4)}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
   `${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
 

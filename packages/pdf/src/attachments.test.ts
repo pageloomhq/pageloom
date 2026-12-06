@@ -100,6 +100,18 @@ describe('attachments of a PDF', () => {
       [[file('..')], 'name of its own'],
       [[file('a\ud800.xml')], 'lone surrogate'],
       [[file('a.xml'), file('A.XML')], 'same name'],
+      [[file('caf\u00e9'), file('cafe\u0301')], 'same name'],
+      [[file('CON')], 'device'],
+      [[file('con.txt')], 'device'],
+      [[file('Lpt1.log')], 'device'],
+      [[file('x.')], 'ends in a dot'],
+      [[file('y ')], 'ends in a dot or a space'],
+      [[file('a\u202ecod.exe')], 'file name cannot hold'],
+      [[file('a\u200bb')], 'file name cannot hold'],
+      [[file('a\u2028b')], 'file name cannot hold'],
+      [[file('a', { mime: 'application/.x' })], 'media type'],
+      [[file('a', { mime: '+x/y' })], 'media type'],
+      [[file('a', { modified: new Date(8.64e15) })], 'not a date'],
       [[file('a', { mime: 'xml' })], 'media type'],
       [[file('a', { mime: 'a/b/c' })], 'media type'],
       [[file('a', { mime: 'text/x y' })], 'media type'],
@@ -126,5 +138,31 @@ describe('attachments of a PDF', () => {
       }),
     ).toThrow('file name');
     expect(chunks).toHaveLength(0);
+  });
+
+  test('are listed by the bytes of their names, a name before those it begins', async () => {
+    const { objects } = await write([file('ab'), file('a b'), file('B'), file('a')]);
+    const list =
+      objects.find((o) => o.dict.includes('/Names [') && o.dict.includes(textString('B')))?.dict ??
+      '';
+    const keys = [...list.matchAll(/<FEFF([0-9A-F]+)>/g)].map(([, hex]) => hex as string);
+    expect(keys).toEqual(['0042', '0061', '006100200062', '00610062'].sort());
+    expect(keys[1]).toBe('0061');
+    expect(keys.indexOf('0061')).toBeLessThan(keys.indexOf('00610062'));
+  });
+
+  test('are listed as they were when the writer was made, and checked again at the end', async () => {
+    const files = [file('a.xml')];
+    const chunks: Uint8Array[] = [];
+    const writer = createPdfWriter((chunk) => void chunks.push(chunk), {
+      fonts: [],
+      subsetter: new Uint8Array(),
+      attachments: files,
+    });
+    files.push(file('b.xml'));
+    await writer.addPage(page);
+    await writer.finish();
+    const objects = [...readPdf(concat(chunks)).objects.values()];
+    expect(objects.filter((o) => o.dict.includes('/Type /Filespec'))).toHaveLength(1);
   });
 });

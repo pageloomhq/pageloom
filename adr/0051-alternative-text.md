@@ -22,5 +22,9 @@ figure. The tree carried a tag's `alt`, but no block supplied one. The model gav
 ## Consequences
 
 - The published JSON Schema file changes: `alt` on `qr` and `barcode`.
-- The linter now has warnings; callers that stop on errors are unchanged.
+- The linter now has warnings; callers that stop on errors are unchanged. A render keeps only the errors of
+  the linter, so the warning is shown by whoever lints a template, such as the editor, and not by a render or by
+  `bun run generate`. Warnings of a render are dropped for now (adr/0015).
+- A description is checked with its block: whole characters, no control character but tab and newline, at most
+  4,096 characters. A bad one is an error with the block's place, not a failure of the writer.
 - Alt text is the same for every copy of a block that a repeat makes: it cannot be bound to data.

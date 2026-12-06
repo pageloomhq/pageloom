@@ -184,6 +184,11 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         }
         if (command.alt !== undefined) checkText(command.alt, 'alternative text');
         if (command.lang !== undefined) checkedLanguage(command.lang);
+        // Only a header cell has a scope, and only these two are written.
+        if (command.scope !== undefined) {
+          const known = command.scope === 'Column' || command.scope === 'Row';
+          if (!known || command.role !== 'TH') throw new PdfError('only a header cell has a scope');
+        }
         break;
       case 'endTag':
         if (open === 0) throw new PdfError('the end of a tag without its start');

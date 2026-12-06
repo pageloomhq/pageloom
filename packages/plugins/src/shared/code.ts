@@ -1,6 +1,7 @@
 // What the `qr` and `barcode` plugins do alike: read their value, and set it as modules.
 import type { BuiltInBlock } from '@pageloom/core';
 import type { BlockPlugin, MeasureContext, ValidationIssue, ValueReader } from '@pageloom/engine';
+import { altIssues } from './alt';
 import { encodeModules, type Symbology } from './encode';
 import { issue } from './issues';
 import { drawSymbol, type SymbolContent, symbolBox, symbolSize } from './symbol';
@@ -57,7 +58,11 @@ export function codeParts<B extends Coded>(
       const found = issues(block, path);
       // Only a block with nothing else wrong names a symbology.
       const symbology = found.length === 0 ? symbologyOf(block) : undefined;
-      return [...found, ...valueIssues(textOf(block, values), path, symbology)];
+      return [
+        ...found,
+        ...altIssues(block.alt, path),
+        ...valueIssues(textOf(block, values), path, symbology),
+      ];
     },
     dataPaths: ({ value }) => (typeof value === 'string' ? [] : [value.binding]),
     resources: (block, _, values) => [{ kind: 'symbol', value: textOf(block, values) }],
