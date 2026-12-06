@@ -42,6 +42,7 @@ export { LIMITS } from './model/limits';
 export { PAGE_PRESETS, SCHEMA_ID, templateSchema } from './model/schema/document';
 export type * from './model/types';
 export { type ValidationResult, validateTemplate } from './model/validate';
+export { walkTemplate } from './model/walk';
 export { canonicalTemplate } from './serialize/canonical';
 export { hashTemplate } from './serialize/hash';
 export { loadTemplate, type SaveResult, saveTemplate } from './serialize/load';
