@@ -639,6 +639,8 @@ export interface PdfOptions extends RenderOptions {
    * the engine never reads the clock (adr/0048).
    */
   metadata?: Omit<PdfMetadata, 'created' | 'modified'>;
+  /** Whether the file has a structure tree: it does unless this is false (adr/0049). */
+  tagged?: boolean;
 }
 
 /** Writes the document to `sink` as it goes. */
@@ -657,6 +659,7 @@ export async function writeDocument(
     images,
     subsetter: options.subsetter,
     metadata: { ...metadata, ...dates },
+    ...(options.tagged !== undefined && { tagged: options.tagged }),
   });
   try {
     for (const list of document.displayLists) await writer.addPage(list);

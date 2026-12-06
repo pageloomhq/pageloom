@@ -91,7 +91,11 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     }
     const tag = tagged && plugin && own ? plugin.tags(own) : undefined;
     if (tag) emit({ op: 'beginTag', role: tag });
+    // The background and border of a container are not part of what it says.
+    const decoration = tagged && plugin?.decorative === true;
+    if (decoration) emit({ op: 'beginTag', role: 'Artifact' });
     plugin?.draw(target, { origin, emit });
+    if (decoration) emit({ op: 'endTag' });
     for (const line of target.lines ?? []) {
       const top = { x: origin.x, y: origin.y + line.y };
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));

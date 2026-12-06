@@ -46,4 +46,5 @@ export const grid: BlockPlugin<ContainerBlock, GridContent> = {
   fragment,
   draw: drawDecoration,
   tags: () => 'Div',
+  decorative: true,
 };

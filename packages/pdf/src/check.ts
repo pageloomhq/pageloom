@@ -132,6 +132,7 @@ function checkName(name: string): void {
 export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
   let saved = 0;
+  let open = 0;
   for (const command of commands) {
     switch (command.op) {
       case 'save':
@@ -166,7 +167,14 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         break;
       }
       case 'beginTag':
+        open++;
+        if (open > MOST_NESTED) throw new PdfError('tags are nested too deep');
+        if (command.alt !== undefined) checkText(command.alt, 'alternative text');
+        if (command.lang !== undefined) checkText(command.lang, 'language');
+        break;
       case 'endTag':
+        if (open === 0) throw new PdfError('the end of a tag without its start');
+        open--;
         break;
       case 'anchor':
         checkName(command.blockId);
@@ -184,4 +192,18 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
     }
   }
   if (saved > 0) throw new PdfError('save without restore');
+  if (open > 0) throw new PdfError('a tag without its end');
+}
+
+// The deepest nesting of tags, and the longest text of one.
+const MOST_NESTED = 256;
+const LONGEST_TEXT = 4096;
+
+/** Text that a tag holds is whole characters and not very long. */
+function checkText(text: string, what: string): void {
+  if (text.length > LONGEST_TEXT) throw new PdfError(`${what} is longer than ${LONGEST_TEXT}`);
+  for (const char of text) {
+    const code = char.codePointAt(0) as number;
+    if (code >= 0xd800 && code <= 0xdfff) throw new PdfError(`${what} has a lone surrogate`);
+  }
 }

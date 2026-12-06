@@ -1,10 +1,11 @@
 // Turns display commands into page operators. It converts coordinates and never moves anything.
-import type { DisplayList, GlyphRun, PathData, Stroke } from '@pageloom/display-list';
+import type { DisplayList, GlyphRun, Paint, PathData, Stroke } from '@pageloom/display-list';
 import { checkDisplayList, checkGlyph, glyphTexts, solidColor } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
 import type { FontInfo } from './font/sfnt';
-import { formatNumber, hex16, hexByte, utf16Hex } from './syntax';
+import type { PageTags, TagRecorder } from './structure';
+import { formatName, formatNumber, hex16, hexByte, utf16Hex } from './syntax';
 
 export interface FontSlot {
   name: string;
@@ -81,6 +82,8 @@ export function pageContent(
   known: ReadonlyMap<string, FontUse>,
   /** The resource name of each image the writer was given, by its ID. */
   images: ReadonlyMap<string, string> = new Map(),
+  /** Without one, nothing is marked: the page is not tagged. */
+  tags?: TagRecorder,
 ): {
   content: string;
   used: Map<string, FontUse>;
@@ -91,6 +94,8 @@ export function pageContent(
   /** The images shown, by ID, in the order of their first use, and the opacities set. */
   shown: string[];
   opacities: number[];
+  /** The tags of the page, if it is tagged. */
+  tagged?: PageTags;
 } {
   checkDisplayList(list);
   const { height } = list.pageSize;
@@ -182,10 +187,47 @@ export function pageContent(
     content += 'ET\n';
   };
 
+  /**
+   * What a piece of content draws, marked as part of the element it is in, or as an artifact
+   * where there is none.
+   */
+  const marked = (draw: () => void) => {
+    if (!tags) return draw();
+    const outer = content;
+    content = '';
+    draw();
+    const body = content;
+    content = outer;
+    // Nothing drawn, nothing to mark.
+    if (body === '') return;
+    const leaf = tags.leaf();
+    const open = leaf ? `${formatName(leaf.role)} << /MCID ${leaf.mcid} >> BDC` : '/Artifact BMC';
+    content += `${open}\n${body}EMC\n`;
+  };
+
+  const paint = (path: PathData, fill: Paint | undefined, stroke: Stroke | undefined) => {
+    const evenOdd = path.rule === 'evenodd' ? '*' : '';
+    if (fill) content += `${numbers(...solidColor(fill))} rg\n`;
+    // `B` keeps the stroke from blending with its own fill, which a canvas cannot do, so a
+    // see-through shape is filled and then stroked.
+    const apart = fill !== undefined && stroke !== undefined && alpha < 1;
+    if (apart) content += `${pathOperators(path, height)}f${evenOdd}\n`;
+    // The stroke settings must not reach later commands.
+    if (stroke) content += `q\n${strokeOperators(stroke)}`;
+    const operator = !stroke ? `f${evenOdd}` : fill && !apart ? `B${evenOdd}` : 'S';
+    content += `${pathOperators(path, height)}${operator}\n`;
+    if (stroke) content += 'Q\n';
+  };
+
   for (const command of list.commands) {
-    if (command.op === 'save') {
+    if (command.op === 'beginTag') tags?.open(command.role, command.alt, command.lang);
+    else if (command.op === 'endTag') tags?.close();
+    else if (command.op === 'save') {
       saved.push(alpha);
       content += 'q\n';
+    } else if (command.op === 'restore') {
+      alpha = saved.pop() ?? 1;
+      content += 'Q\n';
     } else if (command.op === 'clip') {
       const evenOdd = command.path.rule === 'evenodd' ? '*' : '';
       content += `${pathOperators(command.path, height)}W${evenOdd} n\n`;
@@ -199,24 +241,13 @@ export function pageContent(
       shownImages.add(command.assetId);
       const { x, y, width: wide, height: high } = command;
       // An image is one unit square, which this stretches and places.
-      content += `q\n${numbers(wide, 0, 0, high, x, height - y - high)} cm\n/${name} Do\nQ\n`;
-    } else if (command.op === 'restore') {
-      alpha = saved.pop() ?? 1;
-      content += 'Q\n';
-    } else if (command.op === 'text') text(command.run);
-    else if (command.op === 'path') {
-      const { path, fill, stroke } = command;
-      const evenOdd = path.rule === 'evenodd' ? '*' : '';
-      if (fill) content += `${numbers(...solidColor(fill))} rg\n`;
-      // `B` keeps the stroke from blending with its own fill, which a canvas cannot do, so a
-      // see-through shape is filled and then stroked.
-      const apart = fill !== undefined && stroke !== undefined && alpha < 1;
-      if (apart) content += `${pathOperators(path, height)}f${evenOdd}\n`;
-      // The stroke settings must not reach later commands.
-      if (stroke) content += `q\n${strokeOperators(stroke)}`;
-      const paint = !stroke ? `f${evenOdd}` : fill && !apart ? `B${evenOdd}` : 'S';
-      content += `${pathOperators(path, height)}${paint}\n`;
-      if (stroke) content += 'Q\n';
+      marked(() => {
+        content += `q\n${numbers(wide, 0, 0, high, x, height - y - high)} cm\n/${name} Do\nQ\n`;
+      });
+    } else if (command.op === 'text') {
+      marked(() => text(command.run));
+    } else if (command.op === 'path') {
+      marked(() => paint(command.path, command.fill, command.stroke));
     } else if (command.op === 'anchor') {
       anchors.push({ name: nameHex(command.blockId), x: command.x, y: height - command.y });
     } else if (command.op === 'link') {
@@ -242,5 +273,6 @@ export function pageContent(
     wanted,
     shown: [...shownImages],
     opacities: [...opacities],
+    ...(tags && { tagged: tags.done() }),
   };
 }

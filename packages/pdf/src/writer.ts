@@ -15,6 +15,7 @@ import {
   xmpPacket,
 } from './metadata';
 import { encodeObject, type ObjectBody } from './object';
+import { createStructure, recordTags } from './structure';
 import { formatNumber, hexByte } from './syntax';
 
 /** Receives the file in order. A returned promise is awaited before the next chunk. */
@@ -29,6 +30,8 @@ export interface PdfResources {
   images?: { id: string; data: Uint8Array }[];
   /** What the file says about itself (adr/0048). */
   metadata?: PdfMetadata;
+  /** Whether the file has a structure tree, which it does unless this is false (adr/0049). */
+  tagged?: boolean;
 }
 
 export interface PdfWriter {
@@ -74,6 +77,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const hashes = new WeakMap<Uint8Array, string>();
   // By name, which is made from the number as written, so that two never share one.
   const opacities = new Map<string, string>();
+
+  const tagged = resources.tagged !== false;
+  const structure = createStructure();
 
   // Checked at the start, so that nothing is written before a bad value is found.
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
@@ -124,13 +130,16 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
-      const drawn = pageContent(page, fonts, used, imageNames);
+      const drawn = pageContent(page, fonts, used, imageNames, tagged ? recordTags() : undefined);
+      if (drawn.tagged) structure.check(drawn.tagged);
       const { content, used: pageUse, annotations } = drawn;
       const here = new Set(drawn.anchors.map(({ name }) => name));
       if (here.size < drawn.anchors.length || [...here].some((name) => destinations.has(name))) {
         throw new PdfError('two places have the same destination name');
       }
       const { width, height } = page.pageSize;
+      // Where the page's marked content leads, and that its links are read in that order.
+      const structured = tagged ? ` /StructParents ${pages.length} /Tabs /S` : '';
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
       // Without bleed, what is cut, what is shown and what is printed are all the page.
       const boxes = `/MediaBox ${size} /CropBox ${size} /BleedBox ${size} /TrimBox ${size}`;
@@ -211,8 +220,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         }
         const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         await writeObject(pageId, {
-          dict: `/Type /Page /Parent ${reference(PAGES)} ${boxes} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}`,
+          dict: `/Type /Page /Parent ${reference(PAGES)} ${boxes} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}${structured}`,
         });
+        if (drawn.tagged) structure.add(drawn.tagged, { index: pages.length, id: pageId });
         pages.push(pageId);
         for (const { name, x, y } of drawn.anchors) {
           // The zoom stays as the reader has it.
@@ -273,10 +283,17 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         await writeObject(info, infoDictionary(metadata));
         const xmp = nextId++;
         await writeObject(xmp, xmpPacket(metadata));
+        // The tree, written from here on, which the catalog names.
+        const treeAt = nextId;
+        if (tagged) {
+          nextId += structure.count();
+          await structure.write(treeAt, pages.length, (id, dict) => writeObject(id, { dict }));
+        }
         const catalog = [
           '/Type /Catalog',
           `/Pages ${reference(PAGES)}`,
           `/Metadata ${reference(xmp)}`,
+          ...(tagged ? [`/StructTreeRoot ${reference(treeAt)} /MarkInfo << /Marked true >>`] : []),
           ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),
           // Print at the size on the page, and show the title where the reader has a title bar.
           `/ViewerPreferences << /PrintScaling /None${metadata.title !== undefined ? ' /DisplayDocTitle true' : ''} >>`,

@@ -177,6 +177,7 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
   fragment?(box: LayoutBox<C>, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox<C>, LayoutBox<C>];
   draw(box: LayoutBox<C>, ctx: DrawContext): void;                       // emits DisplayCommands only
   tags(block: B): StructureRole;
+  decorative?: true;     // draw paints background and border: an artifact, not content (adr/0049)
   lint?(block: B, doc: TemplateDocument): LintIssue[];
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }

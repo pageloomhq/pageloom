@@ -1,0 +1,209 @@
+import { describe, expect, test } from 'bun:test';
+import type { DisplayCommand, DisplayList } from '@pageloom/display-list';
+import { createStructure, MOST_ELEMENTS, type PageTags, recordTags } from './structure';
+import { concat, latin1, type PdfObject, readPdf } from './test-pdf';
+import { createPdfWriter, type PdfResources } from './writer';
+
+const subsetter = new Uint8Array();
+const box = (x = 0): DisplayCommand => ({
+  op: 'path',
+  path: { segments: [['M', x, 0], ['L', x + 5, 0], ['L', x + 5, 5], ['Z']] },
+  fill: { kind: 'solid', color: [0, 0, 0] },
+});
+const open = (role: string, alt?: string) =>
+  ({ op: 'beginTag', role, ...(alt !== undefined && { alt }) }) as DisplayCommand;
+const close: DisplayCommand = { op: 'endTag' };
+const sheet = (...commands: DisplayCommand[]): DisplayList => ({
+  pageSize: { width: 100, height: 100 },
+  commands,
+  resources: { fonts: [], images: [] },
+});
+
+async function write(pages: DisplayList[], change: Partial<PdfResources> = {}) {
+  const chunks: Uint8Array[] = [];
+  const writer = createPdfWriter((chunk) => void chunks.push(chunk), {
+    fonts: [],
+    subsetter,
+    ...change,
+  });
+  for (const page of pages) await writer.addPage(page);
+  await writer.finish();
+  const bytes = concat(chunks);
+  return { bytes, ...readPdf(bytes) };
+}
+
+/** The elements of the tree in a file, by object number, with the elements and content they hold. */
+function treeOf(objects: Map<number, PdfObject>) {
+  const entry = (id: number) => (objects.get(id) as PdfObject).dict;
+  const find = (key: string) => [...objects].find(([, o]) => o.dict.includes(key));
+  const root = find('/Type /StructTreeRoot');
+  const number = (text: string) => Number(/(\d+) 0 R/.exec(text)?.[1]);
+  const read = (id: number): unknown => {
+    const dict = entry(id);
+    const role = /\/S \/(\w+)/.exec(dict)?.[1];
+    const kids = (/\/K \[([^\]]*)\]/.exec(dict)?.[1] ?? '').trim();
+    const parts = kids === '' ? [] : kids.split(/ (?=\d+ 0 R)|(?<=R) /);
+    const items = parts.flatMap((part) =>
+      part
+        .trim()
+        .split(' ')
+        .reduce<string[]>((all, token, i, tokens) => {
+          if (token === '0' && tokens[i + 1] === 'R') all.push(`${tokens[i - 1]} 0 R`);
+          else if (/^\d+$/.test(token) && tokens[i + 1] !== '0' && tokens[i + 1] !== 'R') {
+            all.push(token);
+          }
+          return all;
+        }, []),
+    );
+    return {
+      role,
+      alt: /\/Alt <FEFF([0-9A-F]*)>/.exec(dict)?.[1],
+      kids: items.map((item) => (item.endsWith(' R') ? read(number(item)) : Number(item))),
+    };
+  };
+  const document = number(/\/K (\d+ 0 R)/.exec(root?.[1].dict ?? '')?.[0] ?? '');
+  return { root, tree: read(document) as { role: string; kids: unknown[] } };
+}
+const hex = (text: string) =>
+  Array.from(text, (c) => c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')).join('');
+
+describe('the structure tree', () => {
+  test('nests the elements as the tags nest, and numbers each marked piece on its page', async () => {
+    const page = sheet(
+      open('H1'),
+      box(0),
+      close,
+      open('Div'),
+      open('P'),
+      box(1),
+      box(2),
+      close,
+      open('Figure', 'A chart'),
+      box(3),
+      close,
+      close,
+    );
+    const { objects } = await write([page]);
+    const { tree } = treeOf(objects);
+    expect(tree.role).toBe('Document');
+    expect(tree.kids).toEqual([
+      { role: 'H1', kids: [0] },
+      {
+        role: 'Div',
+        kids: [
+          { role: 'P', kids: [1, 2] },
+          { role: 'Figure', kids: [3], alt: hex('A chart') },
+        ],
+      },
+    ]);
+    const content = [...objects.values()].map((o) => latin1(o.stream ?? new Uint8Array())).join('');
+    for (const [role, mcid] of [
+      ['H1', 0],
+      ['P', 1],
+      ['P', 2],
+      ['Figure', 3],
+    ] as const) {
+      expect(content).toContain(`/${role} << /MCID ${mcid} >> BDC`);
+    }
+    expect(content.match(/EMC/g)).toHaveLength(4);
+  });
+
+  test('names the tree, says that the file is tagged, and numbers the parents of each page', async () => {
+    const { objects } = await write([
+      sheet(open('P'), box(), close),
+      sheet(open('P'), box(), close),
+    ]);
+    const catalog = [...objects.values()].find((o) => o.dict.includes('/Type /Catalog'))?.dict;
+    expect(catalog).toMatch(/\/StructTreeRoot \d+ 0 R \/MarkInfo << \/Marked true >>/);
+    const pages = [...objects.values()].filter((o) => o.dict.includes('/Type /Page '));
+    expect(pages.map((o) => /\/StructParents (\d+)/.exec(o.dict)?.[1])).toEqual(['0', '1']);
+    expect(pages.every((o) => o.dict.includes('/Tabs /S'))).toBe(true);
+    const numbers = [...objects.values()].find((o) => o.dict.includes('/Nums'))?.dict ?? '';
+    expect(numbers).toMatch(/\/Nums \[0 \[\d+ 0 R\] 1 \[\d+ 0 R\]\]/);
+    const root = [...objects.values()].find((o) => o.dict.includes('/Type /StructTreeRoot'))?.dict;
+    expect(root).toContain('/ParentTreeNextKey 2');
+  });
+
+  test('marks what is in no element, and what is in an artifact, as an artifact', async () => {
+    const page = sheet(
+      box(0),
+      open('Artifact'),
+      open('P'),
+      box(1),
+      close,
+      close,
+      open('P'),
+      open('Artifact'),
+      box(2),
+      close,
+      box(3),
+      close,
+    );
+    const { objects } = await write([page]);
+    const content = [...objects.values()].map((o) => latin1(o.stream ?? new Uint8Array())).join('');
+    // The first and the artifacts inside tags, in order: three artifacts and one piece of a P.
+    expect(content.match(/\/Artifact BMC/g)).toHaveLength(3);
+    expect(content.match(/\/P << \/MCID 0 >> BDC/g)).toHaveLength(1);
+    const { tree } = treeOf(objects);
+    // The P inside the artifact is no element; the other holds the one piece.
+    expect(tree.kids).toEqual([{ role: 'P', kids: [0] }]);
+  });
+
+  test('is written with no marks at all where the file is not tagged', async () => {
+    const page = sheet(open('P'), box(), close);
+    const { objects } = await write([page], { tagged: false });
+    const all = [...objects.values()];
+    expect(
+      all.some((o) => o.dict.includes('StructTreeRoot') || o.dict.includes('StructParents')),
+    ).toBe(false);
+    expect(all.map((o) => latin1(o.stream ?? new Uint8Array())).join('')).not.toMatch(/BDC|BMC/);
+  });
+
+  test('leaves no trace of a page that is refused, and the file is the same for the same pages', async () => {
+    const unknown: DisplayCommand = {
+      op: 'image',
+      assetId: 'nothing',
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    };
+    const bad = sheet(open('H1'), box(), unknown, close);
+    const chunks: Uint8Array[] = [];
+    const writer = createPdfWriter((chunk) => void chunks.push(chunk), { fonts: [], subsetter });
+    await expect(writer.addPage(bad)).rejects.toThrow('unknown image');
+    expect(chunks).toHaveLength(0);
+    await writer.addPage(sheet(open('P'), box(), close));
+    await writer.finish();
+    const { tree } = treeOf(readPdf(concat(chunks)).objects);
+    expect(tree.kids).toEqual([{ role: 'P', kids: [0] }]);
+    const pages = [sheet(open('P'), box(), close)];
+    expect((await write(pages)).bytes).toEqual((await write(pages)).bytes);
+  });
+
+  test('refuses tags that do not pair up, nest too deep, or hold bad text', async () => {
+    const deep = [
+      ...Array.from({ length: 300 }, () => open('Div')),
+      ...Array.from({ length: 300 }, () => close),
+    ];
+    const bad: [DisplayList, string][] = [
+      [sheet(close), 'without its start'],
+      [sheet(open('P')), 'without its end'],
+      [sheet(...deep), 'too deep'],
+      [sheet(open('Figure', 'a\ud800'), close), 'lone surrogate'],
+      [sheet(open('Figure', 'x'.repeat(5000)), close), 'longer than'],
+    ];
+    for (const [list, said] of bad) await expect(write([list])).rejects.toThrow(said);
+  });
+
+  test('is limited in its elements, as a file would otherwise take more memory than it has', () => {
+    const structure = createStructure();
+    const tags: PageTags = { nodes: new Array(MOST_ELEMENTS + 1), marks: [] };
+    expect(() => structure.check(tags)).toThrow('tagged elements');
+    const recorder = recordTags();
+    recorder.open('P');
+    expect(recorder.leaf()).toEqual({ mcid: 0, role: 'P' });
+    recorder.close();
+    expect(() => structure.check(recorder.done())).not.toThrow();
+  });
+});

@@ -146,6 +146,11 @@ export interface BlockPlugin<B extends StoredBlock, C = unknown> {
   draw(box: LayoutBox<C>, ctx: DrawContext): void;
   /** The block's role in the document structure. */
   tags(block: B): StructureRole;
+  /**
+   * What `draw` paints is background, border and the like, not content: it is marked as an
+   * artifact, which screen readers skip (adr/0049).
+   */
+  decorative?: true;
   lint?(block: B, doc: TemplateDocument): LintIssue[];
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }

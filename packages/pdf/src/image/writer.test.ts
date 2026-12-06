@@ -81,8 +81,8 @@ describe('images in a PDF', () => {
   test('stretches the unit square of an image to its place', async () => {
     const { objects } = await write(sheet(show('logo')));
     const contents = objects.map((object) => latin1(object.stream ?? new Uint8Array()));
-    // 40 by 30 points, 20 from the top of a page of 100.
-    expect(contents).toContainEqual('q\n40 0 0 30 10 50 cm\n/Im1 Do\nQ\n');
+    // 40 by 30 points, 20 from the top of a page of 100, and in no element, so an artifact.
+    expect(contents).toContainEqual('/Artifact BMC\nq\n40 0 0 30 10 50 cm\n/Im1 Do\nQ\nEMC\n');
   });
 
   test('clips and sets opacity as asked', async () => {
