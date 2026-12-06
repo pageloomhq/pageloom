@@ -130,7 +130,13 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
-      const drawn = pageContent(page, fonts, used, imageNames, tagged ? recordTags() : undefined);
+      const drawn = pageContent(
+        page,
+        fonts,
+        used,
+        imageNames,
+        tagged ? recordTags(structure.room()) : undefined,
+      );
       if (drawn.tagged) structure.check(drawn.tagged);
       const { content, used: pageUse, annotations } = drawn;
       const here = new Set(drawn.anchors.map(({ name }) => name));
@@ -286,7 +292,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         // The tree, written from here on, which the catalog names.
         const treeAt = nextId;
         if (tagged) {
-          nextId += structure.count();
+          nextId += structure.count(pages.length);
           await structure.write(treeAt, pages.length, (id, dict) => writeObject(id, { dict }));
         }
         const catalog = [

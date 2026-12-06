@@ -1,7 +1,16 @@
 // The limits on a display list and what the backends can draw of it. Every backend applies them,
 // so a preview never draws a page that cannot be written.
-import type { Color, DisplayList, GlyphRun, Paint, PathData, Stroke } from '@pageloom/display-list';
+import {
+  type Color,
+  type DisplayList,
+  type GlyphRun,
+  type Paint,
+  type PathData,
+  STRUCTURE_ROLES,
+  type Stroke,
+} from '@pageloom/display-list';
 import { PdfError } from './error';
+import { checkedLanguage } from './metadata';
 import { formatNumber } from './syntax';
 
 // The page size limit of PDF 1.7.
@@ -169,8 +178,12 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
       case 'beginTag':
         open++;
         if (open > MOST_NESTED) throw new PdfError('tags are nested too deep');
+        // Only the standard types: others would need a role map that says what they stand for.
+        if (!(STRUCTURE_ROLES as readonly string[]).includes(command.role)) {
+          throw new PdfError(`${command.role} is not a structure type`);
+        }
         if (command.alt !== undefined) checkText(command.alt, 'alternative text');
-        if (command.lang !== undefined) checkText(command.lang, 'language');
+        if (command.lang !== undefined) checkedLanguage(command.lang);
         break;
       case 'endTag':
         if (open === 0) throw new PdfError('the end of a tag without its start');
@@ -205,5 +218,9 @@ function checkText(text: string, what: string): void {
   for (const char of text) {
     const code = char.codePointAt(0) as number;
     if (code >= 0xd800 && code <= 0xdfff) throw new PdfError(`${what} has a lone surrogate`);
+    // Tabs and newlines may stand in a description, and no other control character.
+    if ((code < 0x20 && code !== 9 && code !== 10) || code === 0x7f) {
+      throw new PdfError(`${what} has a control character`);
+    }
   }
 }

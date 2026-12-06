@@ -105,6 +105,8 @@ describe('metadata of a PDF', () => {
       longer: { subject: 'x'.repeat(2049) },
       keywords: { keywords: Array.from({ length: 101 }, () => 'k') },
       'language tag': { language: 'en_US' },
+      comma: { keywords: ['tax, paid'] },
+      'subject has a character': { subject: 'a\rb' },
       'not a date': { created: new Date('nothing') },
     };
     for (const [said, metadata] of Object.entries(bad)) {

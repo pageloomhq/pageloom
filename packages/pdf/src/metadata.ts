@@ -31,8 +31,9 @@ function checked(value: string, what: string): string {
   for (const char of value) {
     const code = char.codePointAt(0) as number;
     if (code >= 0xd800 && code <= 0xdfff) throw new PdfError(`the ${what} has a lone surrogate`);
-    // What XML 1.0 does not allow, besides tab, newline and return.
-    const bad = code < 0x20 && code !== 9 && code !== 10 && code !== 13;
+    // What XML 1.0 does not allow, and the return, which XML would read as a newline: the Info
+    // dictionary and XMP would then say different things.
+    const bad = code < 0x20 && code !== 9 && code !== 10;
     if (bad || code === 0xfffe || code === 0xffff) {
       throw new PdfError(`the ${what} has a character that metadata cannot hold`);
     }
@@ -41,7 +42,7 @@ function checked(value: string, what: string): string {
 }
 
 /** A tag of letters, digits and hyphens, in the shape language tags have. */
-function checkedLanguage(value: string): string {
+export function checkedLanguage(value: string): string {
   const parts = value.split('-');
   const plain = (part: string) =>
     part.length >= 1 &&
@@ -95,6 +96,9 @@ export function checkMetadata(metadata: PdfMetadata = {}): CheckedMetadata {
   const keywords = [...(metadata.keywords ?? [])];
   if (keywords.length > MOST_KEYWORDS) {
     throw new PdfError(`there are more than ${MOST_KEYWORDS} keywords`);
+  }
+  for (const word of keywords) {
+    if (word.includes(',')) throw new PdfError('a keyword has a comma, which would part it in two');
   }
   const text = (value: string | undefined, what: string) =>
     value === undefined ? {} : { [what]: checked(value, what) };

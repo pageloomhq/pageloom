@@ -206,4 +206,64 @@ describe('the structure tree', () => {
     recorder.close();
     expect(() => structure.check(recorder.done())).not.toThrow();
   });
+
+  test('refuses a role that is not a standard type, and text or a language that is not clean', async () => {
+    for (const role of ['Foo', 'H7', 'p', '']) {
+      await expect(write([sheet(open(role), close)])).rejects.toThrow('not a structure type');
+    }
+    await expect(write([sheet(open('Figure', 'a\u0001b'), close)])).rejects.toThrow('control');
+    const turned = { op: 'beginTag', role: 'P', lang: 'en_US' } as DisplayCommand;
+    await expect(write([sheet(turned, close)])).rejects.toThrow('language');
+    await expect(write([sheet(open('Figure', 'a\tb\nc'), box(), close)])).resolves.toBeDefined();
+  });
+
+  test('stops a page as its tags come, not once it has built them all', () => {
+    const recorder = recordTags({ elements: 2, marks: 1 });
+    recorder.open('Div');
+    recorder.open('P');
+    expect(() => recorder.open('P')).toThrow('tagged elements');
+    expect(recorder.leaf()).toEqual({ mcid: 0, role: 'P' });
+    expect(() => recorder.leaf()).toThrow('marked pieces');
+  });
+
+  test('leaves out elements that hold no content, and those that hold only such', async () => {
+    const page = sheet(
+      open('Div'),
+      open('P'),
+      close,
+      open('Div'),
+      open('P'),
+      close,
+      close,
+      close,
+      open('Table'),
+      open('P'),
+      box(),
+      close,
+      open('P'),
+      close,
+      close,
+    );
+    const { tree } = treeOf((await write([page])).objects);
+    expect(tree.kids).toEqual([{ role: 'Table', kids: [{ role: 'P', kids: [0] }] }]);
+  });
+
+  test('writes the parents of many pages as a balanced number tree', async () => {
+    const pages = Array.from({ length: 450 }, () => sheet(open('P'), box(), close));
+    const { objects, bytes } = await write(pages);
+    const leaves = [...objects.values()].filter((o) => o.dict.includes('/Limits'));
+    expect(leaves.map((o) => /\/Limits \[(\d+ \d+)\]/.exec(o.dict)?.[1])).toEqual([
+      '0 199',
+      '200 399',
+      '400 449',
+    ]);
+    const tree = [...objects.values()].find(
+      (o) => o.dict.includes('/Kids [') && !o.dict.includes('/Type /Pages'),
+    );
+    expect(tree?.dict.match(/\d+ 0 R/g)).toHaveLength(3);
+    const last = leaves.at(-1)?.dict ?? '';
+    expect(last.match(/\d+ \[\d+ 0 R\]/g)).toHaveLength(50);
+    // Every page names the entry for it.
+    expect(latin1(bytes).match(/\/StructParents 449 /g)).toHaveLength(1);
+  });
 });

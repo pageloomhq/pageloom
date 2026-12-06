@@ -23,6 +23,10 @@ screen readers, search and copy (docs/design/engine.md, guarantee 5: the structu
   rows, grids and tables are such.
 - Limits: 500,000 elements and 2,000,000 marked pieces in a document, with a clear error. At the limit the tree held
   about 360 MB; 2,000,000 elements took 1.5 GB.
+- Only the standard structure types are written, so no role map is needed. Elements with no content, and none that
+  has, are left out. A page is stopped as its tags come, once the document's room for them is used.
+- The parent tree is a balanced number tree: 200 pages to a node under one root. The document element's list of
+  children is one array, as long as the document has top-level elements.
 - An element split between pages is one element on each. Headers, footers, underlays and overlays are artifacts but
   not yet marked as pagination artifacts of a kind.
 
