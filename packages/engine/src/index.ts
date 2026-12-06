@@ -2,6 +2,15 @@
 // may use is exported here; `internal.ts` holds the rest, with no promise that it stays.
 export * from './contracts';
 export {
+  type CaretRect,
+  createTextIndex,
+  type Hit,
+  type Region,
+  type SelectionRect,
+  type TextIndex,
+  type TextPosition,
+} from './edit';
+export {
   LATEST_PROFILE,
   PROFILES,
   type Profile,

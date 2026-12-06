@@ -169,7 +169,17 @@ export function createTextService(chain: FontChain): TextService {
         const decorations: LeaderLine[] = [];
         const found: LinkSpan[] = [];
         const pictures: InlinePlace[] = [];
-        const runs = paragraph.place(line, { ...at, decorations, links: found, images: pictures });
+        const where: { origin?: Uint32Array; runs: number[]; ends: number[] } = {
+          runs: [],
+          ends: [],
+        };
+        const runs = paragraph.place(line, {
+          ...at,
+          decorations,
+          links: found,
+          images: pictures,
+          map: where,
+        });
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
         const y = down + spaceBefore + line.y * lineHeight;
@@ -185,7 +195,12 @@ export function createTextService(chain: FontChain): TextService {
             })),
           }),
         };
-        return { y, height, baseline, runs, start, end, ...strokes };
+        const map = where.origin && {
+          origin: where.origin,
+          runs: where.runs,
+          ends: where.ends,
+        };
+        return { y, height, baseline, runs, start, end, ...(map && { map }), ...strokes };
       });
       return { lines, height: total, ...(scale < 1 && { scale }) };
     },

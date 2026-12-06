@@ -36,6 +36,26 @@ export interface LeaderLine {
   stroke: Stroke;
 }
 
+/**
+ * Where the characters a line's runs draw stand in the text of the box, for hit testing and carets.
+ * The text of a run is the text the paragraph shaped, in which runs of spaces are one; `origin` leads
+ * back from it to the box's own text.
+ */
+export interface LineMap {
+  /**
+   * For each character of the part of the paragraph the line is in, and then for its end, the UTF-16
+   * offset of that character in the box's text. Shared by the lines of the part.
+   */
+  origin: Uint32Array;
+  /**
+   * For each of the line's `runs`, the index in `origin` of the first character of its text; the
+   * run's own `clusters` count from there. -1 for a hyphen added at the end of a line.
+   */
+  runs: number[];
+  /** For each run, the x of its right edge: the glyphs have only their starts. */
+  ends: number[];
+}
+
 export interface LineBox {
   /** Top of the line, from the top of the box that holds it, padding included. */
   y: number;
@@ -51,6 +71,8 @@ export interface LineBox {
   /** UTF-16 offsets of the line within the box's text. */
   start: number;
   end: number;
+  /** Which character of the box's text each glyph of `runs` comes from. */
+  map?: LineMap;
   /** Pictures set in the line: x from the left of the box, y from the top of the line (adr/0047). */
   images?: { assetId: string; x: number; y: number; width: number; height: number }[];
   /** Clickable areas: x from the left of the box, y from the top of the line. */

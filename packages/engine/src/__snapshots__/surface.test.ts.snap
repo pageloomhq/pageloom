@@ -14,6 +14,7 @@ exports[`the exported values are the ones listed 1`] = `
   "createFontCache",
   "createMemoryResources",
   "createPluginRegistry",
+  "createTextIndex",
   "engineVersion",
   "firstStrong",
   "generatePdf",

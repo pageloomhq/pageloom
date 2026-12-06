@@ -41,7 +41,7 @@ interface LayoutBox<C = unknown> {
   width: number; height: number;
   baseline?: number;           // for lines and atomic inline boxes
   children: LayoutBox[];
-  lines?: LineBox[];           // text content
+  lines?: LineBox[];           // text content; a line's `map` leads each glyph back to the box's text (adr/0057)
   breaks: BreakOpportunity[];  // where this box may be split
   repeat?: LayoutBox[];        // rows shown again on later parts, such as table headers
   keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
