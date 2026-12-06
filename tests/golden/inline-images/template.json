@@ -1,0 +1,302 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "heading",
+          "level": 1,
+          "style": "big",
+          "runs": [
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 24
+            },
+            {
+              "r": "text",
+              "text": " Pageloom pictures in text"
+            }
+          ]
+        },
+        {
+          "id": "one",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A mark of the same height as the words, "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 12
+            },
+            {
+              "r": "text",
+              "text": ", stands on the line like a letter. A larger one, "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 30
+            },
+            {
+              "r": "text",
+              "text": ", makes its own line taller and no other. A picture of a landscape, "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "photo"
+              },
+              "height": 18
+            },
+            {
+              "r": "text",
+              "text": ", breaks to the next line when it does not fit, whole, and the text goes on after it. "
+            },
+            {
+              "r": "text",
+              "text": "Bold words ",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 12
+            },
+            {
+              "r": "text",
+              "text": " and "
+            },
+            {
+              "r": "text",
+              "text": "coloured ones",
+              "marks": {
+                "color": "#a35c00"
+              }
+            },
+            {
+              "r": "text",
+              "text": " keep their looks next to pictures; "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 12
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 12
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 12
+            },
+            {
+              "r": "text",
+              "text": " three in a row are three pictures."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "justified",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Justified text spreads its spaces and leaves a picture as wide as it was: "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 14
+            },
+            {
+              "r": "text",
+              "text": " the words of this paragraph on either side of one are spread out so that every line is as wide as the others, whatever pictures it holds "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "photo"
+              },
+              "height": 14
+            },
+            {
+              "r": "text",
+              "text": " in it."
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "arabic",
+          "t": "paragraph",
+          "style": "rtl",
+          "runs": [
+            {
+              "r": "text",
+              "text": "مرحبا بالعالم "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "logo"
+              },
+              "height": 14
+            },
+            {
+              "r": "text",
+              "text": " مرحبا بالعالم "
+            },
+            {
+              "r": "image",
+              "source": {
+                "kind": "asset",
+                "assetId": "photo"
+              },
+              "height": 14
+            },
+            {
+              "r": "text",
+              "text": " مرحبا"
+            }
+          ]
+        },
+        {
+          "id": "people",
+          "t": "table",
+          "binding": "people",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "image",
+                  "source": {
+                    "kind": "asset",
+                    "assetId": "logo"
+                  },
+                  "height": 12
+                },
+                {
+                  "r": "text",
+                  "text": " Name"
+                }
+              ],
+              "path": "name"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Photo"
+                }
+              ],
+              "path": "name",
+              "width": 80,
+              "align": "end"
+            }
+          ]
+        },
+        {
+          "id": "each",
+          "t": "repeat",
+          "binding": "people",
+          "children": [
+            {
+              "id": "who",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "image",
+                  "source": {
+                    "kind": "binding",
+                    "path": "badge"
+                  },
+                  "height": 14
+                },
+                {
+                  "r": "text",
+                  "text": " "
+                },
+                {
+                  "r": "field",
+                  "path": "name"
+                }
+              ],
+              "style": "body"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.4
+    },
+    "rtl": {
+      "size": 12,
+      "lineHeight": 1.4,
+      "direction": "rtl"
+    },
+    "big": {
+      "size": 20,
+      "lineHeight": 1.4,
+      "bold": true
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

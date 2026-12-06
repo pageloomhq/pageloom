@@ -50,6 +50,7 @@ interface LayoutBox<C = unknown> {
 interface LineBox {
   y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number;
   links?: { rect: Rect; target: LinkTarget }[];   // relative, like glyph positions
+  images?: { assetId: string; x: number; y: number; width: number; height: number }[];   // pictures in the line (adr/0047)
   leaders?: { x: number; y: number; length: number; stroke: Stroke }[];   // tab leaders (adr/0023)
   decorations?: { x: number; y: number; length: number; stroke: Stroke }[];   // underline, strike (adr/0030)
 }

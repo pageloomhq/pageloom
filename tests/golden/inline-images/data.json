@@ -1,0 +1,12 @@
+{
+  "people": [
+    {
+      "name": "Asha",
+      "badge": "asset:logo"
+    },
+    {
+      "name": "Ben",
+      "badge": "asset:photo"
+    }
+  ]
+}

@@ -121,6 +121,7 @@ export const CASES: GoldenCase[] = [
   folderCase('barcodes'),
   folderCase('linear-barcodes'),
   folderCase('image-blocks'),
+  folderCase('inline-images'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.

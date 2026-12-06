@@ -7,7 +7,7 @@ import { firstStrong } from './bidi';
 import { TextError } from './error';
 import { checkBox, shrinkScale, verticalOffset } from './fit';
 import { linkAddress } from './link';
-import { createParagraph, type LinkSpan, type ParagraphSpan } from './paragraph';
+import { createParagraph, type InlinePlace, type LinkSpan, type ParagraphSpan } from './paragraph';
 import type { LoadedFont } from './shape';
 
 // The longest word's width is rounded up to a sixty-fourth of a point.
@@ -81,6 +81,13 @@ export function createTextService(chain: FontChain): TextService {
       const fonts = chain(run.style);
       const drawn = drawnAs(run.style, fonts[0], scale);
       const language = lang === undefined ? {} : { lang };
+      if (run.image) {
+        // One character stands for the picture, which has no marks of its own.
+        if (run.text.length !== 1) throw new TextError('a picture stands for one character');
+        const { assetId, width, height } = run.image;
+        const inline = { width: width * scale, height: height * scale, image: assetId };
+        return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
+      }
       const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
       const strokes = { ...(underline && { underline }), ...(strike && { strike }) };
       const link = run.link && { link: target(run.link) };
@@ -136,6 +143,11 @@ export function createTextService(chain: FontChain): TextService {
       const { own, direction, paragraph, indent } = prepare(content, scale);
       const inner = width - indent.start - indent.end;
       if (inner < -OVERHANG) throw new TextError('the indents leave no room for text');
+      for (const { image } of content.runs) {
+        if (image && image.width * scale > inner + OVERHANG) {
+          throw new TextError('a picture is wider than the space for it');
+        }
+      }
       if (paragraph.minWidth > inner + OVERHANG) {
         throw new TextError('a word is wider than the space for it');
       }
@@ -156,11 +168,13 @@ export function createTextService(chain: FontChain): TextService {
         const at = { x, y: baseline, color: own.color };
         const decorations: LeaderLine[] = [];
         const found: LinkSpan[] = [];
-        const runs = paragraph.place(line, { ...at, decorations, links: found });
+        const pictures: InlinePlace[] = [];
+        const runs = paragraph.place(line, { ...at, decorations, links: found, images: pictures });
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
         const y = down + spaceBefore + line.y * lineHeight;
         const strokes = {
+          ...(pictures.length > 0 && { images: pictures }),
           ...(leaders.length > 0 && { leaders }),
           ...(decorations.length > 0 && { decorations }),
           ...(found.length > 0 && {
