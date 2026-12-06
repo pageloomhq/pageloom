@@ -76,6 +76,8 @@ htmlToTemplate(html, css, options): TemplateDocument
 engineVersion: string
 ```
 
+Options take `profile` (a compatibility profile name; the latest if none) and the laid-out document records `engine: { version, profile }` (adr/0056). `renderPreview`, `validatePayload` and `htmlToTemplate` arrive with 1.12, 2.9 and 3.9.
+
 ## The five guarantees (built from the start)
 
 1. **Versioning and layout stability (Phase 1):** semantic versions; each published template version records `engineVersion`; layout-changing fixes ship behind compatibility profiles; workers can load several engine builds; every release is diffed against a template corpus.

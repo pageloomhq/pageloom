@@ -42,6 +42,7 @@ import type { PreparedResources, ResourceProvider } from '../contracts/resources
 import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { contentArea, createPaginator, variantFor } from '../paginate/paginator';
+import { resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
@@ -55,6 +56,7 @@ import { backgroundId, createDocumentPdfPages } from '../resources/pdf-pages';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
+import { engineVersion } from '../version';
 import { createDrawBudget } from './drawn';
 import { RenderError, renderError } from './error';
 import { createRepeatBudget } from './repeated';
@@ -66,9 +68,16 @@ export interface RenderOptions {
   fontCache?: FontCache;
   /** The generation time, for `now` runs: the engine never reads the clock (adr/0028). */
   now?: Date;
+  /**
+   * The compatibility profile: which frozen layout behaviour to use (adr/0056). Without one, the
+   * latest. A published version records the one it was made with.
+   */
+  profile?: string;
 }
 
 export interface LaidOutDocument {
+  /** The engine that laid it out, and the profile it laid it out with. */
+  engine: { version: string; profile: string };
   pages: Page[];
   displayLists: DisplayList[];
   /** The pagination trace. */
@@ -193,8 +202,9 @@ function prepare(section: Section, index: number): PreparedSection {
 export async function layoutDocument(
   input: unknown,
   data: JsonValue,
-  { plugins, resources, fontCache, now }: RenderOptions,
+  { plugins, resources, fontCache, now, profile: profileName }: RenderOptions,
 ): Promise<LaidOutDocument> {
+  const profile = resolveProfile(profileName);
   const template = check(input);
   const written = template.sections.map(prepare);
   const pdfPages = createDocumentPdfPages();
@@ -645,6 +655,7 @@ export async function layoutDocument(
     throw renderError('render.link', from, detail);
   }
   return {
+    engine: { version: engineVersion, profile: profile.name },
     pages,
     displayLists,
     trace,

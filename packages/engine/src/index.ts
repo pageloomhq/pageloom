@@ -11,6 +11,13 @@ export {
 } from './layout/layout';
 export { initLayout } from './layout/taffy';
 export {
+  LATEST_PROFILE,
+  PROFILES,
+  type Profile,
+  type ProfileSwitches,
+  resolveProfile,
+} from './profile';
+export {
   generatePdf,
   type LaidOutDocument,
   layoutDocument,
@@ -42,3 +49,4 @@ export { TextError } from './text/error';
 export { createFontCache, type FontCache } from './text/font-cache';
 export { type Line, type LineOptions, shapeLine } from './text/line';
 export { type FontData, type LoadedFont, loadFont } from './text/shape';
+export { engineVersion } from './version';

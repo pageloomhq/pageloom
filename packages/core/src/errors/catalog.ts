@@ -15,6 +15,7 @@ export const ERROR_CODES = {
   'template.block_type': 'The block type is not supported.',
   'template.lang': 'A language must be a BCP 47 tag, such as en or zh-Hant.',
   'template.format': 'A format cannot be used.',
+  'engine.profile': 'The compatibility profile is not one this engine has.',
   'engine.too_old': 'The template needs a newer engine than this one.',
   'plugin.missing': 'The template uses a block type that this engine does not have.',
   'plugin.too_old': 'The template needs a newer version of a block type than this engine has.',
