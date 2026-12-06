@@ -198,7 +198,7 @@ const shape: PathData = {
 };
 const everything: DisplayList = {
   pageSize: { width: 595.28, height: 841.89 },
-  resources: { fonts: ['f'], images: ['i', 'm'] },
+  resources: { fonts: ['f'], images: ['i', 'm'], pdfPages: ['form#2'] },
   commands: [
     { op: 'save' },
     { op: 'transform', m: [1, 0, 0, 1, 5, 6] },
@@ -215,6 +215,7 @@ const everything: DisplayList = {
       stroke: { paint: black, width: 1, dash: [2, 1], cap: 'square', join: 'bevel' },
     },
     { op: 'image', assetId: 'i', x: 1, y: 2, width: 3, height: 4, mask: 'm' },
+    { op: 'pdfPage', id: 'form#2', x: 5, y: 6, width: 7, height: 8 },
     // Different values in every field, so that reordering fields changes the bytes.
     { op: 'link', rect: { x: 1, y: 2, width: 3, height: 4 }, target: { url: 'https://a.test' } },
     { op: 'link', rect: { x: 5, y: 6, width: 7, height: 8 }, target: { blockId: 'b' } },
@@ -323,9 +324,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 2, then the page width and height as 64-bit floats.
+    // "PLDL", version 3, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0200000000000059400000000000004940',
+      '504c444c0300000000000059400000000000004940',
     );
   });
 
@@ -335,7 +336,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '7f624a0b2ceb03aaf50a3c34abb9fd0d53bab24500fe26c056827fb7c6feef33',
+      '2089e991f3141e6db56a35d3d1739fb916683e00472c10ee34de8de81d2df815',
     );
   });
 
@@ -350,7 +351,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 3 : b)))).toThrow('version: 3');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 4 : b)))).toThrow('version: 4');
   });
 
   test.each([

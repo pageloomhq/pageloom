@@ -35,7 +35,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -226,6 +226,7 @@ const displayCommand = union<DisplayCommand, Op>(
       height: length,
       mask: optional(string),
     }),
+    command('pdfPage', { id: string, x: coordinate, y: coordinate, width: length, height: length }),
     command('link', { rect, target }),
     command('beginTag', {
       role: oneOf(STRUCTURE_ROLES),
@@ -241,7 +242,11 @@ const displayCommand = union<DisplayCommand, Op>(
 const displayList = struct<DisplayList>({
   pageSize: size,
   commands: list(displayCommand),
-  resources: struct<DisplayList['resources']>({ fonts: list(string), images: list(string) }),
+  resources: struct<DisplayList['resources']>({
+    fonts: list(string),
+    images: list(string),
+    pdfPages: optional(list(string)),
+  }),
 });
 
 /**
