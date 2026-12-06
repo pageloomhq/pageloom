@@ -128,6 +128,9 @@ export const STRUCTURE_ROLES = [
 
 export type StructureRole = (typeof STRUCTURE_ROLES)[number];
 
+/** What a header cell of a table heads: the cells below it, or those beside it. */
+export type TableScope = 'Column' | 'Row';
+
 export type LinkTarget = { url: string } | { blockId: string };
 
 export type DisplayCommand =
@@ -151,7 +154,7 @@ export type DisplayCommand =
       mask?: string;
     }
   | { op: 'link'; rect: Rect; target: LinkTarget }
-  | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string }
+  | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string; scope?: TableScope }
   | { op: 'endTag' }
   /** A destination for links and bookmarks, at a point in the current user space. */
   | { op: 'anchor'; blockId: string; x: number; y: number };

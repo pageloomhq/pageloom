@@ -19,6 +19,7 @@ interface PageNode {
   role: string;
   alt?: string;
   lang?: string;
+  scope?: string;
   /** In the page's own list; -1 at the top. */
   parent: number;
   kids: Kid[];
@@ -31,7 +32,7 @@ export interface PageTags {
 }
 
 export interface TagRecorder {
-  open(role: string, alt?: string, lang?: string): void;
+  open(role: string, alt?: string, lang?: string, scope?: string): void;
   close(): void;
   /** For a piece of content: the number and role it is marked with, or nothing for an artifact. */
   leaf(): { mcid: number; role: string } | undefined;
@@ -48,14 +49,15 @@ export interface Room {
 const tooMany = (what: string, most: number) =>
   new PdfError(`the document has more than ${most} ${what}`);
 
-/** Elements with no content, and none that has, are left out. */
+/** Elements with no content, and none that has, are left out, but for the cells of a table. */
 function pruned({ nodes, marks }: PageTags): PageTags {
   // A parent stands before its children, so going back finds the children first.
   const kept = new Array<boolean>(nodes.length).fill(false);
   for (let i = nodes.length - 1; i >= 0; i--) {
     const node = nodes[i] as PageNode;
-    const holds = node.kids.some((kid) => 'mcid' in kid || kept[kid.node]);
-    kept[i] = holds;
+    // A cell may be empty and still stand where it is: the cells of a row are its columns.
+    const cell = node.role === 'TD' || node.role === 'TH';
+    kept[i] = cell || node.kids.some((kid) => 'mcid' in kid || kept[kid.node]);
   }
   const place = new Array<number>(nodes.length).fill(-1);
   const result: PageNode[] = [];
@@ -88,7 +90,7 @@ export function recordTags(
   const open: number[] = [];
   let artifacts = 0;
   return {
-    open(role, alt, lang) {
+    open(role, alt, lang, scope) {
       if (role === 'Artifact' || artifacts > 0) {
         artifacts++;
         open.push(-1);
@@ -100,6 +102,7 @@ export function recordTags(
         role,
         ...(alt !== undefined && { alt }),
         ...(lang !== undefined && { lang }),
+        ...(scope !== undefined && { scope }),
         parent,
         kids: [],
       });
@@ -128,6 +131,7 @@ interface Node {
   role: string;
   alt?: string;
   lang?: string;
+  scope?: string;
   /** In the whole tree; -1 under the document. */
   parent: number;
   /** The object number of its page. */
@@ -235,6 +239,7 @@ export function createStructure(): Structure {
           `/K [${kids.join(' ')}]`,
           ...(node.alt !== undefined ? [`/Alt ${textString(node.alt)}`] : []),
           ...(node.lang !== undefined ? [`/Lang ${textString(node.lang)}`] : []),
+          ...(node.scope !== undefined ? [`/A << /O /Table /Scope /${node.scope} >>`] : []),
         ];
         await put(base + i, entries.join(' '));
       }

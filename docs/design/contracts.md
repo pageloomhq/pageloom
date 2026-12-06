@@ -47,6 +47,7 @@ interface LayoutBox<C = unknown> {
   keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
   source: { blockId: string; path: string };   // for inspection and hit testing
 }
+// A box made for no block of its own may name its structure element: `tag?: { role; scope? }` (adr/0050)
 interface LineBox {
   y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number;
   links?: { rect: Rect; target: LinkTarget }[];   // relative, like glyph positions

@@ -266,4 +266,35 @@ describe('the structure tree', () => {
     // Every page names the entry for it.
     expect(latin1(bytes).match(/\/StructParents 449 /g)).toHaveLength(1);
   });
+
+  test('writes the scope of a header cell as an attribute, and keeps empty cells in their row', async () => {
+    const cell = (role: string, scope?: string, drawn = true) => [
+      { op: 'beginTag', role, ...(scope && { scope }) } as DisplayCommand,
+      ...(drawn ? [box()] : []),
+      close,
+    ];
+    const page = sheet(
+      open('Table'),
+      open('TR'),
+      ...cell('TH', 'Column'),
+      ...cell('TH', 'Column'),
+      close,
+      open('TR'),
+      ...cell('TD'),
+      ...cell('TD', undefined, false),
+      close,
+      close,
+    );
+    const { objects } = await write([page]);
+    const dicts = [...objects.values()].map((o) => o.dict);
+    expect(
+      dicts
+        .filter((d) => d.includes('/S /TH'))
+        .every((d) => d.includes('/A << /O /Table /Scope /Column >>')),
+    ).toBe(true);
+    expect(dicts.filter((d) => d.includes('/S /TD'))).toHaveLength(2);
+    expect(dicts.filter((d) => d.includes('/S /TD') && d.includes('/Scope'))).toHaveLength(0);
+    const { tree } = treeOf(objects);
+    expect(JSON.stringify(tree)).toContain('"role":"TR"');
+  });
 });

@@ -89,8 +89,10 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     if (tagged && own && targets?.delete(target.id)) {
       emit({ op: 'anchor', blockId: target.id, x: origin.x, y: origin.y });
     }
-    const tag = tagged && plugin && own ? plugin.tags(own) : undefined;
-    if (tag) emit({ op: 'beginTag', role: tag });
+    // A block's plugin says what its box is; a box made for no block says so itself.
+    const ownTag = tagged && plugin && own ? { role: plugin.tags(own) } : undefined;
+    const tag = ownTag ?? (tagged ? target.tag : undefined);
+    if (tag) emit({ op: 'beginTag', ...tag });
     // The background and border of a container are not part of what it says.
     const decoration = tagged && plugin?.decorative === true;
     if (decoration) emit({ op: 'beginTag', role: 'Artifact' });

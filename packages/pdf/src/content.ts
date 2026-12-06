@@ -220,8 +220,9 @@ export function pageContent(
   };
 
   for (const command of list.commands) {
-    if (command.op === 'beginTag') tags?.open(command.role, command.alt, command.lang);
-    else if (command.op === 'endTag') tags?.close();
+    if (command.op === 'beginTag') {
+      tags?.open(command.role, command.alt, command.lang, command.scope);
+    } else if (command.op === 'endTag') tags?.close();
     else if (command.op === 'save') {
       saved.push(alpha);
       content += 'q\n';

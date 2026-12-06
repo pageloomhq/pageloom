@@ -1,6 +1,13 @@
 // The result of measuring and laying out, before pagination (docs/design/contracts.md, section 2).
 import type { FlowOptions } from '@pageloom/core';
-import type { GlyphRun, LinkTarget, Rect, Stroke } from '@pageloom/display-list';
+import type {
+  GlyphRun,
+  LinkTarget,
+  Rect,
+  Stroke,
+  StructureRole,
+  TableScope,
+} from '@pageloom/display-list';
 
 export type BoxKind = 'block' | 'line' | 'row' | 'cell' | 'inline' | 'atomic';
 
@@ -58,6 +65,11 @@ export const GROUP_BOX_TYPE = '@group';
 
 /** `C` is what the box's plugin draws from. */
 export interface LayoutBox<C = unknown> {
+  /**
+   * The structure element of a box the engine makes for no block of its own, such as a row of a
+   * table (adr/0050). A box of a block is tagged by its plugin.
+   */
+  tag?: { role: StructureRole; scope?: TableScope };
   /** Block ID, or block ID and a suffix for generated boxes such as rows and list items. */
   id: string;
   kind: BoxKind;
