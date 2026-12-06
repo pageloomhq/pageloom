@@ -97,6 +97,9 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
+      for (const { assetId, x, y, width, height } of line.images ?? []) {
+        emit({ op: 'image', assetId, x: top.x + x, y: top.y + y, width, height });
+      }
       for (const { rect, target: to } of line.links ?? []) {
         const placedAt = { ...rect, x: top.x + rect.x, y: top.y + rect.y };
         emit({ op: 'link', rect: placedAt, target: to });

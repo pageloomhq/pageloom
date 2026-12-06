@@ -338,6 +338,9 @@ export async function layoutDocument(
         continue;
       }
       if (request.kind === 'image') {
+        // Counted as a character, so that no repeat holds pictures without end.
+        characters += 1;
+        if (characters > MOST_TEXT) throw renderError('render.text_limit', block.id);
         images.request(request.source, block.id);
         continue;
       }

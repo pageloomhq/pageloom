@@ -65,6 +65,20 @@ export interface ParagraphSpan extends Decorated {
   hyphenate?: boolean;
   /** By default the colour the line is placed in. */
   color?: Paint;
+  /**
+   * A picture of this size in place of the part's one character, standing on the baseline
+   * (adr/0047). The part has no spacing, underline or link of its own.
+   */
+  inline?: { width: number; height: number; image: string };
+}
+
+/** A picture of a line, placed: x from the line's left, y from its top. */
+export interface InlinePlace {
+  assetId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A stretch of a line that leads somewhere, measured as its glyphs are. */
@@ -105,7 +119,15 @@ export interface Paragraph {
    */
   place(
     line: TextLine,
-    options: { x: number; y: number; color: Paint; decorations?: LeaderLine[]; links?: LinkSpan[] },
+    options: {
+      x: number;
+      y: number;
+      color: Paint;
+      decorations?: LeaderLine[];
+      links?: LinkSpan[];
+      /** The pictures of the line are added here. */
+      images?: InlinePlace[];
+    },
   ): GlyphRun[];
   /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
   leaders(line: TextLine, options: { x: number; y: number; color: Paint }): LeaderLine[];
@@ -140,6 +162,7 @@ interface Shaping {
   letterSpacing: number;
   rise: number;
   base: number;
+  inline: { width: number; height: number } | undefined;
 }
 
 interface ShapedRun extends Shaping {
@@ -326,9 +349,11 @@ function shapeBetween(
   font: LoadedFont,
   [from, to]: [number, number],
   [low, high]: [number, number],
-  { size, lang, letterSpacing }: Shaping,
+  { size, lang, letterSpacing, inline }: Shaping,
   base: number,
 ): Glyph[] {
+  // A picture is the width it was given, whatever the font says of the character.
+  if (inline) return placeholders(from, to, font, (inline.width * font.unitsPerEm) / size);
   let first = Math.max(low, from - REACH);
   let last = Math.min(high, to + REACH);
   // Neither end of the window may split a character.
@@ -345,6 +370,19 @@ function shapeBetween(
 }
 
 const isLowSurrogate = (code: number) => code >= 0xdc00 && code <= 0xdfff;
+
+/** A glyph of `advance` font units for each character from `from` to `to`, which draws nothing. */
+function placeholders(from: number, to: number, font: LoadedFont, advance: number): Glyph[] {
+  const blank = font.font.nominalGlyph(0x20) ?? 0;
+  return Array.from({ length: to - from }, (_, i) => ({
+    codepoint: blank,
+    cluster: from + i,
+    flags: 0,
+    xAdvance: advance,
+    xOffset: 0,
+    yOffset: 0,
+  }));
+}
 
 /** How much of a run's part on the line from `from` to `to` can be used as first shaped. */
 function cut({ text, safe }: Segment, run: TextRun, from: number, to: number): Cut {
@@ -433,12 +471,16 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   // One number for all styles that shape text alike, and the settings it stands for.
   const numbers = new Map<string, number>();
   const shapings: Shaping[] = [];
-  const shaping = styles.map(({ size, lang, letterSpacing = 0, rise = 0, base = size }) => {
-    const key = JSON.stringify([size, lang, letterSpacing, rise, base]);
-    const number = numbers.get(key) ?? shapings.push({ size, lang, letterSpacing, rise, base }) - 1;
-    numbers.set(key, number);
-    return number;
-  });
+  const shaping = styles.map(
+    ({ size, lang, letterSpacing = 0, rise = 0, base = size, inline: picture }) => {
+      const inline = picture && { width: picture.width, height: picture.height };
+      const key = JSON.stringify([size, lang, letterSpacing, rise, base, inline]);
+      const settings = { size, lang, letterSpacing, rise, base, inline };
+      const number = numbers.get(key) ?? shapings.push(settings) - 1;
+      numbers.set(key, number);
+      return number;
+    },
+  );
   const byId = new Map(
     styles.flatMap((style) => style.fonts).map((font) => [font.id, font] as const),
   );
@@ -455,9 +497,20 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     const { text: normal, origin } = normalize(text, from, to);
     const before = new Float64Array(normal.length + 1);
     const safe = new Uint8Array(normal.length + 1);
+    // A picture needs no glyph of any font, so its first font is taken to cover it.
+    const covering = new Map<number, LoadedFont[]>();
     const styled = (offset: number) => {
       const index = styleAt(origin[offset] as number);
-      return { fonts: (styles[index] as ParagraphSpan).fonts, style: shaping[index] as number };
+      const { fonts: chain, inline } = styles[index] as ParagraphSpan;
+      if (!inline) return { fonts: chain, style: shaping[index] as number };
+      let fonts = covering.get(index);
+      if (!fonts) {
+        fonts = chain
+          .slice(0, 1)
+          .map((font) => Object.assign(Object.create(font), { covers: () => true }));
+        covering.set(index, fonts);
+      }
+      return { fonts, style: shaping[index] as number, alone: true };
     };
     const offsets = (char: string) => {
       const found: number[] = [];
@@ -527,7 +580,13 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     const runOf = (offset: number) =>
       runs[firstIndex(runs, ({ run }) => run.end > offset)] as ShapedRun;
     const allowed = new Set<number>();
-    for (const { at } of breakPoints(normal)) {
+    // A picture breaks as an ideograph does: on either side, but not before closing punctuation.
+    let breaking = '';
+    for (let at = 0; at < normal.length; at++) {
+      const inline = (styles[styleAt(origin[at] as number)] as ParagraphSpan).inline;
+      breaking += inline ? '\u4e00' : normal[at];
+    }
+    for (const { at } of breakPoints(breaking)) {
       if (at < normal.length && normal[at - 1] === SOFT_HYPHEN) {
         const hyphen = base === 0 ? softBreak(normal, at, runOf, shapedHyphens) : undefined;
         if (hyphen === undefined) continue;
@@ -551,6 +610,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     }
     // A line may end after any tab, so that no part that cannot be broken holds one.
     for (const at of tabbed) allowed.add(at + 1);
+
     const breaks = [...allowed]
       .sort((a, b) => a - b)
       .map((at) => ({ next: at, end: normal[at - 1] === ' ' ? at - 1 : at }));
@@ -828,10 +888,13 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
 
   // Pieces are cut apart where what is drawn changes: the colour, the strokes with their font, and
   // where a link leads.
-  const paints = styles.map(({ color, underline, strike, link, fonts }) =>
-    underline || strike || link
-      ? JSON.stringify([color, underline, strike, fonts[0]?.id, link])
-      : color && JSON.stringify(color),
+  const paints = styles.map(({ color, underline, strike, link, fonts, inline }, i) =>
+    // Each picture is a piece of its own.
+    inline
+      ? `picture ${i}`
+      : underline || strike || link
+        ? JSON.stringify([color, underline, strike, fonts[0]?.id, link])
+        : color && JSON.stringify(color),
   );
 
   /** The style of a cluster: that of its first visible character. */
@@ -912,6 +975,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     let below = 0;
     for (let i = first; i < last; i++) {
       const run = segment.runs[i] as ShapedRun;
+      // A picture stands on the baseline, with the room above it that it needs.
+      if (run.inline) above = Math.max(above, run.inline.height - ascent * size);
       if (run.rise === 0) continue;
       above = Math.max(above, run.rise + ascent * (run.size - size));
       below = Math.max(below, descent * (run.size - size) - run.rise);
@@ -1043,7 +1108,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color, decorations = [], links = [] }) {
+    place(line, { x, y, color, decorations = [], links = [], images = [] }) {
       /** Notes the stretch of a link, which may continue the one before. */
       const linked = ({ link }: ParagraphSpan, from: number, width: number) => {
         if (!link || width <= 0) return;
@@ -1067,7 +1132,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         const ordered = drawn.map((piece) => ({ ...piece, level: piece.run.level }));
         const placed = visualOrder(ordered)
           .flatMap((piece) => coloured(segment, piece))
-          .map((piece) => {
+          .flatMap((piece) => {
             const placed = placeGlyphs(piece.glyphs, segment.text, piece.run, piece.font, {
               size: piece.size,
               x: pen,
@@ -1085,8 +1150,16 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
               color: piece.style.color ?? color,
             });
             linked(piece.style, pen, placed.width);
+            const { inline } = piece.style;
+            if (inline) {
+              // Drawn as a picture, so that no glyph is written for it.
+              const { image: assetId, width, height } = inline;
+              images.push({ assetId, x: pen, y: y - piece.rise - height, width, height });
+              pen += placed.width;
+              return [];
+            }
             pen += placed.width;
-            return placed.glyphs;
+            return [placed.glyphs];
           });
         if (hyphen && i === fields.length - 1) {
           const { after, run, font, size, lang, glyphs } = hyphen;

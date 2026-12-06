@@ -7,13 +7,27 @@ import {
   type TextContent,
 } from '@pageloom/engine';
 
-/** The text runs of a block: the engine has already turned fields and page numbers into text. */
-function textRuns(runs: readonly Run[], path: string) {
+/** The runs of a block that show something: the engine has already turned fields into text. */
+function shownRuns(runs: readonly Run[], path: string) {
   return runs.map((run) => {
-    if (run.r !== 'text') throw renderError('render.unsupported', path, `"${run.r}" runs.`);
+    if (run.r !== 'text' && run.r !== 'image') {
+      throw renderError('render.unsupported', path, `"${run.r}" runs.`);
+    }
     return run;
   });
 }
+
+/** The data paths the runs read: those of fields, and of pictures that the data names. */
+export const runPaths = (runs: readonly Run[]): string[] =>
+  runs.flatMap((run) => {
+    if (run.r === 'field') return [run.path];
+    return run.r === 'image' && run.source.kind === 'binding' ? [run.source.path] : [];
+  });
+
+// The most pictures one paragraph holds, and the largest size of one in points (adr/0047).
+const MOST_PICTURES = 200;
+const LARGEST = 1_000_000;
+const SMALLEST = 0.001;
 
 /** A mark's link apart from its other marks, which are the ones that make a style. */
 function parted({ link, ...style }: Marks = {}) {
@@ -30,11 +44,27 @@ function parted({ link, ...style }: Marks = {}) {
 export function textContent(
   runs: readonly Run[],
   style: ResolvedStyle,
-  { resolveStyle }: Pick<MeasureContext, 'resolveStyle'>,
+  { resolveStyle, resources }: Pick<MeasureContext, 'resolveStyle' | 'resources'>,
   path: string,
 ): TextContent {
+  const shown = shownRuns(runs, path);
+  if (shown.filter((run) => run.r === 'image').length > MOST_PICTURES) {
+    const detail = `A paragraph holds at most ${MOST_PICTURES} pictures.`;
+    throw renderError('image.too_large', path, detail);
+  }
   return {
-    runs: textRuns(runs, path).map((run) => {
+    runs: shown.map((run) => {
+      if (run.r === 'image') {
+        const { assetId, width, height } = resources.image(run.source);
+        const wide = (run.height * width) / height;
+        if (!(Math.max(wide, run.height) <= LARGEST && Math.min(wide, run.height) >= SMALLEST)) {
+          const detail = 'A picture in a line is far too large or too small to draw.';
+          throw renderError('render.unsupported', path, detail);
+        }
+        // One character stands for it, which no font needs to have.
+        const image = { assetId, width: wide, height: run.height };
+        return { text: '\uFFFC', style, image };
+      }
       const marks = parted(run.marks);
       return {
         text: run.text,
@@ -52,7 +82,8 @@ export function textContent(
  */
 export const textRequests = (runs: readonly Run[], path: string): ResourceRequest[] => [
   { kind: 'text', text: '' },
-  ...textRuns(runs, path).map((run): ResourceRequest => {
+  ...shownRuns(runs, path).map((run): ResourceRequest => {
+    if (run.r === 'image') return { kind: 'image', source: run.source };
     const { style } = parted(run.marks);
     return { kind: 'text', text: run.text, ...(style && { style }) };
   }),

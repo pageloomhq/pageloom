@@ -16,6 +16,8 @@ export function createRepeatBudget(most = MOST_REPEATED): (box: LayoutBox) => vo
     boxes += 1 + (box.lines?.length ?? 0);
     for (const line of box.lines ?? []) {
       for (const run of line.runs) glyphs += run.glyphs.length;
+      // A picture costs as a glyph does: it is a command on every page.
+      glyphs += line.images?.length ?? 0;
     }
     if (boxes > most.boxes) throw renderError('render.block_limit', box.source.blockId, DETAIL);
     if (glyphs > most.glyphs) throw renderError('render.text_limit', box.source.blockId, DETAIL);

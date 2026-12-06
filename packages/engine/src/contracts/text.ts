@@ -36,8 +36,19 @@ export interface ResolvedStyle {
   fallback?: readonly string[];
 }
 
+/** A picture set in the text, in points, standing for the one character of its run's text. */
+export interface InlineImage {
+  assetId: string;
+  width: number;
+  height: number;
+}
+
 export interface TextContent {
-  runs: { text: string; style: ResolvedStyle; link?: LinkTarget }[];
+  /**
+   * A run with an `image` has `\uFFFC` as its text. The picture stands on the baseline, may be
+   * broken at either side and never inside, and is drawn as a picture, not as a glyph.
+   */
+  runs: { text: string; style: ResolvedStyle; link?: LinkTarget; image?: InlineImage }[];
   /** The paragraph's settings. */
   style: ResolvedStyle;
 }

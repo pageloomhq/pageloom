@@ -4,6 +4,7 @@ import type { Block, Marks, Run } from '@pageloom/core';
 import type { PageNumbers } from '../contracts/pagination';
 import type { ValueReader } from '../contracts/plugin';
 import { renderError } from '../render/error';
+import { assetOf } from './asset';
 import { formatTime } from './format';
 import { checkFormat } from './format-value';
 
@@ -58,6 +59,8 @@ function replace(run: Run, context: RunValues, path: string): Run {
     const found = numbers[run.scope ?? 'document'];
     return text(String(run.r === 'pageNumber' ? found.number : found.count));
   }
+  // The asset a picture shows, named by the data in a repeat's copy of it.
+  if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };
   throw renderError('render.unsupported', path, `"${run.r}" runs.`);
 }
 
