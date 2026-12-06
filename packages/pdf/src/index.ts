@@ -6,6 +6,7 @@ export {
   type PdfAttachment,
 } from './attachments';
 export * from './check';
+export { BackgroundError } from './embed';
 export { PdfError } from './error';
 export { type Embedding, embeddingPermission } from './font/permission';
 export { ImageError } from './image/error';

@@ -175,6 +175,13 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         checkNumbers(x, y, x + width, pageSize.height - y - height);
         break;
       }
+      case 'pdfPage': {
+        const { x, y, width, height } = command;
+        checkName(command.id);
+        if (!(positive(width) && positive(height))) throw new PdfError('a PDF page needs a size');
+        checkNumbers(x, y, x + width, pageSize.height - y - height);
+        break;
+      }
       case 'beginTag':
         open++;
         if (open > MOST_NESTED) throw new PdfError('tags are nested too deep');

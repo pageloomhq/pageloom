@@ -1,6 +1,7 @@
 import type { DisplayList } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import { type FontSlot, type FontUse, opacityName, pageContent } from './content';
+import { BackgroundError, type EmbeddedPage, embedPage } from './embed';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
@@ -16,6 +17,7 @@ import {
   xmpPacket,
 } from './metadata';
 import { encodeObject, type ObjectBody } from './object';
+import { type PdfDocument, type PdfPage, PdfParseError, parsePdf } from './parse';
 import { createStructure, recordTags } from './structure';
 import { formatNumber, hexByte, utf16Hex } from './syntax';
 
@@ -29,6 +31,12 @@ export interface PdfResources {
   subsetter: Uint8Array;
   /** PNG and JPEG files, which the platform has cleaned (adr/0046). */
   images?: { id: string; data: Uint8Array }[];
+  /**
+   * Pages of uploaded PDFs, each shown by a `pdfPage` command. `data` is the whole file and `page` counts from 1.
+   * They are read when the writer is made, so a file that cannot be read fails before anything is written
+   * (adr/0054).
+   */
+  pdfPages?: { id: string; data: Uint8Array; page: number }[];
   /** What the file says about itself (adr/0048). */
   metadata?: PdfMetadata;
   /** Whether the file has a structure tree, which it does unless this is false (adr/0049). */
@@ -74,6 +82,27 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     images.set(id, { name: `Im${images.size}`, data });
   }
   const imageNames = new Map([...images].map(([id, { name }]) => [id, name]));
+  // The pages of other files: read now, copied when a page first shows them.
+  const sources = new Map<string, { name: string; doc: PdfDocument; page: PdfPage }>();
+  const documents = new Map<Uint8Array, PdfDocument>();
+  for (const { id, data, page } of resources.pdfPages ?? []) {
+    if (sources.has(id)) throw new PdfError(`duplicate PDF page: ${id}`);
+    let doc = documents.get(data);
+    if (!doc) {
+      doc = parsePdf(data);
+      documents.set(data, doc);
+    }
+    sources.set(id, { name: `Fm${sources.size}`, doc, page: doc.page(page) });
+  }
+  const pageSlots = new Map(
+    [...sources].map(([id, { name, page }]) => [
+      id,
+      { name, width: page.width, height: page.height },
+    ]),
+  );
+  // The form of each page written, and the numbers given to objects of each source file.
+  const forms = new Map<string, number>();
+  const copied = new Map<PdfDocument, Map<number, number>>();
   // The object of each image written, by resource name, and by the hash of its file.
   const written = new Map<string, number>();
   const byHash = new Map<string, number>();
@@ -142,6 +171,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         used,
         imageNames,
         tagged ? recordTags(structure.room()) : undefined,
+        pageSlots,
       );
       if (drawn.tagged) structure.check(drawn.tagged);
       const { content, used: pageUse, annotations } = drawn;
@@ -190,8 +220,37 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           next += objects.length;
         }
       };
+      const freshPages: { id: string; doc: PdfDocument; embedded: EmbeddedPage }[] = [];
+      const preparePages = () => {
+        const pending = new Map<PdfDocument, Map<number, number>>();
+        for (const id of drawn.shownPages) {
+          if (forms.has(id)) continue;
+          const { doc, page: source } = sources.get(id) as NonNullable<
+            ReturnType<typeof sources.get>
+          >;
+          const known = new Map([...(copied.get(doc) ?? []), ...(pending.get(doc) ?? [])]);
+          let embedded: EmbeddedPage;
+          try {
+            embedded = embedPage(doc, source, known, next);
+          } catch (error) {
+            if (!(error instanceof PdfError)) throw error;
+            const code = error instanceof PdfParseError ? error.code : undefined;
+            const kind =
+              code === 'pdf.limit'
+                ? 'too_large'
+                : code === 'pdf.unsupported'
+                  ? 'unsupported'
+                  : 'corrupt';
+            throw new BackgroundError(id, kind, error.message);
+          }
+          next = embedded.form + 1;
+          pending.set(doc, new Map([...(pending.get(doc) ?? []), ...embedded.added]));
+          freshPages.push({ id, doc, embedded });
+        }
+      };
       try {
         await prepare();
+        preparePages();
       } catch (error) {
         // Nothing has been written, so the writer can go on.
         state = 'ready';
@@ -207,6 +266,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           written.set(name, nextId);
           byHash.set(hash, nextId);
           for (const body of objects) await writeObject(nextId++, body);
+        }
+        for (const { id, doc, embedded } of freshPages) {
+          for (const { id: at, body } of embedded.objects) {
+            if (at !== nextId) throw new PdfError('the objects of a copied page are out of order');
+            await writeObject(nextId++, body);
+          }
+          forms.set(id, embedded.form);
+          copied.set(doc, new Map([...(copied.get(doc) ?? []), ...embedded.added]));
         }
         for (const value of drawn.opacities) opacities.set(opacityName(value), formatNumber(value));
         for (const [id, use] of pageUse) {
@@ -266,12 +333,16 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           entries.push(`/${font.name} ${reference(first)}`);
         }
         let resourceDict = `/Font << ${entries.join(' ')} >>`;
-        if (written.size > 0) {
-          // In the order the images were given, like fonts.
+        if (written.size > 0 || forms.size > 0) {
+          // In the order the images and pages were given, like fonts.
           const shown = [...images.values()].flatMap(({ name }) => {
             const id = written.get(name);
             return id === undefined ? [] : [`/${name} ${reference(id)}`];
           });
+          for (const [id, { name }] of sources) {
+            const form = forms.get(id);
+            if (form !== undefined) shown.push(`/${name} ${reference(form)}`);
+          }
           resourceDict += ` /XObject << ${shown.join(' ')} >>`;
         }
         if (opacities.size > 0) {

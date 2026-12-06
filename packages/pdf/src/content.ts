@@ -84,6 +84,8 @@ export function pageContent(
   images: ReadonlyMap<string, string> = new Map(),
   /** Without one, nothing is marked: the page is not tagged. */
   tags?: TagRecorder,
+  /** The resource name and shown size of each PDF page the writer was given, by its ID. */
+  pdfPages: ReadonlyMap<string, { name: string; width: number; height: number }> = new Map(),
 ): {
   content: string;
   used: Map<string, FontUse>;
@@ -93,6 +95,8 @@ export function pageContent(
   wanted: string[];
   /** The images shown, by ID, in the order of their first use, and the opacities set. */
   shown: string[];
+  /** The PDF pages shown, by ID, in the order of their first use. */
+  shownPages: string[];
   opacities: number[];
   /** The tags of the page, if it is tagged. */
   tagged?: PageTags;
@@ -105,6 +109,7 @@ export function pageContent(
   const anchors: { name: string; x: number; y: number }[] = [];
   const wanted: string[] = [];
   const shownImages = new Set<string>();
+  const shownPages = new Set<string>();
   const opacities = new Set<number>();
   // The opacity in effect, and those saved with the rest of the graphics state.
   let alpha = 1;
@@ -245,6 +250,16 @@ export function pageContent(
       marked(() => {
         content += `q\n${numbers(wide, 0, 0, high, x, height - y - high)} cm\n/${name} Do\nQ\n`;
       });
+    } else if (command.op === 'pdfPage') {
+      const slot = pdfPages.get(command.id);
+      if (!slot) throw new PdfError(`unknown PDF page: ${command.id}`);
+      shownPages.add(command.id);
+      const { x, y, width: wide, height: high } = command;
+      // The form is as large as the page is shown, so this scales it to the box.
+      marked(() => {
+        const place = numbers(wide / slot.width, 0, 0, high / slot.height, x, height - y - high);
+        content += `q\n${place} cm\n/${slot.name} Do\nQ\n`;
+      });
     } else if (command.op === 'text') {
       marked(() => text(command.run));
     } else if (command.op === 'path') {
@@ -273,6 +288,7 @@ export function pageContent(
     anchors,
     wanted,
     shown: [...shownImages],
+    shownPages: [...shownPages],
     opacities: [...opacities],
     ...(tags && { tagged: tags.done() }),
   };
