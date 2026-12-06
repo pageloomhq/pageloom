@@ -1,3 +1,10 @@
+export {
+  type AttachmentRelationship,
+  LARGEST_ATTACHMENT,
+  MOST_ATTACHED,
+  MOST_ATTACHMENTS,
+  type PdfAttachment,
+} from './attachments';
 export * from './check';
 export { PdfError } from './error';
 export { type Embedding, embeddingPermission } from './font/permission';

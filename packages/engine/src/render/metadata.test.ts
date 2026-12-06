@@ -29,3 +29,14 @@ test('a PDF is given the metadata asked for, and the generation time as its date
 test('metadata that cannot be held is refused as the render starts', async () => {
   await expect(text({ metadata: { title: 'a\ud800' } })).rejects.toThrow('lone surrogate');
 });
+
+test('files given are carried in the PDF, and refused before anything is made if they are not safe', async () => {
+  const data = new TextEncoder().encode('<a/>');
+  const attachments = [{ name: 'a.xml', mime: 'application/xml', data }];
+  const pdf = await text({ attachments });
+  expect(pdf).toContain('/Type /EmbeddedFile');
+  expect(pdf).toContain('/AF [');
+  await expect(
+    text({ attachments: [{ name: '../a.xml', mime: 'application/xml', data }] }),
+  ).rejects.toThrow('file name');
+});

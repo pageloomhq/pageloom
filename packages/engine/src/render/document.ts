@@ -13,7 +13,13 @@ import {
   validateTemplate,
 } from '@pageloom/core';
 import type { DisplayList } from '@pageloom/display-list';
-import { createPdfWriter, ImageError, type PdfMetadata, type PdfSink } from '@pageloom/pdf';
+import {
+  createPdfWriter,
+  ImageError,
+  type PdfAttachment,
+  type PdfMetadata,
+  type PdfSink,
+} from '@pageloom/pdf';
 import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
@@ -641,6 +647,8 @@ export interface PdfOptions extends RenderOptions {
   metadata?: Omit<PdfMetadata, 'created' | 'modified'>;
   /** Whether the file has a structure tree: it does unless this is false (adr/0049). */
   tagged?: boolean;
+  /** Files to carry inside the PDF, as they are (adr/0052). */
+  attachments?: PdfAttachment[];
 }
 
 /** Writes the document to `sink` as it goes. */
@@ -660,6 +668,7 @@ export async function writeDocument(
     subsetter: options.subsetter,
     metadata: { ...metadata, ...dates },
     ...(options.tagged !== undefined && { tagged: options.tagged }),
+    ...(options.attachments && { attachments: options.attachments }),
   });
   try {
     for (const list of document.displayLists) await writer.addPage(list);

@@ -1,9 +1,9 @@
 // bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>]
-//   [--title <text>] [--author <text>] [--language <tag>]
+//   [--title <text>] [--author <text>] [--language <tag>] [--attach <file>]...
 // `now` runs show the time given, such as 2026-01-05T09:30:00Z, or else the time of the command.
 // Fonts are those in assets/fonts/manifest.json. Images are those of the `assets` folder beside the
 // template, each named by its asset ID: `assets/logo.png` is the asset `logo`.
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { RenderError } from '../packages/engine/src/index';
 import { encodePng } from '../packages/testing/src/image';
@@ -14,7 +14,7 @@ import { renderDocument } from './slice-doc';
 import { sha256Hex } from './spike-scripts-doc';
 
 const USAGE =
-  'usage: bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>] [--title <text>] [--author <text>] [--language <tag>]';
+  'usage: bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>] [--title <text>] [--author <text>] [--language <tag>] [--attach <file>]...';
 
 // The PNGs are twice the page's size in points.
 const PNG_SCALE = 2;
@@ -39,6 +39,7 @@ async function main(args: string[]): Promise<number> {
       title: { type: 'string' },
       author: { type: 'string' },
       language: { type: 'string' },
+      attach: { type: 'string', multiple: true },
     },
   });
   const [template, data, out, ...more] = positionals;
@@ -63,7 +64,15 @@ async function main(args: string[]): Promise<number> {
     ...(author !== undefined && { author }),
     ...(language !== undefined && { language }),
   };
-  const options = { ...(await allFontOptions(images)), now, metadata };
+  // Each file as it is, under its own name and the type its extension says.
+  const attachments = await Promise.all(
+    (values.attach ?? []).map(async (path) => {
+      const file = Bun.file(resolve(path));
+      const mime = file.type.split(';')[0] || 'application/octet-stream';
+      return { name: basename(path), mime, data: await file.bytes() };
+    }),
+  );
+  const options = { ...(await allFontOptions(images)), now, metadata, attachments };
   const start = performance.now();
   const result = await renderDocument(options, ...input);
   const ms = Math.round(performance.now() - start);

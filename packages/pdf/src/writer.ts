@@ -1,4 +1,5 @@
 import type { DisplayList } from '@pageloom/display-list';
+import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import { type FontSlot, type FontUse, opacityName, pageContent } from './content';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
@@ -32,6 +33,8 @@ export interface PdfResources {
   metadata?: PdfMetadata;
   /** Whether the file has a structure tree, which it does unless this is false (adr/0049). */
   tagged?: boolean;
+  /** Files carried inside the PDF, held as they are given (adr/0052). */
+  attachments?: PdfAttachment[];
 }
 
 export interface PdfWriter {
@@ -82,6 +85,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const structure = createStructure();
 
   // Checked at the start, so that nothing is written before a bad value is found.
+  checkAttachments(resources.attachments);
+  const attachments = resources.attachments ?? [];
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
 
   const used = new Map<string, FontUse>();
@@ -277,14 +282,37 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         await writeObject(PAGES, {
           dict: `/Type /Pages /Count ${pages.length} /Kids [${pages.map(reference).join(' ')}]`,
         });
-        let names = '';
+        const trees: string[] = [];
         if (destinations.size > 0) {
           // One leaf of a name tree, its keys in the order of their bytes.
           const sorted = [...destinations].sort(([a], [b]) => (a < b ? -1 : 1));
           const list = sorted.map(([name, place]) => `<${name}> ${place}`).join(' ');
-          names = ` /Names << /Dests ${reference(nextId)} >>`;
+          trees.push(`/Dests ${reference(nextId)}`);
           await writeObject(nextId++, { dict: `/Names [${list}]` });
         }
+        // Each file, then the specification that names it; both are listed from the catalog.
+        const specifications: { name: string; id: number }[] = [];
+        for (const attachment of attachments) {
+          const file = nextId++;
+          const objects = attachmentObjects(attachment, file);
+          await writeObject(file, objects.stream);
+          const id = nextId++;
+          await writeObject(id, objects.specification);
+          specifications.push({ name: attachment.name, id });
+        }
+        if (specifications.length > 0) {
+          // Sorted by the bytes of the names as they are written.
+          const keyed = specifications.map(({ name, id }) => ({ key: textString(name), id }));
+          keyed.sort((a, b) => (a.key < b.key ? -1 : 1));
+          const list = keyed.map(({ key, id }) => `${key} ${reference(id)}`).join(' ');
+          trees.push(`/EmbeddedFiles ${reference(nextId)}`);
+          await writeObject(nextId++, { dict: `/Names [${list}]` });
+        }
+        const names = trees.length > 0 ? ` /Names << ${trees.join(' ')} >>` : '';
+        const associated =
+          specifications.length > 0
+            ? ` /AF [${specifications.map(({ id }) => reference(id)).join(' ')}]`
+            : '';
         const info = nextId++;
         await writeObject(info, infoDictionary(metadata));
         const xmp = nextId++;
@@ -304,7 +332,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           // Print at the size on the page, and show the title where the reader has a title bar.
           `/ViewerPreferences << /PrintScaling /None${metadata.title !== undefined ? ' /DisplayDocTitle true' : ''} >>`,
         ].join(' ');
-        await writeObject(CATALOG, { dict: `${catalog}${names}` });
+        await writeObject(CATALOG, { dict: `${catalog}${names}${associated}` });
 
         // The file ID is the hash of the chunk hashes, so the file is never held in memory.
         const all = new Uint8Array(digests.length * 32);
