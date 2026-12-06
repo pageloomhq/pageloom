@@ -94,6 +94,7 @@ export const ERROR_CODES = {
   'image.unsupported': 'This kind of image is not supported.',
   'image.corrupt': 'An image file is damaged and cannot be read.',
   'image.too_large': 'An image is, or the images together are, larger than allowed.',
+  // The parser's own codes first; the engine reports a background's failure with the codes after them.
   'pdf.not_pdf': 'The file is not a PDF.',
   'pdf.damaged': 'The PDF is damaged and cannot be read.',
   'pdf.encrypted': 'The PDF is encrypted, which is not supported.',

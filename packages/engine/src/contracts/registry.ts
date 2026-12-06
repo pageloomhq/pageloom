@@ -13,8 +13,9 @@ export function pluginProblem(
   plugin: AnyPlugin,
   kind: 'builtin' | 'thirdParty',
 ): string | undefined {
-  if (plugin.apiVersion !== 1)
+  if (plugin.apiVersion !== 1) {
     return `${plugin.type}: apiVersion ${String(plugin.apiVersion)} is not supported`;
+  }
   if (!Number.isInteger(plugin.version) || plugin.version < 1) {
     return `${plugin.type}: version must be a whole number from 1`;
   }
@@ -24,12 +25,21 @@ export function pluginProblem(
   if (kind === 'thirdParty' && !THIRD_PARTY.test(plugin.type)) {
     return `${plugin.type}: a third-party name must look like x-vendor/name`;
   }
+  // Changed props need a bump and a way to read the old ones (model.md, compatibility rules).
+  if (plugin.version > 1 && !plugin.migrate) {
+    return `${plugin.type}: version ${plugin.version} needs a migrate from the older versions`;
+  }
+  if (plugin.version === 1 && plugin.migrate) {
+    return `${plugin.type}: version 1 has no older version to migrate from`;
+  }
   return undefined;
 }
 
 /**
  * A registry of the built-in plugins and any third-party ones. Throws, naming the plugin, on a bad
- * name or version or on a type used twice; this is a start-up mistake, not a document error.
+ * name or version or on a type used twice; this is a start-up mistake, not a document error. Names
+ * are kept apart by their form and by which list a plugin is in; the host is trusted to put its own
+ * plugins in the right one.
  */
 export function createPluginRegistry(
   builtIn: readonly AnyPlugin[],
@@ -39,8 +49,9 @@ export function createPluginRegistry(
   const add = (plugin: AnyPlugin, kind: 'builtin' | 'thirdParty') => {
     const problem = pluginProblem(plugin, kind);
     if (problem) throw new Error(`Plugin refused: ${problem}`);
-    if (byType.has(plugin.type))
+    if (byType.has(plugin.type)) {
       throw new Error(`Plugin refused: ${plugin.type} is registered twice`);
+    }
     byType.set(plugin.type, plugin);
   };
   for (const plugin of builtIn) add(plugin, 'builtin');

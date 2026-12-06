@@ -35,17 +35,17 @@ test('records the version of each block type used, components and third-party in
       { id: 'a', t: 'paragraph', runs: [] },
       { id: 'b', t: 'x-acme/rating', props: {} },
     ],
-    { box: [{ id: 'c', t: 'table' }] },
+    { box: [{ id: 'c', t: 'stack', children: [] }] },
   );
   const { requires, errors } = computeRequires(
     doc,
-    registryOf(plugin('paragraph', 1), plugin('table', 3), plugin('x-acme/rating', 2)),
+    registryOf(plugin('paragraph', 1), plugin('stack', 3), plugin('x-acme/rating', 2)),
     '1.6.0',
   );
   expect(errors).toEqual([]);
   expect(requires).toEqual({
     engine: '1.6.0',
-    plugins: { paragraph: 1, table: 3, 'x-acme/rating': 2 },
+    plugins: { paragraph: 1, stack: 3, 'x-acme/rating': 2 },
   });
 });
 
@@ -73,4 +73,25 @@ test('reports every problem at once', () => {
   );
   expect(errors.map((e) => e.code)).toEqual(['engine.too_old', 'plugin.too_old', 'plugin.missing']);
   expect(errors[1]?.details).toEqual({ type: 'table', required: 3, actual: 2 });
+});
+
+test('refuses a damaged record instead of trusting or crashing on it', () => {
+  const registry = registryOf(plugin('table', 3));
+  for (const bad of [
+    null,
+    { engine: '1.6', plugins: {} },
+    { engine: '1.6.0', plugins: { table: '3' } },
+    { engine: '1.6.0', plugins: { table: null } },
+    { engine: '1.6.0', plugins: [] },
+    { engine: '1.6.0', plugins: { table: 0 } },
+  ]) {
+    expect(checkRequires(bad, registry, '1.6.0').map((e) => e.code)).toEqual(['template.schema']);
+  }
+});
+
+test('returns the template errors for a template that does not validate', () => {
+  const { requires, errors } = computeRequires({ formatVersion: 2 }, registryOf(), '1.0.0');
+  expect(requires.plugins).toEqual({});
+  expect(errors.length).toBeGreaterThan(0);
+  expect(errors.map((e) => e.code)).not.toContain('template.block_type');
 });

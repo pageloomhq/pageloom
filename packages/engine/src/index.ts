@@ -19,7 +19,13 @@ export {
   writeDocument,
 } from './render/document';
 export { RenderError, renderError } from './render/error';
-export { checkRequires, compareVersions, computeRequires, type Requires } from './requires';
+export {
+  checkRequires,
+  compareVersions,
+  computeRequires,
+  isVersion,
+  type Requires,
+} from './requires';
 export { assetOf } from './resolve/asset';
 export { readPath, textOf } from './resolve/data';
 export { checkFormat } from './resolve/format-value';

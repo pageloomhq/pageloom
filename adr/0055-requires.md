@@ -17,6 +17,11 @@ profiles are 1.11, but the shape and the check are engine logic that must be set
   including component definitions, and records `registry.get(type).version` for each type used. The caller passes
   the engine version; the engine does not own a version number until 1.11 defines one. Until then the minimum
   engine is the one doing the publishing.
+- **Checked first:** `computeRequires` validates the template and returns its errors if it is invalid, because the walk
+  reaches blocks only where the schema allows them. `checkRequires` validates the shape of a stored record (a
+  version string, whole plugin versions from 1) and returns one `template.schema` error for a damaged one.
+- **Unused components:** a component definition nobody uses still counts, so the record may ask for more than a render
+  needs, never less.
 - **Unknown type:** a block whose type has no plugin is `template.block_type` at its path; nothing is recorded
   for it. A type is never skipped silently.
 - **Checking:** `checkRequires(requires, registry, engine)` returns every problem, not the first:

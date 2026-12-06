@@ -40,8 +40,5 @@ test('the defaults of a new block satisfy the plugin schema', () => {
   expect(failures).toEqual([]);
 });
 
-test('a plugin that migrates is at version 2 or more', () => {
-  for (const plugin of plugins) {
-    if (plugin.migrate) expect(plugin.version, plugin.type).toBeGreaterThan(1);
-  }
-});
+// `pluginProblem` already requires a `migrate` from version 2 on. No built-in plugin has changed its
+// props yet, so there are no stored fixtures of old shapes to check; add that test with the first one.
