@@ -1,6 +1,6 @@
 // A resource provider over fonts and images already in memory, for scripts, tests and hosts that supply the
 // bytes themselves. It reads no files and fetches nothing.
-import { imageInfo } from '@pageloom/pdf';
+import { imageInfo, PdfParseError, parsePdf } from '@pageloom/pdf';
 import type { FontFace, ResourceProvider } from '../contracts/resources';
 import { renderError } from '../render/error';
 import type { Script } from '../text/script';
@@ -31,13 +31,25 @@ const hex = (bytes: ArrayBuffer) =>
 
 const digest = async (data: Uint8Array) => hex(await crypto.subtle.digest('SHA-256', data.slice()));
 
+export interface MemoryPdf {
+  /** The asset ID that templates name in `background.pdf`. */
+  id: string;
+  /** The whole file. */
+  data: Uint8Array;
+}
+
 export async function createMemoryResources(
   fonts: readonly MemoryFont[],
   images: readonly MemoryImage[] = [],
+  pdfs: readonly MemoryPdf[] = [],
 ): Promise<ResourceProvider> {
   const files = new Map(images.map(({ id, data }) => [id, data]));
   if (files.size !== images.length) {
     throw renderError('image.not_found', undefined, 'Two images have the same ID.');
+  }
+  const documents = new Map(pdfs.map(({ id, data }) => [id, data]));
+  if (documents.size !== pdfs.length) {
+    throw renderError('pdf.not_found', undefined, 'Two PDFs have the same ID.');
   }
   if (new Set(fonts.map((font) => font.id)).size !== fonts.length) {
     throw renderError('resource.font_missing', undefined, 'Two fonts have the same ID.');
@@ -49,8 +61,16 @@ export async function createMemoryResources(
   const pictures = await Promise.all(
     images.map(async ({ id, data }) => ({ id, sha256: await digest(data) })),
   );
-  // Without images the hash is that of the fonts alone, as before.
-  const listed = pictures.length > 0 ? [entries, pictures] : entries;
+  const pdfDigests = await Promise.all(
+    pdfs.map(async ({ id, data }) => ({ id, sha256: await digest(data) })),
+  );
+  // Without images or PDFs the hash is that of the fonts alone, as before.
+  const listed =
+    pdfDigests.length > 0
+      ? [entries, pictures, pdfDigests]
+      : pictures.length > 0
+        ? [entries, pictures]
+        : entries;
   const hash = await digest(new TextEncoder().encode(JSON.stringify(listed)));
   const digests = new Map(entries.map(({ id, sha256 }) => [id, sha256]));
   /** The file, saying which face it is if that is not the one wanted. */
@@ -112,8 +132,18 @@ export async function createMemoryResources(
       const { format, width, height } = info;
       return { assetId: ref.assetId, format, width, height, data };
     },
-    async pdfPage() {
-      throw renderError('image.not_found');
+    async pdfPage(ref) {
+      const data = documents.get(ref.assetId);
+      if (!data) throw renderError('pdf.not_found');
+      // The size, if the file can be read; the engine says what is wrong where it cannot.
+      let size = { width: 0, height: 0 };
+      try {
+        const { width, height } = parsePdf(data).page(ref.page);
+        size = { width, height };
+      } catch (error) {
+        if (!(error instanceof PdfParseError)) throw error;
+      }
+      return { assetId: ref.assetId, page: ref.page, ...size, data };
     },
     hash: () => hash,
   };

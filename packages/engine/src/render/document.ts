@@ -14,6 +14,7 @@ import {
 } from '@pageloom/core';
 import type { DisplayList } from '@pageloom/display-list';
 import {
+  BackgroundError,
   createPdfWriter,
   ImageError,
   type PdfAttachment,
@@ -50,6 +51,7 @@ import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues } from '../resolve/values';
 import { createDocumentImages } from '../resources/images';
+import { backgroundId, createDocumentPdfPages } from '../resources/pdf-pages';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
 import { createTextService } from '../text/service';
@@ -77,6 +79,8 @@ export interface LaidOutDocument {
    * header or footer variant that no page uses. Each names the first block that asked.
    */
   images: { id: string; data: Uint8Array; blockId: string }[];
+  /** The pages of other PDFs that sections show, by the IDs their commands give, and where each was asked. */
+  pdfPages: { id: string; data: Uint8Array; page: number; path: string }[];
   /** What was used in place of what the template asks for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
@@ -193,6 +197,12 @@ export async function layoutDocument(
 ): Promise<LaidOutDocument> {
   const template = check(input);
   const written = template.sections.map(prepare);
+  const pdfPages = createDocumentPdfPages();
+  for (const [index, { geometry }] of written.entries()) {
+    if (geometry.background) {
+      pdfPages.request(geometry.background.pdf, `sections[${index}].page.background.pdf`);
+    }
+  }
   const heldBy: HeldBy = (block) => {
     const mode = plugins.get(block.t)?.holdsChildren;
     if (!mode) return undefined;
@@ -395,11 +405,10 @@ export async function layoutDocument(
   const text = createTextService(fonts.chain);
 
   await images.load(resources);
+  await pdfPages.load(resources);
   const prepared: PreparedResources = {
     image: images.image,
-    pdfPage: () => {
-      throw renderError('image.not_found');
-    },
+    pdfPage: pdfPages.page,
   };
 
   // The blocks as their plugins saw them, and the context each was laid out in.
@@ -582,6 +591,14 @@ export async function layoutDocument(
       };
       const { number } = numbers[setup.numbering];
       page.numbering = { number, label: String(number), scope: setup.numbering };
+      const { background } = setup;
+      if (
+        background &&
+        (background.perPage === 'all' || (background.perPage === 'first') === (index === 0))
+      ) {
+        const { width, height } = pdfPages.page(background.pdf);
+        page.background = { id: backgroundId(background.pdf), width, height };
+      }
       const layout = (variants: PageVariants, top: (height: number) => number) => {
         const found = variantFor(variants, index, pages[0]?.index);
         if (!found) return undefined;
@@ -633,6 +650,7 @@ export async function layoutDocument(
     trace,
     fonts: fonts.data,
     images: images.files(),
+    pdfPages: pdfPages.files(),
     warnings: fonts.warnings,
   };
 }
@@ -665,6 +683,7 @@ export async function writeDocument(
   const writer = createPdfWriter(sink, {
     fonts,
     images,
+    pdfPages: document.pdfPages.map(({ id, data, page }) => ({ id, data, page })),
     subsetter: options.subsetter,
     metadata: { ...metadata, ...dates },
     ...(options.tagged !== undefined && { tagged: options.tagged }),
@@ -673,6 +692,10 @@ export async function writeDocument(
   try {
     for (const list of document.displayLists) await writer.addPage(list);
   } catch (error) {
+    if (error instanceof BackgroundError) {
+      const path = document.pdfPages.find((file) => file.id === error.id)?.path;
+      throw renderError(`pdf.${error.kind}`, path, error.message);
+    }
     // Only decoding shows that the picture inside a file is damaged.
     if (!(error instanceof ImageError)) throw error;
     // The block is named, and not the asset, whose ID may come from the data.

@@ -6,6 +6,7 @@ import {
   type LaidOutDocument,
   type MemoryFont,
   type MemoryImage,
+  type MemoryPdf,
   type PdfOptions,
   writeDocument,
 } from '../packages/engine/src/index';
@@ -17,8 +18,9 @@ export async function renderOptions(
   fonts: readonly MemoryFont[],
   subsetter: Uint8Array,
   images: readonly MemoryImage[] = [],
+  pdfs: readonly MemoryPdf[] = [],
 ): Promise<PdfOptions> {
-  const resources = await createMemoryResources(fonts, images);
+  const resources = await createMemoryResources(fonts, images, pdfs);
   return { plugins: builtinPlugins, resources, subsetter };
 }
 

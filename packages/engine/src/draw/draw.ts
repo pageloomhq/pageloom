@@ -134,6 +134,13 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     }
   };
 
+  if (page.background) {
+    // A form's page is not the document's own content.
+    const { id, width, height } = page.background;
+    emit({ op: 'beginTag', role: 'Artifact' });
+    emit({ op: 'pdfPage', id, x: 0, y: 0, width, height });
+    emit({ op: 'endTag' });
+  }
   artifact(page.underlay);
   artifact(page.header ? [page.header] : []);
   for (const fragment of page.content) {
@@ -146,9 +153,15 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
 
   const fonts = commands.flatMap((command) => (command.op === 'text' ? [command.run.fontId] : []));
   const images = commands.flatMap((command) => (command.op === 'image' ? [command.assetId] : []));
+  const pdfPages = commands.flatMap((command) => (command.op === 'pdfPage' ? [command.id] : []));
   return {
     pageSize: page.size,
     commands,
-    resources: { fonts: [...new Set(fonts)], images: [...new Set(images)] },
+    resources: {
+      fonts: [...new Set(fonts)],
+      images: [...new Set(images)],
+      // Left out where there are none, as lists were before format 3.
+      ...(pdfPages.length > 0 && { pdfPages: [...new Set(pdfPages)] }),
+    },
   };
 }

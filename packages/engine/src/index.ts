@@ -23,7 +23,12 @@ export { assetOf } from './resolve/asset';
 export { readPath, textOf } from './resolve/data';
 export { checkFormat } from './resolve/format-value';
 export { MOST_IMAGES } from './resources/images';
-export { createMemoryResources, type MemoryFont, type MemoryImage } from './resources/memory';
+export {
+  createMemoryResources,
+  type MemoryFont,
+  type MemoryImage,
+  type MemoryPdf,
+} from './resources/memory';
 export type { Direction } from './text/bidi';
 export { firstStrong } from './text/bidi';
 export { TextError } from './text/error';

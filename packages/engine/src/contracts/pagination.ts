@@ -1,6 +1,6 @@
 // Fragments and pages (docs/design/contracts.md, section 3). Only the paginator decides where pages
 // break, and it records every decision.
-import type { Box, NumberScope } from '@pageloom/core';
+import type { Box, NumberScope, PdfPageRef } from '@pageloom/core';
 import type { Size } from '@pageloom/display-list';
 import type { BreakOpportunity, LayoutBox } from './layout';
 
@@ -55,6 +55,8 @@ export interface SectionSetup {
   underlay: RunningBox[];
   overlay: RunningBox[];
   numbering: NumberScope;
+  /** Under the pages of the section, as `perPage` says. */
+  background?: { pdf: PdfPageRef; perPage: 'all' | 'first' | 'rest' };
 }
 
 /**
@@ -73,6 +75,8 @@ export interface Page {
   underlay: LayoutBox[];
   overlay: LayoutBox[];
   numbering: { number: number; label: string; scope: NumberScope };
+  /** A page of an uploaded PDF drawn under everything else, at its own size from the top-left corner. */
+  background?: { id: string; width: number; height: number };
 }
 
 export type BreakReason =

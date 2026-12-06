@@ -2,7 +2,7 @@
 import { join } from 'node:path';
 import type { DisplayList } from '../packages/display-list/src/index';
 import { allFontFiles, allFontOptions } from './all-fonts';
-import { readAssets } from './assets';
+import { readAssets, readPdfs } from './assets';
 import { drawingPage } from './drawing-doc';
 import { readSlice } from './identity-check';
 import { IMAGES, imagesPage, writeImagesPdf } from './images-doc';
@@ -73,7 +73,8 @@ const folderCase = (name: string, now?: Date, canvasScale?: number): GoldenCase 
     const read = (file: string) => Bun.file(join(folder, file)).json();
     const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
     const assets = await readAssets(folder);
-    const options = { ...(await allFontOptions(assets)), ...(now && { now }) };
+    const pdfs = await readPdfs(folder);
+    const options = { ...(await allFontOptions(assets, pdfs)), ...(now && { now }) };
     const { displayLists, pdf, images } = await renderDocument(options, template, data);
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
     return { pages: displayLists, fonts, pdf, images };
@@ -122,6 +123,7 @@ export const CASES: GoldenCase[] = [
   folderCase('linear-barcodes'),
   folderCase('image-blocks'),
   folderCase('inline-images'),
+  folderCase('backgrounds'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.
@@ -138,7 +140,8 @@ export const CASES: GoldenCase[] = [
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */
+// The canvas shows a grey sheet where another PDF is (adr/0054), so a background is not compared.
 export const CANVAS_CASES: GoldenCase[] = [
-  ...CASES,
+  ...CASES.filter(({ name }) => name !== 'backgrounds'),
   goldenCase('drawing', async (resources) => drawingPage(resources.fonts)),
 ];
