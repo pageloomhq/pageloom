@@ -1,7 +1,7 @@
 // Item 0.7 spike: the mixed-script page, built the same way in Bun and in a browser.
 
 import type { Color, DisplayCommand, DisplayList } from '../packages/display-list/src/index';
-import { type Direction, loadFont, shapeLine } from '../packages/engine/src/index';
+import { type Direction, loadFont, shapeLine } from '../packages/engine/src/internal';
 import { createPdfWriter } from '../packages/pdf/src/index';
 
 /** The fallback chain, most preferred first. */

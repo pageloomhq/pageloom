@@ -7,7 +7,7 @@ import {
   initLayout,
   type LayoutNode,
   layoutTree,
-} from '../packages/engine/src/index';
+} from '../packages/engine/src/internal';
 import { a4, loadFonts, rect, type SpikeResources, writePdf } from './spike-scripts-doc';
 
 const PAGE = { width: 595.28, height: 841.89 };

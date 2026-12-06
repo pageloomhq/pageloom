@@ -1,6 +1,6 @@
 // A page of the drawing commands that the golden pages do not use, for the canvas comparison.
 import type { DisplayCommand, DisplayList, Paint } from '../packages/display-list/src/index';
-import { shapeLine } from '../packages/engine/src/index';
+import { shapeLine } from '../packages/engine/src/internal';
 import { a4, loadFonts, rect } from './spike-scripts-doc';
 
 const solid = (r: number, g: number, b: number): Paint => ({ kind: 'solid', color: [r, g, b] });
