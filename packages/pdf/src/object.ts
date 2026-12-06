@@ -5,7 +5,7 @@ export interface ObjectBody {
   dict: string;
   stream?: Uint8Array;
   /** Set where the stream is already compressed so, and is written as it is. */
-  filter?: 'DCTDecode' | 'FlateDecode';
+  filter?: 'DCTDecode' | 'FlateDecode' | 'none';
 }
 
 const encoder = new TextEncoder();
@@ -14,7 +14,11 @@ export function encodeObject(id: number, { dict, stream, filter }: ObjectBody): 
   if (!stream) return [encoder.encode(`${id} 0 obj\n<< ${dict} >>\nendobj\n`)];
   // Copied, as the sink may take over what it is given. `slice` would not copy a Node `Buffer`.
   const data = filter ? new Uint8Array(stream) : zlibSync(stream, { level: 6 });
-  const how = `/Filter /${filter ?? 'FlateDecode'} /Length ${data.length}`;
+  // A stream that is to stay readable as it is has no filter.
+  const how =
+    filter === 'none'
+      ? `/Length ${data.length}`
+      : `/Filter /${filter ?? 'FlateDecode'} /Length ${data.length}`;
   const entries = [dict, how].filter(Boolean).join(' ');
   return [
     encoder.encode(`${id} 0 obj\n<< ${entries} >>\nstream\n`),

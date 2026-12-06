@@ -26,7 +26,8 @@ test('writes the slice, the same in two processes, with a summary and trace', as
   for (const name of ['a', 'b']) {
     const out = join(dir, `${name}.pdf`);
     const files = [join(slice, 'template.json'), join(slice, 'data.json'), out];
-    const run = await generate(...files, '--json', '--trace');
+    // The file holds the time of generation, so it is given.
+    const run = await generate(...files, '--json', '--trace', '--now', '2026-12-06T09:30:00Z');
     expect(run.err).toBe('');
     const summary = JSON.parse(run.out);
     expect((await Bun.file(out).bytes()).length).toBe(summary.bytes);
@@ -36,6 +37,23 @@ test('writes the slice, the same in two processes, with a summary and trace', as
   expect(first.pages).toBe(2);
   expect(first.sha256).toBe(second.sha256);
   expect(first.trace).toMatchObject([{ page: 1, block: 'lines', reason: 'overflow' }]);
+}, 30_000);
+
+test('puts a time the file holds where it was asked, and none that is not', async () => {
+  const files = [join(slice, 'template.json'), join(slice, 'data.json'), join(dir, 'm.pdf')];
+  await generate(
+    ...files,
+    '--title',
+    'Sample',
+    '--language',
+    'en',
+    '--now',
+    '2026-12-06T09:30:00Z',
+  );
+  const pdf = new TextDecoder('latin1').decode(await Bun.file(join(dir, 'm.pdf')).bytes());
+  expect(pdf).toContain('/CreationDate (D:20261206093000Z)');
+  expect(pdf).toContain('/Lang <FEFF0065006E>');
+  expect(pdf).toContain('/DisplayDocTitle true');
 }, 30_000);
 
 test('reports what it used in place of what was asked for', async () => {

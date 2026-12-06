@@ -1,4 +1,5 @@
 // bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>]
+//   [--title <text>] [--author <text>] [--language <tag>]
 // `now` runs show the time given, such as 2026-01-05T09:30:00Z, or else the time of the command.
 // Fonts are those in assets/fonts/manifest.json. Images are those of the `assets` folder beside the
 // template, each named by its asset ID: `assets/logo.png` is the asset `logo`.
@@ -13,7 +14,7 @@ import { renderDocument } from './slice-doc';
 import { sha256Hex } from './spike-scripts-doc';
 
 const USAGE =
-  'usage: bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>]';
+  'usage: bun run generate <template.json> <data.json> <out.pdf> [--json] [--trace] [--png] [--now <time>] [--title <text>] [--author <text>] [--language <tag>]';
 
 // The PNGs are twice the page's size in points.
 const PNG_SCALE = 2;
@@ -35,6 +36,9 @@ async function main(args: string[]): Promise<number> {
       trace: { type: 'boolean' },
       png: { type: 'boolean' },
       now: { type: 'string' },
+      title: { type: 'string' },
+      author: { type: 'string' },
+      language: { type: 'string' },
     },
   });
   const [template, data, out, ...more] = positionals;
@@ -53,7 +57,13 @@ async function main(args: string[]): Promise<number> {
   }
   const input = [await readJson(template), await readJson(data)] as const;
   const images = await readAssets(dirname(resolve(template)));
-  const options = { ...(await allFontOptions(images)), now };
+  const { title, author, language } = values;
+  const metadata = {
+    ...(title !== undefined && { title }),
+    ...(author !== undefined && { author }),
+    ...(language !== undefined && { language }),
+  };
+  const options = { ...(await allFontOptions(images)), now, metadata };
   const start = performance.now();
   const result = await renderDocument(options, ...input);
   const ms = Math.round(performance.now() - start);

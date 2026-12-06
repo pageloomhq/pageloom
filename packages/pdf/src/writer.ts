@@ -6,6 +6,14 @@ import { parseFont } from './font/sfnt';
 import { sha256 } from './hash';
 import { imageObjects } from './image/embed';
 import { ImageError } from './image/error';
+import {
+  type CheckedMetadata,
+  checkMetadata,
+  infoDictionary,
+  type PdfMetadata,
+  textString,
+  xmpPacket,
+} from './metadata';
 import { encodeObject, type ObjectBody } from './object';
 import { formatNumber, hexByte } from './syntax';
 
@@ -19,6 +27,8 @@ export interface PdfResources {
   subsetter: Uint8Array;
   /** PNG and JPEG files, which the platform has cleaned (adr/0046). */
   images?: { id: string; data: Uint8Array }[];
+  /** What the file says about itself (adr/0048). */
+  metadata?: PdfMetadata;
 }
 
 export interface PdfWriter {
@@ -64,6 +74,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const hashes = new WeakMap<Uint8Array, string>();
   // By name, which is made from the number as written, so that two never share one.
   const opacities = new Map<string, string>();
+
+  // Checked at the start, so that nothing is written before a bad value is found.
+  const metadata: CheckedMetadata = checkMetadata(resources.metadata);
 
   const used = new Map<string, FontUse>();
   const pages: number[] = [];
@@ -119,6 +132,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       }
       const { width, height } = page.pageSize;
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
+      // Without bleed, what is cut, what is shown and what is printed are all the page.
+      const boxes = `/MediaBox ${size} /CropBox ${size} /BleedBox ${size} /TrimBox ${size}`;
       // Images are read here, so that a damaged one also rejects the page before its first byte.
       // Busy from here on, as reading them takes turns with whatever else is called.
       state = 'busy';
@@ -196,7 +211,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         }
         const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         await writeObject(pageId, {
-          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}`,
+          dict: `/Type /Page /Parent ${reference(PAGES)} ${boxes} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}`,
         });
         pages.push(pageId);
         for (const { name, x, y } of drawn.anchors) {
@@ -254,7 +269,19 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           names = ` /Names << /Dests ${reference(nextId)} >>`;
           await writeObject(nextId++, { dict: `/Names [${list}]` });
         }
-        await writeObject(CATALOG, { dict: `/Type /Catalog /Pages ${reference(PAGES)}${names}` });
+        const info = nextId++;
+        await writeObject(info, infoDictionary(metadata));
+        const xmp = nextId++;
+        await writeObject(xmp, xmpPacket(metadata));
+        const catalog = [
+          '/Type /Catalog',
+          `/Pages ${reference(PAGES)}`,
+          `/Metadata ${reference(xmp)}`,
+          ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),
+          // Print at the size on the page, and show the title where the reader has a title bar.
+          `/ViewerPreferences << /PrintScaling /None${metadata.title !== undefined ? ' /DisplayDocTitle true' : ''} >>`,
+        ].join(' ');
+        await writeObject(CATALOG, { dict: `${catalog}${names}` });
 
         // The file ID is the hash of the chunk hashes, so the file is never held in memory.
         const all = new Uint8Array(digests.length * 32);
@@ -266,7 +293,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           (_, i) => `${String(offsets[i + 1]).padStart(10, '0')} 00000 n \n`,
         );
         const xref = `xref\n0 ${nextId}\n0000000000 65535 f \n${table.join('')}`;
-        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /ID [<${fileId}> <${fileId}>] >>\n`;
+        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /Info ${reference(info)} /ID [<${fileId}> <${fileId}>] >>\n`;
         await emit(new TextEncoder().encode(`${xref}${trailer}startxref\n${length}\n%%EOF\n`));
       }, 'finished');
     },

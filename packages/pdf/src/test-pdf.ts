@@ -58,9 +58,10 @@ export function readPdf(bytes: Uint8Array): { objects: Map<number, PdfObject>; t
     if (!text.startsWith('\nendstream\nendobj\n', data + length)) {
       throw new Error(`stream length of object ${n} is wrong`);
     }
-    // A JPEG stays as it was written.
+    // A JPEG, and a stream with no filter, stay as they were written.
     const held = bytes.subarray(data, data + length);
-    objects.set(n, { dict, stream: dict.includes('/DCTDecode') ? held : unzlibSync(held) });
+    const plain = dict.includes('/DCTDecode') || !dict.includes('/Filter');
+    objects.set(n, { dict, stream: plain ? held : unzlibSync(held) });
   }
   return { objects, trailer: text.slice(table + count * 20, start.index) };
 }

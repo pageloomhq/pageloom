@@ -13,7 +13,7 @@ import {
   validateTemplate,
 } from '@pageloom/core';
 import type { DisplayList } from '@pageloom/display-list';
-import { createPdfWriter, ImageError, type PdfSink } from '@pageloom/pdf';
+import { createPdfWriter, ImageError, type PdfMetadata, type PdfSink } from '@pageloom/pdf';
 import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
@@ -634,6 +634,11 @@ export async function layoutDocument(
 export interface PdfOptions extends RenderOptions {
   /** The content of `harfbuzzjs/dist/harfbuzz-subset.wasm`. */
   subsetter: Uint8Array;
+  /**
+   * What the file says about itself. Its dates are the generation time, `now`, if that is given:
+   * the engine never reads the clock (adr/0048).
+   */
+  metadata?: Omit<PdfMetadata, 'created' | 'modified'>;
 }
 
 /** Writes the document to `sink` as it goes. */
@@ -645,7 +650,14 @@ export async function writeDocument(
 ): Promise<LaidOutDocument> {
   const document = await layoutDocument(template, data, options);
   const { fonts, images } = document;
-  const writer = createPdfWriter(sink, { fonts, images, subsetter: options.subsetter });
+  const { now, metadata } = options;
+  const dates = now ? { created: now, modified: now } : {};
+  const writer = createPdfWriter(sink, {
+    fonts,
+    images,
+    subsetter: options.subsetter,
+    metadata: { ...metadata, ...dates },
+  });
   try {
     for (const list of document.displayLists) await writer.addPage(list);
   } catch (error) {
