@@ -12,4 +12,5 @@ export { ImageError } from './image/error';
 export { type ImageInfo, imageInfo, LONGEST_SIDE, MOST_PIXELS } from './image/info';
 export { forPreview } from './image/preview';
 export { type PdfMetadata, PRODUCER } from './metadata';
+export * from './parse';
 export * from './writer';
