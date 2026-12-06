@@ -497,16 +497,20 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     const { text: normal, origin } = normalize(text, from, to);
     const before = new Float64Array(normal.length + 1);
     const safe = new Uint8Array(normal.length + 1);
+    // A picture needs no glyph of any font, so its first font is taken to cover it.
+    const covering = new Map<number, LoadedFont[]>();
     const styled = (offset: number) => {
       const index = styleAt(origin[offset] as number);
       const { fonts: chain, inline } = styles[index] as ParagraphSpan;
-      // A picture needs no glyph of any font, so its first font is taken to cover it.
-      const fonts = inline
-        ? chain
-            .slice(0, 1)
-            .map((font) => Object.assign(Object.create(font), { covers: () => true }))
-        : chain;
-      return { fonts, style: shaping[index] as number };
+      if (!inline) return { fonts: chain, style: shaping[index] as number };
+      let fonts = covering.get(index);
+      if (!fonts) {
+        fonts = chain
+          .slice(0, 1)
+          .map((font) => Object.assign(Object.create(font), { covers: () => true }));
+        covering.set(index, fonts);
+      }
+      return { fonts, style: shaping[index] as number, alone: true };
     };
     const offsets = (char: string) => {
       const found: number[] = [];
@@ -576,7 +580,13 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     const runOf = (offset: number) =>
       runs[firstIndex(runs, ({ run }) => run.end > offset)] as ShapedRun;
     const allowed = new Set<number>();
-    for (const { at } of breakPoints(normal)) {
+    // A picture breaks as an ideograph does: on either side, but not before closing punctuation.
+    let breaking = '';
+    for (let at = 0; at < normal.length; at++) {
+      const inline = (styles[styleAt(origin[at] as number)] as ParagraphSpan).inline;
+      breaking += inline ? '\u4e00' : normal[at];
+    }
+    for (const { at } of breakPoints(breaking)) {
       if (at < normal.length && normal[at - 1] === SOFT_HYPHEN) {
         const hyphen = base === 0 ? softBreak(normal, at, runOf, shapedHyphens) : undefined;
         if (hyphen === undefined) continue;
@@ -600,12 +610,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     }
     // A line may end after any tab, so that no part that cannot be broken holds one.
     for (const at of tabbed) allowed.add(at + 1);
-    // And on either side of a picture, as at an ideograph.
-    for (let at = 0; at < normal.length; at++) {
-      if (!(styles[styleAt(origin[at] as number)] as ParagraphSpan).inline) continue;
-      if (at > 0) allowed.add(at);
-      if (at + 1 < normal.length) allowed.add(at + 1);
-    }
+
     const breaks = [...allowed]
       .sort((a, b) => a - b)
       .map((at) => ({ next: at, end: normal[at - 1] === ' ' ? at - 1 : at }));

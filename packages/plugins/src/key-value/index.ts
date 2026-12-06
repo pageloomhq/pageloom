@@ -1,7 +1,7 @@
 import { type BlockPlugin, RenderError, type ValidationIssue } from '@pageloom/engine';
 import { divide } from '../shared/divide';
 import { issue } from '../shared/issues';
-import { textRequests } from '../shared/runs';
+import { runPaths, textRequests } from '../shared/runs';
 import { itemsOf, type KeyValueBlock } from './data';
 import { layout, measure } from './layout';
 import { keyValueSchema } from './schema';
@@ -36,7 +36,7 @@ export const keyValue: BlockPlugin<KeyValueBlock> = {
   dataPaths({ binding, items = [] }) {
     if (binding !== undefined) return [binding];
     const runs = items.flatMap(({ label, value }) => [...label, ...value]);
-    return runs.flatMap((run) => (run.r === 'field' ? [run.path] : []));
+    return runPaths(runs);
   },
   resources(block, _, values) {
     const runs = itemsOf(block, values).flatMap(({ label, value }) => [...label, ...value]);

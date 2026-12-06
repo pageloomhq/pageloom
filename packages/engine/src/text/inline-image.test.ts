@@ -98,6 +98,15 @@ describe('a picture in text', () => {
     expect(max).toBeGreaterThan(50 + widthOf('ab') + widthOf('cd'));
   });
 
+  test('is refused where its text is not the character that stands for it', () => {
+    const own = { ...style };
+    const wrong: TextContent = {
+      runs: [{ text: 'x', style: own, image: picture(10, 10) }],
+      style: own,
+    };
+    expect(() => service.layout(wrong, 200)).toThrow('stands for one character');
+  });
+
   test('is refused where it is wider than the line', () => {
     expect(() => service.layout(mixed([picture(50, 10)]), 40)).toThrow('picture is wider');
   });
@@ -128,6 +137,57 @@ describe('a picture in text', () => {
     expect(image?.width).toBe(10);
   });
 
+  test('takes nothing that is invisible beside it into its width', () => {
+    const plain = widthOf('ab') + 10;
+    for (const invisible of ['\u200b', '\u00ad', '\u2060', '\u200d', '\ufe0f', '\u0301']) {
+      const after = service.measure(mixed(['a', picture(10, 10), `${invisible}b`])).max;
+      const before = service.measure(mixed(['a', `${invisible}`, picture(10, 10), 'b'])).max;
+      const first = service.measure(mixed([invisible, picture(10, 10), 'ab'])).max;
+      expect(after).toBeCloseTo(plain, 1);
+      expect(before).toBeCloseTo(plain, 1);
+      expect(first).toBeCloseTo(plain, 1);
+    }
+    // The text after a picture stands at its end, whatever invisible character comes first.
+    const [line] = service.layout(mixed(['a', picture(10, 10), '\u200bb']), 200).lines;
+    expect(Math.min(...(line?.runs.at(-1)?.x ?? []))).toBeCloseTo(widthOf('a') + 10, 1);
+  });
+
+  test('is not parted from closing punctuation after it, as a letter would not be', () => {
+    const start = widthOf('abcdefghij');
+    for (const mark of ['.', ')', ',', '!']) {
+      const { lines } = service.layout(mixed(['abcdefghij ', picture(10, 10), mark]), start + 12);
+      // No line is the mark alone: where it stands, the picture stands before it.
+      for (const line of lines) {
+        const text = line.runs
+          .map((run) => run.text)
+          .join('')
+          .trim();
+        if (text === mark) expect(line.images?.length ?? 0).toBeGreaterThan(0);
+      }
+      // The picture and the mark share a line.
+      const holding = lines.find((line) => (line.images?.length ?? 0) > 0);
+      expect(holding?.runs.map((run) => run.text).join('')).toContain(mark);
+    }
+  });
+
+  test('leaves a gap in an underline and in a link where it stands, and says so', () => {
+    const own = { ...style, underline: true };
+    const content: TextContent = {
+      runs: [
+        { text: 'ab', style: own, link: { url: 'https://example.com' } },
+        { text: '\uFFFC', style: own, image: picture(10, 10) },
+        { text: 'cd', style: own, link: { url: 'https://example.com' } },
+      ],
+      style: own,
+    };
+    const [line] = service.layout(content, 200).lines;
+    const ends = (line?.decorations ?? []).map((d) => [d.x, d.x + d.length]);
+    expect(ends).toHaveLength(2);
+    expect(ends[0]?.[1]).toBeCloseTo(widthOf('ab'), 1);
+    expect(ends[1]?.[0]).toBeCloseTo(widthOf('ab') + 10, 1);
+    expect(line?.links?.map((link) => link.rect.width)).toHaveLength(2);
+  });
+
   test('has no marks of its own, and takes no letter spacing, justification or hyphen', () => {
     const spaced = service.layout(mixed(['ab', picture(10, 10), 'cd'], { letterSpacing: 2 }), 200);
     expect(spaced.lines[0]?.images?.[0]?.width).toBe(10);
@@ -138,6 +198,10 @@ describe('a picture in text', () => {
     for (const line of justified.lines) {
       for (const image of line.images ?? []) expect(image.width).toBe(10);
     }
+    // The spaces ahead of a picture are widened: it stands further along than without.
+    const ragged = service.layout(mixed(['aa bb ', picture(10, 10), ' cc dd ee']), 40);
+    const at = (lines: typeof justified.lines) => lines[0]?.images?.[0]?.x ?? 0;
+    expect(at(justified.lines)).toBeGreaterThan(at(ragged.lines));
     const lined = service.layout(mixed(['ab', picture(10, 10)], { underline: true }), 200);
     // The underline runs under the text and the picture alike, as under any character.
     expect(lined.lines[0]?.decorations).toBeDefined();

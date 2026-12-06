@@ -24,7 +24,15 @@ character, in a text engine whose shaping, cutting and re-shaping of runs is del
   picture's shape from the loaded image, and ask for it in `textRequests`. At most 200 pictures to a paragraph.
   The engine resolves a bound source per copy, like any run.
 
+- Nothing joins a picture's character: invisible characters and marks beside it keep their own zero width. Breaks
+  around it are those Unicode gives an ideograph, so a line does not start with closing punctuation.
+- It counts as a glyph in the limits of what repeats on every page, and as one character in the document's text
+  limit.
+
 ## Consequences
+
+- An underline, a strike or a link stops where a picture stands and goes on after it, because an `image` run has
+  no marks. A clickable picture in a line needs a model change.
 
 - Documents without pictures run the same code as before; the goldens are unchanged.
 - A picture's `alt` text and tagging wait for the structure tree (item 1.8).

@@ -39,6 +39,7 @@ const resources = await createMemoryResources(
   [
     { id: 'logo', data: await png(200, 100) },
     { id: 'tall', data: await png(10, 100) },
+    { id: 'thin', data: await png(1, 16_000) },
   ],
 );
 
@@ -124,6 +125,41 @@ describe('a picture in a line of text', () => {
     const { images } = await lay([paragraph(many)]);
     // A line of 200 pt holds eight of 24 pt, and the rest go below.
     expect(new Set(images.map((image) => image.y)).size).toBe(2);
+  });
+
+  test('is shown on every page by a header, and in a key-value list', async () => {
+    const pages = Array.from({ length: 3 }, (_, i) => ({
+      ...(paragraph([text('x')], `q${i}`) as object),
+      breakBefore: 'page',
+    })) as never as Block[];
+    const header = { default: [paragraph([text('H '), picture('logo', 10)], 'h')] };
+    const template = build.template([build.section(pages, { header } as never)], {
+      fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+    });
+    const result = await layoutDocument(template, {}, { plugins: builtinPlugins, resources });
+    const counts = result.displayLists.map(
+      (list) => list.commands.filter((c) => c.op === 'image').length,
+    );
+    expect(counts).toEqual([1, 1, 1]);
+    const list = {
+      id: 'k',
+      t: 'keyValue',
+      layout: 'columns',
+      items: [{ label: [text('Mark ')], value: [picture('logo', 10), text(' done')] }],
+    } as never as Block;
+    const { images } = await lay([list]);
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({ assetId: 'logo', width: 20, height: 10 });
+  });
+
+  test('is reported as a use of the data that names it', async () => {
+    const block = paragraph([text('x'), bound('badge', 10)]);
+    const plugin = builtinPlugins.get('paragraph');
+    expect(plugin?.dataPaths(block as never)).toEqual(['badge']);
+  });
+
+  test('is refused where it would be too thin to draw', async () => {
+    await expect(lay([paragraph([picture('thin', 1)])])).rejects.toThrow('too small to draw');
   });
 
   test('is refused where it is too wide, or too many for a paragraph', async () => {

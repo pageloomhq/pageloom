@@ -39,6 +39,8 @@ export interface Styled<T extends Coverage = Coverage> {
   fonts: readonly T[];
   /** Characters with different numbers are never shaped together. */
   style?: number;
+  /** The character stands alone: nothing attaches to it, and it attaches to nothing (adr/0047). */
+  alone?: boolean;
 }
 
 /**
@@ -46,6 +48,8 @@ export interface Styled<T extends Coverage = Coverage> {
  * them all. Invisible characters at the start of a line join the character after them.
  */
 interface Unit {
+  /** A unit that nothing joins. */
+  alone?: boolean;
   start: number;
   /** Offset of the first visible character, which decides the unit's direction. */
   base: number;
@@ -55,18 +59,24 @@ interface Unit {
 const hex = (code: number) => `U+${code.toString(16).toUpperCase().padStart(4, '0')}`;
 
 /** Adds a character to the last unit if it belongs there, and otherwise starts a unit. */
-function append(units: Unit[], code: number, start: number, attached: boolean): void {
+function append(
+  units: Unit[],
+  code: number,
+  start: number,
+  attached: boolean,
+  alone = false,
+): void {
   const last = units.at(-1);
   const invisible = last?.codes.every(isIgnorable);
-  if (last && (attached || invisible || isIgnorable(code))) {
+  if (last && !alone && !last.alone && (attached || invisible || isIgnorable(code))) {
     if (invisible && !isIgnorable(code)) last.base = start;
     last.codes.push(code);
   } else {
-    units.push({ start, base: start, codes: [code] });
+    units.push({ start, base: start, codes: [code], ...(alone && { alone }) });
   }
 }
 
-function toUnits(text: string): Unit[] {
+function toUnits(text: string, isAlone: (at: number) => boolean): Unit[] {
   const units: Unit[] = [];
   let start = 0;
   for (const char of text) {
@@ -76,7 +86,7 @@ function toUnits(text: string): Unit[] {
     if (code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029) {
       throw new TextError(`control character ${hex(code)} in a line`);
     }
-    append(units, code, start, isAttached(code));
+    append(units, code, start, isAttached(code), isAlone(start));
     start += char.length;
   }
   return units;
@@ -172,7 +182,7 @@ export function itemize(
   direction: Direction = 'ltr',
 ): TextRun[] {
   const at = typeof fonts === 'function' ? fonts : () => ({ fonts }) as Styled;
-  const units = toUnits(text);
+  const units = toUnits(text, (offset) => at(offset).alone === true);
   const levels = embeddingLevels(text, direction);
   const all = units.flatMap((unit) => separate(unit, at(unit.base).fonts, levels[unit.base] ?? 0));
   const scripts = resolveScripts(all);

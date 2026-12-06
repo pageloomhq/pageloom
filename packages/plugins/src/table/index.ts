@@ -1,5 +1,5 @@
 import type { BlockPlugin } from '@pageloom/engine';
-import { textRequests } from '../shared/runs';
+import { runPaths, textRequests } from '../shared/runs';
 import { bodyRows, hasHeader, type TableBlock } from './data';
 import { draw } from './draw';
 import { fragment } from './fragment';
@@ -16,9 +16,7 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
   defaults: { columns: [] },
   validate,
   dataPaths({ binding, columns }) {
-    const header = columns.flatMap((column) =>
-      (column.header ?? []).flatMap((run) => (run.r === 'field' ? [run.path] : [])),
-    );
+    const header = columns.flatMap((column) => runPaths(column.header ?? []));
     if (binding === undefined) return header;
     const bound = columns.flatMap(({ path }) => (path ? [`${binding}.${path}`] : []));
     return [...header, binding, ...bound];

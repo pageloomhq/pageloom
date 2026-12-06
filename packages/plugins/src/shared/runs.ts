@@ -17,9 +17,17 @@ function shownRuns(runs: readonly Run[], path: string) {
   });
 }
 
+/** The data paths the runs read: those of fields, and of pictures that the data names. */
+export const runPaths = (runs: readonly Run[]): string[] =>
+  runs.flatMap((run) => {
+    if (run.r === 'field') return [run.path];
+    return run.r === 'image' && run.source.kind === 'binding' ? [run.source.path] : [];
+  });
+
 // The most pictures one paragraph holds, and the largest size of one in points (adr/0047).
 const MOST_PICTURES = 200;
 const LARGEST = 1_000_000;
+const SMALLEST = 0.001;
 
 /** A mark's link apart from its other marks, which are the ones that make a style. */
 function parted({ link, ...style }: Marks = {}) {
@@ -49,8 +57,9 @@ export function textContent(
       if (run.r === 'image') {
         const { assetId, width, height } = resources.image(run.source);
         const wide = (run.height * width) / height;
-        if (!(Math.max(wide, run.height) <= LARGEST)) {
-          throw renderError('render.unsupported', path, 'A picture in a line is far too large.');
+        if (!(Math.max(wide, run.height) <= LARGEST && Math.min(wide, run.height) >= SMALLEST)) {
+          const detail = 'A picture in a line is far too large or too small to draw.';
+          throw renderError('render.unsupported', path, detail);
         }
         // One character stands for it, which no font needs to have.
         const image = { assetId, width: wide, height: run.height };

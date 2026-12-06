@@ -83,7 +83,7 @@ export function createTextService(chain: FontChain): TextService {
       const language = lang === undefined ? {} : { lang };
       if (run.image) {
         // One character stands for the picture, which has no marks of its own.
-        if (run.text.length !== 1) throw new TextError('a picture stands for one character');
+        if (run.text !== '\uFFFC') throw new TextError('a picture stands for one character');
         const { assetId, width, height } = run.image;
         const inline = { width: width * scale, height: height * scale, image: assetId };
         return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };

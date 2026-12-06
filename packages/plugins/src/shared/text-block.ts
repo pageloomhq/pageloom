@@ -2,7 +2,7 @@
 import type { BuiltInBlock, ParagraphFormat } from '@pageloom/core';
 import type { BlockPlugin, MeasureContext } from '@pageloom/engine';
 import { unsupported } from './issues';
-import { textContent, textRequests } from './runs';
+import { runPaths, textContent, textRequests } from './runs';
 
 export type TextBlock = Extract<BuiltInBlock, { t: 'paragraph' | 'heading' }>;
 
@@ -21,7 +21,7 @@ export const textBlock = {
   version: 1,
   defaults: { runs: [] },
   validate: (block, { path }) => unsupported(block.paragraph ?? {}, NOT_YET, `${path}.paragraph`),
-  dataPaths: (block) => block.runs.flatMap((run) => (run.r === 'field' ? [run.path] : [])),
+  dataPaths: (block) => runPaths(block.runs),
   resources: (block) => textRequests(block.runs, block.id),
   measure: (block, ctx) => ctx.text.measure(content(block, ctx)),
   layout(block, ctx, width) {
