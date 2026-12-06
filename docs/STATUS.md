@@ -3,10 +3,10 @@
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
 
 - **Last item worked on:** 1.9 Parser and background pages (1.9a parser, 1.9b backgrounds), built, reviewed twice
-- **State:** 1.1 to 1.8 done. 1.9 is on `feat/1.9b-background` (holds 1.9a), last commit 613b855, not pushed (the agent's
-  push is denied: the user pushes). The user's checks, unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf` in three readers; 1.9
-  `out/backgrounds.pdf` in three readers, `check:canvas` (over 12 min, stopped). `tests/golden/backgrounds/snapshots` is
-  there but uncommitted. Only real form tried: IRS W-9 (scratchpad, not in `tests/corpus`); it filled correctly
+- **State:** 1.1 to 1.8 done. 1.9 is on `feat/1.9b-background` (holds 1.9a), pushed by the user (the agent's push is
+  denied), no PR yet. The user's checks, unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf` in three readers; 1.9
+  `out/backgrounds.pdf` in three readers, `check:canvas` (over 12 min, stopped), `bun run golden` against the
+  approved `backgrounds` snapshots. Only real form tried: IRS W-9 (scratchpad, not in `tests/corpus`); it filled correctly
 - **Next item:** 1.10 Plugin system (check: a new block touches one folder), once 1.9's checks are confirmed
 - **Open problems:**
   - Backgrounds (ADR 0053, 0054): annotations, form fields, transparency group, optional content not copied; `color` and
