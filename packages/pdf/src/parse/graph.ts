@@ -11,7 +11,15 @@ export interface PageGraph {
   objects: Map<number, PdfValue>;
 }
 
-export function pageGraph(doc: PdfDocument, page: PdfPage): PageGraph {
+/**
+ * `skip` names dictionary keys whose values are not followed, as well as `Parent`, which would lead back
+ * into the page tree.
+ */
+export function pageGraph(
+  doc: PdfDocument,
+  page: PdfPage,
+  skip: ReadonlySet<string> = new Set(),
+): PageGraph {
   const objects = new Map<number, PdfValue>();
   const stack: PdfValue[] = [page.resources, ...page.contents];
   while (stack.length > 0) {
@@ -29,7 +37,7 @@ export function pageGraph(doc: PdfDocument, page: PdfPage): PageGraph {
       for (let i = value.length - 1; i >= 0; i--) stack.push(value[i] as PdfValue);
     } else if (dictOf(value)) {
       const dict = dictOf(value);
-      const entries = [...(dict?.map ?? [])].filter(([key]) => key !== 'Parent');
+      const entries = [...(dict?.map ?? [])].filter(([key]) => key !== 'Parent' && !skip.has(key));
       for (let i = entries.length - 1; i >= 0; i--)
         stack.push((entries[i] as [string, PdfValue])[1]);
     }

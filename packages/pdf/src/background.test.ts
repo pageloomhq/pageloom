@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { DisplayList } from '@pageloom/display-list';
+import { BackgroundError } from './embed';
 import { PdfError } from './error';
 import { type PdfDict, PdfParseError, type PdfStream, type PdfValue, parsePdf } from './parse';
 import { buildTable, simpleObjects, type TestObject } from './parse/test-build';
@@ -146,6 +147,29 @@ describe('a page of another PDF as a background', () => {
   });
 });
 
+describe('what a copy leaves behind', () => {
+  test('does not carry objects that only dropped keys pointed at', async () => {
+    const objects = simpleObjects();
+    objects[4] = {
+      num: 5,
+      body: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Metadata 6 0 R /PieceInfo 7 0 R >>',
+    };
+    objects.push(
+      {
+        num: 6,
+        body: '/Type /Metadata /Subtype /XML',
+        data: new TextEncoder().encode('SECRET-AUTHOR'),
+      },
+      { num: 7, body: '<< /Note (SECRET-HISTORY) >>' },
+    );
+    const out = await write([{ id: 'a', data: source('', objects), page: 1 }], [list(['a'])]);
+    const text = latin1(out);
+    expect(text).not.toContain('SECRET-HISTORY');
+    expect(text).not.toContain('SECRET-AUTHOR');
+    expect(text).toContain('/BaseFont /Helvetica');
+  });
+});
+
 describe('a background that cannot be used', () => {
   test('a file that is refused fails when the writer is made', () => {
     const encrypted = buildTable(simpleObjects(), '/Root 1 0 R /Encrypt 5 0 R');
@@ -180,25 +204,26 @@ describe('a background that cannot be used', () => {
     });
   });
 
-  test('a stream with its data in another file is refused before anything is written', async () => {
+  test('a stream with its data in another file is refused before anything is written', () => {
     const objects = simpleObjects();
-    objects[4] = { num: 5, body: '', data: new Uint8Array() };
     objects[2] = {
       num: 3,
       body: '<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /ExtGState << /G 5 0 R >> >> >>',
     };
     objects[4] = { num: 5, body: '/F (other.bin)', data: new Uint8Array() };
     const chunks: Uint8Array[] = [];
-    const writer = createPdfWriter((c) => void chunks.push(c), {
-      fonts: [],
-      subsetter: new Uint8Array(),
-      pdfPages: [{ id: 'a', data: source('', objects), page: 1 }],
-    });
-    await expect(writer.addPage(list(['a']))).rejects.toThrow('another file');
+    const make = () =>
+      createPdfWriter((c) => void chunks.push(c), {
+        fonts: [],
+        subsetter: new Uint8Array(),
+        pdfPages: [{ id: 'a', data: source('', objects), page: 1 }],
+      });
+    expect(make).toThrow(BackgroundError);
+    expect(make).toThrow('another file');
     expect(chunks.length).toBe(0);
   });
 
-  test('an object that refers to itself is refused, not followed for ever', async () => {
+  test('an object that refers to itself is refused, not followed for ever', () => {
     const objects = simpleObjects();
     objects[2] = {
       num: 3,
@@ -206,12 +231,31 @@ describe('a background that cannot be used', () => {
     };
     objects.push({ num: 6, body: '[6 0 R 6 0 R]' });
     const data = source('', objects);
-    const writer = createPdfWriter(() => {}, {
-      fonts: [],
-      subsetter: new Uint8Array(),
-      pdfPages: [{ id: 'a', data, page: 1 }],
-    });
-    await expect(writer.addPage(list(['a']))).rejects.toThrow('too complex');
+    expect(() =>
+      createPdfWriter(() => {}, {
+        fonts: [],
+        subsetter: new Uint8Array(),
+        pdfPages: [{ id: 'a', data, page: 1 }],
+      }),
+    ).toThrow('too complex');
+  });
+
+  test('a page with a damaged content stream is refused before the first page is written', () => {
+    const objects = simpleObjects();
+    objects[3] = {
+      num: 4,
+      body: '/Filter /FlateDecode',
+      data: new TextEncoder().encode('not flate'),
+    };
+    const chunks: Uint8Array[] = [];
+    const make = () =>
+      createPdfWriter((c) => void chunks.push(c), {
+        fonts: [],
+        subsetter: new Uint8Array(),
+        pdfPages: [{ id: 'a', data: source('', objects), page: 1 }],
+      });
+    expect(make).toThrow(BackgroundError);
+    expect(chunks.length).toBe(0);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { DisplayList } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import { type FontSlot, type FontUse, opacityName, pageContent } from './content';
-import { BackgroundError, type EmbeddedPage, embedPage } from './embed';
+import { createEmbedder, type EmbeddedPage } from './embed';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
@@ -17,7 +17,7 @@ import {
   xmpPacket,
 } from './metadata';
 import { encodeObject, type ObjectBody } from './object';
-import { type PdfDocument, type PdfPage, PdfParseError, parsePdf } from './parse';
+import { type PdfDocument, parsePdf } from './parse';
 import { createStructure, recordTags } from './structure';
 import { formatNumber, hexByte, utf16Hex } from './syntax';
 
@@ -82,8 +82,10 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     images.set(id, { name: `Im${images.size}`, data });
   }
   const imageNames = new Map([...images].map(([id, { name }]) => [id, name]));
-  // The pages of other files: read now, copied when a page first shows them.
-  const sources = new Map<string, { name: string; doc: PdfDocument; page: PdfPage }>();
+  // The pages of other files: read and copied now, so that a file that cannot be used fails before anything is
+  // written. They are numbered and written when a page first shows them.
+  const embedder = createEmbedder();
+  const sources = new Map<string, { name: string; embedded: EmbeddedPage }>();
   const documents = new Map<Uint8Array, PdfDocument>();
   for (const { id, data, page } of resources.pdfPages ?? []) {
     if (sources.has(id)) throw new PdfError(`duplicate PDF page: ${id}`);
@@ -92,17 +94,20 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       doc = parsePdf(data);
       documents.set(data, doc);
     }
-    sources.set(id, { name: `Fm${sources.size}`, doc, page: doc.page(page) });
+    sources.set(id, {
+      name: `Fm${sources.size}`,
+      embedded: embedder.embed(id, doc, doc.page(page)),
+    });
   }
   const pageSlots = new Map(
-    [...sources].map(([id, { name, page }]) => [
+    [...sources].map(([id, { name, embedded }]) => [
       id,
-      { name, width: page.width, height: page.height },
+      { name, width: embedded.width, height: embedded.height },
     ]),
   );
-  // The form of each page written, and the numbers given to objects of each source file.
+  // The form of each page written, and the number each copied object has been given.
   const forms = new Map<string, number>();
-  const copied = new Map<PdfDocument, Map<number, number>>();
+  const numbered = new Map<number, number>();
   // The object of each image written, by resource name, and by the hash of its file.
   const written = new Map<string, number>();
   const byHash = new Map<string, number>();
@@ -220,32 +225,24 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           next += objects.length;
         }
       };
-      const freshPages: { id: string; doc: PdfDocument; embedded: EmbeddedPage }[] = [];
+      const freshPages: {
+        id: string;
+        form: number;
+        objects: { id: number; body: ObjectBody }[];
+      }[] = [];
+      let pending: ReadonlyMap<number, number> = numbered;
       const preparePages = () => {
-        const pending = new Map<PdfDocument, Map<number, number>>();
         for (const id of drawn.shownPages) {
-          if (forms.has(id)) continue;
-          const { doc, page: source } = sources.get(id) as NonNullable<
-            ReturnType<typeof sources.get>
-          >;
-          const known = new Map([...(copied.get(doc) ?? []), ...(pending.get(doc) ?? [])]);
-          let embedded: EmbeddedPage;
-          try {
-            embedded = embedPage(doc, source, known, next);
-          } catch (error) {
-            if (!(error instanceof PdfError)) throw error;
-            const code = error instanceof PdfParseError ? error.code : undefined;
-            const kind =
-              code === 'pdf.limit'
-                ? 'too_large'
-                : code === 'pdf.unsupported'
-                  ? 'unsupported'
-                  : 'corrupt';
-            throw new BackgroundError(id, kind, error.message);
-          }
-          next = embedded.form + 1;
-          pending.set(doc, new Map([...(pending.get(doc) ?? []), ...embedded.added]));
-          freshPages.push({ id, doc, embedded });
+          if (forms.has(id) || freshPages.some((page) => page.id === id)) continue;
+          const { embedded } = sources.get(id) as NonNullable<ReturnType<typeof sources.get>>;
+          const made = embedder.number(embedded.slots, pending, next);
+          pending = made.ids;
+          next += made.objects.length;
+          freshPages.push({
+            id,
+            form: made.ids.get(embedded.form) as number,
+            objects: made.objects,
+          });
         }
       };
       try {
@@ -267,14 +264,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           byHash.set(hash, nextId);
           for (const body of objects) await writeObject(nextId++, body);
         }
-        for (const { id, doc, embedded } of freshPages) {
-          for (const { id: at, body } of embedded.objects) {
+        for (const { id, form, objects } of freshPages) {
+          for (const { id: at, body } of objects) {
             if (at !== nextId) throw new PdfError('the objects of a copied page are out of order');
             await writeObject(nextId++, body);
           }
-          forms.set(id, embedded.form);
-          copied.set(doc, new Map([...(copied.get(doc) ?? []), ...embedded.added]));
+          forms.set(id, form);
         }
+        for (const [slot, at] of pending) numbered.set(slot, at);
         for (const value of drawn.opacities) opacities.set(opacityName(value), formatNumber(value));
         for (const [id, use] of pageUse) {
           const total = used.get(id);

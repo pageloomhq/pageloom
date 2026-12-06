@@ -48,28 +48,36 @@ export function createDocumentPdfPages(most = MOST_BACKGROUNDS): DocumentPdfPage
     },
     async load(resources) {
       let bytes = 0;
-      // The same file for several pages is counted once.
-      const counted = new Set<string>();
+      // Each file is asked for, counted and read once, for all the pages that are taken from it. The same
+      // bytes go to the writer for each of them, which then reads the file once too.
+      const files = new Map<string, { data: Uint8Array; doc: ReturnType<typeof parsePdf> }>();
       for (const [id, { ref, path }] of asked) {
-        let found: PdfPageData;
-        try {
-          found = await resources.pdfPage(ref);
-        } catch (error) {
-          // The provider does not know which section asked.
-          if (!(error instanceof RenderError)) throw error;
-          throw new RenderError(error.errors.map((one) => ({ path, ...one })));
-        }
-        if (!counted.has(ref.assetId)) {
-          counted.add(ref.assetId);
+        let file = files.get(ref.assetId);
+        if (!file) {
+          let found: PdfPageData;
+          try {
+            found = await resources.pdfPage(ref);
+          } catch (error) {
+            // The provider does not know which section asked.
+            if (!(error instanceof RenderError)) throw error;
+            throw new RenderError(error.errors.map((one) => ({ path, ...one })));
+          }
           bytes += found.data.length;
           if (bytes > most.totalBytes) {
             const detail = `The background files of a document have at most ${most.totalBytes} bytes together.`;
             throw renderError('pdf.too_large', path, detail);
           }
+          try {
+            file = { data: found.data, doc: parsePdf(found.data) };
+          } catch (error) {
+            if (!(error instanceof PdfParseError)) throw error;
+            throw renderError(CODES[error.code], path, error.message);
+          }
+          files.set(ref.assetId, file);
         }
         try {
-          const { width, height } = parsePdf(found.data).page(ref.page);
-          loaded.set(id, { ...found, assetId: ref.assetId, page: ref.page, width, height });
+          const { width, height } = file.doc.page(ref.page);
+          loaded.set(id, { assetId: ref.assetId, page: ref.page, width, height, data: file.data });
         } catch (error) {
           if (!(error instanceof PdfParseError)) throw error;
           throw renderError(CODES[error.code], path, error.message);

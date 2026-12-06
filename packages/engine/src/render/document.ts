@@ -680,22 +680,26 @@ export async function writeDocument(
   const { fonts, images } = document;
   const { now, metadata } = options;
   const dates = now ? { created: now, modified: now } : {};
-  const writer = createPdfWriter(sink, {
-    fonts,
-    images,
-    pdfPages: document.pdfPages.map(({ id, data, page }) => ({ id, data, page })),
-    subsetter: options.subsetter,
-    metadata: { ...metadata, ...dates },
-    ...(options.tagged !== undefined && { tagged: options.tagged }),
-    ...(options.attachments && { attachments: options.attachments }),
-  });
+  // The pages of other files are copied here, before anything is written.
+  let writer: ReturnType<typeof createPdfWriter>;
+  try {
+    writer = createPdfWriter(sink, {
+      fonts,
+      images,
+      pdfPages: document.pdfPages.map(({ id, data, page }) => ({ id, data, page })),
+      subsetter: options.subsetter,
+      metadata: { ...metadata, ...dates },
+      ...(options.tagged !== undefined && { tagged: options.tagged }),
+      ...(options.attachments && { attachments: options.attachments }),
+    });
+  } catch (error) {
+    if (!(error instanceof BackgroundError)) throw error;
+    const path = document.pdfPages.find((file) => file.id === error.id)?.path;
+    throw renderError(`pdf.${error.kind}`, path, error.message);
+  }
   try {
     for (const list of document.displayLists) await writer.addPage(list);
   } catch (error) {
-    if (error instanceof BackgroundError) {
-      const path = document.pdfPages.find((file) => file.id === error.id)?.path;
-      throw renderError(`pdf.${error.kind}`, path, error.message);
-    }
     // Only decoding shows that the picture inside a file is damaged.
     if (!(error instanceof ImageError)) throw error;
     // The block is named, and not the asset, whose ID may come from the data.
