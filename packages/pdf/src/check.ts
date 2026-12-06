@@ -1,7 +1,16 @@
 // The limits on a display list and what the backends can draw of it. Every backend applies them,
 // so a preview never draws a page that cannot be written.
-import type { Color, DisplayList, GlyphRun, Paint, PathData, Stroke } from '@pageloom/display-list';
+import {
+  type Color,
+  type DisplayList,
+  type GlyphRun,
+  type Paint,
+  type PathData,
+  STRUCTURE_ROLES,
+  type Stroke,
+} from '@pageloom/display-list';
 import { PdfError } from './error';
+import { checkedLanguage } from './metadata';
 import { formatNumber } from './syntax';
 
 // The page size limit of PDF 1.7.
@@ -132,6 +141,7 @@ function checkName(name: string): void {
 export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
   let saved = 0;
+  let open = 0;
   for (const command of commands) {
     switch (command.op) {
       case 'save':
@@ -166,7 +176,23 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         break;
       }
       case 'beginTag':
+        open++;
+        if (open > MOST_NESTED) throw new PdfError('tags are nested too deep');
+        // Only the standard types: others would need a role map that says what they stand for.
+        if (!(STRUCTURE_ROLES as readonly string[]).includes(command.role)) {
+          throw new PdfError(`${command.role} is not a structure type`);
+        }
+        if (command.alt !== undefined) checkText(command.alt, 'alternative text');
+        if (command.lang !== undefined) checkedLanguage(command.lang);
+        // Only a header cell has a scope, and only these two are written.
+        if (command.scope !== undefined) {
+          const known = command.scope === 'Column' || command.scope === 'Row';
+          if (!known || command.role !== 'TH') throw new PdfError('only a header cell has a scope');
+        }
+        break;
       case 'endTag':
+        if (open === 0) throw new PdfError('the end of a tag without its start');
+        open--;
         break;
       case 'anchor':
         checkName(command.blockId);
@@ -184,4 +210,22 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
     }
   }
   if (saved > 0) throw new PdfError('save without restore');
+  if (open > 0) throw new PdfError('a tag without its end');
+}
+
+// The deepest nesting of tags, and the longest text of one.
+const MOST_NESTED = 256;
+const LONGEST_TEXT = 4096;
+
+/** Text that a tag holds is whole characters and not very long. */
+function checkText(text: string, what: string): void {
+  if (text.length > LONGEST_TEXT) throw new PdfError(`${what} is longer than ${LONGEST_TEXT}`);
+  for (const char of text) {
+    const code = char.codePointAt(0) as number;
+    if (code >= 0xd800 && code <= 0xdfff) throw new PdfError(`${what} has a lone surrogate`);
+    // Tabs and newlines may stand in a description, and no other control character.
+    if ((code < 0x20 && code !== 9 && code !== 10) || code === 0x7f) {
+      throw new PdfError(`${what} has a control character`);
+    }
+  }
 }

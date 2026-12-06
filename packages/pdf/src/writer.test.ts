@@ -80,9 +80,12 @@ const page = sheet(
   ]),
 );
 
-async function write(pages: DisplayList[]): Promise<Uint8Array> {
+async function write(
+  pages: DisplayList[],
+  change: Partial<PdfResources> = {},
+): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
-  const writer = createPdfWriter((chunk) => void chunks.push(chunk), resources);
+  const writer = createPdfWriter((chunk) => void chunks.push(chunk), { ...resources, ...change });
   for (const p of pages) await writer.addPage(p);
   await writer.finish();
   return concat(chunks);
@@ -211,7 +214,9 @@ describe('createPdfWriter', () => {
       fill: { kind: 'solid', color: [0, 1, 0] },
       stroke: { paint: black, width: 2, dash: [3, 1], cap: 'round', join: 'bevel' },
     };
-    const pdf = await write([sheet(10, 10, { op: 'save' }, stroked, { op: 'restore' })]);
+    const pdf = await write([sheet(10, 10, { op: 'save' }, stroked, { op: 'restore' })], {
+      tagged: false,
+    });
     const content = latin1(dicts(pdf).find((o) => o.stream)?.stream as Uint8Array);
     expect(content).toBe(
       'q\n0 1 0 rg\nq\n0 0 0 RG\n2 w 1 J 2 j [3 1] 0 d\n0 10 m\n1 9 2 8 3 7 c\nB*\nQ\nQ\n',
@@ -220,7 +225,9 @@ describe('createPdfWriter', () => {
 
   test('accepts tags without drawing them', async () => {
     const extra = sheet(10, 10, { op: 'beginTag', role: 'P' }, { op: 'endTag' });
-    expect(await write([extra])).toEqual(await write([sheet(10, 10)]));
+    // Without a tree, tags change nothing in the file.
+    const untagged = { tagged: false };
+    expect(await write([extra], untagged)).toEqual(await write([sheet(10, 10)], untagged));
   });
 
   const link = (url: string): DisplayCommand => ({

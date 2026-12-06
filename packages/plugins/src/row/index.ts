@@ -32,4 +32,5 @@ export const row: BlockPlugin<ContainerBlock, Decoration> = {
   layout,
   draw: drawDecoration,
   tags: () => 'Div',
+  decorative: true,
 };

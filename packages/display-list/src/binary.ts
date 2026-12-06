@@ -35,7 +35,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -231,6 +231,7 @@ const displayCommand = union<DisplayCommand, Op>(
       role: oneOf(STRUCTURE_ROLES),
       alt: optional(string),
       lang: optional(string),
+      scope: optional(oneOf(['Column', 'Row'] as const)),
     }),
     command('endTag', {}),
     command('anchor', { blockId: string, x: coordinate, y: coordinate }),

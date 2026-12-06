@@ -24,4 +24,5 @@ export const stack: BlockPlugin<StackBlock, Decoration> = {
   fragment: divide,
   draw: drawDecoration,
   tags: () => 'Div',
+  decorative: true,
 };

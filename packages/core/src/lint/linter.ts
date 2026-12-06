@@ -7,6 +7,7 @@ import { componentCycles } from './rules/component-cycles';
 import { expandedLimits } from './rules/expanded-limits';
 import { expressions } from './rules/expressions';
 import { formats } from './rules/formats';
+import { imageAlt } from './rules/image-alt';
 import { links } from './rules/links';
 import { references } from './rules/references';
 import { uniqueIds } from './rules/unique-ids';
@@ -21,6 +22,7 @@ const RULES: Rule[] = [
   formats,
   componentCycles,
   expandedLimits,
+  imageAlt,
 ];
 
 /** The template must already have passed `validateTemplate`. */

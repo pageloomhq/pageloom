@@ -1,4 +1,5 @@
 import type { DisplayList } from '@pageloom/display-list';
+import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import { type FontSlot, type FontUse, opacityName, pageContent } from './content';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
@@ -6,8 +7,17 @@ import { parseFont } from './font/sfnt';
 import { sha256 } from './hash';
 import { imageObjects } from './image/embed';
 import { ImageError } from './image/error';
+import {
+  type CheckedMetadata,
+  checkMetadata,
+  infoDictionary,
+  type PdfMetadata,
+  textString,
+  xmpPacket,
+} from './metadata';
 import { encodeObject, type ObjectBody } from './object';
-import { formatNumber, hexByte } from './syntax';
+import { createStructure, recordTags } from './structure';
+import { formatNumber, hexByte, utf16Hex } from './syntax';
 
 /** Receives the file in order. A returned promise is awaited before the next chunk. */
 export type PdfSink = (chunk: Uint8Array) => void | Promise<void>;
@@ -19,6 +29,12 @@ export interface PdfResources {
   subsetter: Uint8Array;
   /** PNG and JPEG files, which the platform has cleaned (adr/0046). */
   images?: { id: string; data: Uint8Array }[];
+  /** What the file says about itself (adr/0048). */
+  metadata?: PdfMetadata;
+  /** Whether the file has a structure tree, which it does unless this is false (adr/0049). */
+  tagged?: boolean;
+  /** Files carried inside the PDF, held as they are given (adr/0052). */
+  attachments?: PdfAttachment[];
 }
 
 export interface PdfWriter {
@@ -64,6 +80,15 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const hashes = new WeakMap<Uint8Array, string>();
   // By name, which is made from the number as written, so that two never share one.
   const opacities = new Map<string, string>();
+
+  const tagged = resources.tagged !== false;
+  const structure = createStructure();
+
+  // Checked at the start, so that nothing is written before a bad value is found.
+  checkAttachments(resources.attachments);
+  // A copy of the list, which is checked again at the end: the caller may change what it holds.
+  const attachments = [...(resources.attachments ?? [])];
+  const metadata: CheckedMetadata = checkMetadata(resources.metadata);
 
   const used = new Map<string, FontUse>();
   const pages: number[] = [];
@@ -111,14 +136,25 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
-      const drawn = pageContent(page, fonts, used, imageNames);
+      const drawn = pageContent(
+        page,
+        fonts,
+        used,
+        imageNames,
+        tagged ? recordTags(structure.room()) : undefined,
+      );
+      if (drawn.tagged) structure.check(drawn.tagged);
       const { content, used: pageUse, annotations } = drawn;
       const here = new Set(drawn.anchors.map(({ name }) => name));
       if (here.size < drawn.anchors.length || [...here].some((name) => destinations.has(name))) {
         throw new PdfError('two places have the same destination name');
       }
       const { width, height } = page.pageSize;
+      // Where the page's marked content leads, and that its links are read in that order.
+      const structured = tagged ? ` /StructParents ${pages.length} /Tabs /S` : '';
       const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
+      // Without bleed, what is cut, what is shown and what is printed are all the page.
+      const boxes = `/MediaBox ${size} /CropBox ${size} /BleedBox ${size} /TrimBox ${size}`;
       // Images are read here, so that a damaged one also rejects the page before its first byte.
       // Busy from here on, as reading them takes turns with whatever else is called.
       state = 'busy';
@@ -196,8 +232,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         }
         const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         await writeObject(pageId, {
-          dict: `/Type /Page /Parent ${reference(PAGES)} /MediaBox ${size} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}`,
+          dict: `/Type /Page /Parent ${reference(PAGES)} ${boxes} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}${structured}`,
         });
+        if (drawn.tagged) structure.add(drawn.tagged, { index: pages.length, id: pageId });
         pages.push(pageId);
         for (const { name, x, y } of drawn.anchors) {
           // The zoom stays as the reader has it.
@@ -211,6 +248,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async finish() {
       assertReady();
       if (pages.length === 0) throw new PdfError('the document has no pages');
+      checkAttachments(attachments);
       if ([...asked].some((name) => !destinations.has(name))) {
         throw new PdfError('a link leads to a destination that no page has');
       }
@@ -246,15 +284,62 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         await writeObject(PAGES, {
           dict: `/Type /Pages /Count ${pages.length} /Kids [${pages.map(reference).join(' ')}]`,
         });
-        let names = '';
+        const trees: string[] = [];
         if (destinations.size > 0) {
           // One leaf of a name tree, its keys in the order of their bytes.
           const sorted = [...destinations].sort(([a], [b]) => (a < b ? -1 : 1));
           const list = sorted.map(([name, place]) => `<${name}> ${place}`).join(' ');
-          names = ` /Names << /Dests ${reference(nextId)} >>`;
+          trees.push(`/Dests ${reference(nextId)}`);
           await writeObject(nextId++, { dict: `/Names [${list}]` });
         }
-        await writeObject(CATALOG, { dict: `/Type /Catalog /Pages ${reference(PAGES)}${names}` });
+        // Each file, then the specification that names it; both are listed from the catalog.
+        const specifications: { name: string; id: number }[] = [];
+        for (const attachment of attachments) {
+          const file = nextId++;
+          const objects = attachmentObjects(attachment, file);
+          await writeObject(file, objects.stream);
+          const id = nextId++;
+          await writeObject(id, objects.specification);
+          specifications.push({ name: attachment.name, id });
+        }
+        if (specifications.length > 0) {
+          // Sorted by the bytes of the names as they are written: by their hex digits alone, as `>`
+          // would put a name after those it begins.
+          const keyed = specifications.map(({ name, id }) => ({
+            sort: utf16Hex(name),
+            key: textString(name),
+            id,
+          }));
+          keyed.sort((a, b) => (a.sort < b.sort ? -1 : 1));
+          const list = keyed.map(({ key, id }) => `${key} ${reference(id)}`).join(' ');
+          trees.push(`/EmbeddedFiles ${reference(nextId)}`);
+          await writeObject(nextId++, { dict: `/Names [${list}]` });
+        }
+        const names = trees.length > 0 ? ` /Names << ${trees.join(' ')} >>` : '';
+        const associated =
+          specifications.length > 0
+            ? ` /AF [${specifications.map(({ id }) => reference(id)).join(' ')}]`
+            : '';
+        const info = nextId++;
+        await writeObject(info, infoDictionary(metadata));
+        const xmp = nextId++;
+        await writeObject(xmp, xmpPacket(metadata));
+        // The tree, written from here on, which the catalog names.
+        const treeAt = nextId;
+        if (tagged) {
+          nextId += structure.count(pages.length);
+          await structure.write(treeAt, pages.length, (id, dict) => writeObject(id, { dict }));
+        }
+        const catalog = [
+          '/Type /Catalog',
+          `/Pages ${reference(PAGES)}`,
+          `/Metadata ${reference(xmp)}`,
+          ...(tagged ? [`/StructTreeRoot ${reference(treeAt)} /MarkInfo << /Marked true >>`] : []),
+          ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),
+          // Print at the size on the page, and show the title where the reader has a title bar.
+          `/ViewerPreferences << /PrintScaling /None${metadata.title !== undefined ? ' /DisplayDocTitle true' : ''} >>`,
+        ].join(' ');
+        await writeObject(CATALOG, { dict: `${catalog}${names}${associated}` });
 
         // The file ID is the hash of the chunk hashes, so the file is never held in memory.
         const all = new Uint8Array(digests.length * 32);
@@ -266,7 +351,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           (_, i) => `${String(offsets[i + 1]).padStart(10, '0')} 00000 n \n`,
         );
         const xref = `xref\n0 ${nextId}\n0000000000 65535 f \n${table.join('')}`;
-        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /ID [<${fileId}> <${fileId}>] >>\n`;
+        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /Info ${reference(info)} /ID [<${fileId}> <${fileId}>] >>\n`;
         await emit(new TextEncoder().encode(`${xref}${trailer}startxref\n${length}\n%%EOF\n`));
       }, 'finished');
     },

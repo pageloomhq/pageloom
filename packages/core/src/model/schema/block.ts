@@ -218,7 +218,7 @@ export const block = union(
   ),
   object<Content<'qr' | 'barcode'>>()(
     { id, t: oneOfStrings('qr', 'barcode'), value },
-    { ...baseOptional, symbology: nonEmpty },
+    { ...baseOptional, symbology: nonEmpty, alt: string },
   ),
   object<Content<'shape'>>()(
     { id, t: literal('shape'), kind: oneOfStrings('line', 'rect', 'ellipse', 'path') },

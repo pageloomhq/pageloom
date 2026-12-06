@@ -224,6 +224,7 @@ const everything: DisplayList = {
       fill: { kind: 'solid', color: [0.1, 0.2, 0.3], opacity: 0.4 },
     },
     { op: 'beginTag', role: 'Figure', alt: 'Logo', lang: 'en' },
+    { op: 'beginTag', role: 'TH', scope: 'Column' },
     { op: 'endTag' },
     { op: 'anchor', blockId: 'b', x: 3, y: 4 },
     // Every value of every list is written out here, so that reordering one changes the bytes.
@@ -322,9 +323,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 1, then the page width and height as 64-bit floats.
+    // "PLDL", version 2, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0100000000000059400000000000004940',
+      '504c444c0200000000000059400000000000004940',
     );
   });
 
@@ -334,7 +335,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '0294b3b677b51b4a62d790e61934a0d36038dcbe6b9b243509e07a58d72fa956',
+      '7f624a0b2ceb03aaf50a3c34abb9fd0d53bab24500fe26c056827fb7c6feef33',
     );
   });
 
@@ -349,7 +350,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 2 : b)))).toThrow('version: 2');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 3 : b)))).toThrow('version: 3');
   });
 
   test.each([

@@ -63,6 +63,8 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
       height = Math.max(height, text.height);
       const cell: TableBox = {
         ...box(`${id}.c${i}`, 'cell', 0),
+        // A header cell heads its column; it is not a row's heading.
+        tag: header ? { role: 'TH', scope: 'Column' } : { role: 'TD' },
         x,
         width: own,
         lines: text.lines.map(shifted),
@@ -74,6 +76,7 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
     height += 2 * PADDING;
     return {
       ...box(id, 'row', y),
+      tag: { role: 'TR' },
       height,
       // Every cell is as high as the row.
       children: children.map((cell) => ({ ...cell, height })),

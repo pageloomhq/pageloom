@@ -144,8 +144,15 @@ export interface BlockPlugin<B extends StoredBlock, C = unknown> {
    * out here. The engine then draws the box's text lines, then its child boxes.
    */
   draw(box: LayoutBox<C>, ctx: DrawContext): void;
-  /** The block's role in the document structure. */
+  /** The block's role in the document structure. `Artifact` marks content to be skipped. */
   tags(block: B): StructureRole;
+  /** The description a screen reader reads for the block, where its role is `Figure`. */
+  alt?(block: B): string | undefined;
+  /**
+   * What `draw` paints is background, border and the like, not content: it is marked as an
+   * artifact, which screen readers skip (adr/0049).
+   */
+  decorative?: true;
   lint?(block: B, doc: TemplateDocument): LintIssue[];
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }

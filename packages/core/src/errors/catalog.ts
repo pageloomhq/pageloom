@@ -21,6 +21,7 @@ export const ERROR_CODES = {
   'lint.unknown_component': 'The component does not exist.',
   'lint.unknown_target': 'No block has the referenced ID.',
   'lint.unsafe_link': 'A link must be #blockId, https, http, mailto or tel.',
+  'lint.image_alt': 'An image has no alternative text, so screen readers skip it.',
   'lint.expression': 'An expression cannot be read.',
   'lint.computed_name': 'A computed name must be a plain name, such as grandTotal.',
   'lint.shadowed_computed': 'An item would stand before this computed value; write $root.name.',

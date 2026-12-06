@@ -47,6 +47,7 @@ interface LayoutBox<C = unknown> {
   keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
   source: { blockId: string; path: string };   // for inspection and hit testing
 }
+// A box made for no block of its own may name its structure element: `tag?: { role; scope? }` (adr/0050)
 interface LineBox {
   y: number; height: number; baseline: number; runs: GlyphRun[]; start: number; end: number;
   links?: { rect: Rect; target: LinkTarget }[];   // relative, like glyph positions
@@ -177,6 +178,8 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
   fragment?(box: LayoutBox<C>, at: BreakOpportunity, ctx: LayoutContext): [LayoutBox<C>, LayoutBox<C>];
   draw(box: LayoutBox<C>, ctx: DrawContext): void;                       // emits DisplayCommands only
   tags(block: B): StructureRole;
+  decorative?: true;     // draw paints background and border: an artifact, not content (adr/0049)
+  alt?(block: B): string | undefined;   // the description a screen reader reads for a Figure (adr/0051)
   lint?(block: B, doc: TemplateDocument): LintIssue[];
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }

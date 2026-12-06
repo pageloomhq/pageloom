@@ -30,4 +30,5 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
   fragment,
   draw,
   tags: () => 'Table',
+  decorative: true,
 };

@@ -36,10 +36,34 @@ describe('clean templates', () => {
   test('never fails on a generated template', () => {
     fc.assert(
       fc.property(templates, (generated) => {
-        for (const issue of lintTemplate(generated)) expect(issue.severity).toBe('error');
+        for (const issue of lintTemplate(generated)) {
+          expect(['error', 'warning']).toContain(issue.severity);
+        }
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe('images', () => {
+  const picture = (id: string, more: object = {}) =>
+    ({ id, t: 'image', source: { kind: 'asset', assetId: 'logo' }, ...more }) as Block;
+  const code = (id: string) => ({ id, t: 'qr', value: 'x' }) as Block;
+
+  test('warn where one has no alternative text, and only a warning', () => {
+    const body = [
+      picture('a'),
+      picture('b', { alt: 'A logo' }),
+      picture('c', { alt: '   ' }),
+      stack('s', [picture('d')]),
+      code('q'),
+    ];
+    const issues = lint(template(body));
+    expect(issues.map(({ code, path, severity }) => ({ code, path, severity }))).toEqual([
+      { code: 'lint.image_alt', path: 'sections[0].body[0]', severity: 'warning' },
+      { code: 'lint.image_alt', path: 'sections[0].body[2]', severity: 'warning' },
+      { code: 'lint.image_alt', path: 'sections[0].body[3].children[0]', severity: 'warning' },
+    ]);
   });
 });
 

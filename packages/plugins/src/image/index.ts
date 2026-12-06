@@ -2,6 +2,7 @@
 import type { BuiltInBlock } from '@pageloom/core';
 import type { Rect } from '@pageloom/display-list';
 import { assetOf, type BlockPlugin, type MeasureContext, renderError } from '@pageloom/engine';
+import { altIssues } from '../shared/alt';
 import { unsupported } from '../shared/issues';
 import { inFlow, inFrame, PIXEL, rounded } from './place';
 import { imageSchema } from './schema';
@@ -39,7 +40,10 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
   schema: imageSchema,
   defaults: { source: { kind: 'asset', assetId: '' } },
   // Resampling and adjusting happen before the engine, which is not built (item I3).
-  validate: (block, { path }) => unsupported(block, ['maxDpi', 'adjust'], path),
+  validate: (block, { path }) => [
+    ...unsupported(block, ['maxDpi', 'adjust'], path),
+    ...altIssues(block.alt, path),
+  ],
   dataPaths: ({ source }) => (source.kind === 'binding' ? [source.path] : []),
   resources: (block, _, values) => [{ kind: 'image', source: sourceOf(block, { values }) }],
   measure(block, ctx) {
@@ -125,6 +129,7 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
     emit({ op: 'image', assetId, ...at(picture) });
     if (apart) emit({ op: 'restore' });
   },
-  // Its alternative text is read when documents are tagged (item 1.8).
-  tags: () => 'Figure',
+  // A picture with no description is decoration: a reader skips it, and the linter warns.
+  tags: ({ alt }) => (alt?.trim() ? 'Figure' : 'Artifact'),
+  alt: ({ alt }) => alt?.trim() || undefined,
 };
