@@ -1,7 +1,53 @@
 import { describe, expect, test } from 'bun:test';
 import { type Block, build } from '@pageloom/core';
 import type { DisplayCommand } from '@pageloom/display-list';
+import { createMemoryResources, layoutDocument } from '@pageloom/engine';
+import { builtinPlugins } from './registry';
 import { render } from './testing';
+
+/** A grey PNG of 20 by 10 pixels. */
+async function png(): Promise<Uint8Array> {
+  const word = (v: number) => [v >>> 24, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+  const chunk = (name: string, body: ArrayLike<number>) => [
+    ...word(body.length),
+    ...Array.from(name, (c) => c.charCodeAt(0)),
+    ...Array.from(body),
+    ...word(0),
+  ];
+  const packed = new Blob([new Uint8Array(10 * 21)])
+    .stream()
+    .pipeThrough(new CompressionStream('deflate'));
+  return Uint8Array.from([
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    ...chunk('IHDR', [...word(20), ...word(10), 8, 0, 0, 0, 0]),
+    ...chunk('IDAT', new Uint8Array(await new Response(packed).arrayBuffer())),
+    ...chunk('IEND', []),
+  ]);
+}
+
+const fonts = ['NotoSans-Regular.ttf'];
+const assets = `${import.meta.dir}/../../../assets/fonts`;
+const withImages = await createMemoryResources(
+  await Promise.all(
+    fonts.map(async (file) => ({
+      id: 'latin',
+      family: 'Noto Sans',
+      weight: 400,
+      style: 'normal' as const,
+      scripts: ['Latn' as const],
+      data: await Bun.file(`${assets}/${file}`).bytes(),
+    })),
+  ),
+  [{ id: 'logo', data: await png() }],
+);
+const renderWithImages = (body: Block[]) =>
+  layoutDocument(
+    build.template([build.section(body)], {
+      fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+    }),
+    {},
+    { plugins: builtinPlugins, resources: withImages },
+  );
 
 const outline = (commands: readonly DisplayCommand[]) =>
   commands.flatMap((c) =>
@@ -96,5 +142,56 @@ describe('tags of the blocks', () => {
     // The header comes again, in an artifact, and the cells that follow are not headings.
     expect(second.map((c) => c.role).slice(0, 2)).toEqual(['Artifact', 'Table']);
     expect(second.filter((c) => c.role === 'TH')).toHaveLength(0);
+  });
+
+  test('describe a picture by its alt text, and skip one with none as decoration', async () => {
+    const image = (id: string, extra: object = {}) =>
+      ({ id, t: 'image', source: { kind: 'asset', assetId: 'logo' }, ...extra }) as never as Block;
+    const result = await renderWithImages([
+      image('a', { alt: 'Company logo' }),
+      image('b'),
+      image('c', { alt: '  ' }),
+    ]);
+    const tags = (result.displayLists[0]?.commands ?? []).flatMap((c) =>
+      c.op === 'beginTag' ? [[c.role, c.alt]] : [],
+    );
+    expect(tags).toEqual([
+      ['Figure', 'Company logo'],
+      ['Artifact', undefined],
+      ['Artifact', undefined],
+    ]);
+  });
+
+  test('describe a code as what it is, or as its alt text, and never by its value', async () => {
+    const code = (t: string, extra: object = {}) =>
+      ({ id: t + (extra as { id?: string }).id, t, value: 'SECRET', ...extra }) as never as Block;
+    const result = await render([
+      code('qr'),
+      code('qr', { alt: 'Pay online', id: 'x' }),
+      { id: 'b', t: 'barcode', symbology: 'aztec', value: 'SECRET' } as never as Block,
+    ]);
+    const alts = (result.displayLists[0]?.commands ?? []).flatMap((c) =>
+      c.op === 'beginTag' ? [c.alt] : [],
+    );
+    expect(alts).toEqual(['QR code', 'Pay online', 'Barcode']);
+  });
+
+  test('leave a picture inside a line as decoration, its own to skip', async () => {
+    const paragraph = {
+      id: 'p',
+      t: 'paragraph',
+      runs: [
+        { r: 'text', text: 'Mark ' },
+        { r: 'image', source: { kind: 'asset', assetId: 'logo' }, height: 10 },
+      ],
+    } as never as Block;
+    const result = await renderWithImages([paragraph]);
+    expect(outline(result.displayLists[0]?.commands ?? [])).toEqual([
+      '<P>',
+      'text',
+      '<Artifact>',
+      '</>',
+      '</>',
+    ]);
   });
 });

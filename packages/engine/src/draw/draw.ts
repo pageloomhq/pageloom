@@ -90,7 +90,11 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       emit({ op: 'anchor', blockId: target.id, x: origin.x, y: origin.y });
     }
     // A block's plugin says what its box is; a box made for no block says so itself.
-    const ownTag = tagged && plugin && own ? { role: plugin.tags(own) } : undefined;
+    const alt = tagged && plugin && own ? plugin.alt?.(own) : undefined;
+    const ownTag =
+      tagged && plugin && own
+        ? { role: plugin.tags(own), ...(alt !== undefined && { alt }) }
+        : undefined;
     const tag = ownTag ?? (tagged ? target.tag : undefined);
     if (tag) emit({ op: 'beginTag', ...tag });
     // The background and border of a container are not part of what it says.
@@ -104,7 +108,10 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
       for (const { assetId, x, y, width, height } of line.images ?? []) {
+        // A picture in a line has no description of its own, so a reader skips it.
+        if (tagged) emit({ op: 'beginTag', role: 'Artifact' });
         emit({ op: 'image', assetId, x: top.x + x, y: top.y + y, width, height });
+        if (tagged) emit({ op: 'endTag' });
       }
       for (const { rect, target: to } of line.links ?? []) {
         const placedAt = { ...rect, x: top.x + rect.x, y: top.y + rect.y };

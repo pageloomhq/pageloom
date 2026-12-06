@@ -136,7 +136,7 @@ export type BlockContent =
       adjust?: ImageAdjust;
     }
   | { t: 'formula'; mode: FormulaMode; latex: string; display: 'block'; numbered?: boolean }
-  | { t: 'qr' | 'barcode'; value: Value; symbology?: string }
+  | { t: 'qr' | 'barcode'; value: Value; symbology?: string; alt?: string }
   | {
       t: 'shape';
       kind: 'line' | 'rect' | 'ellipse' | 'path';

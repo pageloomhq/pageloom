@@ -8,6 +8,10 @@ export type LintIssue = PageloomError & { severity: LintSeverity; path: string }
 
 export type Rule = (index: TemplateIndex) => LintIssue[];
 
+export function lintWarning(code: Extract<ErrorCode, `lint.${string}`>, path: string): LintIssue {
+  return { code, message: ERROR_CODES[code], path, stage: 'template', severity: 'warning' };
+}
+
 export function lintError(
   code: Extract<ErrorCode, `lint.${string}`>,
   path: string,

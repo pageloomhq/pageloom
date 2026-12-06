@@ -15,6 +15,7 @@ A code of the kind `symbology` names, of a text from the template or the data, d
 - Text beyond ASCII is stored as UTF-8 and marked as such in the symbol.
 - Sizes, colour, errors and limits are those of [`qr`](../qr/README.md). A PDF417 module is as wide as it is high,
   and each of its rows is three modules high.
+- `alt` is read to screen readers; without it the code reads as "Barcode", never as its value.
 - The encoder chooses error correction and shape; neither can be set.
 - An Aztec value is at most 1,000 bytes of UTF-8 (about 330 Hindi or Chinese characters): a longer one takes
   too long to encode.

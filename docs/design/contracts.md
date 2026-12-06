@@ -179,6 +179,7 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
   draw(box: LayoutBox<C>, ctx: DrawContext): void;                       // emits DisplayCommands only
   tags(block: B): StructureRole;
   decorative?: true;     // draw paints background and border: an artifact, not content (adr/0049)
+  alt?(block: B): string | undefined;   // the description a screen reader reads for a Figure (adr/0051)
   lint?(block: B, doc: TemplateDocument): LintIssue[];
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }

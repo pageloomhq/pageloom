@@ -197,4 +197,16 @@ describe('image', () => {
     expect(first?.width).toBeGreaterThan(second?.width ?? 0);
     expect(second?.width).toBeGreaterThanOrEqual(36);
   });
+
+  test('is written to the PDF with its description, and as nothing without one', async () => {
+    const harfbuzz = Bun.resolveSync('harfbuzzjs', import.meta.dir);
+    const subsetter = await Bun.file(new URL('harfbuzz-subset.wasm', `file://${harfbuzz}`)).bytes();
+    const options = { plugins: builtinPlugins, resources, subsetter };
+    const body = [image('small', { alt: 'Logo' }, 'a'), image('small', {}, 'b')];
+    const pdf = new TextDecoder('latin1').decode(await generatePdf(template(body), {}, options));
+    // The one with a description is a figure, and the other an artifact, which makes no element.
+    // (Page content is compressed, so the marks themselves are not looked for here.)
+    expect(pdf.match(/\/S \/Figure/g)).toHaveLength(1);
+    expect(pdf).toContain('/Alt <FEFF004C006F0067006F>');
+  });
 });

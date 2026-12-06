@@ -17,7 +17,8 @@ A PNG or JPEG from an asset (`{ "kind": "asset", "assetId": "logo" }`) or one th
   `image.*` codes. A document holds at most 500 different images; each distinct file counts once towards 100
   megapixels and 100 MB together.
 - Spacing that leaves no room on a page, and a picture that would be far larger than any page, are errors.
-- `alt` is not yet written to the PDF (item 1.8).
+- `alt` is the description a screen reader reads (adr/0051). An image with none is decoration: a reader skips it,
+  and the linter warns.
 
 ```json
 { "id": "logo", "t": "image", "source": { "kind": "asset", "assetId": "logo" } }

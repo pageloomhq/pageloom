@@ -28,6 +28,8 @@ export type TemplateIndex = {
   targetUses: Found[];
   /** Links other than `#blockId`. */
   links: Found[];
+  /** Images with no alternative text. */
+  unnamedImages: string[];
   /** The text of every condition and key; computed values are in the template itself. */
   expressions: (Found & { overItems?: boolean })[];
   /** The data paths read inside a repeat, where a bare name is the item's. */
@@ -50,6 +52,7 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     fontUses: [],
     targetUses: [],
     links: [],
+    unnamedImages: [],
     formats: [],
     itemPaths: [],
     expressions: template.sections.flatMap(({ when }, i) =>
@@ -129,6 +132,9 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
           for (const [i, child] of children.entries()) {
             insideRepeat(child, childPath(path, `children[${i}]`));
           }
+        }
+        if (block.t === 'image' && !(block as { alt?: string }).alt?.trim()) {
+          index.unnamedImages.push(path);
         }
         if (block.t === 'table') {
           const { columns = [], rowStyleWhen = [] } = block as TableProps;

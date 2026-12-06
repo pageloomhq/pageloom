@@ -4063,6 +4063,9 @@
             "symbology": {
               "minLength": 1,
               "type": "string"
+            },
+            "alt": {
+              "type": "string"
             }
           }
         },

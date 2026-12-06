@@ -13,6 +13,7 @@ vectors.
 - Errors (`render.symbol`): an empty value, one too long for a QR code or holding half of a character, and a
   module that would be under 0.5 pt.
 - A document encodes at most 6,000 codes with 200,000 bytes of UTF-8 in all (`render.symbol_limit`).
+- `alt` is read to screen readers; without it the code reads as "QR code", never as its value.
 - `symbology` is for `barcode` blocks and is refused here. No logo, other correction levels or alternative text.
 
 ```json

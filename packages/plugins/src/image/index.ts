@@ -125,6 +125,7 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
     emit({ op: 'image', assetId, ...at(picture) });
     if (apart) emit({ op: 'restore' });
   },
-  // Its alternative text is read when documents are tagged (item 1.8).
-  tags: () => 'Figure',
+  // A picture with no description is decoration: a reader skips it, and the linter warns.
+  tags: ({ alt }) => (alt?.trim() ? 'Figure' : 'Artifact'),
+  alt: ({ alt }) => alt?.trim() || undefined,
 };

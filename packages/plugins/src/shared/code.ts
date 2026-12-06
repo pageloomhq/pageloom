@@ -66,5 +66,7 @@ export function codeParts<B extends Coded>(
       symbolBox(block, ctx, width, modulesOf(block, ctx), symbologyOf(block).quiet),
     draw: drawSymbol,
     tags: () => 'Figure',
+    // A code reads as what it is, and never as its value, which may be private.
+    alt: ({ alt, t }) => alt?.trim() || (t === 'qr' ? 'QR code' : 'Barcode'),
   } satisfies Partial<BlockPlugin<B, SymbolContent>>;
 }
