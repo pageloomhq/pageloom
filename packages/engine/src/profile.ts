@@ -6,7 +6,7 @@ import { renderError } from './render/error';
  * behaviour differs, and gives each profile its value; the profiles that already exist keep the
  * old one, so a published template renders as it did.
  */
-export type ProfileSwitches = Record<never, never>;
+export type ProfileSwitches = Record<string, string | number | boolean>;
 
 export interface Profile {
   name: string;
@@ -18,12 +18,15 @@ export const PROFILES: readonly Profile[] = [{ name: '1', switches: {} }];
 
 export const LATEST_PROFILE: Profile = PROFILES[PROFILES.length - 1] as Profile;
 
-/** The named profile, or the latest if none is named. An unknown name is `engine.profile`. */
-export function resolveProfile(name?: string): Profile {
-  if (name === undefined) return LATEST_PROFILE;
-  const found = PROFILES.find((profile) => profile.name === name);
+/**
+ * The named profile, or the latest of `profiles` if none is named. An unknown name is
+ * `engine.profile`. `profiles` is only given by tests of this mechanism.
+ */
+export function resolveProfile(name?: string, profiles: readonly Profile[] = PROFILES): Profile {
+  if (name === undefined) return profiles[profiles.length - 1] as Profile;
+  const found = profiles.find((profile) => profile.name === name);
   if (!found) {
-    const have = PROFILES.map((profile) => profile.name).join(', ');
+    const have = profiles.map((profile) => profile.name).join(', ');
     throw renderError('engine.profile', 'profile', `"${name}" is not one of: ${have}.`);
   }
   return found;

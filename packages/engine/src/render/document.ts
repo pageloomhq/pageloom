@@ -42,7 +42,7 @@ import type { PreparedResources, ResourceProvider } from '../contracts/resources
 import type { ResolvedStyle } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { contentArea, createPaginator, variantFor } from '../paginate/paginator';
-import { resolveProfile } from '../profile';
+import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
@@ -73,6 +73,8 @@ export interface RenderOptions {
    * latest. A published version records the one it was made with.
    */
   profile?: string;
+  /** The profiles to choose from. Hosts leave it out: only tests of the profile mechanism give it. */
+  profiles?: readonly Profile[];
 }
 
 export interface LaidOutDocument {
@@ -202,9 +204,9 @@ function prepare(section: Section, index: number): PreparedSection {
 export async function layoutDocument(
   input: unknown,
   data: JsonValue,
-  { plugins, resources, fontCache, now, profile: profileName }: RenderOptions,
+  { plugins, resources, fontCache, now, profile: profileName, profiles }: RenderOptions,
 ): Promise<LaidOutDocument> {
-  const profile = resolveProfile(profileName);
+  const profile = resolveProfile(profileName, profiles);
   const template = check(input);
   const written = template.sections.map(prepare);
   const pdfPages = createDocumentPdfPages();
@@ -462,6 +464,7 @@ export async function layoutDocument(
     const style = styleOf(block);
     return {
       ...read(block),
+      switches: profile.switches,
       style,
       resolveStyle: (value, base = style) => resolveStyle(template, value, base),
       text,

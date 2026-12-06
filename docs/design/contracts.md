@@ -187,6 +187,7 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
 // What a block shows: the data and computed values, formatted if asked (adr/0037). ValidationContext has it too.
 interface ValueReader { text(path: string, format?: Format): string; list(path: string): readonly unknown[]; }
 interface MeasureContext {
+  switches: Readonly<Record<string, string | number | boolean>>;  // of the compatibility profile in use (adr/0056)
   data: JsonValue; values: ValueReader; style: ResolvedStyle;
   resolveStyle(style: string | Style, base?: ResolvedStyle): ResolvedStyle;
   text: TextService;                                                     // measures and lays out runs

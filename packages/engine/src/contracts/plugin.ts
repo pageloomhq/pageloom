@@ -13,6 +13,7 @@ import type {
 } from '@pageloom/core';
 import type { DisplayCommand, Point, StructureRole } from '@pageloom/display-list';
 import type { TSchema } from '@sinclair/typebox';
+import type { ProfileSwitches } from '../profile';
 import type { BreakOpportunity, LayoutBox } from './layout';
 import type { PreparedResources, ResourceRequest } from './resources';
 import type { ResolvedStyle, TextService } from './text';
@@ -58,6 +59,11 @@ export interface Measurement {
 }
 
 export interface MeasureContext {
+  /**
+   * The switches of the compatibility profile in use (adr/0056). A fix that changes the layout of
+   * existing templates reads one here, so that older profiles keep the old behaviour.
+   */
+  switches: Readonly<ProfileSwitches>;
   /** The data the block can read. */
   data: JsonValue;
   values: ValueReader;
