@@ -12,6 +12,7 @@ exports[`the exported values are the ones listed 1`] = `
   "compareVersions",
   "computeRequires",
   "createFontCache",
+  "createLayoutCache",
   "createMemoryResources",
   "createPluginRegistry",
   "createTextIndex",

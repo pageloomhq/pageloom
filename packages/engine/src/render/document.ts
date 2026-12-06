@@ -55,6 +55,7 @@ import { createDocumentImages } from '../resources/images';
 import { backgroundId, createDocumentPdfPages } from '../resources/pdf-pages';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
+import type { LayoutCache } from '../text/layout-cache';
 import { createTextService } from '../text/service';
 import { engineVersion } from '../version';
 import { createDrawBudget } from './drawn';
@@ -75,6 +76,8 @@ export interface RenderOptions {
   profile?: string;
   /** The profiles to choose from. Hosts leave it out: only tests of the profile mechanism give it. */
   profiles?: readonly Profile[];
+  /** Keeps laid-out text between documents, so that only what changed is set again (adr/0058). */
+  layoutCache?: LayoutCache;
 }
 
 export interface LaidOutDocument {
@@ -204,7 +207,15 @@ function prepare(section: Section, index: number): PreparedSection {
 export async function layoutDocument(
   input: unknown,
   data: JsonValue,
-  { plugins, resources, fontCache, now, profile: profileName, profiles }: RenderOptions,
+  {
+    plugins,
+    resources,
+    fontCache,
+    layoutCache,
+    now,
+    profile: profileName,
+    profiles,
+  }: RenderOptions,
 ): Promise<LaidOutDocument> {
   const profile = resolveProfile(profileName, profiles);
   const template = check(input);
@@ -414,7 +425,7 @@ export async function layoutDocument(
     }
   }
   const fonts = await loadFonts(template, resources, needs, fontCache);
-  const text = createTextService(fonts.chain);
+  const text = createTextService(fonts.chain, layoutCache);
 
   await images.load(resources);
   await pdfPages.load(resources);

@@ -6,6 +6,7 @@ import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
 import { TextError } from './error';
 import { checkBox, shrinkScale, verticalOffset } from './fit';
+import { copyLines, type LayoutCache, textKey } from './layout-cache';
 import { linkAddress } from './link';
 import { createParagraph, type InlinePlace, type LinkSpan, type ParagraphSpan } from './paragraph';
 import type { LoadedFont } from './shape';
@@ -64,7 +65,7 @@ const tabStops = ({ tabStops = [] }: ResolvedStyle) =>
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
 
-export function createTextService(chain: FontChain): TextService {
+export function createTextService(chain: FontChain, cache?: LayoutCache): TextService {
   const prepare = ({ runs, style }: TextContent, scale = 1) => {
     const written = runs.filter((run) => run.text !== '');
     // Empty text is set in the style of its first run.
@@ -129,7 +130,7 @@ export function createTextService(chain: FontChain): TextService {
     return shrinkScale(fits, { largest, floor: smallestScale(content, box.minSize, chain) });
   };
 
-  return {
+  const service: TextService = {
     measure(content) {
       const { paragraph, indent } = prepare(content);
       const beside = indent.start + indent.end;
@@ -203,6 +204,30 @@ export function createTextService(chain: FontChain): TextService {
         return { y, height, baseline, runs, start, end, ...(map && { map }), ...strokes };
       });
       return { lines, height: total, ...(scale < 1 && { scale }) };
+    },
+  };
+  return cache ? remembered(service, chain, cache) : service;
+}
+
+/** The service, answering from `cache` what it has been asked before (adr/0058). */
+function remembered(service: TextService, chain: FontChain, cache: LayoutCache): TextService {
+  return {
+    measure(content) {
+      const key = textKey('measure', content, chain);
+      const found = cache.find(key) as { min: number; max: number } | undefined;
+      if (found) return { ...found };
+      const made = service.measure(content);
+      cache.keep(key, { ...made });
+      return made;
+    },
+    layout(content, width, box) {
+      const key = textKey('layout', content, chain, width, box);
+      const found = cache.find(key) as ReturnType<TextService['layout']> | undefined;
+      if (found) return { ...found, lines: copyLines(found.lines) };
+      const made = service.layout(content, width, box);
+      // Kept as it was made: the caller's own copy is the one it may change.
+      cache.keep(key, { ...made, lines: copyLines(made.lines) });
+      return made;
     },
   };
 }

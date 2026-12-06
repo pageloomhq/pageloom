@@ -44,4 +44,5 @@ export {
 } from './resources/memory';
 export { firstStrong } from './text/bidi';
 export { createFontCache, type FontCache } from './text/font-cache';
+export { createLayoutCache, type LayoutCache, type LayoutCacheStats } from './text/layout-cache';
 export { engineVersion } from './version';
