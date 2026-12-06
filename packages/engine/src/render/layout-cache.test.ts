@@ -61,6 +61,12 @@ const lay = (texts: readonly string[], layoutCache?: ReturnType<typeof createLay
     },
   );
 
+/** Which of the scripts that have a font of their own the texts use. */
+const scriptsOf = (texts: readonly string[]) =>
+  [/[\u0600-\u06ff]/, /[\u0900-\u097f]/]
+    .map((script) => texts.some((text) => script.test(text)))
+    .join();
+
 const words = ['alpha', 'beta', 'gamma', 'مرحبا', 'عالم', 'नमस्ते', 'दुनिया', 'office', '123', 'x'];
 const sentence = fc
   .array(fc.constantFrom(...words), { minLength: 1, maxLength: 60 })
@@ -134,6 +140,7 @@ describe('layout cache', () => {
           for (const edit of edits) {
             const at = edit.at % texts.length;
             const before = new Set(texts);
+            const scriptsBefore = scriptsOf(texts);
             if (edit.kind === 'change') texts[at] = edit.text;
             else if (edit.kind === 'insert') texts.splice(at, 0, edit.text);
             else if (edit.kind === 'remove' && texts.length > 1) texts.splice(at, 1);
@@ -146,11 +153,11 @@ describe('layout cache', () => {
             const fresh = await lay(texts);
             expect(snapshot(incremental)).toBe(snapshot(fresh));
             // Text that was in the document before is found: only the new texts are set, each for its
-            // measure and the widths it is laid out at. A new script puts a font in every chain, and that
-            // sets the rest again, so such an edit is left out of the count.
+            // measure and the widths it is laid out at. A script that enters or leaves the document changes
+            // the fonts in every chain, and that sets the rest again, so such an edit is left out of the count.
             const added = texts.filter((text) => !before.has(text)).length;
-            const newScript = /[\u0600-\u06ff\u0900-\u097f]/.test(edit.text);
-            if (!newScript)
+            const scriptsChanged = scriptsOf(texts) !== scriptsBefore;
+            if (!scriptsChanged)
               expect(cache.stats.misses - missesBefore).toBeLessThanOrEqual(4 * added);
             // Whatever the edit, a second layout of the same document sets nothing again.
             const settled = cache.stats.misses;

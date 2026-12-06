@@ -26,6 +26,7 @@ export {
   writeDocument,
 } from './render/document';
 export { RenderError, renderError } from './render/error';
+export type { RenderReport, ReportAdjustment, Stage } from './render/report';
 export {
   checkRequires,
   compareVersions,

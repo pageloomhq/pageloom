@@ -209,4 +209,21 @@ describe('image', () => {
     expect(pdf.match(/\/S \/Figure/g)).toHaveLength(1);
     expect(pdf).toContain('/Alt <FEFF004C006F0067006F>');
   });
+
+  test('a picture with no description is a warning in the report, and a described one is not', async () => {
+    const withoutText = await layoutDocument(
+      template([image('small')]),
+      {},
+      { plugins: builtinPlugins, resources },
+    );
+    expect(withoutText.report.warnings.map((w) => [w.code, w.path])).toEqual([
+      ['lint.image_alt', 'sections[0].body[0]'],
+    ]);
+    const described = await layoutDocument(
+      template([image('small', { alt: 'A grey box' })]),
+      {},
+      { plugins: builtinPlugins, resources },
+    );
+    expect(described.report.warnings).toEqual([]);
+  });
 });

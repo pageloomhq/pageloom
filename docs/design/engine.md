@@ -76,7 +76,7 @@ htmlToTemplate(html, css, options): TemplateDocument
 engineVersion: string
 ```
 
-Options also take `layoutCache` (from `createLayoutCache`), which keeps laid-out text between documents so that an edit sets only the text it changed (adr/0058). Options take `profile` (a compatibility profile name; the latest if none) and the laid-out document records `engine: { version, profile }` (adr/0056). `renderPreview`, `validatePayload` and `htmlToTemplate` arrive with 1.12, 2.9 and 3.9.
+A laid-out document carries a `report` (counts, fonts, warnings, adjustments, and timings if the host gives a `clock`; adr/0059). Options also take `layoutCache` (from `createLayoutCache`), which keeps laid-out text between documents so that an edit sets only the text it changed (adr/0058). Options take `profile` (a compatibility profile name; the latest if none) and the laid-out document records `engine: { version, profile }` (adr/0056). `renderPreview`, `validatePayload` and `htmlToTemplate` arrive with 1.12, 2.9 and 3.9.
 
 ## The five guarantees (built from the start)
 
