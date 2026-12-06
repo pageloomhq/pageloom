@@ -19,18 +19,21 @@ reads such files; this decides how a page reaches the display list, the writer a
 - **Display list, format 3:** the command `{ op: 'pdfPage', id, x, y, width, height }`, and `resources.pdfPages`
   (left out when empty, so lists without one are as before). `id` is `assetId#page`. The engine wraps it in an
   `Artifact` tag, first on the page, before underlays.
-- **Writer:** `pdfPages: { id, data, page }[]` is read when the writer is made, so a bad file fails before any
-  byte. A page is copied when first shown, once per file and page, as a Form XObject: `BBox` the crop box,
+- **Writer:** `pdfPages: { id, data, page }[]` is read and every page copied when the writer is made, so a file that
+  cannot be used fails before any byte, whichever pages show it. Objects get their numbers, and are written, when
+  a page first shows the form. A file is read once for all its pages (the engine passes the same bytes for each).
+  A page is one Form XObject: `BBox` the crop box,
   `Matrix` for the crop origin, `Rotate` and `UserUnit`, content streams decoded, joined and compressed again.
   The objects it reaches are copied with new numbers, shared by the other pages of the same file. Streams are
   copied as stored, with their filters. Dropped: `Parent`, `StructParent(s)`, `Metadata`, `PieceInfo`,
-  `LastModified`, `AF`; a stream with its data in another file is refused. Objects that are neither dictionaries
+  `LastModified`, `AF`, and what only they led to is not copied; a stream with its data in another file is
+  refused. The copy is held compressed until it is written. Objects that are neither dictionaries
   nor streams are written where they are used, and a loop among them is refused.
 - **Not copied:** annotations, form fields, the page's transparency `Group` and the document's optional-content
   settings. A background is how the page looks.
 - **Engine:** the provider's `pdfPage` returns the whole file; the engine reads it with `parsePdf` and takes the
   size from the file. At most 100 distinct pages and 100 MB of files (each file counted once) on top of the
-  parser's limits. Errors, all in the `resources` stage and at `sections[n].page.background.pdf`:
+  parser's limits; each file is asked for, counted and read once. Errors, all in the `resources` stage and at `sections[n].page.background.pdf`:
   `pdf.not_found`, `pdf.corrupt`, `pdf.unsupported` (encrypted, or a filter not read), `pdf.too_large`,
   `pdf.no_page`. A failure while copying becomes `BackgroundError`, and the same codes.
 - **Canvas:** draws a grey sheet where the page is. The canvas check leaves the `backgrounds` case out.

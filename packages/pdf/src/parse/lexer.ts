@@ -32,6 +32,7 @@ export class Lexer {
   /** Skips white space and comments. */
   skipSpace(): void {
     const { bytes } = this;
+    const from = this.pos;
     while (this.pos < bytes.length) {
       const c = bytes[this.pos] as number;
       if (SPACE[c]) this.pos++;
@@ -40,6 +41,8 @@ export class Lexer {
           this.pos++;
       } else break;
     }
+    // A long run of white space or comment costs, as the tokens do.
+    if (this.pos - from > 64) this.budget.spend((this.pos - from) >> 6);
   }
 
   /** Whether the next token is this word; takes it if so. */

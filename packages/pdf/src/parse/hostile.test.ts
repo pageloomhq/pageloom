@@ -41,6 +41,16 @@ function exercise(bytes: Uint8Array): void {
   }
 }
 
+function codeOf(run: () => unknown): string {
+  try {
+    run();
+  } catch (error) {
+    expect(error).toBeInstanceOf(PdfParseError);
+    return (error as PdfParseError).code;
+  }
+  return 'none';
+}
+
 const seeds = [buildTable(simpleObjects()), buildStreams(simpleObjects())];
 
 describe('mutated files', () => {
@@ -95,6 +105,43 @@ describe('mutated files', () => {
   });
 });
 
+describe('work that a file makes the parser do', () => {
+  test('a stream with a wrong length costs one scan, not one for each stream', () => {
+    // Thousands of streams with no endstream of their own and one at the very end.
+    let text = '%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+    text += '2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n';
+    for (let n = 3; n < 30_000; n++) text += `${n} 0 obj\n<< /Length 1 >>\nstream\nxx\n`;
+    text += 'endstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n';
+    const bytes = new TextEncoder().encode(text);
+    const start = performance.now();
+    expect(parsePdf(bytes).pageCount).toBe(0);
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
+  test('white space and comments are charged', () => {
+    const bytes = new TextEncoder().encode(
+      `%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] ${' '.repeat(1_000_000)} >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n`,
+    );
+    expect(codeOf(() => parsePdf(bytes, { maxSteps: 1000 }))).toBe('pdf.limit');
+    expect(parsePdf(bytes).pageCount).toBe(0);
+  });
+
+  test('lengths that are streams with lengths that are streams end at a limit', () => {
+    const chain = Array.from({ length: 2000 }, (_, i) => ({
+      num: 10 + i,
+      body: `<< /Length ${11 + i} 0 R >>\nstream\nabc\nendstream`,
+    }));
+    const doc = parsePdf(
+      buildTable([
+        { num: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+        { num: 2, body: '<< /Type /Pages /Kids [] >>' },
+        ...chain,
+      ]),
+    );
+    expect(codeOf(() => doc.get(10))).toBe('pdf.limit');
+  });
+});
+
 describe('crafted files', () => {
   const run = (text: string): void => exercise(new TextEncoder().encode(text));
 
@@ -116,7 +163,7 @@ describe('crafted files', () => {
       text += `xref\n0 1\n0000000000 65535 f \ntrailer\n<< /Size 1 /Root 1 0 R ${prev} >>\n`;
     }
     text += `startxref\n${starts[1499]}\n%%EOF\n`;
-    expect(() => parsePdf(new TextEncoder().encode(text))).toThrow(PdfParseError);
+    expect(codeOf(() => parsePdf(new TextEncoder().encode(text)))).toBe('pdf.limit');
   });
 
   test('deep nesting, huge counts and numbers', () => {
@@ -143,17 +190,29 @@ describe('crafted files', () => {
     exercise(stm(2_000_000_000));
   });
 
-  test('a million-page claim and a wide page tree', () => {
+  test('a page tree that names one page 2000 times is a loop', () => {
     const kids = Array.from({ length: 2000 }, () => '3 0 R').join(' ');
     const file = buildTable([
       { num: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
       { num: 2, body: `<< /Type /Pages /Kids [${kids}] /Count 1000000 >>` },
       { num: 3, body: '<< /Type /Page /MediaBox [0 0 1 1] >>' },
     ]);
+    expect(codeOf(() => parsePdf(file))).toBe('pdf.damaged');
     exercise(file);
   });
 
-  test('a content stream that reaches the whole file stays within the limit', () => {
+  test('more pages than the limit', () => {
+    const kids = Array.from({ length: 50 }, (_, i) => `${3 + i} 0 R`).join(' ');
+    const objects = [
+      { num: 1, body: '<< /Type /Catalog /Pages 2 0 R >>' },
+      { num: 2, body: `<< /Type /Pages /Kids [${kids}] /MediaBox [0 0 1 1] >>` },
+      ...Array.from({ length: 50 }, (_, i) => ({ num: 3 + i, body: '<< /Type /Page >>' })),
+    ];
+    expect(codeOf(() => parsePdf(buildTable(objects), { maxPages: 49 }))).toBe('pdf.limit');
+    expect(parsePdf(buildTable(objects), { maxPages: 50 }).pageCount).toBe(50);
+  });
+
+  test('a graph that reaches thousands of objects is followed, and a file with more than the limit is refused', () => {
     const objects = simpleObjects();
     const many = Array.from({ length: 3000 }, (_, i) => ({
       num: 100 + i,
@@ -165,7 +224,9 @@ describe('crafted files', () => {
     };
     const doc = parsePdf(buildTable([...objects, ...many]));
     expect(pageGraph(doc, doc.page(1)).objects.size).toBe(3002);
-    const tight = parsePdf(buildTable([...objects, ...many]), { maxObjects: 3200 });
-    expect(() => pageGraph(tight, tight.page(1))).not.toThrow();
+    // More objects than the limit allows are refused when the file is opened.
+    expect(codeOf(() => parsePdf(buildTable([...objects, ...many]), { maxObjects: 3000 }))).toBe(
+      'pdf.limit',
+    );
   });
 });

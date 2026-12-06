@@ -29,6 +29,8 @@ interface ObjStm {
 /** The largest object number a file may use. */
 const MAX_NUMBER = 8_388_607;
 const KEYS = ['Root', 'Encrypt', 'ID', 'Info'];
+/** Objects read inside one another: a length is an object, whose own length is one. */
+const MOST_NESTED = 100;
 
 export function latin1(bytes: Uint8Array): string {
   let out = '';
@@ -305,7 +307,7 @@ export class PdfDocument {
       };
     }
     // The length is wrong or out of reach: the data runs to the first endstream.
-    const end = indexOf(bytes, 'endstream', start);
+    const end = this.endstreamFrom(start);
     if (end < 0) throw damaged(`stream of object ${num} has no end`);
     let stop = end;
     if (bytes[stop - 1] === 10) stop--;
@@ -316,13 +318,48 @@ export class PdfDocument {
     };
   }
 
+  /** Where each `endstream` is, found once and charged once, however many streams ask. */
+  private endstreams?: number[];
+
+  private endstreamFrom(start: number): number {
+    if (!this.endstreams) {
+      this.budget.spend(this.bytes.length >> 6);
+      const found: number[] = [];
+      for (
+        let i = indexOf(this.bytes, 'endstream', 0);
+        i >= 0;
+        i = indexOf(this.bytes, 'endstream', i + 1)
+      ) {
+        found.push(i);
+        this.budget.spend();
+      }
+      this.endstreams = found;
+    }
+    // The first at or after `start`.
+    let low = 0;
+    let high = this.endstreams.length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if ((this.endstreams[mid] as number) < start) low = mid + 1;
+      else high = mid;
+    }
+    return this.endstreams[low] ?? -1;
+  }
+
+  /** How many objects are being read inside one another, as a length that is a stream whose length is one. */
+  private nesting = 0;
+
   private load(num: number): PdfValue {
     const cached = this.cache.get(num);
     if (cached !== undefined) return cached;
     const entry = this.entries.get(num);
     if (!entry || entry.t === 'free') return null;
     if (this.loading.has(num)) throw damaged(`object ${num} refers to itself`);
+    if (this.nesting >= MOST_NESTED) {
+      throw new PdfParseError('pdf.limit', 'objects need each other too deeply to be read');
+    }
     this.loading.add(num);
+    this.nesting++;
     try {
       this.budget.spend();
       const value =
@@ -330,6 +367,7 @@ export class PdfDocument {
       this.cache.set(num, value);
       return value;
     } finally {
+      this.nesting--;
       this.loading.delete(num);
     }
   }

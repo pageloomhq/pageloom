@@ -5,7 +5,7 @@ import type { DisplayList } from '@pageloom/display-list';
 import { createPdfWriter, parsePdf } from '@pageloom/pdf';
 import { createMemoryResources } from '../resources/memory';
 import { testPlugins } from '../testing/plugins';
-import { generatePdf, layoutDocument, type PdfOptions } from './document';
+import { generatePdf, layoutDocument, type PdfOptions, writeDocument } from './document';
 import { RenderError } from './error';
 
 const assets = join(import.meta.dir, '../../../../assets/fonts');
@@ -171,6 +171,18 @@ describe('a background that cannot be used', () => {
     expect(String(found.code)).toBe(code);
     expect(found.path).toBe(path);
     expect(found.stage).toBe('resources');
+  });
+
+  test('a form that fails is refused before the first page is written, whichever pages show it', async () => {
+    let written = 0;
+    const sink = (chunk: Uint8Array) => {
+      written += chunk.length;
+    };
+    for (const perPage of ['all', 'first', 'rest'] as const) {
+      const template = on('external', 1, perPage);
+      await expect(writeDocument(sink, template, {}, options)).rejects.toBeInstanceOf(RenderError);
+    }
+    expect(written).toBe(0);
   });
 
   test('a colour or an image is not drawn yet', async () => {

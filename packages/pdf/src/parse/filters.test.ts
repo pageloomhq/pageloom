@@ -56,6 +56,40 @@ describe('decodeStream', () => {
     );
   });
 
+  test('run length and ASCII85 stop exactly at the limit', () => {
+    // Each pair of bytes, 129 and 7, repeats the 7 a hundred and twenty-eight times.
+    const runs = Uint8Array.from({ length: 2000 }, (_, i) => (i % 2 === 0 ? 129 : 7));
+    const out = run(stream(runs, { Filter: name('RunLengthDecode') }));
+    expect(out.length).toBe(1000 * 128);
+    expect(() =>
+      run(stream(runs, { Filter: name('RunLengthDecode') }), { maxStreamBytes: 1000 * 128 - 1 }),
+    ).toThrow('too much data');
+    expect(
+      run(stream(runs, { Filter: name('RunLengthDecode') }), { maxStreamBytes: 1000 * 128 }).length,
+    ).toBe(128000);
+    const zeros = text(`${'z'.repeat(1000)}~>`);
+    expect(run(stream(zeros, { Filter: name('A85') })).length).toBe(4000);
+    expect(() => run(stream(zeros, { Filter: name('A85') }), { maxStreamBytes: 3999 })).toThrow(
+      'too much data',
+    );
+  });
+
+  test('a predictor does not make room for rows that are not there', () => {
+    const parms: PdfValue = {
+      kind: 'dict',
+      map: new Map<string, PdfValue>([
+        ['Predictor', 12],
+        ['Columns', 50_000_000],
+      ]),
+    };
+    expect(() =>
+      run(
+        stream(zlibSync(Uint8Array.of(0, 1)), { Filter: name('FlateDecode'), DecodeParms: parms }),
+        { maxStreamBytes: 1_000_000 },
+      ),
+    ).toThrow(/./);
+  });
+
   test('a bomb stops at the limit', () => {
     const bomb = zlibSync(new Uint8Array(30 * 1024 * 1024));
     expect(bomb.length).toBeLessThan(40_000);

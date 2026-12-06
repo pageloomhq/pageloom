@@ -26,6 +26,10 @@ hostile. 1.9a is the parser; 1.9b is the background pages.
 - Limits, all overridable: file 20 MB; 1,000,000 objects; expansion 100:1 for a stream (up to 1 MiB for any);
   64 MB per decoded stream and 256 MB together; nesting 64; 100,000 pages; 1,000 cross-reference sections;
   50,000,000 steps (a token, an object, or 64 decoded bytes). There is no clock in the engine, so work is counted.
+- White space and comments cost one step per 64 bytes, and the `endstream` markers of a file are found and charged
+  once, however many streams have a wrong length. Output of ASCII85 and RunLength is collected up to the limit
+  and checked before room is made. Objects that need each other (a length that is a stream whose length is one)
+  stop at 100 deep with `pdf.limit`.
 - Loops end: references are followed once, `Prev` and page-tree nodes are remembered, an object that needs itself
   fails, and an object stream cannot be inside one.
 - Every failure is a `PdfParseError` with a `code` (`pdf.not_pdf`, `pdf.damaged`, `pdf.encrypted`,

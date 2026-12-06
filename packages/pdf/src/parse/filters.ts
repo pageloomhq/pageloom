@@ -13,6 +13,38 @@ const ALIASES: Record<string, string> = {
 };
 const SLICE = 4096;
 
+/** Bytes that are collected up to a limit, which is checked before the room is made. */
+class Sink {
+  private bytes = new Uint8Array(1024);
+  length = 0;
+  constructor(private readonly limit: number) {}
+
+  private room(more: number): void {
+    const need = this.length + more;
+    if (need > this.limit)
+      throw new PdfParseError('pdf.limit', 'a stream decodes to too much data');
+    if (need <= this.bytes.length) return;
+    const grown = new Uint8Array(Math.min(this.limit, Math.max(need, this.bytes.length * 2)));
+    grown.set(this.bytes.subarray(0, this.length));
+    this.bytes = grown;
+  }
+
+  push(byte: number): void {
+    this.room(1);
+    this.bytes[this.length++] = byte;
+  }
+
+  fill(byte: number, count: number): void {
+    this.room(count);
+    this.bytes.fill(byte, this.length, this.length + count);
+    this.length += count;
+  }
+
+  result(): Uint8Array {
+    return this.bytes.slice(0, this.length);
+  }
+}
+
 /** The decoded data of a stream whose filters are all structural; image filters are refused. */
 export function decodeStream(stream: PdfStream, resolve: Resolve, budget: Budget): Uint8Array {
   const filter = resolve(stream.dict.map.get('Filter') ?? stream.dict.map.get('F'));
@@ -103,6 +135,7 @@ function predict(
     throw new PdfParseError('pdf.unsupported', `the predictor ${predictor} is not supported`);
   }
   const rows = Math.ceil(data.length / (row + 1));
+  if (rows * row > limit) throw new PdfParseError('pdf.limit', 'a stream decodes to too much data');
   const out = new Uint8Array(rows * row);
   for (let r = 0; r < rows; r++) {
     const from = r * (row + 1);
@@ -150,7 +183,7 @@ function asciiHex(data: Uint8Array): Uint8Array {
 }
 
 function ascii85(data: Uint8Array, limit: number): Uint8Array {
-  const out: number[] = [];
+  const out = new Sink(limit);
   let group: number[] = [];
   const flush = (count: number): void => {
     let n = 0;
@@ -162,33 +195,27 @@ function ascii85(data: Uint8Array, limit: number): Uint8Array {
     const c = data[i] as number;
     if (c === 126) break;
     if (c <= 32) continue;
-    if (c === 122 && group.length === 0) {
-      out.push(0, 0, 0, 0);
-    } else if (c >= 33 && c <= 117) {
+    if (c === 122 && group.length === 0) out.fill(0, 4);
+    else if (c >= 33 && c <= 117) {
       group.push(c - 33);
       if (group.length === 5) flush(5);
     } else throw damaged('an ASCII85 stream holds another character');
-    if (out.length > limit)
-      throw new PdfParseError('pdf.limit', 'a stream decodes to too much data');
   }
   if (group.length === 1) throw damaged('an ASCII85 stream ends early');
   if (group.length > 1) flush(group.length);
-  return Uint8Array.from(out);
+  return out.result();
 }
 
 function runLength(data: Uint8Array, limit: number): Uint8Array {
-  const out: number[] = [];
+  const out = new Sink(limit);
   for (let i = 0; i < data.length; ) {
     const n = data[i++] as number;
     if (n === 128) break;
     if (n < 128) {
       for (let k = 0; k <= n && i < data.length; k++) out.push(data[i++] as number);
     } else {
-      const byte = data[i++] ?? 0;
-      for (let k = 0; k < 257 - n; k++) out.push(byte);
+      out.fill(data[i++] ?? 0, 257 - n);
     }
-    if (out.length > limit)
-      throw new PdfParseError('pdf.limit', 'a stream decodes to too much data');
   }
-  return Uint8Array.from(out);
+  return out.result();
 }
