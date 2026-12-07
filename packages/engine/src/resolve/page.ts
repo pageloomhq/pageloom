@@ -1,15 +1,63 @@
-// A section's page setup in points. Item 2.1 adds the remaining sizes and options.
+// A section's page setup in points. Item 2.1 adds the remaining options.
 import type { Box, PdfPageRef, Section } from '@pageloom/core';
 import type { Size } from '@pageloom/display-list';
 import { renderError } from '../render/error';
 
+const MM = 72 / 25.4;
+const IN = 72;
+const pt = (width: number, height: number, unit: number): Size => ({
+  width: Math.round(width * unit * 100) / 100,
+  height: Math.round(height * unit * 100) / 100,
+});
+
+// Portrait sizes, from the standards' millimetres (ISO 216, ISO 269, JIS P 0138) and inches.
+const A = [
+  [841, 1189],
+  [594, 841],
+  [420, 594],
+  [297, 420],
+  [210, 297],
+  [148, 210],
+  [105, 148],
+  [74, 105],
+  [52, 74],
+  [37, 52],
+  [26, 37],
+] as const;
+const B = [
+  [1000, 1414],
+  [707, 1000],
+  [500, 707],
+  [353, 500],
+  [250, 353],
+  [176, 250],
+  [125, 176],
+  [88, 125],
+  [62, 88],
+  [44, 62],
+  [31, 44],
+] as const;
+
 const SIZES: Partial<Record<string, Size>> = {
-  A3: { width: 841.89, height: 1190.55 },
-  A4: { width: 595.28, height: 841.89 },
-  A5: { width: 419.53, height: 595.28 },
-  Letter: { width: 612, height: 792 },
-  Legal: { width: 612, height: 1008 },
+  ...Object.fromEntries(A.map(([w, h], n) => [`A${n}`, pt(w, h, MM)])),
+  ...Object.fromEntries(B.map(([w, h], n) => [`B${n}`, pt(w, h, MM)])),
+  C4: pt(229, 324, MM),
+  C5: pt(162, 229, MM),
+  C6: pt(114, 162, MM),
+  DL: pt(110, 220, MM),
+  Letter: pt(8.5, 11, IN),
+  Legal: pt(8.5, 14, IN),
+  // A ledger is a tabloid turned on its side: ask for `landscape` to get it.
+  Tabloid: pt(11, 17, IN),
+  Ledger: pt(11, 17, IN),
+  Executive: pt(7.25, 10.5, IN),
+  Statement: pt(5.5, 8.5, IN),
+  'JIS-B4': pt(257, 364, MM),
+  'JIS-B5': pt(182, 257, MM),
 };
+
+/** The largest side a PDF reader accepts (PDF 1.7, Annex C). */
+const MAX_SIDE = 14400;
 
 /** Half an inch from the page's edge, if the template names no distance. */
 const DISTANCE = 36;
@@ -35,7 +83,20 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     if (page[key]) throw renderError('render.unsupported', `${path}.page.${key}`);
   }
   const found = typeof page.size === 'string' ? SIZES[page.size] : page.size;
-  if (!found) throw renderError('render.unsupported', `${path}.page.size`);
+  if (!found) {
+    const reason = /^Receipt/.test(String(page.size))
+      ? 'A receipt roll needs continuous pages.'
+      : undefined;
+    throw renderError('render.unsupported', `${path}.page.size`, reason);
+  }
+  // The dialog's smaller limits (51 mm sides, 25 mm of content) are the editor's to enforce.
+  if (Math.max(found.width, found.height) > MAX_SIDE) {
+    throw renderError(
+      'render.unsupported',
+      `${path}.page.size`,
+      'A side may be 14,400 pt at most.',
+    );
+  }
   const landscape = page.orientation === 'landscape';
   const size = {
     width: landscape ? found.height : found.width,

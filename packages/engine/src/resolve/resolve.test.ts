@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { build, type TemplateDocument } from '@pageloom/core';
+import { build, PAGE_PRESETS, type TemplateDocument } from '@pageloom/core';
 import type { ResourceProvider } from '../contracts/resources';
 import { renderError } from '../render/error';
 import { withFlags } from '../testing/fonts';
@@ -98,6 +98,40 @@ test('turns a page setup into points', () => {
     page: { margins: { top: 0, right: 300, bottom: 0, left: 300 } },
   });
   expect(() => pageGeometry(wide, 's')).toThrow('no room');
+});
+
+describe('page sizes', () => {
+  const zero = { top: 0, right: 0, bottom: 0, left: 0 };
+  const of = (size: unknown, orientation?: 'landscape') =>
+    pageGeometry(
+      build.section([], { id: 's', page: { size, orientation, margins: zero } } as never),
+      's',
+    ).size;
+
+  test("every preset but a receipt roll has a size, in the standards' millimetres", () => {
+    for (const preset of PAGE_PRESETS.filter((name) => !name.startsWith('Receipt'))) {
+      const { width, height } = of(preset);
+      expect(width).toBeGreaterThan(0);
+      expect(height).toBeGreaterThanOrEqual(width);
+    }
+    expect(of('A4')).toEqual({ width: 595.28, height: 841.89 });
+    expect(of('A0')).toEqual({ width: 2383.94, height: 3370.39 });
+    expect(of('A10')).toEqual({ width: 73.7, height: 104.88 });
+    expect(of('B5')).toEqual({ width: 498.9, height: 708.66 });
+    expect(of('Letter')).toEqual({ width: 612, height: 792 });
+    expect(of('Tabloid', 'landscape')).toEqual({ width: 1224, height: 792 });
+    expect(of('Executive')).toEqual({ width: 522, height: 756 });
+    expect(of('JIS-B4')).toEqual({ width: 728.5, height: 1031.81 });
+  });
+
+  test('a custom size is used as given, up to what a PDF can hold', () => {
+    expect(of({ width: 300, height: 400 })).toEqual({ width: 300, height: 400 });
+    expect(() => of({ width: 300, height: 20000 })).toThrow('14,400');
+  });
+
+  test('a receipt roll waits for continuous pages', () => {
+    expect(() => of('Receipt80')).toThrow('continuous');
+  });
 });
 
 describe('loadFonts', () => {
