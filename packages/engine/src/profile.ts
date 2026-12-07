@@ -13,8 +13,13 @@ export interface Profile {
   switches: Readonly<ProfileSwitches>;
 }
 
-/** Every profile this engine has, oldest first. There is one: no fix has needed a second. */
-export const PROFILES: readonly Profile[] = [{ name: '1', switches: {} }];
+/**
+ * Every profile this engine has, oldest first. Profile 2 splits paragraphs between lines (adr/0061).
+ */
+export const PROFILES: readonly Profile[] = [
+  { name: '1', switches: {} },
+  { name: '2', switches: { splitParagraphs: true } },
+];
 
 export const LATEST_PROFILE: Profile = PROFILES[PROFILES.length - 1] as Profile;
 

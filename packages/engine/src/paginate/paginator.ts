@@ -61,8 +61,6 @@ function checkKeep({ id, keep }: LayoutBox): void {
   const unsupported = (name: keyof KeepRules) =>
     renderError('render.unsupported', id, `"${name}" is not supported yet.`);
   if (keep.keepWithNext) throw unsupported('keepWithNext');
-  if (keep.orphans !== undefined) throw unsupported('orphans');
-  if (keep.widows !== undefined) throw unsupported('widows');
   if (keep.breakBeforeIfLessThan !== undefined) throw unsupported('breakBeforeIfLessThan');
   if (keep.anchor && keep.anchor !== 'flow') throw unsupported('anchor');
   for (const name of ['breakBefore', 'breakAfter'] as const) {
@@ -85,6 +83,27 @@ function countUpTo(sorted: readonly number[], limit: number): number {
   return low;
 }
 
+/** Whether a break at a height leaves enough lines on both sides: the orphans above, the widows below. */
+function lineCheck({ lines = [], keep }: LayoutBox): (at: number) => boolean {
+  const { orphans = 1, widows = 1 } = keep;
+  if (lines.length === 0 || (orphans <= 1 && widows <= 1)) return () => true;
+  const bottoms = lines.map((line) => line.y + line.height).sort((a, b) => a - b);
+  return (at) => {
+    const before = countUpTo(bottoms, at + SLACK);
+    return before >= orphans && bottoms.length - before >= widows;
+  };
+}
+
+/** What a break at a height would leave too few of: lines at the top of the next page or the bottom of this. */
+function shortOf(box: LayoutBox, at: number): 'orphans' | 'widows' | 'min-rows' {
+  const { lines = [], keep } = box;
+  if (!lineCheck(box)(at)) {
+    const before = lines.filter((line) => line.y + line.height <= at + SLACK).length;
+    return before < (keep.orphans ?? 1) ? 'orphans' : 'widows';
+  }
+  return 'min-rows';
+}
+
 /** Whether a break at a height leaves enough rows on both sides. Repeated rows do not count. */
 function rowCheck({ children, repeat, keep }: LayoutBox): (at: number) => boolean {
   const repeated = new Set(repeat?.map((row) => row.id));
@@ -102,7 +121,9 @@ function rowCheck({ children, repeat, keep }: LayoutBox): (at: number) => boolea
 
 /** The latest of the cheapest breaks that fit. `minimum` also asks for the minimum rows. */
 function chooseBreak(box: LayoutBox, room: number, minimum: boolean): BreakOpportunity | undefined {
-  const keepsRows = minimum ? rowCheck(box) : undefined;
+  const rows = minimum ? rowCheck(box) : undefined;
+  const lines = minimum ? lineCheck(box) : undefined;
+  const keepsRows = rows && lines && ((at: number) => rows(at) && lines(at));
   let best: BreakOpportunity | undefined;
   for (const found of box.breaks) {
     const { at, cost } = found;
@@ -198,7 +219,8 @@ export function createPaginator(): Paginator {
             breakPage(box.id, 'keep-together');
           } else {
             // A break would fit if it did not have to keep the minimum rows.
-            breakPage(box.id, chooseBreak(box, room, false) ? 'min-rows' : 'overflow');
+            const short = chooseBreak(box, room, false);
+            breakPage(box.id, short ? shortOf(box, short.at) : 'overflow');
           }
         }
         if (first.keep.breakAfter && position < tree.length - 1) breakPage(first.id, 'break-after');

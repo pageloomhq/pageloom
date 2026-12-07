@@ -69,7 +69,7 @@ describe('render report', () => {
         resources,
       },
     );
-    expect(report.engine).toEqual({ version: '0.1.0', profile: '1' });
+    expect(report.engine).toEqual({ version: '0.1.0', profile: '2' });
     expect(report.counts).toMatchObject({
       sections: 1,
       pages: pages.length,
