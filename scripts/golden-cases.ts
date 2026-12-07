@@ -65,7 +65,12 @@ const slice: GoldenCase = {
 };
 
 /** A case rendered from the template and data in its folder, with every font. */
-const folderCase = (name: string, now?: Date, canvasScale?: number): GoldenCase => ({
+const folderCase = (
+  name: string,
+  now?: Date,
+  canvasScale?: number,
+  profile?: string,
+): GoldenCase => ({
   name,
   ...(canvasScale && { canvasScale }),
   async build() {
@@ -74,7 +79,11 @@ const folderCase = (name: string, now?: Date, canvasScale?: number): GoldenCase 
     const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
     const assets = await readAssets(folder);
     const pdfs = await readPdfs(folder);
-    const options = { ...(await allFontOptions(assets, pdfs)), ...(now && { now }) };
+    const options = {
+      ...(await allFontOptions(assets, pdfs)),
+      ...(now && { now }),
+      ...(profile && { profile }),
+    };
     const { displayLists, pdf, images } = await renderDocument(options, template, data);
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
     return { pages: displayLists, fonts, pdf, images };
@@ -110,7 +119,8 @@ export const CASES: GoldenCase[] = [
   folderCase('decorations'),
   folderCase('super-sub'),
   folderCase('links'),
-  folderCase('link-blocks'),
+  // Cases from before profile 2 (adr/0061) keep their pages, which also shows that profile 1 has not changed.
+  folderCase('link-blocks', undefined, undefined, '1'),
   folderCase('invoice-values'),
   folderCase('components'),
   folderCase('stacks'),
@@ -124,6 +134,14 @@ export const CASES: GoldenCase[] = [
   folderCase('image-blocks'),
   folderCase('inline-images'),
   folderCase('backgrounds'),
+  folderCase('page-sizes'),
+  folderCase('page-margins'),
+  folderCase('section-when'),
+  folderCase('paragraph-split'),
+  folderCase('keep-with-next'),
+  folderCase('page-breaks'),
+  folderCase('anchors'),
+  folderCase('receipt'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.
@@ -131,7 +149,7 @@ export const CASES: GoldenCase[] = [
   folderCase('spacing'),
   folderCase('tabs'),
   folderCase('tabs-aligned'),
-  folderCase('hyphenation'),
+  folderCase('hyphenation', undefined, undefined, '1'),
   folderCase('break'),
   folderCase('now', new Date('2026-01-05T20:30:00Z')),
   goldenCase('text-box', async (resources) => textBoxPage(resources.fonts)),

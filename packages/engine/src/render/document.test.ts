@@ -118,6 +118,47 @@ describe('layoutDocument', () => {
     expect(textOf(last ?? [])).toBe('End1/13');
   });
 
+  test('leaves out the sections whose condition does not hold, and numbers the rest', async () => {
+    const built = template();
+    const extra = (id: string, when?: string): TemplateDocument['sections'][number] => ({
+      ...(built.sections[0] as TemplateDocument['sections'][number]),
+      id,
+      header: {},
+      footer: {},
+      linkToPrevious: false,
+      body: [paragraph(id, { id: `${id}-p` })],
+      ...(when !== undefined && { when }),
+    });
+    built.sections.push(extra('paid', 'status == "paid"'), extra('unpaid', 'status != "paid"'));
+    const wording = async (status: string) => {
+      const result = await layoutDocument(built, { ...data, status }, options);
+      const lists = result.displayLists.map((list) =>
+        textOf(list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []))),
+      );
+      return { pages: result.pages.map((page) => page.index), report: result.report, lists };
+    };
+    const paid = await wording('paid');
+    const unpaid = await wording('open');
+    expect(paid.lists.at(-1)).toContain('paid');
+    expect(paid.lists.at(-1)).not.toContain('unpaid');
+    expect(unpaid.lists.at(-1)).toContain('unpaid');
+    expect(paid.pages).toEqual(unpaid.pages);
+    expect(paid.report.counts.sections).toBe(2);
+    // A section left out is still checked.
+    built.sections.push({
+      ...extra('bad', 'false'),
+      page: { size: 'A4', margins: { top: 0, right: 600, bottom: 0, left: 0 } },
+    });
+    await expect(layoutDocument(built, data, options)).rejects.toThrow('no room');
+  });
+
+  test('refuses a document whose every section is left out, and a condition that reads what is missing', async () => {
+    const only = template({ when: 'false' });
+    await expect(layoutDocument(only, data, options)).rejects.toThrow('render.no_sections');
+    const broken = template({ when: 'missing.thing > 1' });
+    await expect(layoutDocument(broken, data, options)).rejects.toThrow('data.required');
+  });
+
   test('gives identical display lists and PDF bytes twice', async () => {
     const [first, second] = await Promise.all(
       [1, 2].map(async () => {
@@ -165,8 +206,7 @@ describe('layoutDocument', () => {
       [linked, 'sections[1].header'],
       [{ ...template(), dataSchema: {} }, 'dataSchema'],
       [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
-      [template({}, [paragraph('a', { id: 'a', orphans: 2 })]), 'orphans'],
-      [template({}, [paragraph('a', { id: 'a', keepWithNext: true })]), 'keepWithNext'],
+      [template({}, [paragraph('a', { id: 'a', breakBefore: 'column' })]), 'breakBefore'],
       [template({}, [build.block({ t: 'x-acme/thing', id: 'x' })]), 'Third-party'],
     ];
     for (const [input, reason] of cases) {
@@ -215,7 +255,7 @@ describe('layoutDocument', () => {
     expect(await code(withBody(build.block({ t: 'pageBreak', id: 'p' })))).toBe(
       'template.block_type',
     );
-    expect(await code(template({ when: 'true' }))).toBe('render.unsupported');
+    expect(await code(template({ forEach: 'lines' }))).toBe('render.unsupported');
     expect(await code(withBody(paragraph([pageNumber()], { id: 'n' })))).toBe('render.unsupported');
     for (const name of ['a\u0007bell', '漢']) {
       expect(await code(template(), { customer: { name } })).toBe('render.text');

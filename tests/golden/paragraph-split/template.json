@@ -1,0 +1,155 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 9,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 14
+    },
+    "title2": {
+      "size": 11
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 36,
+          "right": 28,
+          "bottom": 36,
+          "left": 28
+        }
+      },
+      "body": [
+        {
+          "id": "h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A text that crosses pages"
+            }
+          ]
+        },
+        {
+          "id": "p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines."
+            }
+          ],
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines."
+            }
+          ],
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "p3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines."
+            }
+          ],
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "h2",
+          "t": "heading",
+          "level": 2,
+          "style": "title2",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A heading long enough to take more than one line of the page"
+            }
+          ]
+        },
+        {
+          "id": "p4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines."
+            }
+          ],
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "p5",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines."
+            }
+          ],
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          },
+          "orphans": 1,
+          "widows": 1
+        },
+        {
+          "id": "p6",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines. The paragraph runs on from the foot of one page to the top of the next, and the engine divides it between two lines."
+            }
+          ],
+          "paragraph": {
+            "align": "justify",
+            "spaceAfter": 8
+          },
+          "keepTogether": true
+        }
+      ]
+    }
+  ]
+}

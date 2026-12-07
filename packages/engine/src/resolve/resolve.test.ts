@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { build, type TemplateDocument } from '@pageloom/core';
+import { build, PAGE_PRESETS, type TemplateDocument } from '@pageloom/core';
 import type { ResourceProvider } from '../contracts/resources';
 import { renderError } from '../render/error';
 import { withFlags } from '../testing/fonts';
@@ -98,6 +98,85 @@ test('turns a page setup into points', () => {
     page: { margins: { top: 0, right: 300, bottom: 0, left: 300 } },
   });
   expect(() => pageGeometry(wide, 's')).toThrow('no room');
+});
+
+describe('page margins', () => {
+  const edge = (side: number) => ({ top: side, right: side, bottom: side, left: side });
+  const of = (page: object) => pageGeometry(build.section([], { id: 's', page } as never), 's');
+
+  test('a gutter adds to the margin on its edge, on the first page too', () => {
+    expect(of({ margins: edge(50), gutter: { size: 20, edge: 'left' } })).toMatchObject({
+      margins: { ...edge(50), left: 70 },
+    });
+    const top = of({
+      margins: edge(50),
+      firstPageMargins: { top: 100 },
+      gutter: { size: 20, edge: 'top' },
+    });
+    expect(top.margins.top).toBe(70);
+    expect(top.firstPageMargins).toEqual({ ...edge(50), top: 120 });
+  });
+
+  test('the first page may move its content but not narrow it', () => {
+    expect(of({ margins: edge(50), firstPageMargins: { left: 70, right: 30 } })).toMatchObject({
+      firstPageMargins: { left: 70, right: 30 },
+    });
+    expect(() => of({ margins: edge(50), firstPageMargins: { left: 70 } })).toThrow('as wide');
+    expect(() => of({ margins: edge(50), firstPageMargins: { top: 800, bottom: 50 } })).toThrow(
+      'no room',
+    );
+  });
+
+  test('mirrored is kept', () => {
+    expect(of({ mirrored: true }).mirrored).toBe(true);
+    expect(of({}).mirrored).toBe(false);
+  });
+});
+
+describe('page sizes', () => {
+  const zero = { top: 0, right: 0, bottom: 0, left: 0 };
+  const of = (size: unknown, orientation?: 'landscape') =>
+    pageGeometry(
+      build.section([], { id: 's', page: { size, orientation, margins: zero } } as never),
+      's',
+    ).size;
+
+  test("every preset has a size, in the standards' millimetres", () => {
+    for (const preset of PAGE_PRESETS) {
+      const { width, height } = of(preset);
+      expect(width).toBeGreaterThan(0);
+      expect(height).toBeGreaterThanOrEqual(width);
+    }
+    expect(of('A4')).toEqual({ width: 595.28, height: 841.89 });
+    expect(of('A0')).toEqual({ width: 2383.94, height: 3370.39 });
+    expect(of('A10')).toEqual({ width: 73.7, height: 104.88 });
+    expect(of('B5')).toEqual({ width: 498.9, height: 708.66 });
+    expect(of('Letter')).toEqual({ width: 612, height: 792 });
+    expect(of('Tabloid', 'landscape')).toEqual({ width: 1224, height: 792 });
+    expect(of('Executive')).toEqual({ width: 522, height: 756 });
+    expect(of('JIS-B4')).toEqual({ width: 728.5, height: 1031.81 });
+  });
+
+  test('a custom size is used as given, up to what a PDF can hold', () => {
+    expect(of({ width: 300, height: 400 })).toEqual({ width: 300, height: 400 });
+    expect(() => of({ width: 300, height: 20000 })).toThrow('14,400');
+  });
+
+  test('a roll is as wide as its paper and as long as what is on it, up to what a PDF holds', () => {
+    const roll = (page: object) =>
+      pageGeometry(build.section([], { id: 's', page: { margins: zero, ...page } } as never), 's');
+    expect(roll({ size: 'Receipt80' })).toMatchObject({
+      continuous: true,
+      size: { width: 226.77, height: 14400 },
+    });
+    expect(roll({ size: 'Receipt58' }).size.width).toBe(164.41);
+    expect(roll({ size: { width: 200, height: 300 }, continuous: true }).size).toEqual({
+      width: 200,
+      height: 14400,
+    });
+    expect(roll({ size: 'A4' }).continuous).toBe(false);
+    expect(() => roll({ size: 'Receipt58', orientation: 'landscape' })).toThrow('no orientation');
+  });
 });
 
 describe('loadFonts', () => {

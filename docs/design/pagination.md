@@ -127,6 +127,8 @@ Start a new page only when too little space is left, so signatures, chapters and
 
 Rules: space measured after header and footer are reserved; never creates an empty page at the top of a page; decision recorded in the pagination trace; golden tests just above, at and just below the threshold.
 
+Engine rules (2.2c, adr/0063): `breakBefore` and `breakAfter` take `page`, `oddPage` and `evenPage` (`column` waits for 2.5); the only blank page is one a break to an odd or even page asks for, and the trace says `blank-page`. A `pageBreak` block has no height and is not placed: the next block carries out its request, so one at the end of a section makes no page. A section with nothing to show makes no page unless the document would have none.
+
 ## Anchored content
 
 | Case | Setting |
@@ -135,6 +137,8 @@ Rules: space measured after header and footer are reserved; never creates an emp
 | Different first-page background (letterhead) | `background.perPage` |
 | Totals or signature at bottom of last page (new page if no room) | `anchor: 'bottomOfLastPage'` |
 | Block at bottom of every page | footer or `anchor: 'bottomOfPage'` |
+
+Engine rules (2.2d, adr/0064): `bottomOfPage` stands on the last lines of its page and the rest flows above it; `bottomOfLastPage` boxes wait and stand together at the foot of the last page, on a new page if there is no room. A roll (`continuous`, or Receipt58/80) is as long as its content, up to 14,400 pt, and has no orientation.
 
 ## Fitting and safety
 
@@ -177,6 +181,8 @@ Orientation per section; default Letter for US and other Letter countries, A4 el
 ## Margins
 
 Presets (Normal, Narrow, Moderate, Wide, None); each side custom; header and footer distance; first-page margins; mirrored; gutter; bleed and crop marks later. Shown as guides, draggable on rulers; background may extend under margins; impossible setups rejected.
+
+Engine rules (2.1b): a gutter is added to the margin on its edge, on the first page too. `mirrored` swaps left and right on even pages of the document (a section that starts on an even page starts swapped), so a left gutter sits at the inner edge; a `top` gutter does not flip. `firstPageMargins` is merged over `margins` and may move content sideways but not narrow it (left + right must add up to the same), because a section is laid out at one width; a different width waits for 2.2.
 
 ## Page setup in the editor
 

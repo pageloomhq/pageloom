@@ -1,0 +1,213 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 9,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 12
+    },
+    "footer": {
+      "size": 8,
+      "align": "center"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 30,
+          "right": 28,
+          "bottom": 40,
+          "left": 28
+        }
+      },
+      "body": [
+        {
+          "id": "h1",
+          "t": "heading",
+          "level": 2,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A page break block"
+            }
+          ]
+        },
+        {
+          "id": "p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This page ends with a break block, and the next starts a new page."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "b1",
+          "t": "pageBreak"
+        },
+        {
+          "id": "h2",
+          "t": "heading",
+          "level": 2,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Page 2"
+            }
+          ]
+        },
+        {
+          "id": "p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This block asks for an odd page, which the next sheet is, so no page is left blank."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 8
+          },
+          "breakAfter": "oddPage"
+        },
+        {
+          "id": "h3",
+          "t": "heading",
+          "level": 2,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Page 3"
+            }
+          ]
+        },
+        {
+          "id": "p3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "After this page a block asks for another odd page, so one page is left blank on purpose."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 8
+          },
+          "breakAfter": "oddPage"
+        },
+        {
+          "id": "h4",
+          "t": "heading",
+          "level": 2,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Page 5"
+            }
+          ]
+        },
+        {
+          "id": "p4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The text goes on for some lines, so that the room left on the page is less than a break below asks for. The text goes on for some lines, so that the room left on the page is less than a break below asks for. The text goes on for some lines, so that the room left on the page is less than a break below asks for. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "b2",
+          "t": "pageBreak",
+          "ifLessThan": 400
+        },
+        {
+          "id": "p5",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A conditional break: less than 400 points were left, so this starts a new page."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "b3",
+          "t": "pageBreak",
+          "ifLessThan": 20
+        },
+        {
+          "id": "p6",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Plenty of room was left for a break of 20 points, so this stays on the page."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 8
+          }
+        },
+        {
+          "id": "b4",
+          "t": "pageBreak"
+        },
+        {
+          "id": "b5",
+          "t": "pageBreak"
+        }
+      ],
+      "footer": {
+        "default": [
+          {
+            "id": "foot",
+            "t": "paragraph",
+            "style": "footer",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Sheet "
+              },
+              {
+                "r": "pageNumber"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

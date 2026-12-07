@@ -1,21 +1,38 @@
 // The render report: what a layout did, for repro bundles, request logs and the layout inspector (adr/0059).
 import type { PageloomError } from '@pageloom/core';
+import type { KeepIgnored } from '../contracts/pagination';
 
 export type Stage = 'resolve' | 'layout' | 'paginate' | 'displayList' | 'write';
 
-/** Something the engine changed to make the document fit, which the template did not ask for. */
-export interface ReportAdjustment {
-  /** Text set smaller than its style says, to fit its box. */
-  kind: 'text-shrunk';
-  blockId: string;
-  /** The share of its own size the text was shrunk to; the smallest, if the block was laid out more than once. */
-  scale: number;
-}
+/** Something the engine changed to make the document fit, which the template did not ask for (adr/0059, 0065). */
+export type ReportAdjustment =
+  | {
+      /** Text set smaller than its style says, to fit its box. */
+      kind: 'text-shrunk';
+      blockId: string;
+      /** The share of its own size the text was shrunk to; the smallest, if the block was laid out more than once. */
+      scale: number;
+    }
+  | {
+      /** Text taller than its box, which it overflows: even at the smallest size it may shrink to, or with none. */
+      kind: 'text-overflow';
+      blockId: string;
+      /** Points by which it is taller than the box; the most, if the block was laid out more than once. */
+      by: number;
+    }
+  | {
+      /** A keep rule that no page could honour, so the paginator went against it. */
+      kind: 'keep-ignored';
+      blockId: string;
+      rule: KeepIgnored['rule'];
+      /** Index of the page, in the document, where it was ignored. */
+      page: number;
+    };
 
 /**
  * Everything but `timings` is a function of the template, data, resources, options and engine version, so it is
  * the same every time and may be kept in a repro bundle. Not reported yet, because the engine does not yet
- * notice them: keep rules that were ignored (2.2), images scaled to fit (2.2), and text that overflows its box.
+ * make them: images scaled to fit, which a picture too big for a page refuses instead (adr/0065).
  */
 export interface RenderReport {
   engine: { version: string; profile: string };
@@ -48,10 +65,19 @@ interface ReportInput {
   fonts: { id: string; data: Uint8Array; sha256?: string }[];
   warnings: PageloomError[];
   shrunk: ReadonlyMap<string, number>;
+  overflowed: ReadonlyMap<string, number>;
+  kept: readonly KeepIgnored[];
   timings?: Partial<Record<Stage, number>>;
 }
 
-export function buildReport({ fonts, shrunk, timings, ...rest }: ReportInput): RenderReport {
+export function buildReport({
+  fonts,
+  shrunk,
+  overflowed,
+  kept,
+  timings,
+  ...rest
+}: ReportInput): RenderReport {
   return {
     ...rest,
     fonts: fonts.map(({ id, data, sha256 }) => ({
@@ -59,9 +85,32 @@ export function buildReport({ fonts, shrunk, timings, ...rest }: ReportInput): R
       bytes: data.length,
       ...(sha256 !== undefined && { sha256 }),
     })),
-    adjustments: [...shrunk]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([blockId, scale]) => ({ kind: 'text-shrunk' as const, blockId, scale })),
+    adjustments: adjustmentsOf(shrunk, overflowed, kept),
     ...(timings && { timings }),
   };
+}
+
+const KINDS = ['text-shrunk', 'text-overflow', 'keep-ignored'];
+
+/** In an order that does not depend on how the document was laid out: by block, kind and page. */
+function adjustmentsOf(
+  shrunk: ReadonlyMap<string, number>,
+  overflowed: ReadonlyMap<string, number>,
+  kept: readonly KeepIgnored[],
+): ReportAdjustment[] {
+  const found: ReportAdjustment[] = [
+    ...[...shrunk].map(([blockId, scale]) => ({ kind: 'text-shrunk' as const, blockId, scale })),
+    ...[...overflowed].map(([blockId, by]) => ({ kind: 'text-overflow' as const, blockId, by })),
+    ...kept.map((one) => ({ kind: 'keep-ignored' as const, ...one })),
+  ];
+  const order = (a: ReportAdjustment, b: ReportAdjustment) => {
+    if (a.blockId !== b.blockId) return a.blockId < b.blockId ? -1 : 1;
+    if (a.kind !== b.kind) return KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind);
+    const [pa, pb] = [
+      a.kind === 'keep-ignored' ? a.page : 0,
+      b.kind === 'keep-ignored' ? b.page : 0,
+    ];
+    return pa - pb;
+  };
+  return found.sort(order);
 }

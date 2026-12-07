@@ -11,7 +11,7 @@ const FILES = [
   ['arabic', 'Noto Sans Arabic', 'NotoSansArabic-Regular.ttf', 'Arab'],
 ] as const;
 
-const resources = await createMemoryResources(
+export const resources = await createMemoryResources(
   await Promise.all(
     FILES.map(async ([id, family, file, script]) => ({
       id,
@@ -33,6 +33,7 @@ export function render(
   computed?: Record<string, string>,
   components?: Record<string, Block[]>,
   styles?: Record<string, Style>,
+  profile?: string,
 ) {
   const page = {
     size: { width: 220, height: height + 20 },
@@ -44,7 +45,11 @@ export function render(
     ...(components && { components }),
     ...(styles && { styles }),
   });
-  return layoutDocument(template, data, { plugins: builtinPlugins, resources });
+  return layoutDocument(template, data, {
+    plugins: builtinPlugins,
+    resources,
+    ...(profile && { profile }),
+  });
 }
 
 export const runsOf = ({ displayLists }: LaidOutDocument, page = 0): GlyphRun[] =>

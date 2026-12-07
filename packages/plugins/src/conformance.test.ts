@@ -7,7 +7,7 @@ import { PLUGIN_LIST } from './registry';
 const plugins = PLUGIN_LIST as readonly BlockPlugin<StoredBlock>[];
 
 test('there are plugins to check', () => {
-  expect(plugins.length).toBeGreaterThanOrEqual(13);
+  expect(plugins.length).toBeGreaterThanOrEqual(14);
 });
 
 test('every plugin has a valid name, apiVersion and version', () => {

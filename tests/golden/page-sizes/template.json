@@ -1,0 +1,248 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 12,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 20
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "a5",
+      "page": {
+        "size": "A5",
+        "margins": {
+          "top": 40,
+          "right": 40,
+          "bottom": 40,
+          "left": 40
+        }
+      },
+      "body": [
+        {
+          "id": "a5-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A5, portrait"
+            }
+          ]
+        },
+        {
+          "id": "a5-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The page is as large as its section says, and the text is as wide as the page leaves room for, whatever the size before or after it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "letter",
+      "page": {
+        "size": "Letter",
+        "margins": {
+          "top": 56,
+          "right": 56,
+          "bottom": 56,
+          "left": 56
+        },
+        "orientation": "landscape"
+      },
+      "body": [
+        {
+          "id": "letter-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Letter, landscape"
+            }
+          ]
+        },
+        {
+          "id": "letter-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The page is as large as its section says, and the text is as wide as the page leaves room for, whatever the size before or after it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "custom",
+      "page": {
+        "size": {
+          "width": 300,
+          "height": 200
+        },
+        "margins": {
+          "top": 24,
+          "right": 24,
+          "bottom": 24,
+          "left": 24
+        }
+      },
+      "body": [
+        {
+          "id": "custom-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "300 by 200 pt"
+            }
+          ]
+        },
+        {
+          "id": "custom-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The page is as large as its section says, and the text is as wide as the page leaves room for, whatever the size before or after it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a3",
+      "page": {
+        "size": "A3",
+        "margins": {
+          "top": 72,
+          "right": 72,
+          "bottom": 72,
+          "left": 72
+        }
+      },
+      "body": [
+        {
+          "id": "a3-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A3, portrait"
+            }
+          ]
+        },
+        {
+          "id": "a3-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The page is as large as its section says, and the text is as wide as the page leaves room for, whatever the size before or after it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "jis",
+      "page": {
+        "size": "JIS-B5",
+        "margins": {
+          "top": 40,
+          "right": 40,
+          "bottom": 40,
+          "left": 40
+        },
+        "orientation": "landscape"
+      },
+      "body": [
+        {
+          "id": "jis-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "JIS B5, landscape"
+            }
+          ]
+        },
+        {
+          "id": "jis-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The page is as large as its section says, and the text is as wide as the page leaves room for, whatever the size before or after it."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a6",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 30,
+          "right": 30,
+          "bottom": 30,
+          "left": 30
+        }
+      },
+      "body": [
+        {
+          "id": "a6-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A6, portrait"
+            }
+          ]
+        },
+        {
+          "id": "a6-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The page is as large as its section says, and the text is as wide as the page leaves room for, whatever the size before or after it."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
