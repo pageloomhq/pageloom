@@ -87,7 +87,7 @@ describe('expansion', () => {
       fc.asyncProperty(nodes, shared, async (body, parts) => {
         const template = templateOf(body, parts);
         const lay = () =>
-          render(template.body, template.data as never, 20_000, {}, undefined, template.components);
+          render(template.body, template.data as never, 14_000, {}, undefined, template.components);
         const result = await lay();
         const ids = result.pages.flatMap((page) => page.content.map((found) => found.box.id));
         expect(new Set(ids).size).toBe(ids.length);

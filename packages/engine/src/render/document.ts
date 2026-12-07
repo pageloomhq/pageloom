@@ -41,7 +41,7 @@ import type {
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle, TextService } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
-import { contentArea, createPaginator, variantFor } from '../paginate/paginator';
+import { contentArea, createPaginator, pageMargins, variantFor } from '../paginate/paginator';
 import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
@@ -175,6 +175,8 @@ type Running = Partial<Record<'default' | 'first' | 'even', Block[] | null>>;
 
 interface PreparedSection {
   section: Section;
+  /** Its place in the template, which its paths name. */
+  index: number;
   geometry: PageGeometry;
   body: Block[];
   header: Running;
@@ -200,11 +202,12 @@ function framed(items: CanvasItem[] = [], path: string): CanvasItem[] {
 
 function prepare(section: Section, index: number): PreparedSection {
   const path = `sections[${index}]`;
-  for (const key of ['orderBinding', 'fitToPages', 'when', 'forEach'] as const) {
+  for (const key of ['orderBinding', 'fitToPages', 'forEach'] as const) {
     if (section[key] !== undefined) throw renderError('render.unsupported', `${path}.${key}`);
   }
   return {
     section,
+    index,
     geometry: pageGeometry(section, path),
     body: section.body,
     header: running(section.header, `${path}.header`),
@@ -237,9 +240,15 @@ export async function layoutDocument(
   const profile = resolveProfile(profileName, profiles);
   const lintWarnings: PageloomError[] = [];
   const template = check(input, lintWarnings);
-  const written = template.sections.map(prepare);
+  const values = createValues(template.computed, data);
+  // Every section is checked, also one that its condition leaves out of this document.
+  const every = template.sections.map(prepare);
+  const written = every.filter(({ section }, index) =>
+    section.when === undefined ? true : values.condition(section.when, `sections[${index}].when`),
+  );
+  if (written.length === 0) throw renderError('render.no_sections');
   const pdfPages = createDocumentPdfPages();
-  for (const [index, { geometry }] of written.entries()) {
+  for (const { geometry, index } of written) {
     if (geometry.background) {
       pdfPages.request(geometry.background.pdf, `sections[${index}].page.background.pdf`);
     }
@@ -290,7 +299,6 @@ export async function layoutDocument(
     const filledHeld = held.blocks.map((child) => [filled(child, numbers)]);
     return { ...done, ...held.with(filledHeld) } as Block;
   };
-  const values = createValues(template.computed, data);
 
   const pluginFor = (block: Block): BlockPlugin<StoredBlock> => {
     const plugin = plugins.get(block.t);
@@ -328,7 +336,7 @@ export async function layoutDocument(
   };
 
   // A block type is checked wherever it stands, also where a condition hides it from this data.
-  for (const { body, header, footer, underlay, overlay } of written) {
+  for (const { body, header, footer, underlay, overlay } of every) {
     const placed = [...underlay, ...overlay].map((item) => [item.block]);
     const lists = [body, ...Object.values(header), ...Object.values(footer), ...placed];
     for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components, heldBy))) {
@@ -595,7 +603,6 @@ export async function layoutDocument(
     const setup: SectionSetup = {
       id: section.id,
       ...geometry,
-      mirrored: false,
       continuous: false,
       header: variants(header, `${section.id}.header`),
       footer: variants(footer, `${section.id}.footer`),
@@ -666,7 +673,8 @@ export async function layoutDocument(
         if (Math.abs(box.height - found.height) > 0.001) {
           throw renderError('render.running_height', box.id);
         }
-        return { ...box, x: setup.margins.left, y: top(box.height) };
+        const { left } = pageMargins(setup, index, pages[0]?.index);
+        return { ...box, x: left, y: top(box.height) };
       };
       const header = layout(setup.header, () => setup.headerDistance);
       const footer = layout(
@@ -712,7 +720,7 @@ export async function layoutDocument(
   const report = buildReport({
     engine,
     counts: {
-      sections: template.sections.length,
+      sections: written.length,
       pages: pages.length,
       blocks: laidOut.size,
       characters,

@@ -117,6 +117,7 @@ export const ERROR_CODES = {
   'render.draw_limit': 'The document draws more lines and shapes than it may.',
   'render.link': 'A link does not have an address that can be written.',
   'render.block_too_tall': 'Part of a block is taller than a page.',
+  'render.no_sections': 'Every section is left out by its condition, so no page is made.',
   'render.running_height': 'A header or footer changes its height between pages.',
   'html.unsupported': 'Part of the HTML is not supported and is left out.',
 } as const;
