@@ -29,12 +29,15 @@ export interface RunningBox {
   layout(numbers: PageNumbers): LayoutBox;
 }
 
-/** A header or footer for each kind of page. `first: null` shows nothing. */
+/**
+ * A header or footer for each kind of page; `null` shows nothing. On the last page of a section `last`
+ * wins, then `first` on its first page, then `even` on even pages (adr/0067).
+ */
 export interface PageVariants {
   default?: RunningBox;
   first?: RunningBox | null;
-  even?: RunningBox;
-  last?: RunningBox;
+  even?: RunningBox | null;
+  last?: RunningBox | null;
 }
 
 /** A section's page setup with every size in points. */
@@ -92,7 +95,9 @@ export type BreakReason =
   | 'widows'
   | 'min-rows'
   /** A page left empty so that the box after it starts on an odd or even page. */
-  | 'blank-page';
+  | 'blank-page'
+  /** The last page has too little room beside its own header and footer, so it holds only them. */
+  | 'last-page';
 
 /** One entry of the pagination trace: what ended a page, and where. */
 export interface BreakDecision {

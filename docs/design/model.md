@@ -18,7 +18,7 @@ export type TemplateDocument = {
 export type Section = {
   id: string;
   page: PageSetup;                          // see pagination.md
-  header?: HeaderFooterSet; footer?: HeaderFooterSet;   // default, first, even, last
+  header?: HeaderFooterSet; footer?: HeaderFooterSet;   // default, first, even, last (null: none; last wins)
   underlay?: CanvasItem[];                  // fixed to the page behind content
   overlay?: CanvasItem[];                   // fixed to the page on top: watermarks, stamps
   body: Block[];

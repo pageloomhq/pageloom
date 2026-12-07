@@ -41,12 +41,15 @@ export type PageSetup = {
   cropMarks?: boolean;
 };
 
-/** `first: null` shows nothing on the first page. */
+/**
+ * `null` shows nothing on those pages. On the last page of a section `last` wins, then `first` on
+ * its first page, then `even` on even pages.
+ */
 export type HeaderFooterSet = {
   default?: Block[];
   first?: Block[] | null;
-  even?: Block[];
-  last?: Block[];
+  even?: Block[] | null;
+  last?: Block[] | null;
 };
 
 export type Section = {

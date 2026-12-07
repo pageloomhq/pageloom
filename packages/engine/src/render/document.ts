@@ -178,7 +178,7 @@ const flowOptions = (block: Block): FlowOptions =>
   Object.fromEntries(FLOW.flatMap((key) => (block[key] === undefined ? [] : [[key, block[key]]])));
 
 /** The header or footer blocks of each kind of page. */
-type Running = Partial<Record<'default' | 'first' | 'even', Block[] | null>>;
+type Running = Partial<Record<'default' | 'first' | 'even' | 'last', Block[] | null>>;
 
 interface PreparedSection {
   section: Section;
@@ -190,12 +190,6 @@ interface PreparedSection {
   footer: Running;
   underlay: CanvasItem[];
   overlay: CanvasItem[];
-}
-
-function running(set: Section['header'], path: string): Running {
-  // Which page is last is known only after breaking (item 2.3).
-  if (set?.last) throw renderError('render.unsupported', `${path}.last`);
-  return set ?? {};
 }
 
 /** The items of an underlay or overlay, which stand on every page where their frames say. */
@@ -217,8 +211,8 @@ function prepare(section: Section, index: number): PreparedSection {
     index,
     geometry: pageGeometry(section, path),
     body: section.body,
-    header: running(section.header, `${path}.header`),
-    footer: running(section.footer, `${path}.footer`),
+    header: section.header ?? {},
+    footer: section.footer ?? {},
     underlay: framed(section.underlay, `${path}.underlay`),
     overlay: framed(section.overlay, `${path}.overlay`),
   };
@@ -613,10 +607,13 @@ export async function layoutDocument(
       };
       const variants = (set: Running, id: string): PageVariants => ({
         ...(set.default && { default: runningBox(set.default, `${id}.default`) }),
-        ...(set.first !== undefined && {
-          first: set.first && runningBox(set.first, `${id}.first`),
-        }),
-        ...(set.even && { even: runningBox(set.even, `${id}.even`) }),
+        ...Object.fromEntries(
+          (['first', 'even', 'last'] as const).flatMap((kind) => {
+            const blocks = set[kind];
+            if (blocks === undefined) return [];
+            return [[kind, blocks && runningBox(blocks, `${id}.${kind}`)]];
+          }),
+        ),
       });
 
       const setup: SectionSetup = {
@@ -629,12 +626,14 @@ export async function layoutDocument(
         numbering: section.numbering ?? 'document',
         firstNumber: section.firstNumber ?? 1,
       };
-      // The first, even and other pages may differ in their headers and footers.
+      // The first, even, last and other pages may differ in their headers and footers.
       pageRoom = Math.min(
-        ...[0, 1, 2].map((index) => {
-          const { top, bottom } = contentArea(setup, index, pageCount);
-          return bottom - top;
-        }),
+        ...[0, 1, 2].flatMap((index) =>
+          [false, true].map((last) => {
+            const { top, bottom } = contentArea(setup, index, pageCount, last);
+            return bottom - top;
+          }),
+        ),
       );
       const layoutStart = tick();
       const tree = body.length
@@ -698,7 +697,7 @@ export async function layoutDocument(
           page.background = { id: backgroundId(background.pdf), width, height };
         }
         const layout = (variants: PageVariants, top: (height: number) => number) => {
-          const found = variantFor(variants, index, pages[0]?.index);
+          const found = variantFor(variants, index, pages[0]?.index, index === pages.length - 1);
           if (!found) return undefined;
           const box = found.layout(numbers);
           // A shorter one stands in the room kept for it: a footer at the foot, a header at the top.

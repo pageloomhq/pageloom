@@ -37,3 +37,5 @@ plugin.
   blank page. The second is a change for profile 1 too: it is a fix to something the design calls a defect, and no
   published document is known to depend on it. Tell me if that is wrong, and it moves behind a switch.
 - Widow and keep rules do not look across a request.
+
+Amended by ADR 0067: a section's last page may hold nothing but its last header and footer (`last-page`) when no room beside them holds the content.

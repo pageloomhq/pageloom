@@ -22,6 +22,11 @@ Page numbers: formats 1, i, I, a, A; scope document, section or record; start nu
 (`firstNumber`). Roman numerals from 1 to 3999 and letters as a, …, z, aa, ab; outside, digits. A header or footer
 taller with its real numbers than with the placeholders makes the pages break again (adr/0066).
 
+Engine rules (2.3b, adr/0067): on a section's last page `last` wins, then `first`, then `even`, then `default`; `null`
+shows nothing. If the final page's content does not fit beside the last header and footer, the section is broken again
+so that it does, moving content to a new last page; with no room at all, the last page holds only its header and footer
+(trace: `last-page`).
+
 ## Editing headers and footers
 
 Users create custom headers and footers directly on the page, as in Google Docs or Word.

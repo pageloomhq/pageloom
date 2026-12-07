@@ -100,7 +100,12 @@ const pageSetup = object<PageSetup>()(
 
 const headerFooterSet = object<HeaderFooterSet>()(
   {},
-  { default: blocks, first: union(blocks, nil), even: blocks, last: blocks },
+  {
+    default: blocks,
+    first: union(blocks, nil),
+    even: union(blocks, nil),
+    last: union(blocks, nil),
+  },
 );
 
 const section = object<Section>()(

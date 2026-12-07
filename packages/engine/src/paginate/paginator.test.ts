@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import type { LayoutBox } from '../contracts/layout';
 import type { BreakDecision, KeepIgnored, RunningBox, SectionSetup } from '../contracts/pagination';
 import { ROW, rowsBox, splitRows } from '../testing/plugins';
-import { createPaginator, MAX_PAGES, pageMargins } from './paginator';
+import { contentArea, createPaginator, MAX_PAGES, pageMargins, variantFor } from './paginator';
 
 const running = (height: number): RunningBox => ({
   height,
@@ -204,6 +204,106 @@ describe('createPaginator', () => {
               );
             }
           }
+        },
+      ),
+    );
+  });
+});
+
+describe('the last page', () => {
+  test('takes the last variant over the others, and null shows nothing', () => {
+    const [a, b, c, d] = [running(1), running(2), running(3), running(4)];
+    const all = { default: a, first: b, even: c, last: d };
+    expect(variantFor(all, 0, 0, true)).toBe(d);
+    expect(variantFor(all, 0, 0)).toBe(b);
+    expect(variantFor(all, 1, 0)).toBe(c);
+    expect(variantFor(all, 2, 0)).toBe(a);
+    expect(variantFor({ ...all, last: null }, 0, 0, true)).toBeUndefined();
+    expect(variantFor({ ...all, even: null }, 1, 0)).toBeUndefined();
+    expect(variantFor({ default: a }, 3, 0, true)).toBe(a);
+  });
+
+  test('a page with no header or footer has the room of its margins', () => {
+    const setup = section(8 * ROW, { footer: { default: running(2 * ROW + 5), even: null } });
+    const result = paginate([rowsBox('t', 20, false)], setup);
+    expect(rows(result).map((page) => page.length)).toEqual([6, 8, 6]);
+  });
+
+  test('keeps what fits above a taller last footer where it is', () => {
+    // The last page has room for five rows.
+    const setup = section(8 * ROW, { footer: { last: running(3 * ROW + 5) } });
+    const result = paginate([rowsBox('t', 10, false)], setup);
+    expect(rows(result).map((page) => page.length)).toEqual([8, 2]);
+    expect(result.trace).toHaveLength(1);
+  });
+
+  test('moves what does not fit above a taller last footer to a new last page', () => {
+    const setup = section(8 * ROW, { footer: { last: running(3 * ROW + 5) } });
+    const result = paginate([rowsBox('t', 14, false)], setup);
+    expect(rows(result).map((page) => page.length)).toEqual([8, 5, 1]);
+    // Only the decisions of the pages kept are recorded.
+    expect(result.trace.map((decision) => decision.page)).toEqual([0, 1]);
+  });
+
+  test('moves content below a taller last header', () => {
+    const setup = section(8 * ROW, { header: { last: running(2 * ROW + 5) } });
+    const result = paginate([rowsBox('t', 3, false)], setup);
+    expect(result.pages).toHaveLength(1);
+    expect(result.pages[0]?.content[0]?.box.y).toBe(2 * ROW + 10);
+  });
+
+  test('keeps content on a page that fits only as the last page', () => {
+    // Too little room for a row beside both the default footer and the last header, but enough
+    // beside the last header alone.
+    const setup = section(3 * ROW, {
+      header: { last: running(2 * ROW) },
+      footer: { default: running(ROW), last: running(0) },
+    });
+    const result = paginate([rowsBox('t', 1, false)], setup);
+    expect(result.pages).toHaveLength(1);
+    expect(result.pages[0]?.content[0]?.box.y).toBe(2 * ROW + 5);
+  });
+
+  test('gives the last page only its header and footer when it has no room for content', () => {
+    // The last page's header and footer leave ten points: less than a row.
+    const setup = section(3 * ROW, {
+      header: { last: running(ROW) },
+      footer: { default: running(ROW), last: running(2 * ROW) },
+    });
+    const result = paginate([rowsBox('t', 1, false)], setup);
+    expect(rows(result)).toEqual([['t.0'], []]);
+    expect(result.trace).toEqual([{ page: 0, boxId: 't', reason: 'last-page' }]);
+  });
+
+  test('never loses a row, and every page fits the header and footer it shows', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.integer({ min: 1, max: 20 }), { minLength: 1, maxLength: 4 }),
+        fc.integer({ min: 3, max: 10 }),
+        fc.integer({ min: 0, max: 2 }),
+        fc.integer({ min: 0, max: 2 }),
+        fc.boolean(),
+        (sizes, room, lastHeader, lastFooter, keepTogether) => {
+          const setup = section(room * ROW, {
+            header: { default: running(0), last: running(lastHeader * ROW) },
+            footer: { default: running(ROW), last: running(lastFooter * ROW) },
+          });
+          const tree = sizes.map((count, i) => rowsBox(`t${i}`, count, false, { keepTogether }));
+          const result = paginate(tree, setup);
+          const seen = result.pages.flatMap((page) =>
+            page.content.flatMap(({ box }) => box.children.map((row) => row.id)),
+          );
+          expect(seen).toEqual(tree.flatMap((box) => box.children.map((row) => row.id)));
+          const lastIndex = result.pages.length - 1;
+          for (const [index, page] of result.pages.entries()) {
+            const area = contentArea(setup, index, 0, index === lastIndex);
+            for (const { box } of page.content) {
+              expect(box.y).toBeGreaterThanOrEqual(area.top - 0.001);
+              expect(box.y + box.height).toBeLessThanOrEqual(area.bottom + 0.001);
+            }
+          }
+          const pages = result.trace.map((decision) => decision.page);
+          expect(new Set(pages).size).toBe(pages.length);
         },
       ),
     );

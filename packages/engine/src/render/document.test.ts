@@ -265,6 +265,26 @@ describe('layoutDocument', () => {
     expect(await code(unknownFont)).toBe('resource.font_missing');
   });
 
+  test('shows the last variant on the last page only, and nothing where a variant is null', async () => {
+    const footer = (id: string, words: string) => [paragraph(words, { id })];
+    const built = template({
+      header: { default: [paragraph('Header', { id: 'head' })], last: null },
+      footer: {
+        default: footer('foot', 'More follows'),
+        last: footer('last', 'Total, terms and signature'),
+      },
+    });
+    const result = await layoutDocument(built, data, options);
+    const words = result.displayLists.map((list) =>
+      textOf(list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []))),
+    );
+    expect(words).toHaveLength(2);
+    expect(words[0]).toStartWith('Header');
+    expect(words[0]).toEndWith('More follows');
+    expect(words[1]).toBe('Total, terms and signature');
+    expect(result.pages[1]?.header).toBeUndefined();
+  });
+
   test('writes page numbers in their style, from the first number a section gives', async () => {
     const footer = [
       paragraph(
