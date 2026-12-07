@@ -566,6 +566,7 @@ export async function layoutDocument(
   const paginator = createPaginator();
   const results: { setup: SectionSetup; pages: Page[] }[] = [];
   let pageCount = 0;
+  const lastSection = sections.at(-1)?.section;
   for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
     const { size, margins } = geometry;
     const width = size.width - margins.left - margins.right;
@@ -627,19 +628,29 @@ export async function layoutDocument(
     pageRoom = undefined;
     lap('layout', layoutStart);
     const paginateStart = tick();
-    const pages = paginator.paginate(tree, setup, {
-      firstPage: pageCount,
-      record: (decision) => trace.push(decision),
-      split(box, at) {
-        const found = laidOut.get(box.source.blockId);
-        const plugin = plugins.get(box.type);
-        if (!found || !plugin?.fragment) {
-          const detail = 'The block cannot be split: what it holds is not made smaller to fit it.';
-          throw renderError('render.block_too_tall', box.id, detail);
-        }
-        return plugin.fragment(box, at, found.ctx);
-      },
-    });
+    // A section with nothing to show makes no page, unless the document would have none (adr/0063).
+    const nothing =
+      tree.length === 0 &&
+      !geometry.background &&
+      Object.keys({ ...setup.header, ...setup.footer }).length === 0 &&
+      setup.underlay.length + setup.overlay.length === 0;
+    const pages =
+      nothing && (pageCount > 0 || section !== lastSection)
+        ? []
+        : paginator.paginate(tree, setup, {
+            firstPage: pageCount,
+            record: (decision) => trace.push(decision),
+            split(box, at) {
+              const found = laidOut.get(box.source.blockId);
+              const plugin = plugins.get(box.type);
+              if (!found || !plugin?.fragment) {
+                const detail =
+                  'The block cannot be split: what it holds is not made smaller to fit it.';
+                throw renderError('render.block_too_tall', box.id, detail);
+              }
+              return plugin.fragment(box, at, found.ctx);
+            },
+          });
     lap('paginate', paginateStart);
     pageCount += pages.length;
     results.push({ setup, pages });

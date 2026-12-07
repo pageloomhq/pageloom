@@ -60,12 +60,30 @@ export function contentArea(section: SectionSetup, index: number, firstPage = 0)
 function checkKeep({ id, keep }: LayoutBox): void {
   const unsupported = (name: keyof KeepRules) =>
     renderError('render.unsupported', id, `"${name}" is not supported yet.`);
-  if (keep.breakBeforeIfLessThan !== undefined) throw unsupported('breakBeforeIfLessThan');
   if (keep.anchor && keep.anchor !== 'flow') throw unsupported('anchor');
+  // Columns come with flowing columns (2.5).
   for (const name of ['breakBefore', 'breakAfter'] as const) {
-    if (keep[name] && keep[name] !== 'page') throw unsupported(name);
+    if (keep[name] === 'column') throw unsupported(name);
   }
 }
+
+type Forced = 'page' | 'oddPage' | 'evenPage';
+
+/** The break that wins when two ask: one to an odd or even page over a plain one. */
+const stronger = (a: Forced | undefined, b: Forced | undefined): Forced | undefined =>
+  b === undefined || (b === 'page' && a !== undefined) ? a : b;
+
+/**
+ * A box that is nothing but a request: no height and nothing to show, with a break rule. It is not
+ * placed. Its rule goes to the next box that is, so that a trailing break makes no empty page.
+ */
+const isRequest = ({ height, children, lines, keep }: LayoutBox): boolean =>
+  height === 0 &&
+  children.length === 0 &&
+  !lines?.length &&
+  (keep.breakBefore !== undefined ||
+    keep.breakAfter !== undefined ||
+    keep.breakBeforeIfLessThan !== undefined);
 
 const repeatHeight = (rows: readonly LayoutBox[] = []) =>
   Math.max(0, ...rows.map((row) => row.y + row.height));
@@ -201,9 +219,46 @@ export function createPaginator(): Paginator {
         cursor = y + box.height;
       };
 
+      /** The sheet number counts from 1: an odd page is one with an even index. */
+      const startOn = (kind: Forced, boxId: string, reason: BreakReason) => {
+        if (content.length > 0) breakPage(boxId, reason);
+        const wanted = kind === 'oddPage' ? 0 : kind === 'evenPage' ? 1 : undefined;
+        // The only blank page there is: the one a break to an odd or even page asks for.
+        if (wanted !== undefined && (ctx.firstPage + pages.length) % 2 !== wanted) {
+          ctx.record({ page: ctx.firstPage + pages.length, boxId, reason: 'blank-page' });
+          endPage();
+        }
+      };
+      // What breaks earlier boxes asked for, which the next box that is placed carries out.
+      let force: { kind: Forced; boxId: string; reason: BreakReason } | undefined;
+      let ifLess: number | 'content' | undefined;
+
       for (const [position, first] of tree.entries()) {
         checkKeep(first);
-        if (first.keep.breakBefore && content.length > 0) breakPage(first.id, 'break-before');
+        const own = first.keep.breakBefore as Forced | undefined;
+        const after = first.keep.breakAfter as Forced | undefined;
+        if (isRequest(first)) {
+          const kind = stronger(own, after);
+          if (kind) {
+            const wins = stronger(force?.kind, kind) === kind;
+            if (wins || !force) force = { kind, boxId: first.id, reason: 'break-before' };
+          }
+          ifLess = first.keep.breakBeforeIfLessThan ?? ifLess;
+          continue;
+        }
+        if (own || force) {
+          const kind = stronger(force?.kind, own) as Forced;
+          const asked = own && stronger(force?.kind, own) === own ? undefined : force;
+          startOn(kind, asked?.boxId ?? first.id, asked?.reason ?? 'break-before');
+        }
+        force = undefined;
+        const less = first.keep.breakBeforeIfLessThan ?? ifLess;
+        ifLess = undefined;
+        if (less !== undefined && content.length > 0) {
+          const full = area.bottom - area.top;
+          const needed = less === 'content' ? Math.min(first.height, full) : less;
+          if (area.bottom - cursor < needed - SLACK) breakPage(first.id, 'break-if-less-than');
+        }
         let box = first;
         let continued = false;
         for (;;) {
@@ -259,7 +314,7 @@ export function createPaginator(): Paginator {
             breakPage(box.id, short ? shortOf(box, short.at) : 'overflow');
           }
         }
-        if (first.keep.breakAfter && position < tree.length - 1) breakPage(first.id, 'break-after');
+        if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
       }
       if (content.length > 0 || pages.length === 0) endPage();
       return pages;

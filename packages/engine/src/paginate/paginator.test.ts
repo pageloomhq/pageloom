@@ -160,10 +160,8 @@ describe('createPaginator', () => {
     expect(() => paginate([solid], section(2 * ROW))).toThrow('render.block_too_tall');
     // The repeated header leaves no room for another row.
     expect(() => paginate([rowsBox('t', 3)], section(ROW * 1.5))).toThrow('block_too_tall');
-    const later = { breakBeforeIfLessThan: 50 };
-    expect(() => paginate([rowsBox('t', 3, false, later)], section(99))).toThrow(
-      'breakBeforeIfLessThan',
-    );
+    const later = { anchor: 'bottomOfPage' as const };
+    expect(() => paginate([rowsBox('t', 3, false, later)], section(99))).toThrow('anchor');
   });
 
   test('allows as many pages as the limit and no more', () => {
@@ -295,5 +293,186 @@ describe('keeping with the next', () => {
     expect(ids(paginate([rowsBox('a', 1, false), kept('z')], section(5 * ROW)))).toEqual([
       ['a', 'z'],
     ]);
+  });
+});
+
+describe('forced and conditional breaks', () => {
+  const ids = (result: ReturnType<typeof paginate>) =>
+    result.pages.map((page) => page.content.map(({ box }) => box.id));
+  /** A box that is only a request: no height and nothing to show. */
+  const request = (id: string, keep: object): LayoutBox => ({ ...rowsBox(id, 0, false), keep });
+  const room = section(5 * ROW);
+
+  test('a break to an odd or even page leaves a page blank only when it must', () => {
+    const odd = paginate(
+      [rowsBox('a', 1, false), rowsBox('b', 1, false, { breakBefore: 'oddPage' })],
+      room,
+    );
+    expect(ids(odd)).toEqual([['a'], [], ['b']]);
+    expect(odd.trace).toEqual([
+      { page: 0, boxId: 'b', reason: 'break-before' },
+      { page: 1, boxId: 'b', reason: 'blank-page' },
+    ]);
+    const even = paginate(
+      [rowsBox('a', 1, false), rowsBox('b', 1, false, { breakBefore: 'evenPage' })],
+      room,
+    );
+    expect(ids(even)).toEqual([['a'], ['b']]);
+    expect(even.trace.map((found) => found.reason)).toEqual(['break-before']);
+  });
+
+  test('counts pages of the document, so a later section starts where the earlier ended', () => {
+    const odd = { breakBefore: 'oddPage' as const };
+    // The section starts on the second sheet of the document, which is even: an odd page is the next.
+    expect(ids(paginate([rowsBox('a', 1, false, odd)], room, 1))).toEqual([[], ['a']]);
+    expect(ids(paginate([rowsBox('a', 1, false, odd)], room, 2))).toEqual([['a']]);
+    // A box at the top of the first page that asks for an even one has a blank page before it.
+    expect(ids(paginate([rowsBox('a', 1, false, { breakBefore: 'evenPage' })], room))).toEqual([
+      [],
+      ['a'],
+    ]);
+  });
+
+  test('breaking after a box is the same as breaking before the next, and never trails', () => {
+    const result = paginate(
+      [rowsBox('a', 1, false, { breakAfter: 'evenPage' }), rowsBox('b', 1, false)],
+      room,
+    );
+    expect(ids(result)).toEqual([['a'], ['b']]);
+    expect(result.trace).toEqual([{ page: 0, boxId: 'a', reason: 'break-after' }]);
+    expect(ids(paginate([rowsBox('a', 1, false, { breakAfter: 'oddPage' })], room))).toEqual([
+      ['a'],
+    ]);
+  });
+
+  test('breaks only if less than the room asked for is left', () => {
+    const before = (less: number | 'content', rows = 3) =>
+      ids(
+        paginate(
+          [rowsBox('a', 3, false), rowsBox('b', rows, false, { breakBeforeIfLessThan: less })],
+          room,
+        ),
+      );
+    // Two rows, 40 points, are left.
+    expect(before(41)).toEqual([['a'], ['b']]);
+    expect(before(40, 1)).toEqual([['a', 'b']]);
+    expect(before('content', 3)).toEqual([['a'], ['b']]);
+    expect(before('content', 2)).toEqual([['a', 'b']]);
+    // A box taller than a page asks for a whole page.
+    expect(before('content', 8)[0]).toEqual(['a']);
+    const result = paginate(
+      [rowsBox('a', 3, false), rowsBox('b', 1, false, { breakBeforeIfLessThan: 41 })],
+      room,
+    );
+    expect(result.trace).toEqual([{ page: 0, boxId: 'b', reason: 'break-if-less-than' }]);
+    // At the top of a page it never makes an empty one.
+    expect(ids(paginate([rowsBox('b', 1, false, { breakBeforeIfLessThan: 500 })], room))).toEqual([
+      ['b'],
+    ]);
+  });
+
+  test('a request is carried out by the next box, and trailing or doubled ones make no empty page', () => {
+    const page = request('m', { breakBefore: 'page' });
+    expect(ids(paginate([rowsBox('a', 1, false), page, rowsBox('b', 1, false)], room))).toEqual([
+      ['a'],
+      ['b'],
+    ]);
+    expect(ids(paginate([rowsBox('a', 1, false), page], room))).toEqual([['a']]);
+    expect(ids(paginate([page, rowsBox('a', 1, false)], room))).toEqual([['a']]);
+    expect(
+      ids(
+        paginate(
+          [
+            rowsBox('a', 1, false),
+            page,
+            request('n', { breakBefore: 'page' }),
+            rowsBox('b', 1, false),
+          ],
+          room,
+        ),
+      ),
+    ).toEqual([['a'], ['b']]);
+    // A conditional request applies to what follows it.
+    const maybe = request('c', { breakBeforeIfLessThan: 50 });
+    expect(ids(paginate([rowsBox('a', 3, false), maybe, rowsBox('b', 1, false)], room))).toEqual([
+      ['a'],
+      ['b'],
+    ]);
+    expect(ids(paginate([rowsBox('a', 1, false), maybe, rowsBox('b', 1, false)], room))).toEqual([
+      ['a', 'b'],
+    ]);
+    // And an odd-page request beats a plain one.
+    const both = paginate(
+      [
+        rowsBox('a', 1, false),
+        page,
+        request('o', { breakBefore: 'oddPage' }),
+        rowsBox('b', 1, false),
+      ],
+      room,
+    );
+    expect(ids(both)).toEqual([['a'], [], ['b']]);
+  });
+
+  test('leaves no empty page but those a break to an odd or even page asked for', () => {
+    const kind = fc.constantFrom<'page' | 'oddPage' | 'evenPage' | undefined>(
+      undefined,
+      undefined,
+      'page',
+      'oddPage',
+      'evenPage',
+    );
+    const item = fc.record({
+      rows: fc.integer({ min: 0, max: 7 }),
+      before: kind,
+      after: kind,
+      less: fc.option(fc.integer({ min: 0, max: 120 }), { nil: undefined }),
+    });
+    fc.assert(
+      fc.property(
+        fc.array(item, { minLength: 1, maxLength: 8 }),
+        fc.integer({ min: 0, max: 3 }),
+        (items, first) => {
+          const tree = items.map(({ rows, before, after, less }, i) =>
+            rowsBox(`b${i}`, rows, false, {
+              ...(before && { breakBefore: before }),
+              ...(after && { breakAfter: after }),
+              ...(less !== undefined && { breakBeforeIfLessThan: less }),
+            }),
+          );
+          const result = paginate(tree, room, first);
+          const placed = result.pages.flatMap((page) => page.content.map(({ box }) => box.id));
+          // With nothing to place there is the one page that a document needs.
+          if (placed.length === 0) return expect(result.pages).toHaveLength(1);
+          // Boxes keep their order, a divided one counts once, and requests are not placed.
+          const once = placed.filter((id, i) => id !== placed[i - 1]);
+          const shown = items
+            .map((one, i) => ({ one, id: `b${i}` }))
+            .filter(
+              ({ one }) => one.rows > 0 || !(one.before || one.after || one.less !== undefined),
+            )
+            .map(({ id }) => id);
+          expect(once).toEqual(shown);
+          const blanks = result.trace
+            .filter((found) => found.reason === 'blank-page')
+            .map((found) => found.page);
+          for (const [i, page] of result.pages.entries()) {
+            if (page.content.length === 0) expect(blanks).toContain(first + i);
+          }
+          // A box that asks for an odd or even page starts on one, the first time it is on a page.
+          const seen = new Set<string>();
+          for (const [i, page] of result.pages.entries()) {
+            for (const { box } of page.content) {
+              const asked = items[Number(box.id.slice(1))]?.before;
+              if (!seen.has(box.id) && (asked === 'oddPage' || asked === 'evenPage')) {
+                expect((first + i) % 2).toBe(asked === 'oddPage' ? 0 : 1);
+              }
+              seen.add(box.id);
+            }
+          }
+        },
+      ),
+      { seed: 11, numRuns: 200 },
+    );
   });
 });

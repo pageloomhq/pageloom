@@ -88,7 +88,9 @@ export type BreakReason =
   | 'keep-with-next'
   | 'orphans'
   | 'widows'
-  | 'min-rows';
+  | 'min-rows'
+  /** A page left empty so that the box after it starts on an odd or even page. */
+  | 'blank-page';
 
 /** One entry of the pagination trace: what ended a page, and where. */
 export interface BreakDecision {
