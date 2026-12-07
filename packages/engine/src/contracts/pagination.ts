@@ -103,10 +103,20 @@ export interface BreakDecision {
   at?: BreakOpportunity;
 }
 
+/** A keep rule that no page could honour, so the paginator went against it (adr/0065). */
+export interface KeepIgnored {
+  blockId: string;
+  rule: 'keepTogether' | 'keepWithNext' | 'orphans' | 'widows' | 'minRows';
+  /** Index of the page where it was ignored, in the document. */
+  page: number;
+}
+
 export interface PaginateContext {
   /** Index of the section's first page. */
   firstPage: number;
   record(decision: BreakDecision): void;
+  /** Told of each keep rule that had to be ignored. */
+  adjust?(found: KeepIgnored): void;
   /** Divides a box at one of its opportunities, using the plugin of the box's type. */
   split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox];
 }

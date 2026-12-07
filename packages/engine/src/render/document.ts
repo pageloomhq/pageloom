@@ -24,6 +24,7 @@ import {
 import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
+  KeepIgnored,
   Page,
   PageNumbers,
   PageVariants,
@@ -142,6 +143,9 @@ function checkLinked(section: Section, previous: Section | undefined, path: stri
     }
   }
 }
+
+/** Text counts as overflowing its box by more than this, in points: lengths are sums of fractions. */
+const OVERFLOW = 0.01;
 
 // A style rule takes more time than a step of an expression, whether or not it holds.
 const RULE_STEPS = 5;
@@ -454,10 +458,17 @@ export async function layoutDocument(
   const text = createTextService(fonts.chain, layoutCache);
   // Text that was shrunk to fit its box, by block: the smallest scale it was laid out at.
   const shrunk = new Map<string, number>();
+  // Text taller than its box, by block: the most it was, in points.
+  const overflowed = new Map<string, number>();
+  // Keep rules the paginator had to ignore.
+  const kept: KeepIgnored[] = [];
   const textFor = (blockId: string): TextService => ({
     measure: (content) => text.measure(content),
     layout(content, width, box) {
       const result = text.layout(content, width, box);
+      if (box && result.height > box.height + OVERFLOW) {
+        overflowed.set(blockId, Math.max(overflowed.get(blockId) ?? 0, result.height - box.height));
+      }
       if (result.scale !== undefined) {
         shrunk.set(blockId, Math.min(shrunk.get(blockId) ?? 1, result.scale));
       }
@@ -639,6 +650,7 @@ export async function layoutDocument(
         : paginator.paginate(tree, setup, {
             firstPage: pageCount,
             record: (decision) => trace.push(decision),
+            adjust: (found) => kept.push(found),
             split(box, at) {
               const found = laidOut.get(box.source.blockId);
               const plugin = plugins.get(box.type);
@@ -741,6 +753,8 @@ export async function layoutDocument(
     fonts: fonts.data,
     warnings: [...lintWarnings, ...fonts.warnings],
     shrunk,
+    overflowed,
+    kept,
     ...(clock && { timings }),
   });
   return {

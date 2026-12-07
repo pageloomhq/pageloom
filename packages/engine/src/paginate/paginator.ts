@@ -5,6 +5,7 @@ import type { BreakOpportunity, KeepRules, LayoutBox } from '../contracts/layout
 import type {
   BreakReason,
   Fragment,
+  KeepIgnored,
   Page,
   PageVariants,
   Paginator,
@@ -221,6 +222,8 @@ export function createPaginator(): Paginator {
         cursor = y + box.height;
       };
 
+      const ignored = (box: LayoutBox, rule: KeepIgnored['rule']) =>
+        ctx.adjust?.({ blockId: box.source.blockId, rule, page: ctx.firstPage + pages.length });
       /** The sheet number counts from 1: an odd page is one with an even index. */
       const startOn = (kind: Forced, boxId: string, reason: BreakReason) => {
         if (content.length > 0) breakPage(boxId, reason);
@@ -303,6 +306,16 @@ export function createPaginator(): Paginator {
             breakPage(box.id, 'keep-with-next');
             continue;
           }
+          if (
+            box.keep.keepWithNext &&
+            !continued &&
+            content.length === 0 &&
+            box.height <= room + SLACK &&
+            roomWith(tree, position) > room + SLACK
+          ) {
+            // At the top of a page, so moving it would not help.
+            ignored(box, 'keepWithNext');
+          }
           if (box.height <= room + SLACK) {
             place(box, continued, false);
             break;
@@ -320,7 +333,13 @@ export function createPaginator(): Paginator {
               continue;
             }
             // No page holds it: it is divided even if it should stay whole or keep more rows.
-            at = chooseBreak(box, room, true) ?? chooseBreak(box, room, false);
+            const kept = chooseBreak(box, room, true);
+            at = kept ?? chooseBreak(box, room, false);
+            // Said once, for the first part: the rest of a divided box is not a new decision.
+            if (at && !continued && (whole || !kept)) {
+              const short = shortOf(box, at.at);
+              ignored(box, whole ? 'keepTogether' : short === 'min-rows' ? 'minRows' : short);
+            }
           }
           if (at) {
             const [head, tail] = ctx.split(box, at);

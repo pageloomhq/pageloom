@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
 import type { LayoutBox } from '../contracts/layout';
-import type { BreakDecision, RunningBox, SectionSetup } from '../contracts/pagination';
+import type { BreakDecision, KeepIgnored, RunningBox, SectionSetup } from '../contracts/pagination';
 import { ROW, rowsBox, splitRows } from '../testing/plugins';
 import { createPaginator, MAX_PAGES, pageMargins } from './paginator';
 
@@ -29,12 +29,14 @@ const section = (height: number, change: Partial<SectionSetup> = {}): SectionSet
 
 function paginate(tree: LayoutBox[], setup: SectionSetup, firstPage = 0) {
   const trace: BreakDecision[] = [];
+  const adjusted: KeepIgnored[] = [];
   const pages = createPaginator().paginate(tree, setup, {
     firstPage,
     record: (decision) => trace.push(decision),
+    adjust: (found) => adjusted.push(found),
     split: (box, at) => splitRows(box, at.at),
   });
-  return { pages, trace };
+  return { pages, trace, adjusted };
 }
 
 /** The IDs of the rows on each page, repeated rows first. */
@@ -233,7 +235,7 @@ describe('page margins', () => {
     expect(pages.map((page) => page.content[0]?.box.x)).toEqual([25, 20, 30]);
     expect(pages.map((page) => page.content[0]?.box.y)).toEqual([40, 30, 30]);
     // The first page has 30 points less room, so two rows fewer than the five of a later page.
-    expect(rows({ pages, trace: [] })[0]).toHaveLength(3);
+    expect(rows({ pages, trace: [], adjusted: [] })[0]).toHaveLength(3);
   });
 });
 
@@ -556,5 +558,41 @@ describe('anchors and rolls', () => {
     const long = paginate([rowsBox('a', 30, false)], roll(200));
     expect(long.pages.length).toBeGreaterThan(1);
     for (const page of long.pages.slice(0, -1)) expect(page.size.height).toBeLessThanOrEqual(200);
+  });
+});
+
+describe('keeps that cannot be honoured', () => {
+  const room = section(5 * ROW);
+
+  test('say so when a box that should stay whole is taller than a page', () => {
+    const result = paginate([rowsBox('k', 8, false, { keepTogether: true })], room);
+    expect(result.adjusted).toEqual([{ blockId: 'k', rule: 'keepTogether', page: 0 }]);
+    // One that a later page can hold is moved, which ignores nothing.
+    const moved = paginate(
+      [rowsBox('a', 3, false), rowsBox('k', 4, false, { keepTogether: true })],
+      room,
+    );
+    expect(moved.adjusted).toEqual([]);
+  });
+
+  test('say so when the minimum rows cannot be kept, or a keep with the next would not help', () => {
+    const rows = rowsBox('t', 2, false, { minRowsTop: 2, minRowsBottom: 2 });
+    expect(paginate([rows], section(ROW)).adjusted).toEqual([
+      { blockId: 't', rule: 'minRows', page: 0 },
+    ]);
+    const kept = rowsBox('h', 1, false, { keepWithNext: true });
+    const whole = rowsBox('s', 2, false, { keepTogether: true });
+    expect(paginate([kept, whole], section(2 * ROW)).adjusted).toEqual([
+      { blockId: 'h', rule: 'keepWithNext', page: 0 },
+    ]);
+  });
+
+  test('say nothing when every rule was honoured', () => {
+    const tree = [
+      rowsBox('a', 4, false),
+      rowsBox('h', 1, false, { keepWithNext: true }),
+      rowsBox('t', 3, false, { keepTogether: true }),
+    ];
+    expect(paginate(tree, room).adjusted).toEqual([]);
   });
 });

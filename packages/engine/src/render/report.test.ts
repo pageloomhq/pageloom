@@ -120,8 +120,40 @@ describe('render report', () => {
     expect(report.adjustments).toHaveLength(1);
     const [found] = report.adjustments;
     expect(found).toMatchObject({ kind: 'text-shrunk', blockId: 'tight' });
-    expect(found?.scale).toBeGreaterThan(0);
-    expect(found?.scale).toBeLessThan(1);
+    const scale = found?.kind === 'text-shrunk' ? found.scale : 0;
+    expect(scale).toBeGreaterThan(0);
+    expect(scale).toBeLessThan(1);
+  });
+
+  test('reports text that is taller than its box, even at the smallest size', async () => {
+    const huge = build.paragraph([build.text('a very long sentence indeed '.repeat(80))], {
+      id: 'huge',
+    });
+    const fine = build.paragraph([build.text('ok')], { id: 'fine' });
+    const { report } = await layoutDocument(
+      template([fine, huge]),
+      {},
+      { plugins: fitPlugins, resources },
+    );
+    expect(report.adjustments.map(({ kind, blockId }) => [kind, blockId])).toEqual([
+      ['text-shrunk', 'huge'],
+      ['text-overflow', 'huge'],
+    ]);
+    const overflow = report.adjustments[1];
+    expect(overflow?.kind === 'text-overflow' && overflow.by).toBeGreaterThan(0);
+  });
+
+  test('reports the keep rules it had to ignore, in the same words every time', async () => {
+    const rows = Array.from({ length: 80 }, () => [null]);
+    const body = [
+      build.block({ t: 'table', id: 'k', columns: [{}], rows, keepTogether: true } as never),
+    ] as Block[];
+    const plain = await layoutDocument(template(body), {}, { plugins: testPlugins, resources });
+    const again = await layoutDocument(template(body), {}, { plugins: testPlugins, resources });
+    expect(plain.report.adjustments).toEqual([
+      { kind: 'keep-ignored', blockId: 'k', rule: 'keepTogether', page: 0 },
+    ]);
+    expect(again.report.adjustments).toEqual(plain.report.adjustments);
   });
 
   describe('timings', () => {
