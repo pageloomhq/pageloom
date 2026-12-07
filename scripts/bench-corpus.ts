@@ -190,7 +190,9 @@ async function measure(name: string, runs: number): Promise<Measured> {
     if (run < WARMUP) continue;
     times.push(elapsed);
     for (const [stage, ms] of Object.entries(document.report.timings ?? {})) {
-      (stages[stage] ??= []).push(ms);
+      const own = stages[stage] ?? [];
+      own.push(ms);
+      stages[stage] = own;
     }
   }
   return {
