@@ -1,0 +1,172 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 10,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 14
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "always",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 40,
+          "right": 30,
+          "bottom": 40,
+          "left": 30
+        }
+      },
+      "body": [
+        {
+          "id": "always-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Always shown"
+            }
+          ]
+        },
+        {
+          "id": "always-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This section has no condition."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "paid",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 40,
+          "right": 30,
+          "bottom": 40,
+          "left": 30
+        }
+      },
+      "body": [
+        {
+          "id": "paid-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Receipt"
+            }
+          ]
+        },
+        {
+          "id": "paid-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Thank you: the invoice is paid."
+            }
+          ]
+        }
+      ],
+      "when": "status == \"paid\""
+    },
+    {
+      "id": "unpaid",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 40,
+          "right": 30,
+          "bottom": 40,
+          "left": 30
+        }
+      },
+      "body": [
+        {
+          "id": "unpaid-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Reminder"
+            }
+          ]
+        },
+        {
+          "id": "unpaid-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The invoice is not paid yet; it is left out of this document."
+            }
+          ]
+        }
+      ],
+      "when": "status != \"paid\""
+    },
+    {
+      "id": "big",
+      "page": {
+        "size": "A5",
+        "margins": {
+          "top": 40,
+          "right": 30,
+          "bottom": 40,
+          "left": 30
+        }
+      },
+      "body": [
+        {
+          "id": "big-h",
+          "t": "heading",
+          "level": 1,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Large totals"
+            }
+          ]
+        },
+        {
+          "id": "big-p",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The total is over a hundred, so a section of another size is shown."
+            }
+          ]
+        }
+      ],
+      "when": "total > 100"
+    }
+  ]
+}
