@@ -153,6 +153,12 @@ export type DisplayCommand =
       /** Asset ID of an image used as the mask. */
       mask?: string;
     }
+  /**
+   * A page of an uploaded PDF, drawn with its top-left corner at `x`, `y` at its own size
+   * (`width` and `height`, as shown: turned and scaled by its user unit). `id` is in
+   * `resources.pdfPages`. Added in format version 3 (adr/0054).
+   */
+  | { op: 'pdfPage'; id: string; x: number; y: number; width: number; height: number }
   | { op: 'link'; rect: Rect; target: LinkTarget }
   | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string; scope?: TableScope }
   | { op: 'endTag' }
@@ -163,6 +169,9 @@ export type DisplayCommand =
 export interface DisplayList {
   pageSize: Size;
   commands: DisplayCommand[];
-  /** The fonts and images the commands refer to. */
-  resources: { fonts: string[]; images: string[] };
+  /**
+   * The fonts, images and PDF pages the commands refer to. `pdfPages` is left out where there are none, so
+   * lists made before format 3 stay equal to themselves.
+   */
+  resources: { fonts: string[]; images: string[]; pdfPages?: string[] };
 }

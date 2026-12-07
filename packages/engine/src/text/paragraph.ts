@@ -127,6 +127,8 @@ export interface Paragraph {
       links?: LinkSpan[];
       /** The pictures of the line are added here. */
       images?: InlinePlace[];
+      /** Where the characters of each run came from is added here, for each run returned. */
+      map?: { origin?: Uint32Array; runs: number[]; ends: number[] };
     },
   ): GlyphRun[];
   /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
@@ -211,6 +213,18 @@ interface Cut {
   end: number;
   head: number;
   tail: number;
+}
+
+const origins = new WeakMap<Segment, Uint32Array>();
+
+/** The offsets in the paragraph's text of a segment's characters, kept for the lines of the segment. */
+function originOf(segment: Segment): Uint32Array {
+  let found = origins.get(segment);
+  if (!found) {
+    found = Uint32Array.from(segment.origin);
+    origins.set(segment, found);
+  }
+  return found;
 }
 
 /** The first index for which `test` holds, where it holds for all that follow. */
@@ -1108,7 +1122,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color, decorations = [], links = [], images = [] }) {
+    place(line, { x, y, color, decorations = [], links = [], images = [], map }) {
       /** Notes the stretch of a link, which may continue the one before. */
       const linked = ({ link }: ParagraphSpan, from: number, width: number) => {
         if (!link || width <= 0) return;
@@ -1121,6 +1135,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         else links.push({ x: from, width, target: link });
       };
       const { segment, room, fields } = sourceOf(line);
+      if (map) map.origin = originOf(segment);
       const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
       const strokes: Strokes = { underlines: [], strikes: [] };
       const runs = fields.flatMap((field, i) => {
@@ -1159,6 +1174,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
               return [];
             }
             pen += placed.width;
+            map?.runs.push(piece.run.start);
+            map?.ends.push(pen);
             return [placed.glyphs];
           });
         if (hyphen && i === fields.length - 1) {
@@ -1180,6 +1197,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           });
           linked(style, pen, own.width);
           placed.push(own.glyphs);
+          map?.runs.push(-1);
+          map?.ends.push(pen + own.width);
         }
         return placed;
       });

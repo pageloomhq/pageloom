@@ -2,7 +2,7 @@
 // bun run scripts/spike-pdf.ts [out.pdf]
 import { join, resolve } from 'node:path';
 import type { DisplayCommand } from '../packages/display-list/src/index';
-import { loadFont, shapeLine } from '../packages/engine/src/index';
+import { loadFont, shapeLine } from '../packages/engine/src/internal';
 import { createPdfWriter } from '../packages/pdf/src/index';
 import { a4, rect } from './spike-scripts-doc';
 

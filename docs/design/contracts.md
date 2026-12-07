@@ -41,7 +41,7 @@ interface LayoutBox<C = unknown> {
   width: number; height: number;
   baseline?: number;           // for lines and atomic inline boxes
   children: LayoutBox[];
-  lines?: LineBox[];           // text content
+  lines?: LineBox[];           // text content; a line's `map` leads each glyph back to the box's text (adr/0057)
   breaks: BreakOpportunity[];  // where this box may be split
   repeat?: LayoutBox[];        // rows shown again on later parts, such as table headers
   keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
@@ -137,10 +137,11 @@ type DisplayCommand =
   | { op: 'text'; run: GlyphRun }
   | { op: 'path'; path: PathData; fill?: Paint; stroke?: Stroke }
   | { op: 'image'; assetId: string; x: number; y: number; width: number; height: number; mask?: string }
+  | { op: 'pdfPage'; id: string; x: number; y: number; width: number; height: number } // a page of an uploaded PDF (adr/0054)
   | { op: 'link'; rect: Rect; target: { url: string } | { blockId: string } }
   | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string } | { op: 'endTag' }
   | { op: 'anchor'; blockId: string; x: number; y: number }; // destinations for links and bookmarks
-interface DisplayList { pageSize: Size; commands: DisplayCommand[]; resources: { fonts: string[]; images: string[] } }
+interface DisplayList { pageSize: Size; commands: DisplayCommand[]; resources: { fonts: string[]; images: string[]; pdfPages?: string[] } }
 ```
 
 Rules: positions in points, top-left origin (the PDF writer converts); no layout information beyond final
@@ -158,7 +159,7 @@ type Paint =
   | { kind: 'radial'; center: Point; radius: number; stops: ColorStop[] };
 ```
 
-The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 1. The binary form starts with a magic number and a version; adding or
+The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 3 (the current one; `pdfPage` came with 3). The binary form starts with a magic number and a version; adding or
 reordering commands or fields raises the version. The decoder rejects anything that is not a whole list with
 values in range. Neither direction checks that saves, groups and tags are balanced.
 
@@ -186,6 +187,7 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
 // What a block shows: the data and computed values, formatted if asked (adr/0037). ValidationContext has it too.
 interface ValueReader { text(path: string, format?: Format): string; list(path: string): readonly unknown[]; }
 interface MeasureContext {
+  switches: Readonly<Record<string, string | number | boolean>>;  // of the compatibility profile in use (adr/0056)
   data: JsonValue; values: ValueReader; style: ResolvedStyle;
   resolveStyle(style: string | Style, base?: ResolvedStyle): ResolvedStyle;
   text: TextService;                                                     // measures and lays out runs

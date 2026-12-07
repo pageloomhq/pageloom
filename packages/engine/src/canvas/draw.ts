@@ -118,6 +118,10 @@ export function drawPage<P>(
         };
         surface.imageSmoothingEnabled = across > wide * scale || down > high * scale;
         surface.drawImage(image as never, x, y, wide, high);
+      } else if (command.op === 'pdfPage') {
+        // The canvas cannot draw another PDF: a grey sheet marks where it is (adr/0054).
+        surface.fillStyle = '#e6e6e6';
+        surface.fillRect(command.x, command.y, command.width, command.height);
       } else if (command.op === 'path') {
         const { fill, stroke, path } = command;
         const shape = createPath(svg(path));

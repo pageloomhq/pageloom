@@ -1,0 +1,30 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`the exported values are the ones listed 1`] = `
+[
+  "GROUP_BOX_TYPE",
+  "LATEST_PROFILE",
+  "PROFILES",
+  "RenderError",
+  "assetOf",
+  "checkFormat",
+  "checkRequires",
+  "compareVersions",
+  "computeRequires",
+  "createFontCache",
+  "createLayoutCache",
+  "createMemoryResources",
+  "createPluginRegistry",
+  "createTextIndex",
+  "engineVersion",
+  "firstStrong",
+  "generatePdf",
+  "isVersion",
+  "layoutDocument",
+  "pluginProblem",
+  "renderError",
+  "resolveProfile",
+  "textOf",
+  "writeDocument",
+]
+`;

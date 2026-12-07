@@ -10,6 +10,10 @@ test('holds the codes the contracts name', () => {
     'image.not_found',
     'render.page_limit',
     'html.unsupported',
+    'pdf.not_pdf',
+    'pdf.damaged',
+    'pdf.encrypted',
+    'pdf.limit',
   ];
   expect(named.filter((code) => !(code in ERROR_CODES))).toEqual([]);
 });

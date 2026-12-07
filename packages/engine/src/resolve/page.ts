@@ -1,5 +1,5 @@
 // A section's page setup in points. Item 2.1 adds the remaining sizes and options.
-import type { Box, Section } from '@pageloom/core';
+import type { Box, PdfPageRef, Section } from '@pageloom/core';
 import type { Size } from '@pageloom/display-list';
 import { renderError } from '../render/error';
 
@@ -19,6 +19,8 @@ export interface PageGeometry {
   margins: Box;
   headerDistance: number;
   footerDistance: number;
+  /** A page of an uploaded PDF under the content (adr/0054). */
+  background?: { pdf: PdfPageRef; perPage: 'all' | 'first' | 'rest' };
 }
 
 export function pageGeometry({ page }: Section, path: string): PageGeometry {
@@ -27,7 +29,6 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     'firstPageMargins',
     'mirrored',
     'gutter',
-    'background',
     'bleed',
     'cropMarks',
   ] as const) {
@@ -47,5 +48,21 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
   ) {
     throw renderError('render.unsupported', `${path}.page.margins`, 'They leave no room.');
   }
-  return { size, margins, headerDistance, footerDistance };
+  const { background } = page;
+  if (!background) return { size, margins, headerDistance, footerDistance };
+  // Only a PDF page is drawn so far.
+  for (const key of ['color', 'image'] as const) {
+    if (background[key]) throw renderError('render.unsupported', `${path}.page.background.${key}`);
+  }
+  if (!background.pdf) {
+    throw renderError('render.unsupported', `${path}.page.background`, 'It names no PDF.');
+  }
+  const perPage = background.perPage ?? 'all';
+  return {
+    size,
+    margins,
+    headerDistance,
+    footerDistance,
+    background: { pdf: background.pdf, perPage },
+  };
 }

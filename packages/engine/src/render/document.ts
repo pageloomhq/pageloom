@@ -14,6 +14,7 @@ import {
 } from '@pageloom/core';
 import type { DisplayList } from '@pageloom/display-list';
 import {
+  BackgroundError,
   createPdfWriter,
   ImageError,
   type PdfAttachment,
@@ -38,9 +39,10 @@ import type {
   StoredBlock,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
-import type { ResolvedStyle } from '../contracts/text';
+import type { ResolvedStyle, TextService } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { contentArea, createPaginator, variantFor } from '../paginate/paginator';
+import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
@@ -50,12 +52,16 @@ import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues } from '../resolve/values';
 import { createDocumentImages } from '../resources/images';
+import { backgroundId, createDocumentPdfPages } from '../resources/pdf-pages';
 import { TextError } from '../text/error';
 import type { FontCache } from '../text/font-cache';
+import type { LayoutCache } from '../text/layout-cache';
 import { createTextService } from '../text/service';
+import { engineVersion } from '../version';
 import { createDrawBudget } from './drawn';
 import { RenderError, renderError } from './error';
 import { createRepeatBudget } from './repeated';
+import { buildReport, type RenderReport, type Stage } from './report';
 
 export interface RenderOptions {
   plugins: PluginRegistry;
@@ -64,9 +70,27 @@ export interface RenderOptions {
   fontCache?: FontCache;
   /** The generation time, for `now` runs: the engine never reads the clock (adr/0028). */
   now?: Date;
+  /**
+   * The compatibility profile: which frozen layout behaviour to use (adr/0056). Without one, the
+   * latest. A published version records the one it was made with.
+   */
+  profile?: string;
+  /** The profiles to choose from. Hosts leave it out: only tests of the profile mechanism give it. */
+  profiles?: readonly Profile[];
+  /** Keeps laid-out text between documents, so that only what changed is set again (adr/0058). */
+  layoutCache?: LayoutCache;
+  /**
+   * Milliseconds, such as `performance.now`. Given, the report has the time of each stage; the engine
+   * never reads the clock itself (adr/0059).
+   */
+  clock?: () => number;
 }
 
 export interface LaidOutDocument {
+  /** The engine that laid it out, and the profile it laid it out with. */
+  engine: { version: string; profile: string };
+  /** What was done, for logs and repro bundles (adr/0059). */
+  report: RenderReport;
   pages: Page[];
   displayLists: DisplayList[];
   /** The pagination trace. */
@@ -77,6 +101,8 @@ export interface LaidOutDocument {
    * header or footer variant that no page uses. Each names the first block that asked.
    */
   images: { id: string; data: Uint8Array; blockId: string }[];
+  /** The pages of other PDFs that sections show, by the IDs their commands give, and where each was asked. */
+  pdfPages: { id: string; data: Uint8Array; page: number; path: string }[];
   /** What was used in place of what the template asks for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
@@ -88,11 +114,13 @@ const PROVISIONAL: PageNumbers = {
   record: { number: 999, count: 999 },
 };
 
-function check(input: unknown): TemplateDocument {
+function check(input: unknown, warnings: PageloomError[]): TemplateDocument {
   const result = validateTemplate(input);
   if (!result.ok) throw new RenderError(result.errors);
-  const errors = lintTemplate(result.template).filter((issue) => issue.severity === 'error');
+  const issues = lintTemplate(result.template);
+  const errors = issues.filter((issue) => issue.severity === 'error');
   if (errors.length > 0) throw new RenderError(errors);
+  for (const { severity: _, ...warning } of issues) warnings.push(warning);
   if (result.template.dataSchema !== undefined) {
     throw renderError('render.unsupported', 'dataSchema');
   }
@@ -189,10 +217,33 @@ function prepare(section: Section, index: number): PreparedSection {
 export async function layoutDocument(
   input: unknown,
   data: JsonValue,
-  { plugins, resources, fontCache, now }: RenderOptions,
+  {
+    plugins,
+    resources,
+    fontCache,
+    layoutCache,
+    clock,
+    now,
+    profile: profileName,
+    profiles,
+  }: RenderOptions,
 ): Promise<LaidOutDocument> {
-  const template = check(input);
+  const timings: Partial<Record<Stage, number>> = {};
+  const tick = () => clock?.() ?? 0;
+  const lap = (stage: Stage, from: number) => {
+    if (clock) timings[stage] = (timings[stage] ?? 0) + (clock() - from);
+  };
+  const started = tick();
+  const profile = resolveProfile(profileName, profiles);
+  const lintWarnings: PageloomError[] = [];
+  const template = check(input, lintWarnings);
   const written = template.sections.map(prepare);
+  const pdfPages = createDocumentPdfPages();
+  for (const [index, { geometry }] of written.entries()) {
+    if (geometry.background) {
+      pdfPages.request(geometry.background.pdf, `sections[${index}].page.background.pdf`);
+    }
+  }
   const heldBy: HeldBy = (block) => {
     const mode = plugins.get(block.t)?.holdsChildren;
     if (!mode) return undefined;
@@ -392,14 +443,26 @@ export async function layoutDocument(
     }
   }
   const fonts = await loadFonts(template, resources, needs, fontCache);
-  const text = createTextService(fonts.chain);
+  const text = createTextService(fonts.chain, layoutCache);
+  // Text that was shrunk to fit its box, by block: the smallest scale it was laid out at.
+  const shrunk = new Map<string, number>();
+  const textFor = (blockId: string): TextService => ({
+    measure: (content) => text.measure(content),
+    layout(content, width, box) {
+      const result = text.layout(content, width, box);
+      if (result.scale !== undefined) {
+        shrunk.set(blockId, Math.min(shrunk.get(blockId) ?? 1, result.scale));
+      }
+      return result;
+    },
+  });
 
   await images.load(resources);
+  await pdfPages.load(resources);
+  lap('resolve', started);
   const prepared: PreparedResources = {
     image: images.image,
-    pdfPage: () => {
-      throw renderError('image.not_found');
-    },
+    pdfPage: pdfPages.page,
   };
 
   // The blocks as their plugins saw them, and the context each was laid out in.
@@ -443,9 +506,10 @@ export async function layoutDocument(
     const style = styleOf(block);
     return {
       ...read(block),
+      switches: profile.switches,
       style,
       resolveStyle: (value, base = style) => resolveStyle(template, value, base),
-      text,
+      text: textFor(block.id),
       resources: prepared,
       measureChildren(blocks, constraints) {
         return blocks.reduce<Measurement>(
@@ -546,6 +610,7 @@ export async function layoutDocument(
         return bottom - top;
       }),
     );
+    const layoutStart = tick();
     const tree = body.length
       ? stack(
           body.map((block) => filled(block)),
@@ -553,6 +618,8 @@ export async function layoutDocument(
         ).boxes.map((box) => ({ ...box, y: 0 }))
       : [];
     pageRoom = undefined;
+    lap('layout', layoutStart);
+    const paginateStart = tick();
     const pages = paginator.paginate(tree, setup, {
       firstPage: pageCount,
       record: (decision) => trace.push(decision),
@@ -566,11 +633,13 @@ export async function layoutDocument(
         return plugin.fragment(box, at, found.ctx);
       },
     });
+    lap('paginate', paginateStart);
     pageCount += pages.length;
     results.push({ setup, pages });
   }
 
   // Now that the pages are counted, headers and footers can show their numbers.
+  const runningStart = tick();
   const countRepeated = createRepeatBudget();
   for (const { setup, pages } of results) {
     for (const [index, page] of pages.entries()) {
@@ -582,6 +651,14 @@ export async function layoutDocument(
       };
       const { number } = numbers[setup.numbering];
       page.numbering = { number, label: String(number), scope: setup.numbering };
+      const { background } = setup;
+      if (
+        background &&
+        (background.perPage === 'all' || (background.perPage === 'first') === (index === 0))
+      ) {
+        const { width, height } = pdfPages.page(background.pdf);
+        page.background = { id: backgroundId(background.pdf), width, height };
+      }
       const layout = (variants: PageVariants, top: (height: number) => number) => {
         const found = variantFor(variants, index, pages[0]?.index);
         if (!found) return undefined;
@@ -611,6 +688,7 @@ export async function layoutDocument(
     }
   }
 
+  lap('paginate', runningStart);
   const pages = results.flatMap((result) => result.pages);
   // Running blocks are laid out again for every page, so the last layout's block stands for all.
   const targets = linkTargets(pages);
@@ -620,19 +698,42 @@ export async function layoutDocument(
     targets,
     count: createDrawBudget(),
   };
+  const drawStart = tick();
   const displayLists = pages.map((page) => drawPage(page, sources));
+  lap('displayList', drawStart);
   const [missing] = targets;
   if (missing !== undefined) {
     const [target, from] = missing;
     const detail = `It leads to the block "${target}", which the body does not show.`;
     throw renderError('render.link', from, detail);
   }
+  const engine = { version: engineVersion, profile: profile.name };
+  const files = images.files();
+  const report = buildReport({
+    engine,
+    counts: {
+      sections: template.sections.length,
+      pages: pages.length,
+      blocks: laidOut.size,
+      characters,
+      images: files.length,
+      pdfPages: pdfPages.files().length,
+      fonts: fonts.data.length,
+    },
+    fonts: fonts.data,
+    warnings: [...lintWarnings, ...fonts.warnings],
+    shrunk,
+    ...(clock && { timings }),
+  });
   return {
+    engine,
+    report,
     pages,
     displayLists,
     trace,
     fonts: fonts.data,
-    images: images.files(),
+    images: files,
+    pdfPages: pdfPages.files(),
     warnings: fonts.warnings,
   };
 }
@@ -659,17 +760,27 @@ export async function writeDocument(
   options: PdfOptions,
 ): Promise<LaidOutDocument> {
   const document = await layoutDocument(template, data, options);
+  const writeStart = options.clock?.() ?? 0;
   const { fonts, images } = document;
   const { now, metadata } = options;
   const dates = now ? { created: now, modified: now } : {};
-  const writer = createPdfWriter(sink, {
-    fonts,
-    images,
-    subsetter: options.subsetter,
-    metadata: { ...metadata, ...dates },
-    ...(options.tagged !== undefined && { tagged: options.tagged }),
-    ...(options.attachments && { attachments: options.attachments }),
-  });
+  // The pages of other files are copied here, before anything is written.
+  let writer: ReturnType<typeof createPdfWriter>;
+  try {
+    writer = createPdfWriter(sink, {
+      fonts,
+      images,
+      pdfPages: document.pdfPages.map(({ id, data, page }) => ({ id, data, page })),
+      subsetter: options.subsetter,
+      metadata: { ...metadata, ...dates },
+      ...(options.tagged !== undefined && { tagged: options.tagged }),
+      ...(options.attachments && { attachments: options.attachments }),
+    });
+  } catch (error) {
+    if (!(error instanceof BackgroundError)) throw error;
+    const path = document.pdfPages.find((file) => file.id === error.id)?.path;
+    throw renderError(`pdf.${error.kind}`, path, error.message);
+  }
   try {
     for (const list of document.displayLists) await writer.addPage(list);
   } catch (error) {
@@ -680,6 +791,9 @@ export async function writeDocument(
     throw renderError(`image.${error.kind}`, path, error.message);
   }
   await writer.finish();
+  if (options.clock && document.report.timings) {
+    document.report.timings.write = options.clock() - writeStart;
+  }
   return document;
 }
 

@@ -9,7 +9,7 @@ import { RenderError } from '../packages/engine/src/index';
 import { encodePng } from '../packages/testing/src/image';
 import { rasterizePdf } from '../packages/testing/src/raster';
 import { allFontOptions } from './all-fonts';
-import { readAssets } from './assets';
+import { readAssets, readPdfs } from './assets';
 import { renderDocument } from './slice-doc';
 import { sha256Hex } from './spike-scripts-doc';
 
@@ -58,6 +58,7 @@ async function main(args: string[]): Promise<number> {
   }
   const input = [await readJson(template), await readJson(data)] as const;
   const images = await readAssets(dirname(resolve(template)));
+  const pdfs = await readPdfs(dirname(resolve(template)));
   const { title, author, language } = values;
   const metadata = {
     ...(title !== undefined && { title }),
@@ -72,7 +73,7 @@ async function main(args: string[]): Promise<number> {
       return { name: basename(path), mime, data: await file.bytes() };
     }),
   );
-  const options = { ...(await allFontOptions(images)), now, metadata, attachments };
+  const options = { ...(await allFontOptions(images, pdfs)), now, metadata, attachments };
   const start = performance.now();
   const result = await renderDocument(options, ...input);
   const ms = Math.round(performance.now() - start);

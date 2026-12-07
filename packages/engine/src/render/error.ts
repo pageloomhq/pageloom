@@ -20,6 +20,7 @@ const STAGES: Partial<Record<string, ValidationStage>> = {
   data: 'data',
   resource: 'resources',
   image: 'resources',
+  pdf: 'resources',
   expr: 'expressions',
 };
 

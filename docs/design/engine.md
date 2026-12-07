@@ -76,6 +76,8 @@ htmlToTemplate(html, css, options): TemplateDocument
 engineVersion: string
 ```
 
+A laid-out document carries a `report` (counts, fonts, warnings, adjustments, and timings if the host gives a `clock`; adr/0059). Options also take `layoutCache` (from `createLayoutCache`), which keeps laid-out text between documents so that an edit sets only the text it changed (adr/0058). Options take `profile` (a compatibility profile name; the latest if none) and the laid-out document records `engine: { version, profile }` (adr/0056). `renderPreview`, `validatePayload` and `htmlToTemplate` arrive with 1.12, 2.9 and 3.9.
+
 ## The five guarantees (built from the start)
 
 1. **Versioning and layout stability (Phase 1):** semantic versions; each published template version records `engineVersion`; layout-changing fixes ship behind compatibility profiles; workers can load several engine builds; every release is diffed against a template corpus.
@@ -96,7 +98,7 @@ A typical one-page invoice well under 100 ms in a warm worker; only changed bloc
 4. **Memory pauses:** struct-of-arrays typed arrays for glyph runs; binary display list; stream and release pages; reuse buffers.
 5. **Slow module:** measure → fix algorithm → optimize code → only then port that one module to Rust/WebAssembly behind the same interface, if a benchmark proves it.
 6. **Editor:** command patches in, transferable bitmaps out; OffscreenCanvas in the worker; scaled bitmaps first, vectors after.
-7. **Keeping it fast:** worst-case corpus (500-row invoice, 60-column table, mixed Arabic and Hindi, formula paper, 10,000-record merge, CJK report, effects-heavy certificate, vector-heavy design); per-stage timings in benchmarks and traces; CI budgets; profiling guide (performance skill, `/bench`).
+7. **Keeping it fast:** worst-case corpus (500-row invoice, 60-column table, mixed Arabic and Hindi, formula paper, 10,000-record merge, CJK report, effects-heavy certificate, vector-heavy design); per-stage timings in benchmarks and traces; CI budgets; profiling guide (performance skill, `/bench`). Built so far: `bun run bench:corpus` and `check:bench` over four documents, with `bench/budgets.json` and `bench/baseline.json` (adr/0060).
 
 | Fix | Built in |
 |---|---|

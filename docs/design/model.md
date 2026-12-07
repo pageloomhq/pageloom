@@ -193,3 +193,5 @@ Domain plugins (planned): Swiss QR-bill, SEPA EPC, GS1-128, GS1 Data Matrix, ISB
 ```ts
 requires: { engine: '1.6.0', plugins: { table: 3, icon: 1, 'x-acme/rating': 2 } }   // on every published version
 ```
+
+Computed by `computeRequires` and checked by `checkRequires` in the engine (adr/0055); the backend stores it with a published version (3.2).
