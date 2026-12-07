@@ -125,23 +125,28 @@ function check(input: unknown, warnings: PageloomError[]): TemplateDocument {
   if (result.template.dataSchema !== undefined) {
     throw renderError('render.unsupported', 'dataSchema');
   }
-  result.template.sections.forEach((section, i) => {
-    checkLinked(section, result.template.sections[i - 1], `sections[${i}]`);
-  });
   return result.template;
 }
 
-/** A linked section may not rely on the header or footer before it (item 2.3). */
-function checkLinked(section: Section, previous: Section | undefined, path: string): void {
-  if (!previous || section.linkToPrevious === false) return;
-  for (const key of ['header', 'footer'] as const) {
-    const inherited = Object.keys(previous[key] ?? {}).some(
-      (variant) => !Object.hasOwn(section[key] ?? {}, variant),
+/**
+ * A linked section takes each header and footer variant it does not set, `null` included, from the
+ * section before it in the template, whether or not that one is shown (adr/0068).
+ */
+function linked(sections: PreparedSection[]): PreparedSection[] {
+  const out: PreparedSection[] = [];
+  for (const prepared of sections) {
+    const previous = out.at(-1);
+    out.push(
+      !previous || prepared.section.linkToPrevious === false
+        ? prepared
+        : {
+            ...prepared,
+            header: { ...previous.header, ...prepared.header },
+            footer: { ...previous.footer, ...prepared.footer },
+          },
     );
-    if (inherited) {
-      throw renderError('render.unsupported', `${path}.${key}`, 'Linked headers and footers.');
-    }
   }
+  return out;
 }
 
 /** The most times the pages are broken, each time with taller headers or footers (adr/0066). */
@@ -243,7 +248,7 @@ export async function layoutDocument(
   const template = check(input, lintWarnings);
   const values = createValues(template.computed, data);
   // Every section is checked, also one that its condition leaves out of this document.
-  const every = template.sections.map(prepare);
+  const every = linked(template.sections.map(prepare));
   const written = every.filter(({ section }, index) =>
     section.when === undefined ? true : values.condition(section.when, `sections[${index}].when`),
   );

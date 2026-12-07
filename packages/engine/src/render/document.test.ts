@@ -194,16 +194,7 @@ describe('layoutDocument', () => {
   });
 
   test('reports what it would otherwise leave out', async () => {
-    const linked = template();
-    linked.sections.push({
-      ...(linked.sections[0] as TemplateDocument['sections'][number]),
-      id: 'second',
-      header: {},
-      footer: {},
-      body: [],
-    });
     const cases: [unknown, string][] = [
-      [linked, 'sections[1].header'],
       [{ ...template(), dataSchema: {} }, 'dataSchema'],
       [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
       [template({}, [paragraph('a', { id: 'a', breakBefore: 'column' })]), 'breakBefore'],
@@ -283,6 +274,34 @@ describe('layoutDocument', () => {
     expect(words[0]).toEndWith('More follows');
     expect(words[1]).toBe('Total, terms and signature');
     expect(result.pages[1]?.header).toBeUndefined();
+  });
+
+  test('a linked section takes the header and footer variants it does not set', async () => {
+    const built = template();
+    const base = built.sections[0] as TemplateDocument['sections'][number];
+    const next = (id: string, change: Partial<typeof base> = {}): typeof base => {
+      const { header: _, footer: __, ...rest } = base;
+      return { ...rest, id, body: [paragraph(id, { id: `${id}-p` })], ...change };
+    };
+    built.sections.push(
+      // Its own footer, the header of the first section.
+      next('own-footer', { footer: { default: [paragraph('Own footer', { id: 'own' })] } }),
+      // Hidden, but still passes on a header of nothing.
+      next('hidden', { header: { first: null }, when: 'false' }),
+      next('after-hidden'),
+      next('unlinked', { linkToPrevious: false }),
+      next('linked-to-unlinked'),
+    );
+    const result = await layoutDocument(built, data, options);
+    const words = result.displayLists.map((list) =>
+      textOf(list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []))),
+    );
+    expect(words.slice(2)).toEqual([
+      'Headerown-footerOwn footer',
+      'after-hiddenOwn footer',
+      'unlinked',
+      'linked-to-unlinked',
+    ]);
   });
 
   test('writes page numbers in their style, from the first number a section gives', async () => {

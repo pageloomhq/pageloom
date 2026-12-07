@@ -26,6 +26,8 @@ Engine rules (2.3b, adr/0067): on a section's last page `last` wins, then `first
 shows nothing. If the final page's content does not fit beside the last header and footer, the section is broken again
 so that it does, moving content to a new last page; with no room at all, the last page holds only its header and footer
 (trace: `last-page`).
+A linked section (`linkToPrevious`, default true) takes each header and footer variant it does not set, `null` included,
+from the section before it in the template, shown or not (2.3c, adr/0068).
 
 ## Editing headers and footers
 
