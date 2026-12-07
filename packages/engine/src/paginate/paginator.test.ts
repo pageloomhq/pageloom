@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import type { LayoutBox } from '../contracts/layout';
 import type { BreakDecision, RunningBox, SectionSetup } from '../contracts/pagination';
 import { ROW, rowsBox, splitRows } from '../testing/plugins';
-import { createPaginator, MAX_PAGES } from './paginator';
+import { createPaginator, MAX_PAGES, pageMargins } from './paginator';
 
 const running = (height: number): RunningBox => ({
   height,
@@ -205,5 +205,35 @@ describe('createPaginator', () => {
         },
       ),
     );
+  });
+});
+
+describe('page margins', () => {
+  const margins = { top: 10, right: 20, bottom: 10, left: 30 };
+  const first = { top: 40, right: 25, bottom: 10, left: 25 };
+
+  test('the first page of a section may have margins of its own', () => {
+    const setup = section(100, { margins, firstPageMargins: first });
+    expect(pageMargins(setup, 0)).toEqual(first);
+    expect(pageMargins(setup, 1)).toEqual(margins);
+  });
+
+  test('mirrored pages swap the sides on the even pages of the document', () => {
+    const setup = section(100, { margins, mirrored: true });
+    expect(pageMargins(setup, 0).left).toBe(30);
+    expect(pageMargins(setup, 1)).toEqual({ ...margins, left: 20, right: 30 });
+    expect(pageMargins(setup, 2).left).toBe(30);
+    // A section that starts on an even page starts with the swapped margins.
+    expect(pageMargins(setup, 0, 1)).toEqual({ ...margins, left: 20, right: 30 });
+    expect(pageMargins(section(100, { margins }), 1)).toEqual(margins);
+  });
+
+  test('content is placed and room is made from the margins of its own page', () => {
+    const setup = section(5 * ROW, { margins, firstPageMargins: first, mirrored: true });
+    const { pages } = paginate([rowsBox('t', 8)], setup);
+    expect(pages.map((page) => page.content[0]?.box.x)).toEqual([25, 20, 30]);
+    expect(pages.map((page) => page.content[0]?.box.y)).toEqual([40, 30, 30]);
+    // The first page has 30 points less room, so two rows fewer than the five of a later page.
+    expect(rows({ pages, trace: [] })[0]).toHaveLength(3);
   });
 });

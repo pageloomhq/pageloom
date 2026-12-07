@@ -41,7 +41,7 @@ import type {
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle, TextService } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
-import { contentArea, createPaginator, variantFor } from '../paginate/paginator';
+import { contentArea, createPaginator, pageMargins, variantFor } from '../paginate/paginator';
 import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
@@ -595,7 +595,6 @@ export async function layoutDocument(
     const setup: SectionSetup = {
       id: section.id,
       ...geometry,
-      mirrored: false,
       continuous: false,
       header: variants(header, `${section.id}.header`),
       footer: variants(footer, `${section.id}.footer`),
@@ -666,7 +665,8 @@ export async function layoutDocument(
         if (Math.abs(box.height - found.height) > 0.001) {
           throw renderError('render.running_height', box.id);
         }
-        return { ...box, x: setup.margins.left, y: top(box.height) };
+        const { left } = pageMargins(setup, index, pages[0]?.index);
+        return { ...box, x: left, y: top(box.height) };
       };
       const header = layout(setup.header, () => setup.headerDistance);
       const footer = layout(

@@ -178,6 +178,8 @@ Orientation per section; default Letter for US and other Letter countries, A4 el
 
 Presets (Normal, Narrow, Moderate, Wide, None); each side custom; header and footer distance; first-page margins; mirrored; gutter; bleed and crop marks later. Shown as guides, draggable on rulers; background may extend under margins; impossible setups rejected.
 
+Engine rules (2.1b): a gutter is added to the margin on its edge, on the first page too. `mirrored` swaps left and right on even pages of the document (a section that starts on an even page starts swapped), so a left gutter sits at the inner edge; a `top` gutter does not flip. `firstPageMargins` is merged over `margins` and may move content sideways but not narrow it (left + right must add up to the same), because a section is laid out at one width; a different width waits for 2.2.
+
 ## Page setup in the editor
 
 Prototype: `docs/prototypes/rich-text-editor-prototype.html`.

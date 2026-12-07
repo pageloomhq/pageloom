@@ -7,6 +7,7 @@ import { rasterizePdf } from '../packages/testing/src/raster';
 import { runGolden } from './golden';
 import { CASES } from './golden-cases';
 
+const MIXED = new Set(['page-sizes', 'page-margins']);
 const A4 = { width: 595.28, height: 841.89 };
 const dir = mkdtempSync(join(tmpdir(), 'pageloom-cases-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -17,8 +18,8 @@ test('an independent reader opens every case with pages of the size asked for, a
     const pages = rasterizePdf(pdf);
     expect(pages).toHaveLength(lists.length);
     for (const [index, page] of pages.entries()) {
-      // Every case is A4 but the one that mixes sizes.
-      const asked = golden.name === 'page-sizes' ? lists[index]?.pageSize : A4;
+      // Every case is A4 but those that choose their sizes.
+      const asked = MIXED.has(golden.name) ? lists[index]?.pageSize : A4;
       expect(page.size.width).toBeCloseTo(asked?.width ?? 0, 1);
       expect(page.size.height).toBeCloseTo(asked?.height ?? 0, 1);
       expect(page.data.some((value) => value < 128)).toBe(true);

@@ -100,6 +100,39 @@ test('turns a page setup into points', () => {
   expect(() => pageGeometry(wide, 's')).toThrow('no room');
 });
 
+describe('page margins', () => {
+  const edge = (side: number) => ({ top: side, right: side, bottom: side, left: side });
+  const of = (page: object) => pageGeometry(build.section([], { id: 's', page } as never), 's');
+
+  test('a gutter adds to the margin on its edge, on the first page too', () => {
+    expect(of({ margins: edge(50), gutter: { size: 20, edge: 'left' } })).toMatchObject({
+      margins: { ...edge(50), left: 70 },
+    });
+    const top = of({
+      margins: edge(50),
+      firstPageMargins: { top: 100 },
+      gutter: { size: 20, edge: 'top' },
+    });
+    expect(top.margins.top).toBe(70);
+    expect(top.firstPageMargins).toEqual({ ...edge(50), top: 120 });
+  });
+
+  test('the first page may move its content but not narrow it', () => {
+    expect(of({ margins: edge(50), firstPageMargins: { left: 70, right: 30 } })).toMatchObject({
+      firstPageMargins: { left: 70, right: 30 },
+    });
+    expect(() => of({ margins: edge(50), firstPageMargins: { left: 70 } })).toThrow('as wide');
+    expect(() => of({ margins: edge(50), firstPageMargins: { top: 800, bottom: 50 } })).toThrow(
+      'no room',
+    );
+  });
+
+  test('mirrored is kept', () => {
+    expect(of({ mirrored: true }).mirrored).toBe(true);
+    expect(of({}).mirrored).toBe(false);
+  });
+});
+
 describe('page sizes', () => {
   const zero = { top: 0, right: 0, bottom: 0, left: 0 };
   const of = (size: unknown, orientation?: 'landscape') =>

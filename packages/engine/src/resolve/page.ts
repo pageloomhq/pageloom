@@ -65,6 +65,9 @@ const DISTANCE = 36;
 export interface PageGeometry {
   size: Size;
   margins: Box;
+  /** For the first page of the section, whole. */
+  firstPageMargins?: Box;
+  mirrored: boolean;
   headerDistance: number;
   footerDistance: number;
   /** A page of an uploaded PDF under the content (adr/0054). */
@@ -72,14 +75,7 @@ export interface PageGeometry {
 }
 
 export function pageGeometry({ page }: Section, path: string): PageGeometry {
-  for (const key of [
-    'continuous',
-    'firstPageMargins',
-    'mirrored',
-    'gutter',
-    'bleed',
-    'cropMarks',
-  ] as const) {
+  for (const key of ['continuous', 'bleed', 'cropMarks'] as const) {
     if (page[key]) throw renderError('render.unsupported', `${path}.page.${key}`);
   }
   const found = typeof page.size === 'string' ? SIZES[page.size] : page.size;
@@ -102,15 +98,47 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     width: landscape ? found.height : found.width,
     height: landscape ? found.width : found.height,
   };
-  const { margins, headerDistance = DISTANCE, footerDistance = DISTANCE } = page;
-  if (
-    !(size.width - margins.left - margins.right > 0) ||
-    !(size.height - margins.top - margins.bottom > 0)
-  ) {
-    throw renderError('render.unsupported', `${path}.page.margins`, 'They leave no room.');
+  const { headerDistance = DISTANCE, footerDistance = DISTANCE, mirrored = false, gutter } = page;
+  // The gutter is part of the margin on its edge, and mirrored pages then swap the sides.
+  const withGutter = (box: Box): Box =>
+    gutter ? { ...box, [gutter.edge]: box[gutter.edge] + gutter.size } : box;
+  const margins = withGutter(page.margins);
+  const firstPageMargins = page.firstPageMargins
+    ? withGutter({ ...page.margins, ...page.firstPageMargins })
+    : undefined;
+  for (const [name, found] of [
+    ['margins', margins],
+    ['firstPageMargins', firstPageMargins],
+  ] as const) {
+    if (!found) continue;
+    if (
+      !(size.width - found.left - found.right > 0) ||
+      !(size.height - found.top - found.bottom > 0)
+    ) {
+      throw renderError('render.unsupported', `${path}.page.${name}`, 'They leave no room.');
+    }
   }
+  // A section is laid out at one width, so the first page may move its content but not narrow it.
+  if (
+    firstPageMargins &&
+    Math.abs(firstPageMargins.left + firstPageMargins.right - margins.left - margins.right) > 0.001
+  ) {
+    throw renderError(
+      'render.unsupported',
+      `${path}.page.firstPageMargins`,
+      'Its left and right must add up to the same as the margins, so that every page is as wide.',
+    );
+  }
+  const base = {
+    size,
+    margins,
+    ...(firstPageMargins && { firstPageMargins }),
+    mirrored,
+    headerDistance,
+    footerDistance,
+  };
   const { background } = page;
-  if (!background) return { size, margins, headerDistance, footerDistance };
+  if (!background) return base;
   // Only a PDF page is drawn so far.
   for (const key of ['color', 'image'] as const) {
     if (background[key]) throw renderError('render.unsupported', `${path}.page.background.${key}`);
@@ -119,11 +147,5 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     throw renderError('render.unsupported', `${path}.page.background`, 'It names no PDF.');
   }
   const perPage = background.perPage ?? 'all';
-  return {
-    size,
-    margins,
-    headerDistance,
-    footerDistance,
-    background: { pdf: background.pdf, perPage },
-  };
+  return { ...base, background: { pdf: background.pdf, perPage } };
 }

@@ -11,7 +11,7 @@ const FILES = [
   ['arabic', 'Noto Sans Arabic', 'NotoSansArabic-Regular.ttf', 'Arab'],
 ] as const;
 
-const resources = await createMemoryResources(
+export const resources = await createMemoryResources(
   await Promise.all(
     FILES.map(async ([id, family, file, script]) => ({
       id,

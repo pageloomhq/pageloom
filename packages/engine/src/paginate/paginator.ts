@@ -1,5 +1,6 @@
 // Places boxes on pages. Only this module decides where pages break, and it records every
 // decision. Item 2.2 adds keep-with-next, orphans, widows and the other flow options.
+import type { Box } from '@pageloom/core';
 import type { BreakOpportunity, KeepRules, LayoutBox } from '../contracts/layout';
 import type {
   BreakReason,
@@ -31,9 +32,23 @@ export function variantFor(
   return variants.default;
 }
 
+/**
+ * The margins of a page: the first page of a section may have its own, and on mirrored pages the left
+ * and right ones swap on the even pages, so that a gutter stays at the inner edge. Left and right add
+ * up to the same on every page, which is what lets a section be laid out at one width.
+ */
+export function pageMargins(section: SectionSetup, index: number, firstPage = 0): Box {
+  const { margins, firstPageMargins, mirrored } = section;
+  const base = index === 0 && firstPageMargins ? firstPageMargins : margins;
+  return mirrored && (firstPage + index) % 2 === 1
+    ? { ...base, left: base.right, right: base.left }
+    : base;
+}
+
 /** The room for content on a page of the section. */
 export function contentArea(section: SectionSetup, index: number, firstPage = 0) {
-  const { size, margins, headerDistance, footerDistance } = section;
+  const { size, headerDistance, footerDistance } = section;
+  const margins = pageMargins(section, index, firstPage);
   const header = variantFor(section.header, index, firstPage);
   const footer = variantFor(section.footer, index, firstPage);
   const top = Math.max(margins.top, header ? headerDistance + header.height : 0);
@@ -101,7 +116,7 @@ function chooseBreak(box: LayoutBox, room: number, minimum: boolean): BreakOppor
 export function createPaginator(): Paginator {
   return {
     paginate(tree, section, ctx) {
-      const { size, margins, numbering } = section;
+      const { size, numbering } = section;
       const pages: Page[] = [];
       let content: Fragment[] = [];
       let area = contentArea(section, 0, ctx.firstPage);
@@ -130,7 +145,7 @@ export function createPaginator(): Paginator {
 
       const place = (box: LayoutBox, continued: boolean, continues: boolean) => {
         const rows = continued ? box.repeat : undefined;
-        const left = margins.left + box.x;
+        const left = pageMargins(section, pages.length, ctx.firstPage).left + box.x;
         const repeat = rows?.map((row) => ({ ...row, x: left + row.x, y: cursor + row.y }));
         const y = cursor + repeatHeight(rows);
         content.push({
