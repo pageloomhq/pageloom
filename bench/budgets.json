@@ -1,0 +1,16 @@
+{
+  "cases": {
+    "invoice": { "maxMs": 100, "maxMemoryMb": 400 },
+    "invoice-500": { "maxMs": 1200, "maxMemoryMb": 600 },
+    "table-60": { "maxMs": 1200, "maxMemoryMb": 600 },
+    "mixed-scripts": { "maxMs": 300, "maxMemoryMb": 400 }
+  },
+  "pending": {
+    "formula-paper": "needs formulas (2.11)",
+    "cjk-report": "needs CJK fonts in the corpus and line breaking review",
+    "html-report": "needs the HTML renderer (3.9)",
+    "merge-10000": "needs per-record sections and streaming (2.7)",
+    "effects-certificate": "needs effects and gradients (X.1, Phase 5)",
+    "vector-design": "needs path shapes and SVG (X.1)"
+  }
+}

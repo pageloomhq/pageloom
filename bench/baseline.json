@@ -1,0 +1,62 @@
+{
+  "machine": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz x8",
+  "tolerance": 0.5,
+  "cases": {
+    "invoice": {
+      "ms": 61.61072999999999,
+      "stages": {
+        "resolve": 4.73150499999997,
+        "layout": 6.936341999999968,
+        "paginate": 0.09181200000000445,
+        "displayList": 0.24013800000000174,
+        "write": 48.855219000000034
+      },
+      "memoryMb": 179.328125,
+      "hash": "8f40a8d163204823115dae241820d6a276ab5f469fc4ef42b45a9ae8c19277ed",
+      "pages": 1,
+      "reason": "first baseline (1.13b)"
+    },
+    "invoice-500": {
+      "ms": 490.0718429999997,
+      "stages": {
+        "resolve": 17.53788600000007,
+        "layout": 184.61908099999982,
+        "paginate": 1.6036989999993239,
+        "displayList": 7.60914000000048,
+        "write": 286.03644499999973
+      },
+      "memoryMb": 272.09375,
+      "hash": "8129632c4bf66d9863ed2ca2f82321e73d8a52f51d59ec71fa9dbc556e345d20",
+      "pages": 17,
+      "reason": "first baseline (1.13b)"
+    },
+    "table-60": {
+      "ms": 372.6462139999999,
+      "stages": {
+        "resolve": 8.211135000000013,
+        "layout": 150.5635259999999,
+        "paginate": 0.052752999999938766,
+        "displayList": 7.129186000000118,
+        "write": 216.2164990000001
+      },
+      "memoryMb": 258.0859375,
+      "hash": "25f7a854c43a4e98f5e7f639dad464b81c4928a1f3fa1fcef977f84ffd72bb26",
+      "pages": 1,
+      "reason": "first baseline (1.13b)"
+    },
+    "mixed-scripts": {
+      "ms": 111.27077899999995,
+      "stages": {
+        "resolve": 2.5412180000000717,
+        "layout": 29.33067600000004,
+        "paginate": 0.7037499999999,
+        "displayList": 0.7611749999999802,
+        "write": 79.55774599999995
+      },
+      "memoryMb": 201.2890625,
+      "hash": "c7e1c70901b7cdea17966f1a84360cd1e24c63569619e226957a5dd639edf185",
+      "pages": 2,
+      "reason": "first baseline (1.13b)"
+    }
+  }
+}

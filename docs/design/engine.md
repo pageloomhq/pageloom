@@ -98,7 +98,7 @@ A typical one-page invoice well under 100 ms in a warm worker; only changed bloc
 4. **Memory pauses:** struct-of-arrays typed arrays for glyph runs; binary display list; stream and release pages; reuse buffers.
 5. **Slow module:** measure → fix algorithm → optimize code → only then port that one module to Rust/WebAssembly behind the same interface, if a benchmark proves it.
 6. **Editor:** command patches in, transferable bitmaps out; OffscreenCanvas in the worker; scaled bitmaps first, vectors after.
-7. **Keeping it fast:** worst-case corpus (500-row invoice, 60-column table, mixed Arabic and Hindi, formula paper, 10,000-record merge, CJK report, effects-heavy certificate, vector-heavy design); per-stage timings in benchmarks and traces; CI budgets; profiling guide (performance skill, `/bench`).
+7. **Keeping it fast:** worst-case corpus (500-row invoice, 60-column table, mixed Arabic and Hindi, formula paper, 10,000-record merge, CJK report, effects-heavy certificate, vector-heavy design); per-stage timings in benchmarks and traces; CI budgets; profiling guide (performance skill, `/bench`). Built so far: `bun run bench:corpus` and `check:bench` over four documents, with `bench/budgets.json` and `bench/baseline.json` (adr/0060).
 
 | Fix | Built in |
 |---|---|
