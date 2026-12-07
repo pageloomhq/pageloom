@@ -120,7 +120,7 @@
             "runs": [
               {
                 "r": "text",
-                "text": "Authorised signature: ______________________"
+                "text": "Signed for Northwind Supplies by the accounts team."
               }
             ]
           },
