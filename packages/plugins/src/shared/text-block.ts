@@ -72,7 +72,11 @@ export const textBlock = {
       children: [],
       // Profile 1 never divides a text block.
       breaks: split ? breaksBetween(lines) : [],
-      keep: split ? { orphans: 2, widows: 2 } : {},
+      keep: {
+        ...(split && { orphans: 2, widows: 2 }),
+        ...(block.t === 'heading' &&
+          ctx.switches.keepHeadingsWithNext === true && { keepWithNext: true }),
+      },
       source: { blockId: block.id, path: block.id },
     };
   },

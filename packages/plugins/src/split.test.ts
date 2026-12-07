@@ -146,4 +146,30 @@ describe('splitting a paragraph', () => {
       { seed: 7, numRuns: 40 },
     );
   }, 60_000);
+
+  test('a heading stays with the paragraph after it, as profile 2 has it', async () => {
+    const line = await unit();
+    const room = page(line, 10);
+    const heading = build.block({
+      t: 'heading',
+      id: 'h',
+      level: 1,
+      runs: [{ r: 'text', text: 'Title' }],
+    });
+    const body = [await lined('a', 8), heading as Block, await lined('p', 6)];
+    const two = await render(body, {}, room);
+    // Two lines are left, which hold the heading but not the two lines that must go with it.
+    expect(two.pages.map((p) => p.content.map((found) => found.box.id))[0]).toEqual(['a']);
+    expect(two.trace[0]?.reason).toBe('keep-with-next');
+    const one = await render(body, {}, room, {}, undefined, undefined, undefined, '1');
+    expect(one.pages.map((p) => p.content.map((found) => found.box.id))[0]).toEqual(['a', 'h']);
+    // A heading can be left to stand where it falls.
+    const free = [
+      await lined('a', 8),
+      { ...heading, keepWithNext: false } as Block,
+      await lined('p', 6),
+    ];
+    const loose = await render(free, {}, room);
+    expect(loose.pages.map((p) => p.content.map((found) => found.box.id))[0]).toEqual(['a', 'h']);
+  });
 });

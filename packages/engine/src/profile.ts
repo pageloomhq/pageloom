@@ -14,11 +14,11 @@ export interface Profile {
 }
 
 /**
- * Every profile this engine has, oldest first. Profile 2 splits paragraphs between lines (adr/0061).
+ * Every profile this engine has, oldest first. Profile 2 splits paragraphs between lines and keeps headings with what follows (adr/0061, 0062).
  */
 export const PROFILES: readonly Profile[] = [
   { name: '1', switches: {} },
-  { name: '2', switches: { splitParagraphs: true } },
+  { name: '2', switches: { splitParagraphs: true, keepHeadingsWithNext: true } },
 ];
 
 export const LATEST_PROFILE: Profile = PROFILES[PROFILES.length - 1] as Profile;

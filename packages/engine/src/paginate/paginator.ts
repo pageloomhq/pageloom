@@ -60,7 +60,6 @@ export function contentArea(section: SectionSetup, index: number, firstPage = 0)
 function checkKeep({ id, keep }: LayoutBox): void {
   const unsupported = (name: keyof KeepRules) =>
     renderError('render.unsupported', id, `"${name}" is not supported yet.`);
-  if (keep.keepWithNext) throw unsupported('keepWithNext');
   if (keep.breakBeforeIfLessThan !== undefined) throw unsupported('breakBeforeIfLessThan');
   if (keep.anchor && keep.anchor !== 'flow') throw unsupported('anchor');
   for (const name of ['breakBefore', 'breakAfter'] as const) {
@@ -117,6 +116,31 @@ function rowCheck({ children, repeat, keep }: LayoutBox): (at: number) => boolea
     const before = countUpTo(bottoms, at + SLACK);
     return before >= minRowsBottom && bottoms.length - before >= minRowsTop;
   };
+}
+
+/** The least of a box that may stand on a page by itself: its whole height, or its first allowed part. */
+function leastHead(box: LayoutBox): number {
+  if (box.keep.keepTogether === true || box.keep.allowSplit === false) return box.height;
+  const [rows, lines] = [rowCheck(box), lineCheck(box)];
+  let least = box.height;
+  for (const { at } of box.breaks) {
+    if (at > SLACK && at < box.height - SLACK && rows(at) && lines(at)) least = Math.min(least, at);
+  }
+  return least;
+}
+
+/**
+ * How much room a box needs for what it must stay with: for boxes that keep with the next, their own
+ * height and then, from the next, whatever starts it on the page. A forced break ends the chain.
+ */
+function roomWith(tree: readonly LayoutBox[], position: number): number {
+  const box = tree[position] as LayoutBox;
+  const after = (at: number): number => {
+    const next = tree[at];
+    if (!next || next.keep.breakBefore) return 0;
+    return next.keep.keepWithNext ? next.height + after(at + 1) : leastHead(next);
+  };
+  return box.height + (box.keep.keepWithNext ? after(position + 1) : 0);
 }
 
 /** The latest of the cheapest breaks that fit. `minimum` also asks for the minimum rows. */
@@ -184,6 +208,18 @@ export function createPaginator(): Paginator {
         let continued = false;
         for (;;) {
           const room = area.bottom - cursor - repeatHeight(continued ? box.repeat : undefined);
+          // A box that keeps with the next goes to a new page if that would not follow it. Nothing is
+          // moved from the top of a page, which would not help.
+          if (
+            box.keep.keepWithNext &&
+            !continued &&
+            content.length > 0 &&
+            box.height <= room + SLACK &&
+            roomWith(tree, position) > room + SLACK
+          ) {
+            breakPage(box.id, 'keep-with-next');
+            continue;
+          }
           if (box.height <= room + SLACK) {
             place(box, continued, false);
             break;

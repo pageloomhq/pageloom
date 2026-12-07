@@ -7,7 +7,13 @@ import { rasterizePdf } from '../packages/testing/src/raster';
 import { runGolden } from './golden';
 import { CASES } from './golden-cases';
 
-const MIXED = new Set(['page-sizes', 'page-margins', 'section-when', 'paragraph-split']);
+const MIXED = new Set([
+  'page-sizes',
+  'page-margins',
+  'section-when',
+  'paragraph-split',
+  'keep-with-next',
+]);
 const A4 = { width: 595.28, height: 841.89 };
 const dir = mkdtempSync(join(tmpdir(), 'pageloom-cases-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));

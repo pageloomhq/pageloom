@@ -206,7 +206,10 @@ describe('layoutDocument', () => {
       [linked, 'sections[1].header'],
       [{ ...template(), dataSchema: {} }, 'dataSchema'],
       [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
-      [template({}, [paragraph('a', { id: 'a', keepWithNext: true })]), 'keepWithNext'],
+      [
+        template({}, [paragraph('a', { id: 'a', breakBeforeIfLessThan: 50 })]),
+        'breakBeforeIfLessThan',
+      ],
       [template({}, [build.block({ t: 'x-acme/thing', id: 'x' })]), 'Third-party'],
     ];
     for (const [input, reason] of cases) {

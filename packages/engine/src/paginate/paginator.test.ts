@@ -160,8 +160,9 @@ describe('createPaginator', () => {
     expect(() => paginate([solid], section(2 * ROW))).toThrow('render.block_too_tall');
     // The repeated header leaves no room for another row.
     expect(() => paginate([rowsBox('t', 3)], section(ROW * 1.5))).toThrow('block_too_tall');
-    expect(() => paginate([rowsBox('t', 3, false, { keepWithNext: true })], section(99))).toThrow(
-      'keepWithNext',
+    const later = { breakBeforeIfLessThan: 50 };
+    expect(() => paginate([rowsBox('t', 3, false, later)], section(99))).toThrow(
+      'breakBeforeIfLessThan',
     );
   });
 
@@ -235,5 +236,64 @@ describe('page margins', () => {
     expect(pages.map((page) => page.content[0]?.box.y)).toEqual([40, 30, 30]);
     // The first page has 30 points less room, so two rows fewer than the five of a later page.
     expect(rows({ pages, trace: [] })[0]).toHaveLength(3);
+  });
+});
+
+describe('keeping with the next', () => {
+  const kept = (id: string, count = 1, change: object = {}) =>
+    rowsBox(id, count, false, { keepWithNext: true, ...change });
+  const ids = (result: ReturnType<typeof paginate>) =>
+    result.pages.map((page) => page.content.map(({ box }) => box.id));
+
+  test('moves a box to the next page when what follows it would not start beside it', () => {
+    const room = section(5 * ROW);
+    const result = paginate([rowsBox('a', 4, false), kept('h'), rowsBox('t', 3, false)], room);
+    expect(ids(result)[0]).toEqual(['a']);
+    expect(ids(result)[1]).toEqual(['h', 't']);
+    expect(result.trace).toEqual([{ page: 0, boxId: 'h', reason: 'keep-with-next' }]);
+    // Without the rule the heading stays alone at the foot of the page.
+    const plain = paginate(
+      [rowsBox('a', 4, false), rowsBox('h', 1, false), rowsBox('t', 3, false)],
+      room,
+    );
+    expect(ids(plain)[0]).toEqual(['a', 'h']);
+  });
+
+  test('stays where it is when the first part of what follows fits beside it', () => {
+    // Three rows are left: the heading and the first two rows of a table, though not all of it.
+    const result = paginate(
+      [rowsBox('a', 2, false), kept('h'), rowsBox('t', 4, false)],
+      section(5 * ROW),
+    );
+    expect(ids(result)[0]).toEqual(['a', 'h', 't']);
+    expect(result.trace.map((found) => found.reason)).toEqual(['overflow']);
+  });
+
+  test('holds a chain together, and it ends at a forced break', () => {
+    const room = section(5 * ROW);
+    const chain = paginate(
+      [rowsBox('a', 3, false), kept('h1'), kept('h2'), rowsBox('t', 3, false)],
+      room,
+    );
+    expect(ids(chain)[0]).toEqual(['a']);
+    expect(ids(chain)[1]).toEqual(['h1', 'h2', 't']);
+    const ended = paginate(
+      [rowsBox('a', 4, false), kept('h'), rowsBox('t', 3, false, { breakBefore: 'page' })],
+      room,
+    );
+    expect(ids(ended)[0]).toEqual(['a', 'h']);
+  });
+
+  test('moves nothing from the top of a page, which would not help', () => {
+    // The heading and the whole of what follows are taller than a page.
+    const result = paginate(
+      [kept('h'), rowsBox('s', 2, false, { keepTogether: true })],
+      section(2 * ROW),
+    );
+    expect(ids(result)).toEqual([['h'], ['s']]);
+    // And a box with nothing after it is placed as it is.
+    expect(ids(paginate([rowsBox('a', 1, false), kept('z')], section(5 * ROW)))).toEqual([
+      ['a', 'z'],
+    ]);
   });
 });
