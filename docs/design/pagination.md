@@ -18,7 +18,9 @@ Each block's position depends only on blocks above it, so when a paragraph grows
 | Content | Any blocks: logo, fields, tables, QR |
 | Running title | Last heading of a level started on or before the page |
 
-Page numbers: formats 1, i, I, a, A; scope document, section or record; start number configurable.
+Page numbers: formats 1, i, I, a, A; scope document, section or record; start number configurable
+(`firstNumber`). Roman numerals from 1 to 3999 and letters as a, …, z, aa, ab; outside, digits. A header or footer
+taller with its real numbers than with the placeholders makes the pages break again (adr/0066).
 
 ## Editing headers and footers
 

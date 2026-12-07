@@ -28,6 +28,7 @@ export type Section = {
   when?: string;                            // include the section only when true
   forEach?: string;                         // one copy per record (merged documents)
   numbering?: 'document' | 'section' | 'record';
+  firstNumber?: number;                     // number of the first page in section or record numbering (default 1)
 };
 
 export type Block = { id: string; name?: string; style?: string } & BlockCommon & (

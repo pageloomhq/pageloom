@@ -24,6 +24,7 @@ const section = (height: number, change: Partial<SectionSetup> = {}): SectionSet
   underlay: [],
   overlay: [],
   numbering: 'document',
+  firstNumber: 1,
   ...change,
 });
 

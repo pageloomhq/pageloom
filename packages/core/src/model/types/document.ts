@@ -65,6 +65,8 @@ export type Section = {
   forEach?: string;
   /** Default `document`. */
   numbering?: NumberScope;
+  /** The number of the section's first page, for `section` and `record` numbering. Default 1. */
+  firstNumber?: number;
   meta?: JsonObject;
 };
 

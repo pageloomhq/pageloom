@@ -144,6 +144,9 @@ function checkLinked(section: Section, previous: Section | undefined, path: stri
   }
 }
 
+/** The most times the pages are broken, each time with taller headers or footers (adr/0066). */
+const MOST_PASSES = 3;
+
 /** Text counts as overflowing its box by more than this, in points: lengths are sums of fractions. */
 const OVERFLOW = 0.01;
 
@@ -573,152 +576,170 @@ export async function layoutDocument(
     }),
   });
 
-  const trace: BreakDecision[] = [];
   const paginator = createPaginator();
-  const results: { setup: SectionSetup; pages: Page[] }[] = [];
-  let pageCount = 0;
-  const lastSection = sections.at(-1)?.section;
-  for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
-    const { size, margins } = geometry;
-    const width = size.width - margins.left - margins.right;
+  // The pages are broken, then each header and footer is laid out with its page's numbers. Where one
+  // is taller than with the placeholders, the pages are broken again with that height (adr/0066).
+  const paginateAll = (taller: ReadonlyMap<string, number>) => {
+    const trace: BreakDecision[] = [];
+    kept.length = 0;
+    const results: { setup: SectionSetup; pages: Page[] }[] = [];
+    let pageCount = 0;
+    const lastSection = sections.at(-1)?.section;
+    for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
+      const { size, margins } = geometry;
+      const width = size.width - margins.left - margins.right;
 
-    const runningBox = (blocks: Block[], id: string): RunningBox => {
-      const layout = (numbers: PageNumbers): LayoutBox => {
-        const { boxes, height } = stack(
-          blocks.map((block) => filled(block, numbers)),
-          width,
-        );
-        return {
-          id,
-          kind: 'block',
-          type: GROUP_BOX_TYPE,
-          x: 0,
-          y: 0,
-          width,
-          height,
-          children: boxes,
-          breaks: [],
-          keep: {},
-          source: { blockId: section.id, path: id },
+      const runningBox = (blocks: Block[], id: string): RunningBox => {
+        const layout = (numbers: PageNumbers): LayoutBox => {
+          const { boxes, height } = stack(
+            blocks.map((block) => filled(block, numbers)),
+            width,
+          );
+          return {
+            id,
+            kind: 'block',
+            type: GROUP_BOX_TYPE,
+            x: 0,
+            y: 0,
+            width,
+            height,
+            children: boxes,
+            breaks: [],
+            keep: {},
+            source: { blockId: section.id, path: id },
+          };
         };
+        return { height: Math.max(layout(PROVISIONAL).height, taller.get(id) ?? 0), layout };
       };
-      return { height: layout(PROVISIONAL).height, layout };
-    };
-    const variants = (set: Running, id: string): PageVariants => ({
-      ...(set.default && { default: runningBox(set.default, `${id}.default`) }),
-      ...(set.first !== undefined && {
-        first: set.first && runningBox(set.first, `${id}.first`),
-      }),
-      ...(set.even && { even: runningBox(set.even, `${id}.even`) }),
-    });
+      const variants = (set: Running, id: string): PageVariants => ({
+        ...(set.default && { default: runningBox(set.default, `${id}.default`) }),
+        ...(set.first !== undefined && {
+          first: set.first && runningBox(set.first, `${id}.first`),
+        }),
+        ...(set.even && { even: runningBox(set.even, `${id}.even`) }),
+      });
 
-    const setup: SectionSetup = {
-      id: section.id,
-      ...geometry,
-      header: variants(header, `${section.id}.header`),
-      footer: variants(footer, `${section.id}.footer`),
-      underlay: underlay.map(framedBox),
-      overlay: overlay.map(framedBox),
-      numbering: section.numbering ?? 'document',
-    };
-    // The first, even and other pages may differ in their headers and footers.
-    pageRoom = Math.min(
-      ...[0, 1, 2].map((index) => {
-        const { top, bottom } = contentArea(setup, index, pageCount);
-        return bottom - top;
-      }),
-    );
-    const layoutStart = tick();
-    const tree = body.length
-      ? stack(
-          body.map((block) => filled(block)),
-          width,
-        ).boxes.map((box) => ({ ...box, y: 0 }))
-      : [];
-    pageRoom = undefined;
-    lap('layout', layoutStart);
-    const paginateStart = tick();
-    // A section with nothing to show makes no page, unless the document would have none (adr/0063).
-    const nothing =
-      tree.length === 0 &&
-      !geometry.background &&
-      Object.keys({ ...setup.header, ...setup.footer }).length === 0 &&
-      setup.underlay.length + setup.overlay.length === 0;
-    const pages =
-      nothing && (pageCount > 0 || section !== lastSection)
-        ? []
-        : paginator.paginate(tree, setup, {
-            firstPage: pageCount,
-            record: (decision) => trace.push(decision),
-            adjust: (found) => kept.push(found),
-            split(box, at) {
-              const found = laidOut.get(box.source.blockId);
-              const plugin = plugins.get(box.type);
-              if (!found || !plugin?.fragment) {
-                const detail =
-                  'The block cannot be split: what it holds is not made smaller to fit it.';
-                throw renderError('render.block_too_tall', box.id, detail);
-              }
-              return plugin.fragment(box, at, found.ctx);
-            },
-          });
-    lap('paginate', paginateStart);
-    pageCount += pages.length;
-    results.push({ setup, pages });
-  }
-
-  // Now that the pages are counted, headers and footers can show their numbers.
-  const runningStart = tick();
-  const countRepeated = createRepeatBudget();
-  for (const { setup, pages } of results) {
-    for (const [index, page] of pages.entries()) {
-      const inSection = { number: index + 1, count: pages.length };
-      const numbers: PageNumbers = {
-        document: { number: page.index + 1, count: pageCount },
-        section: inSection,
-        record: inSection,
+      const setup: SectionSetup = {
+        id: section.id,
+        ...geometry,
+        header: variants(header, `${section.id}.header`),
+        footer: variants(footer, `${section.id}.footer`),
+        underlay: underlay.map(framedBox),
+        overlay: overlay.map(framedBox),
+        numbering: section.numbering ?? 'document',
+        firstNumber: section.firstNumber ?? 1,
       };
-      const { number } = numbers[setup.numbering];
-      page.numbering = { number, label: String(number), scope: setup.numbering };
-      const { background } = setup;
-      if (
-        background &&
-        (background.perPage === 'all' || (background.perPage === 'first') === (index === 0))
-      ) {
-        const { width, height } = pdfPages.page(background.pdf);
-        page.background = { id: backgroundId(background.pdf), width, height };
-      }
-      const layout = (variants: PageVariants, top: (height: number) => number) => {
-        const found = variantFor(variants, index, pages[0]?.index);
-        if (!found) return undefined;
-        const box = found.layout(numbers);
-        if (Math.abs(box.height - found.height) > 0.001) {
-          throw renderError('render.running_height', box.id);
-        }
-        const { left } = pageMargins(setup, index, pages[0]?.index);
-        return { ...box, x: left, y: top(box.height) };
-      };
-      const header = layout(setup.header, () => setup.headerDistance);
-      const footer = layout(
-        setup.footer,
-        (height) => page.size.height - setup.footerDistance - height,
+      // The first, even and other pages may differ in their headers and footers.
+      pageRoom = Math.min(
+        ...[0, 1, 2].map((index) => {
+          const { top, bottom } = contentArea(setup, index, pageCount);
+          return bottom - top;
+        }),
       );
-      if (header) page.header = header;
-      if (footer) page.footer = footer;
-      // Counted as each is made, so that no more is made than may be.
-      const placed = (item: RunningBox) => {
-        const box = item.layout(numbers);
-        countRepeated(box);
-        return box;
-      };
-      page.underlay = setup.underlay.map(placed);
-      page.overlay = setup.overlay.map(placed);
-      if (header) countRepeated(header);
-      if (footer) countRepeated(footer);
+      const layoutStart = tick();
+      const tree = body.length
+        ? stack(
+            body.map((block) => filled(block)),
+            width,
+          ).boxes.map((box) => ({ ...box, y: 0 }))
+        : [];
+      pageRoom = undefined;
+      lap('layout', layoutStart);
+      const paginateStart = tick();
+      // A section with nothing to show makes no page, unless the document would have none (adr/0063).
+      const nothing =
+        tree.length === 0 &&
+        !geometry.background &&
+        Object.keys({ ...setup.header, ...setup.footer }).length === 0 &&
+        setup.underlay.length + setup.overlay.length === 0;
+      const pages =
+        nothing && (pageCount > 0 || section !== lastSection)
+          ? []
+          : paginator.paginate(tree, setup, {
+              firstPage: pageCount,
+              record: (decision) => trace.push(decision),
+              adjust: (found) => kept.push(found),
+              split(box, at) {
+                const found = laidOut.get(box.source.blockId);
+                const plugin = plugins.get(box.type);
+                if (!found || !plugin?.fragment) {
+                  const detail =
+                    'The block cannot be split: what it holds is not made smaller to fit it.';
+                  throw renderError('render.block_too_tall', box.id, detail);
+                }
+                return plugin.fragment(box, at, found.ctx);
+              },
+            });
+      lap('paginate', paginateStart);
+      pageCount += pages.length;
+      results.push({ setup, pages });
     }
-  }
 
-  lap('paginate', runningStart);
+    // Now that the pages are counted, headers and footers can show their numbers.
+    const runningStart = tick();
+    const countRepeated = createRepeatBudget();
+    const grown = new Map<string, number>();
+    for (const { setup, pages } of results) {
+      for (const [index, page] of pages.entries()) {
+        const inSection = { number: index + setup.firstNumber, count: pages.length };
+        const numbers: PageNumbers = {
+          document: { number: page.index + 1, count: pageCount },
+          section: inSection,
+          record: inSection,
+        };
+        const { number } = numbers[setup.numbering];
+        page.numbering = { number, label: String(number), scope: setup.numbering };
+        const { background } = setup;
+        if (
+          background &&
+          (background.perPage === 'all' || (background.perPage === 'first') === (index === 0))
+        ) {
+          const { width, height } = pdfPages.page(background.pdf);
+          page.background = { id: backgroundId(background.pdf), width, height };
+        }
+        const layout = (variants: PageVariants, top: (height: number) => number) => {
+          const found = variantFor(variants, index, pages[0]?.index);
+          if (!found) return undefined;
+          const box = found.layout(numbers);
+          // A shorter one stands in the room kept for it: a footer at the foot, a header at the top.
+          if (box.height > found.height + 0.001) {
+            grown.set(box.id, Math.max(grown.get(box.id) ?? 0, box.height));
+          }
+          const { left } = pageMargins(setup, index, pages[0]?.index);
+          return { ...box, x: left, y: top(box.height) };
+        };
+        const header = layout(setup.header, () => setup.headerDistance);
+        const footer = layout(
+          setup.footer,
+          (height) => page.size.height - setup.footerDistance - height,
+        );
+        if (header) page.header = header;
+        if (footer) page.footer = footer;
+        // Counted as each is made, so that no more is made than may be.
+        const placed = (item: RunningBox) => {
+          const box = item.layout(numbers);
+          countRepeated(box);
+          return box;
+        };
+        page.underlay = setup.underlay.map(placed);
+        page.overlay = setup.overlay.map(placed);
+        if (header) countRepeated(header);
+        if (footer) countRepeated(footer);
+      }
+    }
+
+    lap('paginate', runningStart);
+    return { trace, results, grown };
+  };
+  let pass = paginateAll(new Map());
+  const taller = new Map<string, number>();
+  for (let tries = 1; pass.grown.size > 0; tries++) {
+    if (tries === MOST_PASSES)
+      throw renderError('render.running_height', [...pass.grown.keys()][0]);
+    for (const [id, height] of pass.grown) taller.set(id, Math.max(taller.get(id) ?? 0, height));
+    pass = paginateAll(taller);
+  }
+  const { trace, results } = pass;
   const pages = results.flatMap((result) => result.pages);
   // Running blocks are laid out again for every page, so the last layout's block stands for all.
   const targets = linkTargets(pages);

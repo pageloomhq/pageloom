@@ -21,8 +21,8 @@ export type PageNumbers = Record<NumberScope, { number: number; count: number }>
 
 /**
  * Content repeated on pages, which may show their numbers. Pages are broken using its height, found
- * with provisional numbers, and `layout` is called for each page once the pages are counted. The
- * engine rejects a box of another height.
+ * with provisional numbers, and `layout` is called for each page once the pages are counted. A box
+ * may be shorter; if one is taller, the engine breaks the pages again with its height (adr/0066).
  */
 export interface RunningBox {
   height: number;
@@ -55,6 +55,8 @@ export interface SectionSetup {
   underlay: RunningBox[];
   overlay: RunningBox[];
   numbering: NumberScope;
+  /** The number of the first page in `section` and `record` numbering. */
+  firstNumber: number;
   /** Under the pages of the section, as `perPage` says. */
   background?: { pdf: PdfPageRef; perPage: 'all' | 'first' | 'rest' };
 }

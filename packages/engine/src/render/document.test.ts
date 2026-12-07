@@ -265,14 +265,88 @@ describe('layoutDocument', () => {
     expect(await code(unknownFont)).toBe('resource.font_missing');
   });
 
-  test('rejects a footer whose height changes with the page number', async () => {
-    // Room for "Page 1" on one line, but not for the "Page 999" its height is first found with.
-    const page = {
-      size: { width: 58, height: 400 },
-      margins: { top: 60, right: 10, bottom: 60, left: 10 },
-    };
+  test('writes page numbers in their style, from the first number a section gives', async () => {
+    const footer = [
+      paragraph(
+        [
+          pageNumber({ scope: 'section', format: 'i' }),
+          text('/'),
+          pageCount({ format: 'A' }),
+          text('/'),
+          pageNumber({ format: 'a' }),
+        ],
+        { id: 'foot2' },
+      ),
+    ];
+    const built = template();
+    built.sections.push({
+      ...(built.sections[0] as TemplateDocument['sections'][number]),
+      id: 'second',
+      header: {},
+      footer: { default: footer },
+      linkToPrevious: false,
+      body: [paragraph('End', { id: 'end' })],
+      numbering: 'section',
+      firstNumber: 4,
+    });
+    const result = await layoutDocument(built, data, options);
+    expect(result.pages[2]?.numbering).toEqual({ number: 4, label: '4', scope: 'section' });
+    const last = result.displayLists[2]?.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []));
+    expect(textOf(last ?? [])).toBe('Endiv/C/c');
+  });
+
+  // Room for "Page 1" on one line, but not for the "Page 999" its height is first found with.
+  const narrow = {
+    size: { width: 58, height: 400 },
+    margins: { top: 60, right: 10, bottom: 60, left: 10 },
+  };
+
+  test('stands a footer shorter than with the placeholder numbers at the foot', async () => {
     const footer = [paragraph([text('Page '), pageNumber()], { id: 'foot' })];
-    const built = template({ page, header: {}, footer: { default: footer } }, []);
-    await expect(layoutDocument(built, data, options)).rejects.toThrow('render.running_height');
+    const built = template({ page: narrow, header: {}, footer: { default: footer } }, []);
+    const [page] = (await layoutDocument(built, data, options)).pages;
+    const box = page?.footer;
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(400 - 36, 6);
+  });
+
+  test('breaks the pages again when a footer grows with its numbers', async () => {
+    const footer = [
+      paragraph([text('Page '), pageNumber({ format: 'i', scope: 'section' })], { id: 'foot' }),
+    ];
+    const body = Array.from({ length: 30 }, (_, i) => paragraph(`Line ${i}`, { id: `p${i}` }));
+    // Room for "Page cmxcix", which the footer is first measured with, on one line, but not for
+    // "Page mmmdccclxxxviii".
+    const page = {
+      size: { width: 130, height: 400 },
+      // The footer, not the margin, decides where the body ends.
+      margins: { top: 60, right: 10, bottom: 40, left: 10 },
+    };
+    const heights = async (firstNumber: number) => {
+      const built = template(
+        {
+          page,
+          header: {},
+          footer: { default: footer },
+          numbering: 'section',
+          firstNumber,
+        },
+        body,
+      );
+      const { pages } = await layoutDocument(built, data, options);
+      // The body never reaches into the footer.
+      for (const page of pages) {
+        const lowest = Math.max(...page.content.map(({ box }) => box.y + box.height));
+        expect(lowest).toBeLessThanOrEqual(page.footer?.y ?? 0);
+      }
+      return {
+        // The first page holds fewer lines when the footer is taller.
+        lines: pages[0]?.content.length ?? 0,
+        footer: Math.max(...pages.map((page) => page.footer?.height ?? 0)),
+      };
+    };
+    const plain = await heights(1);
+    const grown = await heights(3888);
+    expect(grown.footer).toBeGreaterThan(plain.footer);
+    expect(grown.lines).toBeLessThan(plain.lines);
   });
 });

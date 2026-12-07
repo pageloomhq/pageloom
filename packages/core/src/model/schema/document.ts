@@ -116,6 +116,7 @@ const section = object<Section>()(
     when: nonEmpty,
     forEach: nonEmpty,
     numbering: withDefault(numberScope, 'document'),
+    firstNumber: withDefault(integer(1, 1_000_000), 1),
     meta: withDefault(jsonObject, {}),
   },
 );
