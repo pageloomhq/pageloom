@@ -28,6 +28,8 @@ so that it does, moving content to a new last page; with no room at all, the las
 (trace: `last-page`).
 A linked section (`linkToPrevious`, default true) takes each header and footer variant it does not set, `null` included,
 from the section before it in the template, shown or not (2.3c, adr/0068).
+Underlay and overlay items stand on the pages their `pages` names: `all` (default), `first`, `rest` or `last` page of
+the section, or `odd` or `even` pages of the document (2.3d, adr/0069).
 
 ## Editing headers and footers
 

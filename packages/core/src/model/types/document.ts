@@ -41,6 +41,12 @@ export type PageSetup = {
   cropMarks?: boolean;
 };
 
+/** The pages of a section an underlay or overlay item stands on. `odd` and `even` count the document's pages. */
+export type PageKind = 'all' | 'first' | 'rest' | 'odd' | 'even' | 'last';
+
+/** An item of an underlay or overlay. Default `pages: 'all'`. */
+export type PageItem = CanvasItem & { pages?: PageKind };
+
 /**
  * `null` shows nothing on those pages. On the last page of a section `last` wins, then `first` on
  * its first page, then `even` on even pages.
@@ -57,8 +63,8 @@ export type Section = {
   page: PageSetup;
   header?: HeaderFooterSet;
   footer?: HeaderFooterSet;
-  underlay?: CanvasItem[];
-  overlay?: CanvasItem[];
+  underlay?: PageItem[];
+  overlay?: PageItem[];
   body: Block[];
   orderBinding?: string;
   /** Default true. */

@@ -517,6 +517,18 @@
                 "pushDown": {
                   "type": "boolean",
                   "default": false
+                },
+                "pages": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "first",
+                    "rest",
+                    "odd",
+                    "even",
+                    "last"
+                  ],
+                  "default": "all"
                 }
               }
             },
@@ -578,6 +590,18 @@
                 "pushDown": {
                   "type": "boolean",
                   "default": false
+                },
+                "pages": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "first",
+                    "rest",
+                    "odd",
+                    "even",
+                    "last"
+                  ],
+                  "default": "all"
                 }
               }
             },

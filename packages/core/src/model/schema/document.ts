@@ -6,7 +6,7 @@ import type {
   Section,
   TemplateDocument,
 } from '../types';
-import { block, canvasItem } from './block';
+import { block, pageItem } from './block';
 import {
   blocks,
   box,
@@ -113,8 +113,8 @@ const section = object<Section>()(
   {
     header: headerFooterSet,
     footer: headerFooterSet,
-    underlay: withDefault(list(canvasItem), []),
-    overlay: withDefault(list(canvasItem), []),
+    underlay: withDefault(list(pageItem), []),
+    overlay: withDefault(list(pageItem), []),
     orderBinding: nonEmpty,
     linkToPrevious: withDefault(boolean, true),
     fitToPages: count,

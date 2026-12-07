@@ -304,6 +304,42 @@ describe('layoutDocument', () => {
     ]);
   });
 
+  test('stands underlay and overlay items on the pages they name', async () => {
+    const kinds = ['all', 'first', 'rest', 'odd', 'even', 'last'] as const;
+    const overlay = kinds.map((pages, i) => ({
+      frame: { x: 10, y: 10 + 20 * i, w: 100, h: 20 },
+      block: paragraph(pages, { id: `mark-${pages}` }),
+      pages,
+    }));
+    const body = [build.block({ t: 'table', id: 'table', columns: [{}], rows: rows(150) })];
+    const built = template(
+      {
+        header: {},
+        footer: {},
+        overlay,
+        underlay: [
+          {
+            frame: { x: 10, y: 10, w: 100, h: 20 },
+            block: paragraph('under', { id: 'under-first' }),
+            pages: 'first',
+          },
+        ],
+      },
+      body,
+    );
+    const result = await layoutDocument(built, data, options);
+    expect(result.pages.length).toBeGreaterThanOrEqual(3);
+    const marks = result.pages.map((page) => page.overlay.map((box) => box.id.slice(5)));
+    const last = result.pages.length - 1;
+    expect(marks[0]).toEqual(['all', 'first', 'odd']);
+    expect(marks[1]).toEqual(['all', 'rest', 'even', ...(last === 1 ? ['last'] : [])]);
+    expect(marks[last]).toContain('last');
+    expect(marks.flat().filter((mark) => mark === 'last')).toHaveLength(1);
+    expect(result.pages.map((page) => page.underlay.length)).toEqual(
+      result.pages.map((_, i) => (i === 0 ? 1 : 0)),
+    );
+  });
+
   test('writes page numbers in their style, from the first number a section gives', async () => {
     const footer = [
       paragraph(

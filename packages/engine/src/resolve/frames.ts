@@ -30,7 +30,10 @@ export function checkFrames(items: readonly CanvasItem[], path: string): void {
 }
 
 /** What each item shows: one that shows nothing is left out, and none may show several. */
-export function inFrames(items: readonly CanvasItem[], shown: readonly (readonly Block[])[]) {
+export function inFrames<T extends CanvasItem>(
+  items: readonly T[],
+  shown: readonly (readonly Block[])[],
+): T[] {
   return items.flatMap((item, i) => {
     const [first, second] = shown[i] ?? [];
     if (second) {

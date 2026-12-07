@@ -19,8 +19,8 @@ export type Section = {
   id: string;
   page: PageSetup;                          // see pagination.md
   header?: HeaderFooterSet; footer?: HeaderFooterSet;   // default, first, even, last (null: none; last wins)
-  underlay?: CanvasItem[];                  // fixed to the page behind content
-  overlay?: CanvasItem[];                   // fixed to the page on top: watermarks, stamps
+  underlay?: PageItem[];                    // fixed to the page behind content
+  overlay?: PageItem[];                     // fixed to the page on top: watermarks, stamps
   body: Block[];
   orderBinding?: string;                    // data decides order and visibility of named blocks
   linkToPrevious?: boolean;                 // header/footer inherited from the previous section (default true)
@@ -67,6 +67,7 @@ type BlockCommon = {
 
 export type CanvasItem = { frame: { x: number; y: number; w: number; h: number; rotation: number };
   block: Block; pushDown?: boolean };
+export type PageItem = CanvasItem & { pages?: 'all' | 'first' | 'rest' | 'odd' | 'even' | 'last' };   // section's pages; odd/even of the document
 
 export type Run =
   | { r: 'text'; text: string; marks?: Marks }

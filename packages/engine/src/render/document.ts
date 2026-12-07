@@ -1,4 +1,4 @@
-import type { CanvasItem } from '@pageloom/core';
+import type { CanvasItem, PageItem, PageKind } from '@pageloom/core';
 // The engine's entry points: template and data in, pages, display lists or a PDF out
 // (docs/design/engine.md, "Pipeline").
 import {
@@ -193,12 +193,12 @@ interface PreparedSection {
   body: Block[];
   header: Running;
   footer: Running;
-  underlay: CanvasItem[];
-  overlay: CanvasItem[];
+  underlay: PageItem[];
+  overlay: PageItem[];
 }
 
 /** The items of an underlay or overlay, which stand on every page where their frames say. */
-function framed(items: CanvasItem[] = [], path: string): CanvasItem[] {
+function framed(items: PageItem[] = [], path: string): PageItem[] {
   checkFrames(items, path);
   // Nothing moves on what is the same on every page.
   const pushed = items.findIndex((item) => item.pushDown);
@@ -360,7 +360,7 @@ export async function layoutDocument(
     Object.fromEntries(
       Object.entries(set).map(([kind, blocks]) => [kind, blocks && expansion.expand(blocks)]),
     );
-  const shownFramed = (items: CanvasItem[]) =>
+  const shownFramed = (items: PageItem[]) =>
     inFrames(
       items,
       items.map((item) => expansion.expand([item.block])),
@@ -581,7 +581,9 @@ export async function layoutDocument(
   const paginateAll = (taller: ReadonlyMap<string, number>) => {
     const trace: BreakDecision[] = [];
     kept.length = 0;
-    const results: { setup: SectionSetup; pages: Page[] }[] = [];
+    // The pages of its section each underlay and overlay item stands on.
+    type Layers = Record<'underlay' | 'overlay', PageKind[]>;
+    const results: { setup: SectionSetup; pages: Page[]; layers: Layers }[] = [];
     let pageCount = 0;
     const lastSection = sections.at(-1)?.section;
     for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
@@ -676,14 +678,19 @@ export async function layoutDocument(
             });
       lap('paginate', paginateStart);
       pageCount += pages.length;
-      results.push({ setup, pages });
+      const kinds = (items: PageItem[]) => items.map((item) => item.pages ?? 'all');
+      results.push({
+        setup,
+        pages,
+        layers: { underlay: kinds(underlay), overlay: kinds(overlay) },
+      });
     }
 
     // Now that the pages are counted, headers and footers can show their numbers.
     const runningStart = tick();
     const countRepeated = createRepeatBudget();
     const grown = new Map<string, number>();
-    for (const { setup, pages } of results) {
+    for (const { setup, pages, layers } of results) {
       for (const [index, page] of pages.entries()) {
         const inSection = { number: index + setup.firstNumber, count: pages.length };
         const numbers: PageNumbers = {
@@ -725,8 +732,19 @@ export async function layoutDocument(
           countRepeated(box);
           return box;
         };
-        page.underlay = setup.underlay.map(placed);
-        page.overlay = setup.overlay.map(placed);
+        // Odd and even pages are those of the document, as for headers and footers.
+        const shows: Record<PageKind, boolean> = {
+          all: true,
+          first: index === 0,
+          rest: index > 0,
+          odd: page.index % 2 === 0,
+          even: page.index % 2 === 1,
+          last: index === pages.length - 1,
+        };
+        const on = (items: RunningBox[], kinds: PageKind[]) =>
+          items.flatMap((item, i) => (shows[kinds[i] ?? 'all'] ? [placed(item)] : []));
+        page.underlay = on(setup.underlay, layers.underlay);
+        page.overlay = on(setup.overlay, layers.overlay);
         if (header) countRepeated(header);
         if (footer) countRepeated(footer);
       }
