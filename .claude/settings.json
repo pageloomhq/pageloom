@@ -15,7 +15,6 @@
       "mcp__pageloom-dev"
     ],
     "deny": [
-      "Bash(git push:*)",
       "Bash(rm -rf:*)",
       "Read(./.env)",
       "Read(./.env.*)",
