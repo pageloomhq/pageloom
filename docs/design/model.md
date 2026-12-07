@@ -123,7 +123,7 @@ Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, spa
 | Hash | Content hash for caching, determinism and change detection |
 
 **Linter** (editor, publish, API, CI): unique IDs and resolvable references, no component cycles, links only to
-`#blockId`, `https:`, `http:`, `mailto:` or `tel:`; bindings exist with compatible types, expressions parse; nothing off-page, keep-together taller than a page flagged; alt text, heading order, contrast; oversized images, too many fonts, deep nesting. Errors block publish; warnings show.
+`#blockId`, `https:`, `http:`, `mailto:` or `tel:`; bindings exist with compatible types, expressions parse; nothing off-page, keep-together taller than a page flagged; alt text, heading order, contrast; oversized images, too many fonts, deep nesting. Errors block publish; warnings show. The design-check rules (`docs/specs/design-check.md`) are part of the linter.
 
 **Round trips:** `load(save(t))` equals `t`; saving twice is identical; migrations produce valid documents; pdfme and HTML imports pass schema and linter.
 

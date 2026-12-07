@@ -27,6 +27,10 @@ https://claude.ai/artifact/QoJvgLQuR1yFTvstfC8xFk
 | `debugging.md` | Repro bundles, observability, engine inspection, rollback, incident process |
 | `build-plan.md` | Definition of done, numbered items for Phases 0 to 7, gates, risks, open decisions |
 | `print-first-track.md` | Current track: build order and rules for shipping `@pageloom/print` before the studio |
+| `opentempl-learnings.md` | Ideas adopted from OpenTempl (OT.1 to OT.6), what is not adopted, reuse rule |
+| `../specs/mcp-server.md` | MCP server: tools, drafts, previews, open-in-studio link (OT.1) |
+| `../specs/design-check.md` | Design check rules, panel and markers (OT.2, 4.15) |
+| `../specs/templates-as-code.md` | Styles × layouts, helper kit, validating build (OT.3, 4.16) |
 | `../specs/print-package.md` | `@pageloom/print`: features, options, header and footer HTML, print CSS, security, releases |
 
 Detailed component specs (older, more detail, v2 files win on conflict): `docs/specs/`.

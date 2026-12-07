@@ -42,7 +42,7 @@ build-step (any build item) · template-format (model v2, builder, commands, JSO
 pagination, PDF writer, golden tests) · data-validation · math-chem · images-assets · html-renderer ·
 api-backend (Phase 3+ only) · debugging-ops (any bug, incident or
 debuggability feature) · plugin-authoring (any new or changed block type) · performance (anything slow or on a hot path) · rich-text-editor (typing, cursor, selection, paste,
-formatting in document mode) · print-package (PR.* items).
+formatting in document mode) · print-package (PR.* items) · mcp-server (OT.1).
 
 Commands: `/next-step`, `/check`, `/adr <title>`, `/golden-review`, `/debug <id>`, `/postmortem`, `/new-block <name>`, `/bench`, `/handoff`, `/resume`, `/print-status`.
 
