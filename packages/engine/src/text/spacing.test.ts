@@ -144,7 +144,8 @@ describe('letter spacing', () => {
     }));
     const started = performance.now();
     createParagraph(text, { fonts, size: 10, spans }).spans(1e9);
-    expect(performance.now() - started).toBeLessThan(1500);
+    // About 0.3 s here and 1.5 s on a shared runner; a line that took quadratic time would take far longer.
+    expect(performance.now() - started).toBeLessThan(5000);
   });
 
   test('leaves joined scripts as they are', () => {

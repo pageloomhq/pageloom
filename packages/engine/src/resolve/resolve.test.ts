@@ -141,8 +141,8 @@ describe('page sizes', () => {
       's',
     ).size;
 
-  test("every preset but a receipt roll has a size, in the standards' millimetres", () => {
-    for (const preset of PAGE_PRESETS.filter((name) => !name.startsWith('Receipt'))) {
+  test("every preset has a size, in the standards' millimetres", () => {
+    for (const preset of PAGE_PRESETS) {
       const { width, height } = of(preset);
       expect(width).toBeGreaterThan(0);
       expect(height).toBeGreaterThanOrEqual(width);
@@ -162,8 +162,20 @@ describe('page sizes', () => {
     expect(() => of({ width: 300, height: 20000 })).toThrow('14,400');
   });
 
-  test('a receipt roll waits for continuous pages', () => {
-    expect(() => of('Receipt80')).toThrow('continuous');
+  test('a roll is as wide as its paper and as long as what is on it, up to what a PDF holds', () => {
+    const roll = (page: object) =>
+      pageGeometry(build.section([], { id: 's', page: { margins: zero, ...page } } as never), 's');
+    expect(roll({ size: 'Receipt80' })).toMatchObject({
+      continuous: true,
+      size: { width: 226.77, height: 14400 },
+    });
+    expect(roll({ size: 'Receipt58' }).size.width).toBe(164.41);
+    expect(roll({ size: { width: 200, height: 300 }, continuous: true }).size).toEqual({
+      width: 200,
+      height: 14400,
+    });
+    expect(roll({ size: 'A4' }).continuous).toBe(false);
+    expect(() => roll({ size: 'Receipt58', orientation: 'landscape' })).toThrow('no orientation');
   });
 });
 

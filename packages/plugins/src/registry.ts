@@ -12,6 +12,7 @@ import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
 import { image } from './image';
 import { keyValue } from './key-value';
+import { pageBreak } from './page-break';
 import { paragraph } from './paragraph';
 import { qr } from './qr';
 import { row } from './row';
@@ -34,6 +35,7 @@ export const PLUGIN_LIST = [
   qr,
   barcode,
   image,
+  pageBreak,
 ] as unknown as BlockPlugin<StoredBlock>[];
 
 export const builtinPlugins: PluginRegistry = createPluginRegistry(PLUGIN_LIST);

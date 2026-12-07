@@ -24,6 +24,7 @@ import {
 import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
+  KeepIgnored,
   Page,
   PageNumbers,
   PageVariants,
@@ -142,6 +143,9 @@ function checkLinked(section: Section, previous: Section | undefined, path: stri
     }
   }
 }
+
+/** Text counts as overflowing its box by more than this, in points: lengths are sums of fractions. */
+const OVERFLOW = 0.01;
 
 // A style rule takes more time than a step of an expression, whether or not it holds.
 const RULE_STEPS = 5;
@@ -454,10 +458,17 @@ export async function layoutDocument(
   const text = createTextService(fonts.chain, layoutCache);
   // Text that was shrunk to fit its box, by block: the smallest scale it was laid out at.
   const shrunk = new Map<string, number>();
+  // Text taller than its box, by block: the most it was, in points.
+  const overflowed = new Map<string, number>();
+  // Keep rules the paginator had to ignore.
+  const kept: KeepIgnored[] = [];
   const textFor = (blockId: string): TextService => ({
     measure: (content) => text.measure(content),
     layout(content, width, box) {
       const result = text.layout(content, width, box);
+      if (box && result.height > box.height + OVERFLOW) {
+        overflowed.set(blockId, Math.max(overflowed.get(blockId) ?? 0, result.height - box.height));
+      }
       if (result.scale !== undefined) {
         shrunk.set(blockId, Math.min(shrunk.get(blockId) ?? 1, result.scale));
       }
@@ -566,6 +577,7 @@ export async function layoutDocument(
   const paginator = createPaginator();
   const results: { setup: SectionSetup; pages: Page[] }[] = [];
   let pageCount = 0;
+  const lastSection = sections.at(-1)?.section;
   for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
     const { size, margins } = geometry;
     const width = size.width - margins.left - margins.right;
@@ -603,7 +615,6 @@ export async function layoutDocument(
     const setup: SectionSetup = {
       id: section.id,
       ...geometry,
-      continuous: false,
       header: variants(header, `${section.id}.header`),
       footer: variants(footer, `${section.id}.footer`),
       underlay: underlay.map(framedBox),
@@ -627,19 +638,30 @@ export async function layoutDocument(
     pageRoom = undefined;
     lap('layout', layoutStart);
     const paginateStart = tick();
-    const pages = paginator.paginate(tree, setup, {
-      firstPage: pageCount,
-      record: (decision) => trace.push(decision),
-      split(box, at) {
-        const found = laidOut.get(box.source.blockId);
-        const plugin = plugins.get(box.type);
-        if (!found || !plugin?.fragment) {
-          const detail = 'The block cannot be split: what it holds is not made smaller to fit it.';
-          throw renderError('render.block_too_tall', box.id, detail);
-        }
-        return plugin.fragment(box, at, found.ctx);
-      },
-    });
+    // A section with nothing to show makes no page, unless the document would have none (adr/0063).
+    const nothing =
+      tree.length === 0 &&
+      !geometry.background &&
+      Object.keys({ ...setup.header, ...setup.footer }).length === 0 &&
+      setup.underlay.length + setup.overlay.length === 0;
+    const pages =
+      nothing && (pageCount > 0 || section !== lastSection)
+        ? []
+        : paginator.paginate(tree, setup, {
+            firstPage: pageCount,
+            record: (decision) => trace.push(decision),
+            adjust: (found) => kept.push(found),
+            split(box, at) {
+              const found = laidOut.get(box.source.blockId);
+              const plugin = plugins.get(box.type);
+              if (!found || !plugin?.fragment) {
+                const detail =
+                  'The block cannot be split: what it holds is not made smaller to fit it.';
+                throw renderError('render.block_too_tall', box.id, detail);
+              }
+              return plugin.fragment(box, at, found.ctx);
+            },
+          });
     lap('paginate', paginateStart);
     pageCount += pages.length;
     results.push({ setup, pages });
@@ -679,7 +701,7 @@ export async function layoutDocument(
       const header = layout(setup.header, () => setup.headerDistance);
       const footer = layout(
         setup.footer,
-        (height) => setup.size.height - setup.footerDistance - height,
+        (height) => page.size.height - setup.footerDistance - height,
       );
       if (header) page.header = header;
       if (footer) page.footer = footer;
@@ -731,6 +753,8 @@ export async function layoutDocument(
     fonts: fonts.data,
     warnings: [...lintWarnings, ...fonts.warnings],
     shrunk,
+    overflowed,
+    kept,
     ...(clock && { timings }),
   });
   return {

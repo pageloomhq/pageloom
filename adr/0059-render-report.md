@@ -34,3 +34,5 @@ a benchmark that enforces the speed budget. This covers the report; the benchmar
 - A host that logs `report` without `timings` gets the same text for the same job, so it can compare runs.
 - A block that shrinks text in a running header or footer is reported once, however many pages it is laid out for.
 - No shipped block shrinks text yet, so `adjustments` is only exercised by a stand-in plugin in tests.
+
+Amended by ADR 0065: `adjustments` now also say when text overflows its box and when a keep rule had to be ignored.
