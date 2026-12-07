@@ -138,6 +138,8 @@ Engine rules (2.2c, adr/0063): `breakBefore` and `breakAfter` take `page`, `oddP
 | Totals or signature at bottom of last page (new page if no room) | `anchor: 'bottomOfLastPage'` |
 | Block at bottom of every page | footer or `anchor: 'bottomOfPage'` |
 
+Engine rules (2.2d, adr/0064): `bottomOfPage` stands on the last lines of its page and the rest flows above it; `bottomOfLastPage` boxes wait and stand together at the foot of the last page, on a new page if there is no room. A roll (`continuous`, or Receipt58/80) is as long as its content, up to 14,400 pt, and has no orientation.
+
 ## Fitting and safety
 
 Fit to pages (spacing, then font size, to minimums); page counts reserved at widest digits, last page re-laid out at most once; no blank pages from trailing breaks or empty sections; page and pass limits (fail clearly, unbilled); render report lists ignored keeps, scaled images, shrunk text, overflow. Golden tests for every case at, just before and just after a page boundary.

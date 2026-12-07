@@ -1,0 +1,197 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 9,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 12
+    },
+    "note": {
+      "size": 8,
+      "color": "#555555"
+    },
+    "total": {
+      "size": 11
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 30,
+          "right": 28,
+          "bottom": 30,
+          "left": 28
+        }
+      },
+      "body": [
+        {
+          "id": "h",
+          "t": "heading",
+          "level": 2,
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Anchored blocks"
+            }
+          ]
+        },
+        {
+          "id": "note",
+          "t": "paragraph",
+          "style": "note",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A note anchored to the foot of the first page; the text above it flows around its room."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          },
+          "anchor": "bottomOfPage"
+        },
+        {
+          "id": "t1",
+          "t": "paragraph",
+          "style": "total",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Total due: 120.00"
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          },
+          "anchor": "bottomOfLastPage"
+        },
+        {
+          "id": "t2",
+          "t": "paragraph",
+          "style": "note",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Paid on receipt, thank you."
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          },
+          "anchor": "bottomOfLastPage"
+        },
+        {
+          "id": "p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        },
+        {
+          "id": "p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        },
+        {
+          "id": "p3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        },
+        {
+          "id": "p4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        },
+        {
+          "id": "p5",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        },
+        {
+          "id": "p6",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        },
+        {
+          "id": "p7",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. The body flows from the top of the page, and what is anchored to the foot of the page or of the last page stands where it says. "
+            }
+          ],
+          "paragraph": {
+            "spaceAfter": 6
+          }
+        }
+      ]
+    }
+  ]
+}

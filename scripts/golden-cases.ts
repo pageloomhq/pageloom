@@ -140,6 +140,8 @@ export const CASES: GoldenCase[] = [
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),
+  folderCase('anchors'),
+  folderCase('receipt'),
   // Small text in many cells differs only in how edges are smoothed.
   folderCase('rows-grids', undefined, 8),
   // Its small text on a first page differs only in how edges are smoothed.

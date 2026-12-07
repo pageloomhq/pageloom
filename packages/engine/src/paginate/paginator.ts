@@ -60,7 +60,6 @@ export function contentArea(section: SectionSetup, index: number, firstPage = 0)
 function checkKeep({ id, keep }: LayoutBox): void {
   const unsupported = (name: keyof KeepRules) =>
     renderError('render.unsupported', id, `"${name}" is not supported yet.`);
-  if (keep.anchor && keep.anchor !== 'flow') throw unsupported('anchor');
   // Columns come with flowing columns (2.5).
   for (const name of ['breakBefore', 'breakAfter'] as const) {
     if (keep[name] === 'column') throw unsupported(name);
@@ -190,7 +189,10 @@ export function createPaginator(): Paginator {
         const number = index + 1;
         pages.push({
           index,
-          size,
+          // A roll is as long as what is on it, and its foot margin and footer.
+          size: section.continuous
+            ? { ...size, height: cursor + (size.height - area.bottom) }
+            : size,
           content,
           underlay: [],
           overlay: [],
@@ -232,9 +234,17 @@ export function createPaginator(): Paginator {
       // What breaks earlier boxes asked for, which the next box that is placed carries out.
       let force: { kind: Forced; boxId: string; reason: BreakReason } | undefined;
       let ifLess: number | 'content' | undefined;
+      /** Boxes anchored to the foot of the last page, which wait for it. */
+      const atLast: LayoutBox[] = [];
 
       for (const [position, first] of tree.entries()) {
         checkKeep(first);
+        // A roll has no foot of a page to anchor to.
+        const anchor = section.continuous ? undefined : first.keep.anchor;
+        if (anchor === 'bottomOfLastPage') {
+          atLast.push(first);
+          continue;
+        }
         const own = first.keep.breakBefore as Forced | undefined;
         const after = first.keep.breakAfter as Forced | undefined;
         if (isRequest(first)) {
@@ -258,6 +268,24 @@ export function createPaginator(): Paginator {
           const full = area.bottom - area.top;
           const needed = less === 'content' ? Math.min(first.height, full) : less;
           if (area.bottom - cursor < needed - SLACK) breakPage(first.id, 'break-if-less-than');
+        }
+        if (anchor === 'bottomOfPage') {
+          // It stands at the foot of the page it falls on, and the rest of the page flows above it.
+          while (first.height > area.bottom - cursor + SLACK) {
+            if (content.length === 0) {
+              const detail = 'It is anchored to the foot of a page, and does not fit one.';
+              throw renderError('render.block_too_tall', first.id, detail);
+            }
+            breakPage(first.id, 'overflow');
+          }
+          const left = pageMargins(section, pages.length, ctx.firstPage).left + first.x;
+          content.push({
+            box: { ...first, x: left, y: area.bottom - first.height },
+            continues: false,
+          });
+          area = { ...area, bottom: area.bottom - first.height };
+          if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
+          continue;
         }
         let box = first;
         let continued = false;
@@ -315,6 +343,24 @@ export function createPaginator(): Paginator {
           }
         }
         if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
+      }
+      if (atLast.length > 0) {
+        // They stand together at the foot of the last page, on a new one if there is no room.
+        const total = atLast.reduce((sum, box) => sum + box.height, 0);
+        if (total > area.bottom - cursor + SLACK) {
+          if (content.length > 0) breakPage(atLast[0]?.id ?? '', 'overflow');
+          if (total > area.bottom - cursor + SLACK) {
+            const detail = 'What is anchored to the foot of the last page does not fit one page.';
+            throw renderError('render.block_too_tall', atLast[0]?.id, detail);
+          }
+        }
+        const left = pageMargins(section, pages.length, ctx.firstPage).left;
+        let y = area.bottom - total;
+        for (const box of atLast) {
+          content.push({ box: { ...box, x: left + box.x, y }, continues: false });
+          y += box.height;
+        }
+        cursor = area.bottom;
       }
       if (content.length > 0 || pages.length === 0) endPage();
       return pages;

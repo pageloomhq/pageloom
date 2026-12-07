@@ -160,8 +160,8 @@ describe('createPaginator', () => {
     expect(() => paginate([solid], section(2 * ROW))).toThrow('render.block_too_tall');
     // The repeated header leaves no room for another row.
     expect(() => paginate([rowsBox('t', 3)], section(ROW * 1.5))).toThrow('block_too_tall');
-    const later = { anchor: 'bottomOfPage' as const };
-    expect(() => paginate([rowsBox('t', 3, false, later)], section(99))).toThrow('anchor');
+    const later = { breakBefore: 'column' as const };
+    expect(() => paginate([rowsBox('t', 3, false, later)], section(99))).toThrow('breakBefore');
   });
 
   test('allows as many pages as the limit and no more', () => {
@@ -474,5 +474,87 @@ describe('forced and conditional breaks', () => {
       ),
       { seed: 11, numRuns: 200 },
     );
+  });
+});
+
+describe('anchors and rolls', () => {
+  const ids = (result: ReturnType<typeof paginate>) =>
+    result.pages.map((page) => page.content.map(({ box }) => box.id));
+  const at = (result: ReturnType<typeof paginate>, page: number, id: string) =>
+    result.pages[page]?.content.find(({ box }) => box.id === id)?.box;
+  const room = section(5 * ROW);
+
+  test('a box anchored to the foot of a page stands there, and the rest flows above it', () => {
+    const result = paginate(
+      [
+        rowsBox('a', 1, false),
+        rowsBox('s', 1, false, { anchor: 'bottomOfPage' }),
+        rowsBox('b', 4, false),
+      ],
+      room,
+    );
+    // The page is 10 to 110: the anchor takes 90 to 110, and b has room for three rows above it.
+    expect(at(result, 0, 's')?.y).toBe(90);
+    expect(at(result, 0, 'b')?.y).toBe(30);
+    expect(ids(result)).toEqual([['a', 's', 'b'], ['b']]);
+    for (const { box } of result.pages[0]?.content ?? []) {
+      if (box.id !== 's') expect(box.y + box.height).toBeLessThanOrEqual(90 + 0.001);
+    }
+  });
+
+  test('moves to a new page when there is no room left for it', () => {
+    const result = paginate(
+      [rowsBox('a', 5, false), rowsBox('s', 1, false, { anchor: 'bottomOfPage' })],
+      room,
+    );
+    expect(ids(result)).toEqual([['a'], ['s']]);
+    expect(at(result, 1, 's')?.y).toBe(90);
+    expect(() => paginate([rowsBox('s', 6, false, { anchor: 'bottomOfPage' })], room)).toThrow(
+      'does not fit',
+    );
+  });
+
+  test('boxes anchored to the last page wait for it, and stand together at its foot', () => {
+    const last = { anchor: 'bottomOfLastPage' as const };
+    const result = paginate(
+      [
+        rowsBox('t1', 1, false, last),
+        rowsBox('a', 7, false),
+        rowsBox('t2', 1, false, last),
+        rowsBox('b', 1, false),
+      ],
+      room,
+    );
+    expect(ids(result)).toEqual([['a'], ['a', 'b', 't1', 't2']]);
+    expect(at(result, 1, 't1')?.y).toBe(70);
+    expect(at(result, 1, 't2')?.y).toBe(90);
+    // With no room left they start a page of their own, and a document of only these has one page.
+    const full = paginate([rowsBox('a', 5, false), rowsBox('t', 2, false, last)], room);
+    expect(ids(full)).toEqual([['a'], ['t']]);
+    expect(at(full, 1, 't')?.y).toBe(70);
+    expect(ids(paginate([rowsBox('t', 1, false, last)], room))).toEqual([['t']]);
+  });
+
+  test('a roll is one page as long as its content, and divides where a PDF cannot hold it', () => {
+    const roll = (height: number) =>
+      section(height, { continuous: true, size: { width: 200, height } });
+    const one = paginate([rowsBox('a', 3, false), rowsBox('b', 2, false)], roll(5000));
+    expect(one.pages).toHaveLength(1);
+    // The top margin, five rows and the foot margin.
+    expect(one.pages[0]?.size).toEqual({ width: 200, height: 10 + 5 * ROW + 10 });
+    // Anchors mean nothing on a roll.
+    const anchored = paginate([rowsBox('a', 1, false, { anchor: 'bottomOfPage' })], roll(5000));
+    expect(anchored.pages[0]?.size.height).toBe(10 + ROW + 10);
+    const forced = paginate(
+      [rowsBox('a', 2, false), rowsBox('b', 1, false, { breakBefore: 'page' })],
+      roll(5000),
+    );
+    expect(forced.pages.map((page) => page.size.height)).toEqual([
+      10 + 2 * ROW + 10,
+      10 + ROW + 10,
+    ]);
+    const long = paginate([rowsBox('a', 30, false)], roll(200));
+    expect(long.pages.length).toBeGreaterThan(1);
+    for (const page of long.pages.slice(0, -1)) expect(page.size.height).toBeLessThanOrEqual(200);
   });
 });

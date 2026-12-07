@@ -604,7 +604,6 @@ export async function layoutDocument(
     const setup: SectionSetup = {
       id: section.id,
       ...geometry,
-      continuous: false,
       header: variants(header, `${section.id}.header`),
       footer: variants(footer, `${section.id}.footer`),
       underlay: underlay.map(framedBox),
@@ -690,7 +689,7 @@ export async function layoutDocument(
       const header = layout(setup.header, () => setup.headerDistance);
       const footer = layout(
         setup.footer,
-        (height) => setup.size.height - setup.footerDistance - height,
+        (height) => page.size.height - setup.footerDistance - height,
       );
       if (header) page.header = header;
       if (footer) page.footer = footer;

@@ -54,6 +54,9 @@ const SIZES: Partial<Record<string, Size>> = {
   Statement: pt(5.5, 8.5, IN),
   'JIS-B4': pt(257, 364, MM),
   'JIS-B5': pt(182, 257, MM),
+  // Rolls: as long as the content, up to what a PDF can hold (continuous pages).
+  Receipt58: { width: Math.round(58 * MM * 100) / 100, height: 14400 },
+  Receipt80: { width: Math.round(80 * MM * 100) / 100, height: 14400 },
 };
 
 /** The largest side a PDF reader accepts (PDF 1.7, Annex C). */
@@ -68,6 +71,8 @@ export interface PageGeometry {
   /** For the first page of the section, whole. */
   firstPageMargins?: Box;
   mirrored: boolean;
+  /** One page as long as its content, up to `size.height`, and then another (a roll). */
+  continuous: boolean;
   headerDistance: number;
   footerDistance: number;
   /** A page of an uploaded PDF under the content (adr/0054). */
@@ -75,15 +80,18 @@ export interface PageGeometry {
 }
 
 export function pageGeometry({ page }: Section, path: string): PageGeometry {
-  for (const key of ['continuous', 'bleed', 'cropMarks'] as const) {
+  for (const key of ['bleed', 'cropMarks'] as const) {
     if (page[key]) throw renderError('render.unsupported', `${path}.page.${key}`);
   }
   const found = typeof page.size === 'string' ? SIZES[page.size] : page.size;
-  if (!found) {
-    const reason = /^Receipt/.test(String(page.size))
-      ? 'A receipt roll needs continuous pages.'
-      : undefined;
-    throw renderError('render.unsupported', `${path}.page.size`, reason);
+  if (!found) throw renderError('render.unsupported', `${path}.page.size`);
+  const continuous = page.continuous === true || /^Receipt/.test(String(page.size));
+  if (continuous && page.orientation === 'landscape') {
+    throw renderError(
+      'render.unsupported',
+      `${path}.page.orientation`,
+      'A roll has no orientation.',
+    );
   }
   // The dialog's smaller limits (51 mm sides, 25 mm of content) are the editor's to enforce.
   if (Math.max(found.width, found.height) > MAX_SIDE) {
@@ -94,10 +102,12 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     );
   }
   const landscape = page.orientation === 'landscape';
-  const size = {
-    width: landscape ? found.height : found.width,
-    height: landscape ? found.width : found.height,
-  };
+  const size = continuous
+    ? { width: found.width, height: MAX_SIDE }
+    : {
+        width: landscape ? found.height : found.width,
+        height: landscape ? found.width : found.height,
+      };
   const { headerDistance = DISTANCE, footerDistance = DISTANCE, mirrored = false, gutter } = page;
   // The gutter is part of the margin on its edge, and mirrored pages then swap the sides.
   const withGutter = (box: Box): Box =>
@@ -134,6 +144,7 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     margins,
     ...(firstPageMargins && { firstPageMargins }),
     mirrored,
+    continuous,
     headerDistance,
     footerDistance,
   };
