@@ -197,7 +197,8 @@ describe('what a copy costs', () => {
     }
     expect(found).toBeInstanceOf(BackgroundError);
     expect((found as BackgroundError).kind).toBe('too_large');
-  });
+    // Built from a megabyte repeated, which takes seconds on a slow runner: more than the default 5.
+  }, 30_000);
 
   test('an object that one page copies and another reads as content is nothing to the other', async () => {
     // Object 7 is a form on page 1 and the content of page 2, which also names it among its resources.
