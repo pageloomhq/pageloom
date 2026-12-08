@@ -129,9 +129,10 @@ export interface BlockPlugin<B extends StoredBlock, C = unknown> {
    * The block holds blocks, which it sets with `layoutChildren`. The engine resolves, checks and
    * fills each of them as it does the blocks of a section (adr/0040). `true`: its `children` are
    * the blocks. `'items'`: each of its `children` has a `block`, and shows one block or none
-   * (adr/0044).
+   * (adr/0044). `'cells'`: the `blocks` of each cell of its `rows`, a cell covered by a merge being
+   * `null` (adr/0072).
    */
-  holdsChildren?: true | 'items';
+  holdsChildren?: true | 'items' | 'cells';
   type: string;
   version: number;
   schema: TSchema;

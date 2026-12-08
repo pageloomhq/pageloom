@@ -4,7 +4,7 @@ import type { MeasureContext, Measurement, ResolvedStyle } from '@pageloom/engin
 import { type Range, sizeOfColumns } from '../shared/columns';
 import { textContent } from '../shared/runs';
 import { bodyRows, footerCells, hasFooter, hasHeader, type TableBlock } from './data';
-import { PADDING } from './layout';
+import { PADDING, staticRanges } from './static';
 
 export interface TableRows {
   /** Each row's cells and the style its text is set in. */
@@ -54,13 +54,16 @@ export function columnRange(
 }
 
 export function measure(block: TableBlock, ctx: MeasureContext): Measurement {
-  const found = tableRows(block, ctx);
+  const found = block.rows === undefined ? tableRows(block, ctx) : undefined;
   // A table hidden for want of rows takes no room.
-  if (found.hidden) return { min: 0, max: 0 };
+  if (found?.hidden) return { min: 0, max: 0 };
+  const range = found
+    ? (column: number) => columnRange(block, found, ctx, column)
+    : staticRanges(block, ctx);
   return sizeOfColumns(
     block.columns.map((column) => column.width),
     (column) => {
-      const { min, max } = columnRange(block, found, ctx, column);
+      const { min, max } = range(column);
       const least = block.columns[column]?.min ?? 0;
       return { min: Math.max(min, least), max: Math.max(max, least) };
     },

@@ -1,9 +1,18 @@
 # Table
 
-Rows from data. Properties: `binding` (the path of a list), `columns` (`header`, `path` or `cell`, `format`,
+Rows from data, or fixed rows of blocks. Properties: `binding` (the path of a list) or `rows`, `columns` (`header`, `path` or `cell`, `format`,
 `width`, `min`, `align`, `footer`), `headerRows` (0 or 1, default 1), `repeatHeaderRows` (default true),
 `minRowsTop` and `minRowsBottom` (default 2), `whenEmpty` (`row`, the default, or `hide`), `footer`
-(`lastPage`, the default, or `none`) and `rowStyleWhen`.
+(`lastPage`, the default, or `none`), `rowStyleWhen`, `headerColumn` and `rowHeights`.
+
+- A static table's `rows` hold cells of blocks, with `colspan`, `rowspan`, `valign`, `background` and per-side
+  `borders`; a place a merge covers is `null`. Its first `headerRows` rows (0 to 3) are its header. Its columns give
+  only widths (adr/0072).
+- A merged cell is as high as its rows, and makes the last of them higher if it needs to. Rows joined by a merge move
+  to a new page together.
+- `rowHeights` (static tables): `min` or `exact` for each row; content taller than an exact height is an error.
+- `headerColumn`: the first column's cells head their rows, and are shaded.
+- A border set on a cell's side replaces its neighbour's line there.
 
 - A column shows its `path` in each row, with its `format`, or its `cell`: text, `field` and `break` runs, where a
   field's path is read from the row's item (adr/0071).
@@ -16,8 +25,8 @@ Rows from data. Properties: `binding` (the path of a list), `columns` (`header`,
   Rows are never split, whatever `allowRowSplit` says, so a row taller than a page is an error.
 - A word wider than its column is an error.
 - Header and footer cells are shaded. Every cell has a thin border.
-- Not yet (item 2.4): static rows, a footer on every page, carried totals, continuation rows, row splitting,
-  header columns, row heights and dynamic columns. A template that uses them is rejected.
+- Not yet (item 2.4): a footer on every page, carried totals, continuation rows, row splitting, dynamic columns
+  and a cell's `align`. A template that uses them is rejected.
 - Tag: `Table`; rows and cells are tagged by item 1.8.
 
 ```json

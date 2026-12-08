@@ -1,18 +1,26 @@
-import type { Run } from '@pageloom/core';
+import type { Paint, Run, Side, Stroke } from '@pageloom/core';
 import type { LayoutBox, LayoutContext, LineBox, ResolvedStyle } from '@pageloom/engine';
 import type { Range } from '../shared/columns';
 import { textContent } from '../shared/runs';
 import type { TableBlock } from './data';
 import { columnRange, tableRows } from './measure';
+import { PADDING, staticLayout, staticRanges } from './static';
 import { tableWidths } from './widths';
 
-/** Space between a cell's border and its text. */
-export const PADDING = 4;
+export { PADDING };
 
 export interface CellContent {
+  /** A header cell, shaded unless it has a background. */
   header: boolean;
   /** A cell of the footer row, shaded as the header is. */
   footer?: boolean;
+  background?: Paint;
+  /**
+   * Each side, where a border is set on the cell or its neighbour (adr/0072): the cell's own line,
+   * `null` where the neighbour draws its own instead, or absent for the usual line. Without it, the
+   * cell is outlined as every other.
+   */
+  edges?: Partial<Record<Side, Stroke | null>>;
 }
 
 export type TableBox = LayoutBox<CellContent>;
@@ -33,6 +41,19 @@ const shifted = ({ runs, leaders, decorations, links, images, y, ...line }: Line
 });
 
 export function layout(block: TableBlock, ctx: LayoutContext, width: number): TableBox {
+  if (block.rows !== undefined) {
+    const range = staticRanges(block, ctx);
+    const known = new Map<number, Range>();
+    const cached = (column: number) => {
+      let found = known.get(column);
+      if (!found) {
+        found = range(column);
+        known.set(column, found);
+      }
+      return found;
+    };
+    return staticLayout(block, ctx, width, tableWidths(block.columns, width, cached, block.id));
+  }
   const found = tableRows(block, ctx);
   const ranges = new Map<number, Range>();
   const range = (column: number) => {
@@ -76,6 +97,7 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
     const children = cells.map((runs, i) => {
       const column = block.columns[i];
       const own = widths[i] as number;
+      const heads = block.headerColumn === true && i === 0;
       const align = column?.align;
       const style = align && align !== 'stretch' ? ctx.resolveStyle({ align }, rowStyle) : rowStyle;
       const content = textContent(runs, style, ctx, block.id);
@@ -83,12 +105,16 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
       height = Math.max(height, text.height);
       const cell: TableBox = {
         ...box(`${id}.c${i}`, 'cell', 0),
-        // A header cell heads its column; it is not a row's heading.
-        tag: header ? { role: 'TH', scope: 'Column' } : { role: 'TD' },
+        // A header cell heads its column; a cell of the header column heads its row.
+        tag: header
+          ? { role: 'TH', scope: 'Column' }
+          : heads
+            ? { role: 'TH', scope: 'Row' }
+            : { role: 'TD' },
         x,
         width: own,
         lines: text.lines.map(shifted),
-        content: { header, ...(footer && { footer }) },
+        content: { header: header || heads, ...(footer && { footer }) },
       };
       x += own;
       return cell;

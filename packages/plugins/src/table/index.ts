@@ -10,6 +10,8 @@ import { validate } from './validate';
 
 export const table: BlockPlugin<TableBlock, CellContent> = {
   apiVersion: 1,
+  // The blocks of a static table's cells (adr/0072).
+  holdsChildren: 'cells',
   type: 'table',
   version: 1,
   schema: tableSchema,
@@ -29,6 +31,8 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
     return [...outside, binding, ...bound.map((path) => `${binding}.${path}`)];
   },
   resources(block, _, values) {
+    // The blocks in a static table's cells ask for their own.
+    if (block.rows !== undefined) return [];
     const header = hasHeader(block) ? block.columns.map((column) => column.header ?? []) : [];
     const footer = hasFooter(block) ? footerCells(block) : [];
     const outside = textRequests([...header, ...footer].flat(), block.id);
