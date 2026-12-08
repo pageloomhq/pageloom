@@ -1,7 +1,7 @@
 // Replaces field, page-number, `now` and break runs with text before plugins see a block, so only the engine
 // reads data and page numbers into text (docs/design/contracts.md, section 5).
 import type { Block, Marks, Run } from '@pageloom/core';
-import type { PageNumbers } from '../contracts/pagination';
+import type { RunningPage } from '../contracts/pagination';
 import type { ValueReader } from '../contracts/plugin';
 import { renderError } from '../render/error';
 import { assetOf } from './asset';
@@ -11,8 +11,8 @@ import { formatNumber } from './number-format';
 
 export interface RunValues {
   values: ValueReader;
-  /** Absent in the body, where page numbers are not available (items 2.3 and 2.6). */
-  numbers?: PageNumbers;
+  /** The page's numbers and running titles: absent in the body, where they are not known (items 2.3 and 2.6). */
+  page?: RunningPage;
   /** The generation time, which `now` runs show. */
   now?: Date;
   /** The block a link to `#target` leads to from here, where a repeat has made copies of it. */
@@ -36,7 +36,7 @@ function relinked(marks: Marks | undefined, { linkTarget }: RunValues): Marks | 
 }
 
 function replace(run: Run, context: RunValues, path: string): Run {
-  const { values, numbers, now } = context;
+  const { values, page, now } = context;
   if (run.r === 'text') {
     const marks = relinked(run.marks, context);
     return marks === run.marks ? run : text(run.text, marks);
@@ -53,9 +53,13 @@ function replace(run: Run, context: RunValues, path: string): Run {
     return text(values.text(run.path, run.format), relinked(run.marks, context));
   }
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
-    if (!numbers) throw renderError('render.unsupported', path, 'Page numbers in the body.');
-    const found = numbers[run.scope ?? 'document'];
+    if (!page) throw renderError('render.unsupported', path, 'Page numbers in the body.');
+    const found = page.numbers[run.scope ?? 'document'];
     return text(formatNumber(run.r === 'pageNumber' ? found.number : found.count, run.format));
+  }
+  if (run.r === 'runningTitle') {
+    if (!page) throw renderError('render.unsupported', path, 'Running titles in the body.');
+    return text(page.titles[run.level] ?? '');
   }
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };
