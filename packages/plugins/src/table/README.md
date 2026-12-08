@@ -21,11 +21,15 @@ Rows from data, or fixed rows of blocks. Properties: `binding` (the path of a li
   on the last page only. There is no break between it and the last row.
 - Widths are points, percentages, `auto` or `fill` (the default). `auto` columns take what their content needs,
   `fill` columns share what is left; a column that would get less than its `min` gets the `min`.
-- Pages break between rows only. The header repeats on later pages, and no page ends with the header alone.
-  Rows are never split, whatever `allowRowSplit` says, so a row taller than a page is an error.
+- Pages break between rows. The header repeats on later pages, and no page ends with the header alone.
+  A row a page holds moves to the next page whole. A row taller than a page divides between the lines of its
+  cells, each cell at its own last line above the break, and the render report notes it (`row-split`). A block in
+  a cell divides by its own rules; a table in a cell repeats its header (adr/0073). With `allowRowSplit` off, such
+  a row first moves to a page of its own. Rows joined by a merge never divide, so a merge taller than a page is
+  an error.
 - A word wider than its column is an error.
 - Header and footer cells are shaded. Every cell has a thin border.
-- Not yet (item 2.4): a footer on every page, carried totals, continuation rows, row splitting, dynamic columns
+- Not yet (item 2.4): a footer on every page, carried totals, continuation rows, dynamic columns
   and a cell's `align`. A template that uses them is rejected.
 - Tag: `Table`; rows and cells are tagged by item 1.8.
 

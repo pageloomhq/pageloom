@@ -94,6 +94,11 @@ export interface LayoutContext extends MeasureContext {
   frameHeight?: number;
   /** Lays out blocks held inside this one, each in a frame of that height if one is given. */
   layoutChildren(blocks: readonly Block[], width: number, frameHeight?: number): LayoutBox[];
+  /**
+   * Divides a box that `layoutChildren` made, or a part of one, at one of its opportunities, through
+   * its own plugin, as the paginator does (adr/0073). A box that cannot be divided is an error.
+   */
+  split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox];
 }
 
 export interface DrawContext {

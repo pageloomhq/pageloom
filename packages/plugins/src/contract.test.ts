@@ -74,6 +74,9 @@ const context: LayoutContext = {
   },
   measureChildren: () => ({ min: 0, max: 0 }),
   layoutChildren: () => [],
+  split: () => {
+    throw new Error('No children to split.');
+  },
 };
 
 const block: ImageBlock = { id: 'i', t: 'image', source: { kind: 'asset', assetId: 'logo' } };

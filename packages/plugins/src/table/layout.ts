@@ -4,7 +4,8 @@ import type { Range } from '../shared/columns';
 import { textContent } from '../shared/runs';
 import type { TableBlock } from './data';
 import { columnRange, tableRows } from './measure';
-import { PADDING, staticLayout, staticRanges } from './static';
+import { insideBreaks } from './split';
+import { PADDING, splitCost, staticLayout, staticRanges } from './static';
 import { tableWidths } from './widths';
 
 export { PADDING };
@@ -153,15 +154,20 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
   // A header that appears once is not one of the rows a page must keep.
   if (header && first && !repeats) first.kind = 'block';
   // No break between the header and the first row under it, or above the footer row.
-  const breaks = rows
+  const between = rows
     .slice(header ? 2 : 1, footer ? -1 : undefined)
     .map((next) => ({ at: next.y, cost: 0, kind: 'between-rows' as const }));
+  const repeat = header && first && repeats ? [first] : undefined;
+  const room = ctx.pageRoom === undefined ? undefined : ctx.pageRoom - (repeat?.[0]?.height ?? 0);
+  const breaks = [...between, ...insideBreaks(rows, repeat, room, splitCost(block))].sort(
+    (a, b) => a.at - b.at,
+  );
   return {
     ...box(block.id, 'block', 0),
     height,
     children: rows,
     breaks,
-    ...(header && first && repeats && { repeat: [first] }),
+    ...(repeat && { repeat }),
     keep: {
       minRowsTop: block.minRowsTop ?? 2,
       minRowsBottom: block.minRowsBottom ?? 2,

@@ -9,6 +9,7 @@ import {
 import type { Range } from '../shared/columns';
 import type { TableBlock } from './data';
 import type { CellContent } from './layout';
+import { dividesRow, insideBreaks } from './split';
 
 /** Space between a cell's border and what it holds. */
 export const PADDING = 4;
@@ -27,6 +28,12 @@ export interface GridProblem {
   path: string;
   detail: string;
 }
+
+/**
+ * What a break inside a row costs: with `allowRowSplit` off, a row taller than a page moves to a page
+ * of its own before it divides (adr/0073).
+ */
+export const splitCost = ({ allowRowSplit = true }: TableBlock) => (allowRowSplit ? 0 : 1);
 
 /** How many of a static table's rows are header rows. */
 export const staticHeaderRows = ({ rows = [], headerRows = 1 }: TableBlock) =>
@@ -231,6 +238,9 @@ export function staticLayout(
     heights[last] = (heights[last] ?? 0) + needed - has;
   });
 
+  const repeats = headers > 0 && block.repeatHeaderRows !== false;
+  const headerHeight = repeats ? heights.slice(0, headers).reduce((sum, own) => sum + own, 0) : 0;
+  const room = ctx.pageRoom === undefined ? undefined : ctx.pageRoom - headerHeight;
   const tops: number[] = [];
   heights.reduce((y, own, r) => {
     tops[r] = y;
@@ -247,7 +257,8 @@ export function staticLayout(
       const { cell, column, rowspan } = placed;
       const tall = heights.slice(r, r + rowspan).reduce((sum, own) => sum + own, 0);
       const content = laid[at] ?? { boxes: [], height: 0 };
-      const free = tall - content.height;
+      // A row that divides keeps its cells' content at their tops.
+      const free = dividesRow(tall, room) ? 0 : tall - content.height;
       const shift = cell.valign === 'middle' ? free / 2 : cell.valign === 'bottom' ? free : 0;
       const heads = header || (headerColumn && column === 0);
       const edge = edges[at];
@@ -306,7 +317,8 @@ export function staticLayout(
     // None between header rows, under them before the first row, or inside a merge.
     return open && r > headers ? [{ at: next.y, cost: 0, kind: 'between-rows' as const }] : [];
   });
-  const repeats = headers > 0 && block.repeatHeaderRows !== false;
+  const repeat = repeats ? rowBoxes.slice(0, headers) : undefined;
+  const inside = insideBreaks(rowBoxes, repeat, room, splitCost(block));
   return {
     id: block.id,
     type: 'table',
@@ -316,8 +328,8 @@ export function staticLayout(
     width,
     height,
     children: rowBoxes,
-    breaks,
-    ...(repeats && { repeat: rowBoxes.slice(0, headers) }),
+    breaks: [...breaks, ...inside].sort((a, b) => a.at - b.at),
+    ...(repeat && { repeat }),
     keep: { minRowsTop: block.minRowsTop ?? 2, minRowsBottom: block.minRowsBottom ?? 2 },
     source,
   };
