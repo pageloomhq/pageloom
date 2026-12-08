@@ -29,6 +29,8 @@ import type {
   PageNumbers,
   PageVariants,
   RunningBox,
+  RunningPage,
+  RunningTitles,
   SectionSetup,
 } from '../contracts/pagination';
 import type {
@@ -114,6 +116,20 @@ const PROVISIONAL: PageNumbers = {
   section: { number: 999, count: 999 },
   record: { number: 999, count: 999 },
 };
+
+const TITLE_LEVELS = [1, 2, 3] as const;
+
+/** A heading's level and text, as running titles show it, for headings of levels 1 to 3. */
+function titleOf(block: Block): { level: 1 | 2 | 3; text: string } | undefined {
+  if (block.t !== 'heading') return undefined;
+  const level = block.level ?? 1;
+  if (level > 3) return undefined;
+  const text = block.runs.map((run) => (run.r === 'text' ? run.text : '')).join('');
+  return { level: level as 1 | 2 | 3, text };
+}
+
+/** Whether a block, or one in it, shows a running title. Templates hold no data, so this reads only them. */
+const showsTitles = (block: Block) => JSON.stringify(block).includes('"r":"runningTitle"');
 
 function check(input: unknown, warnings: PageloomError[]): TemplateDocument {
   const result = validateTemplate(input);
@@ -290,19 +306,19 @@ export async function layoutDocument(
     };
     return { data: own.data, values: { ...own, list } };
   };
-  const filled = (block: Block, numbers?: PageNumbers): Block => {
+  const filled = (block: Block, page?: RunningPage): Block => {
     const held = heldBy(block);
     // What a container holds is filled block by block: each may read an item of its own.
     const own = held ? ({ ...block, children: [] } as Block) : block;
     const done = replaceRuns(own, {
       values: expansion.valuesOf(block.id),
       linkTarget: (target) => expansion.linkTarget(block.id, target),
-      ...(numbers && { numbers }),
+      ...(page && { page }),
       ...(now && { now }),
     });
     if (!held) return done;
     // The runs of the container itself, then each block it holds, put back where it stood.
-    const filledHeld = held.blocks.map((child) => [filled(child, numbers)]);
+    const filledHeld = held.blocks.map((child) => [filled(child, page)]);
     return { ...done, ...held.with(filledHeld) } as Block;
   };
 
@@ -436,6 +452,38 @@ export async function layoutDocument(
     }
   };
   const running = new Map<string, Block>();
+  const repeatedOf = ({ header, footer, underlay, overlay }: PreparedSection) => [
+    ...[...Object.values(header), ...Object.values(footer)].flatMap((blocks) => blocks ?? []),
+    ...[...underlay, ...overlay].map((item) => item.block),
+  ];
+  // A running title is measured as the longest heading of its level, and the fonts are chosen for all of
+  // them (adr/0070). The headings are read only where a title is shown.
+  const titles = new Map<1 | 2 | 3, string[]>(TITLE_LEVELS.map((level) => [level, []]));
+  if (sections.some((section) => repeatedOf(section).some(showsTitles))) {
+    for (const { body } of sections) {
+      for (const top of body) {
+        const shown = filled(top);
+        for (const block of [shown, ...blocksWithin(shown)]) {
+          const title = titleOf(block);
+          if (title) titles.get(title.level)?.push(title.text);
+        }
+      }
+    }
+  }
+  const longest = (texts: string[]) =>
+    texts.reduce((found, text) => (text.length > found.length ? text : found), '');
+  const provisional: RunningPage = {
+    numbers: PROVISIONAL,
+    titles: Object.fromEntries(
+      TITLE_LEVELS.map((level) => [level, longest(titles.get(level) ?? [])]),
+    ),
+  };
+  const everyTitle: RunningPage = {
+    numbers: PROVISIONAL,
+    titles: Object.fromEntries(
+      TITLE_LEVELS.map((level) => [level, [...new Set(titles.get(level))].join(' ')]),
+    ),
+  };
   for (const { body, header, footer, underlay, overlay } of sections) {
     for (const block of body) collectAll(filled(block));
     // What stands on every page, and may show the number of the page.
@@ -449,9 +497,10 @@ export async function layoutDocument(
       if (rule) throw renderError('render.unsupported', `${block.id}.${rule}`);
     }
     for (const block of repeated) {
-      const provisional = filled(block, PROVISIONAL);
-      collectAll(provisional);
-      for (const found of [provisional, ...blocksWithin(provisional)]) {
+      const measured = filled(block, provisional);
+      if (showsTitles(block)) collectAll(filled(block, everyTitle));
+      else collectAll(measured);
+      for (const found of [measured, ...blocksWithin(measured)]) {
         running.set(found.id, found);
       }
     }
@@ -568,8 +617,8 @@ export async function layoutDocument(
   /** An item of an underlay or overlay, which is not stretched or clipped to its frame. */
   const framedBox = ({ frame, block }: CanvasItem): RunningBox => ({
     height: frame.h,
-    layout: (numbers) => ({
-      ...layoutBlock(filled(block, numbers), frame.w, frame.h),
+    layout: (page) => ({
+      ...layoutBlock(filled(block, page), frame.w, frame.h),
       x: frame.x,
       y: frame.y,
     }),
@@ -591,9 +640,9 @@ export async function layoutDocument(
       const width = size.width - margins.left - margins.right;
 
       const runningBox = (blocks: Block[], id: string): RunningBox => {
-        const layout = (numbers: PageNumbers): LayoutBox => {
+        const layout = (page: RunningPage): LayoutBox => {
           const { boxes, height } = stack(
-            blocks.map((block) => filled(block, numbers)),
+            blocks.map((block) => filled(block, page)),
             width,
           );
           return {
@@ -610,7 +659,7 @@ export async function layoutDocument(
             source: { blockId: section.id, path: id },
           };
         };
-        return { height: Math.max(layout(PROVISIONAL).height, taller.get(id) ?? 0), layout };
+        return { height: Math.max(layout(provisional).height, taller.get(id) ?? 0), layout };
       };
       const variants = (set: Running, id: string): PageVariants => ({
         ...(set.default && { default: runningBox(set.default, `${id}.default`) }),
@@ -690,14 +739,25 @@ export async function layoutDocument(
     const runningStart = tick();
     const countRepeated = createRepeatBudget();
     const grown = new Map<string, number>();
+    // The last heading of each level started so far. The rest of a divided heading stands at the top
+    // of a page, before any later one, so meeting it again changes nothing.
+    const current: RunningTitles = {};
+    const startHeadings = (box: LayoutBox) => {
+      const block = laidOut.get(box.source.blockId)?.block;
+      const title = block && titleOf(block);
+      if (title) current[title.level] = title.text;
+      for (const child of box.children) startHeadings(child);
+    };
     for (const { setup, pages, layers } of results) {
       for (const [index, page] of pages.entries()) {
+        for (const { box } of page.content) startHeadings(box);
         const inSection = { number: index + setup.firstNumber, count: pages.length };
         const numbers: PageNumbers = {
           document: { number: page.index + 1, count: pageCount },
           section: inSection,
           record: inSection,
         };
+        const onPage: RunningPage = { numbers, titles: { ...current } };
         const { number } = numbers[setup.numbering];
         page.numbering = { number, label: String(number), scope: setup.numbering };
         const { background } = setup;
@@ -711,7 +771,7 @@ export async function layoutDocument(
         const layout = (variants: PageVariants, top: (height: number) => number) => {
           const found = variantFor(variants, index, pages[0]?.index, index === pages.length - 1);
           if (!found) return undefined;
-          const box = found.layout(numbers);
+          const box = found.layout(onPage);
           // A shorter one stands in the room kept for it: a footer at the foot, a header at the top.
           if (box.height > found.height + 0.001) {
             grown.set(box.id, Math.max(grown.get(box.id) ?? 0, box.height));
@@ -728,7 +788,7 @@ export async function layoutDocument(
         if (footer) page.footer = footer;
         // Counted as each is made, so that no more is made than may be.
         const placed = (item: RunningBox) => {
-          const box = item.layout(numbers);
+          const box = item.layout(onPage);
           countRepeated(box);
           return box;
         };

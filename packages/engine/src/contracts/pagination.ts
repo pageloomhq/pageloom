@@ -26,7 +26,16 @@ export type PageNumbers = Record<NumberScope, { number: number; count: number }>
  */
 export interface RunningBox {
   height: number;
-  layout(numbers: PageNumbers): LayoutBox;
+  layout(page: RunningPage): LayoutBox;
+}
+
+/** For each heading level, the text of the last heading of it that started on or before a page. */
+export type RunningTitles = Partial<Record<1 | 2 | 3, string>>;
+
+/** What a header, footer, underlay or overlay may show of its page (adr/0070). */
+export interface RunningPage {
+  numbers: PageNumbers;
+  titles: RunningTitles;
 }
 
 /**

@@ -54,8 +54,29 @@ test('turns a break into a newline and still rejects other runs', () => {
   expect(replaceRuns(block, { values: empty })).toMatchObject({
     runs: [{ text: 'a' }, { r: 'text', text: '\n' }, { text: 'b' }],
   });
-  const titled = build.paragraph([{ r: 'runningTitle', level: 1 }], { id: 'p' });
-  expect(() => replaceRuns(titled, { values: empty })).toThrow('"runningTitle" runs.');
+  const referred = build.paragraph([{ r: 'ref', target: 'p', show: 'page' }], { id: 'p' });
+  expect(() => replaceRuns(referred, { values: empty })).toThrow('"ref" runs.');
+});
+
+test('shows the running title of its level on a page, and none in the body', () => {
+  const titled = build.paragraph(
+    [
+      build.text('['),
+      { r: 'runningTitle', level: 2 },
+      build.text('|'),
+      { r: 'runningTitle', level: 1 },
+    ],
+    { id: 'p' },
+  );
+  const numbers = { number: 1, count: 1 };
+  const page = {
+    numbers: { document: numbers, section: numbers, record: numbers },
+    titles: { 1: 'Chapter' },
+  };
+  expect(replaceRuns(titled, { values: empty, page })).toMatchObject({
+    runs: [{ text: '[' }, { text: '' }, { text: '|' }, { text: 'Chapter' }],
+  });
+  expect(() => replaceRuns(titled, { values: empty })).toThrow('Running titles in the body.');
 });
 
 describe('resolveStyle', () => {

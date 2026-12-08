@@ -20,6 +20,7 @@ const MIXED = new Set([
   'last-footer',
   'linked-sections',
   'page-layers',
+  'running-titles',
 ]);
 const A4 = { width: 595.28, height: 841.89 };
 const dir = mkdtempSync(join(tmpdir(), 'pageloom-cases-'));

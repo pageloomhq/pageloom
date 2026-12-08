@@ -30,6 +30,8 @@ A linked section (`linkToPrevious`, default true) takes each header and footer v
 from the section before it in the template, shown or not (2.3c, adr/0068).
 Underlay and overlay items stand on the pages their `pages` names: `all` (default), `first`, `rest` or `last` page of
 the section, or `odd` or `even` pages of the document (2.3d, adr/0069).
+A `runningTitle` run shows the text of the last heading of its level (1 to 3) that started in the body on or before
+the page, through the whole document; nothing before the first (2.3e, adr/0070).
 
 ## Editing headers and footers
 

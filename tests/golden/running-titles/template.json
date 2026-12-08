@@ -1,0 +1,362 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 9,
+      "lineHeight": 1.3
+    },
+    "small": {
+      "size": 8
+    },
+    "cover": {
+      "size": 18
+    },
+    "h1": {
+      "size": 14
+    },
+    "h2": {
+      "size": 11
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "report",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 50,
+          "right": 30,
+          "bottom": 45,
+          "left": 30
+        }
+      },
+      "header": {
+        "first": null,
+        "default": [
+          {
+            "id": "head",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "runningTitle",
+                "level": 1
+              },
+              {
+                "r": "text",
+                "text": " \u00b7 "
+              },
+              {
+                "r": "runningTitle",
+                "level": 2
+              }
+            ]
+          }
+        ]
+      },
+      "footer": {
+        "default": [
+          {
+            "id": "foot",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Page "
+              },
+              {
+                "r": "pageNumber"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        {
+          "id": "cover",
+          "t": "paragraph",
+          "style": "cover",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Annual report 2026"
+            }
+          ]
+        },
+        {
+          "id": "cover-note",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The cover has no header."
+            }
+          ]
+        },
+        {
+          "id": "cover-break",
+          "t": "pageBreak"
+        },
+        {
+          "id": "ch0",
+          "t": "heading",
+          "level": 1,
+          "style": "h1",
+          "runs": [
+            {
+              "r": "text",
+              "text": "1. Introduction"
+            }
+          ]
+        },
+        {
+          "id": "ch0-s0",
+          "t": "heading",
+          "level": 2,
+          "style": "h2",
+          "runs": [
+            {
+              "r": "text",
+              "text": "1.1 Scope"
+            }
+          ]
+        },
+        {
+          "id": "ch0-s0-p0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch0-s0-p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch0-s0-p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch0-s1",
+          "t": "heading",
+          "level": 2,
+          "style": "h2",
+          "runs": [
+            {
+              "r": "text",
+              "text": "1.2 Method"
+            }
+          ]
+        },
+        {
+          "id": "ch0-s1-p0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch0-s1-p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch0-s1-p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1",
+          "t": "heading",
+          "level": 1,
+          "style": "h1",
+          "runs": [
+            {
+              "r": "text",
+              "text": "2. Results"
+            }
+          ],
+          "breakBefore": "page"
+        },
+        {
+          "id": "ch1-s0",
+          "t": "heading",
+          "level": 2,
+          "style": "h2",
+          "runs": [
+            {
+              "r": "text",
+              "text": "2.1 Sales"
+            }
+          ]
+        },
+        {
+          "id": "ch1-s0-p0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s0-p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s0-p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s1",
+          "t": "heading",
+          "level": 2,
+          "style": "h2",
+          "runs": [
+            {
+              "r": "text",
+              "text": "2.2 Costs"
+            }
+          ]
+        },
+        {
+          "id": "ch1-s1-p0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s1-p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s1-p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s2",
+          "t": "heading",
+          "level": 2,
+          "style": "h2",
+          "runs": [
+            {
+              "r": "text",
+              "text": "2.3 Outlook"
+            }
+          ]
+        },
+        {
+          "id": "ch1-s2-p0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s2-p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        },
+        {
+          "id": "ch1-s2-p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Running titles show the last heading of their level that started on or before the page. This paragraph is long enough to fill part of a page, so that sections run across pages."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
