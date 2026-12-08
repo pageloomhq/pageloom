@@ -1,6 +1,6 @@
 import type { BlockPlugin } from '@pageloom/engine';
 import { runPaths, textRequests } from '../shared/runs';
-import { bodyRows, hasHeader, type TableBlock } from './data';
+import { bodyRows, footerCells, hasFooter, hasHeader, type TableBlock } from './data';
 import { draw } from './draw';
 import { fragment } from './fragment';
 import { type CellContent, layout } from './layout';
@@ -16,14 +16,38 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
   defaults: { columns: [] },
   validate,
   dataPaths({ binding, columns }) {
-    const header = columns.flatMap((column) => runPaths(column.header ?? []));
-    if (binding === undefined) return header;
-    const bound = columns.flatMap(({ path }) => (path ? [`${binding}.${path}`] : []));
-    return [...header, binding, ...bound];
+    const outside = columns.flatMap((column) => [
+      ...runPaths(column.header ?? []),
+      ...runPaths(column.footer ?? []),
+    ]);
+    if (binding === undefined) return outside;
+    // A cell's fields name the row's item.
+    const bound = columns.flatMap(({ path, cell = [] }) => [
+      ...(path ? [path] : []),
+      ...cell.flatMap((run) => (run.r === 'field' ? [run.path] : [])),
+    ]);
+    return [...outside, binding, ...bound.map((path) => `${binding}.${path}`)];
   },
   resources(block, _, values) {
     const header = hasHeader(block) ? block.columns.map((column) => column.header ?? []) : [];
-    return textRequests([...header, ...bodyRows(block, values).flat()].flat(), block.id);
+    const footer = hasFooter(block) ? footerCells(block) : [];
+    const outside = textRequests([...header, ...footer].flat(), block.id);
+    // A row whose style a rule sets may need other fonts.
+    const rows = bodyRows(block, values).flatMap(({ cells, style }) =>
+      textRequests(cells.flat(), block.id).map((request) =>
+        style && request.kind === 'text'
+          ? {
+              ...request,
+              // A named style on a run is the run's own; the row's applies under one set inline.
+              style:
+                typeof request.style === 'object'
+                  ? { ...style, ...request.style }
+                  : (request.style ?? style),
+            }
+          : request,
+      ),
+    );
+    return [...outside, ...rows];
   },
   measure,
   layout,

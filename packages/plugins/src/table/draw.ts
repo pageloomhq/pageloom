@@ -19,7 +19,9 @@ export function draw({ content, width, height }: TableBox, { origin, emit }: Dra
         ['Z'],
       ],
     },
-    ...(content.header && { fill: { ...HEADER_FILL, color: [...HEADER_FILL.color] } }),
+    ...((content.header || content.footer) && {
+      fill: { ...HEADER_FILL, color: [...HEADER_FILL.color] },
+    }),
     stroke: { paint: { ...BORDER, color: [...BORDER.color] }, width: 0.5 },
   });
 }

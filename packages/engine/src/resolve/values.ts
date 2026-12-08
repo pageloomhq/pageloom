@@ -31,17 +31,17 @@ export interface Values extends ValueReader {
   work(steps: number, path: string): void;
   /** Counts items against the most a document may have. */
   take(items: number, path: string): void;
-  /** Whether a condition holds. Nothing does not. */
-  condition(source: string, path: string): boolean;
   /**
    * The items of a list that a repeat shows: those `where` holds for, in the order of `sortBy`.
    * Each gives values of its own, which know its place among those shown; they are made only when
-   * asked for.
+   * asked for. `count: false` leaves them out of the most a document may have, for a list already
+   * counted.
    */
   items(
     binding: string,
     rules: { where?: string; sortBy?: string },
     path: string,
+    count?: boolean,
   ): (() => Values)[];
 }
 
@@ -255,9 +255,12 @@ export function createValues(
       condition(source, path) {
         return guarded(path, () => holds(parse(source), context.scope));
       },
-      items(binding, { where, sortBy }, path) {
+      eachItem(binding) {
+        return this.items(binding, {}, binding).map((make) => make());
+      },
+      items(binding, { where, sortBy }, path, count = true) {
         const found = list(binding);
-        take(found.length, path);
+        if (count) take(found.length, path);
         return guarded(path, () => {
           // Each item is work, even for a repeat that asks nothing of it.
           formatting.spend(found.length);

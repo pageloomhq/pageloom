@@ -75,8 +75,8 @@ export function replaceRuns<B extends Block>(block: B, values: RunValues): B {
     return Object.fromEntries(
       Object.entries(value).map(([key, child]) => {
         if (FREE.has(key)) return [key, child];
-        // A column's cell is read once for each row, which the engine cannot do yet.
-        if (key === 'cell') throw renderError('render.unsupported', path, 'Column cell content.');
+        // A column's cell is read once for each row, by the plugin, with the row's item (adr/0071).
+        if (key === 'cell') return [key, child];
         return [key, copy(child, `${path}.${key}`)];
       }),
     );

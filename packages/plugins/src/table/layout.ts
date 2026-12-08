@@ -1,14 +1,18 @@
 import type { Run } from '@pageloom/core';
-import type { LayoutBox, LayoutContext, LineBox } from '@pageloom/engine';
+import type { LayoutBox, LayoutContext, LineBox, ResolvedStyle } from '@pageloom/engine';
+import type { Range } from '../shared/columns';
 import { textContent } from '../shared/runs';
-import { bodyRows, hasHeader, type TableBlock } from './data';
-import { columnWidths } from './widths';
+import type { TableBlock } from './data';
+import { columnRange, tableRows } from './measure';
+import { tableWidths } from './widths';
 
 /** Space between a cell's border and its text. */
 export const PADDING = 4;
 
 export interface CellContent {
   header: boolean;
+  /** A cell of the footer row, shaded as the header is. */
+  footer?: boolean;
 }
 
 export type TableBox = LayoutBox<CellContent>;
@@ -29,7 +33,17 @@ const shifted = ({ runs, leaders, decorations, links, images, y, ...line }: Line
 });
 
 export function layout(block: TableBlock, ctx: LayoutContext, width: number): TableBox {
-  const widths = columnWidths(block.columns, width, block.id);
+  const found = tableRows(block, ctx);
+  const ranges = new Map<number, Range>();
+  const range = (column: number) => {
+    let known = ranges.get(column);
+    if (!known) {
+      known = columnRange(block, found, ctx, column);
+      ranges.set(column, known);
+    }
+    return known;
+  };
+  const widths = tableWidths(block.columns, width, range, block.id);
   const source = { blockId: block.id, path: block.id };
   const box = (id: string, kind: 'block' | 'row' | 'cell', y: number): TableBox => ({
     id,
@@ -45,19 +59,25 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
     source,
   });
 
-  const row = (id: string, y: number, cells: Run[][], header: boolean): TableBox => {
+  const row = (
+    id: string,
+    y: number,
+    cells: Run[][],
+    header: boolean,
+    rowStyle: ResolvedStyle,
+    footer = false,
+  ): TableBox => {
     let x = 0;
     // A row of empty cells is one line high, measured with a space that takes room.
     let height = ctx.text.layout(
-      { runs: [{ text: '\u00a0', style: ctx.style }], style: ctx.style },
+      { runs: [{ text: '\u00a0', style: rowStyle }], style: rowStyle },
       Number.MAX_SAFE_INTEGER,
     ).height;
     const children = cells.map((runs, i) => {
       const column = block.columns[i];
       const own = widths[i] as number;
       const align = column?.align;
-      const style =
-        align && align !== 'stretch' ? ctx.resolveStyle({ align }, ctx.style) : ctx.style;
+      const style = align && align !== 'stretch' ? ctx.resolveStyle({ align }, rowStyle) : rowStyle;
       const content = textContent(runs, style, ctx, block.id);
       const text = ctx.text.layout(content, Math.max(0, own - 2 * PADDING));
       height = Math.max(height, text.height);
@@ -68,7 +88,7 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
         x,
         width: own,
         lines: text.lines.map(shifted),
-        content: { header },
+        content: { header, ...(footer && { footer }) },
       };
       x += own;
       return cell;
@@ -85,37 +105,30 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
 
   const rows: TableBox[] = [];
   let height = 0;
-  const add = (id: string, cells: Run[][], header = false) => {
-    const next = row(id, height, cells, header);
+  let body = 0;
+  for (const { cells, style, kind } of found.rows) {
+    const id =
+      kind === 'header'
+        ? `${block.id}.h`
+        : kind === 'body'
+          ? `${block.id}.r${body++}`
+          : kind === 'empty'
+            ? `${block.id}.empty`
+            : `${block.id}.f`;
+    const next = row(id, height, cells, kind === 'header', style, kind === 'footer');
     rows.push(next);
     height += next.height;
-  };
-
-  const body = bodyRows(block, ctx.values);
-  const hidden = body.length === 0 && block.whenEmpty === 'hide';
-  const header = !hidden && hasHeader(block);
-  if (header) {
-    add(
-      `${block.id}.h`,
-      block.columns.map((column) => column.header ?? []),
-      true,
-    );
   }
-  for (const [i, cells] of body.entries()) add(`${block.id}.r${i}`, cells);
-  if (body.length === 0 && !hidden) {
-    add(
-      `${block.id}.empty`,
-      block.columns.map(() => []),
-    );
-  }
+  const header = found.rows[0]?.kind === 'header';
+  const footer = found.rows.at(-1)?.kind === 'footer';
 
   const [first] = rows;
   const repeats = block.repeatHeaderRows !== false;
   // A header that appears once is not one of the rows a page must keep.
   if (header && first && !repeats) first.kind = 'block';
-  // No break between the header and the first row under it.
+  // No break between the header and the first row under it, or above the footer row.
   const breaks = rows
-    .slice(header ? 2 : 1)
+    .slice(header ? 2 : 1, footer ? -1 : undefined)
     .map((next) => ({ at: next.y, cost: 0, kind: 'between-rows' as const }));
   return {
     ...box(block.id, 'block', 0),

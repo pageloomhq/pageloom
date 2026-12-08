@@ -1,6 +1,6 @@
 import { type BlockPlugin, checkFormat, RenderError, type ValidationIssue } from '@pageloom/engine';
 import { issue, unsupported } from '../shared/issues';
-import type { TableBlock } from './data';
+import { CELL_RUNS, type TableBlock } from './data';
 
 // Items 2.4 and later.
 const NOT_YET = [
@@ -10,21 +10,22 @@ const NOT_YET = [
   'carryForward',
   'continuationRows',
   'columnsFrom',
-  'rowStyleWhen',
 ] as const;
-const COLUMN_NOT_YET = ['min', 'cell', 'footer'] as const;
 
 export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, path }) => {
-  const issues: ValidationIssue[] = [
-    ...unsupported(block, NOT_YET, path),
-    ...block.columns.flatMap((column, i) =>
-      unsupported(column, COLUMN_NOT_YET, `${path}.columns[${i}]`),
-    ),
-  ];
-  // There is no footer row yet, so only the default may be asked for.
-  if (block.footer !== undefined && block.footer !== 'lastPage') {
-    issues.push(issue('render.unsupported', `${path}.footer`));
+  const issues: ValidationIssue[] = [...unsupported(block, NOT_YET, path)];
+  // A footer on every page comes with the rows a table adds at each break (2.4d).
+  if (block.footer === 'everyPage') {
+    issues.push(issue('render.unsupported', `${path}.footer`, 'A footer row on every page.'));
   }
+  block.columns.forEach(({ cell = [] }, i) => {
+    cell.forEach((run, at) => {
+      if (!CELL_RUNS.has(run.r)) {
+        const detail = `"${run.r}" runs in a column's cell.`;
+        issues.push(issue('render.unsupported', `${path}.columns[${i}].cell[${at}]`, detail));
+      }
+    });
+  });
   block.columns.forEach((column, i) => {
     if (column.align === 'stretch') {
       issues.push(issue('render.unsupported', `${path}.columns[${i}].align`));
@@ -32,9 +33,6 @@ export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, p
   });
   if ((block.headerRows ?? 1) > 1) {
     issues.push(issue('render.unsupported', `${path}.headerRows`));
-  }
-  if (block.columns.some((column) => column.width === 'auto')) {
-    issues.push(issue('render.unsupported', `${path}.columns`, 'Automatic column widths.'));
   }
   if (block.columns.length === 0) {
     issues.push(issue('render.unsupported', `${path}.columns`, 'A table without columns.'));
@@ -52,8 +50,13 @@ export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, p
     }
   };
   // Checked here too, so that a table without rows reports them.
-  block.columns.forEach(({ format }, i) => {
+  block.columns.forEach(({ format, cell = [] }, i) => {
     if (format !== undefined) check(() => checkFormat(format, `${path}.columns[${i}].format`));
+    cell.forEach((run, at) => {
+      if (run.r === 'field' && run.format !== undefined) {
+        check(() => checkFormat(run.format as never, `${path}.columns[${i}].cell[${at}].format`));
+      }
+    });
   });
   const { binding } = block;
   check(() => values.list(binding));

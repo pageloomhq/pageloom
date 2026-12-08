@@ -1,20 +1,31 @@
 import type { Column } from '@pageloom/core';
-import { renderError } from '@pageloom/engine';
+import { columnWidths, type Range } from '../shared/columns';
 
-// Percentages are fractions, which need not add up exactly.
+// Lengths are sums of fractions, which need not add up exactly.
 const SLACK = 0.001;
 
-/** Fixed and percentage widths first; the other columns share what is left. */
-export function columnWidths(columns: readonly Column[], width: number, id: string): number[] {
-  const set = columns.map(({ width: wanted = 'fill' }) => {
-    if (typeof wanted === 'number') return wanted;
-    return wanted.endsWith('%') ? (Number.parseFloat(wanted) / 100) * width : undefined;
-  });
-  const used = set.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  const open = set.filter((value) => value === undefined).length;
-  const share = open > 0 ? (width - used) / open : 0;
-  if (used > width + SLACK || (open > 0 && !(share > 0))) {
-    throw renderError('render.unsupported', id, 'The columns are wider than the table.');
+/**
+ * Points and percentages first; `auto` columns take what their content needs and `fill` columns
+ * share what is left (adr/0041). A column that would get less than its `min` gets the `min`, and the
+ * others share the rest. A column of a set width in points keeps it.
+ */
+export function tableWidths(
+  columns: readonly Column[],
+  width: number,
+  measure: (column: number) => Range,
+  id: string,
+): number[] {
+  let wanted = columns.map((column) => column.width);
+  // Each pass sets at least one more column to its minimum, so there are at most as many as columns.
+  for (;;) {
+    const widths = columnWidths(wanted, width, measure, id);
+    const short = (found: number, i: number) => {
+      const least = columns[i]?.min;
+      return least !== undefined && typeof wanted[i] !== 'number' && found < least - SLACK;
+    };
+    if (!widths.some(short)) return widths;
+    wanted = wanted.map((set, i) =>
+      short(widths[i] as number, i) ? (columns[i]?.min as number) : set,
+    );
   }
-  return set.map((value) => value ?? share);
 }
