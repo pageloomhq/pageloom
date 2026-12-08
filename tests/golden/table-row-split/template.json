@@ -1,0 +1,200 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "intro",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Clause 3 is longer than a page, so it divides between its lines and the header repeats over each part."
+            }
+          ]
+        },
+        {
+          "id": "terms",
+          "t": "table",
+          "binding": "clauses",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Clause"
+                }
+              ],
+              "path": "clause",
+              "width": 95
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Terms"
+                }
+              ],
+              "path": "text"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Owner"
+                }
+              ],
+              "path": "owner",
+              "width": 90
+            }
+          ]
+        },
+        {
+          "id": "mid",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A static table whose first cell holds a long paragraph, beside a table of its own."
+            }
+          ]
+        },
+        {
+          "id": "notes",
+          "t": "table",
+          "headerRows": 1,
+          "columns": [
+            {},
+            {
+              "width": 150
+            }
+          ],
+          "rows": [
+            [
+              {
+                "blocks": [
+                  {
+                    "id": "nh1",
+                    "t": "paragraph",
+                    "style": "head",
+                    "runs": [
+                      {
+                        "r": "text",
+                        "text": "Notes"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "blocks": [
+                  {
+                    "id": "nh2",
+                    "t": "paragraph",
+                    "style": "head",
+                    "runs": [
+                      {
+                        "r": "text",
+                        "text": "Delivered lines"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "blocks": [
+                  {
+                    "id": "np",
+                    "t": "paragraph",
+                    "style": "body",
+                    "runs": [
+                      {
+                        "r": "text",
+                        "text": "Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise."
+                      }
+                    ]
+                  },
+                  {
+                    "id": "np2",
+                    "t": "paragraph",
+                    "style": "body",
+                    "runs": [
+                      {
+                        "r": "text",
+                        "text": "End of notes."
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "blocks": [
+                  {
+                    "id": "lines",
+                    "t": "table",
+                    "binding": "lines",
+                    "minRowsTop": 1,
+                    "minRowsBottom": 1,
+                    "columns": [
+                      {
+                        "header": [
+                          {
+                            "r": "text",
+                            "text": "Line"
+                          }
+                        ],
+                        "path": "n"
+                      },
+                      {
+                        "header": [
+                          {
+                            "r": "text",
+                            "text": "Qty"
+                          }
+                        ],
+                        "path": "v",
+                        "width": 60
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11.5,
+      "lineHeight": 1.35
+    },
+    "head": {
+      "size": 11.5,
+      "lineHeight": 1.35,
+      "bold": true
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

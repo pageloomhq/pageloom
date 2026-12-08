@@ -1,0 +1,186 @@
+{
+  "clauses": [
+    {
+      "clause": "1. Delivery",
+      "text": "The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing.",
+      "owner": "Supplier"
+    },
+    {
+      "clause": "2. Quality",
+      "text": "Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate.",
+      "owner": "Supplier"
+    },
+    {
+      "clause": "3. General terms",
+      "text": "Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other. Confidential information shared under this agreement is kept private for five years. Disputes are first raised with the account managers, who meet within two weeks. Neither party is liable for delays caused by events outside its reasonable control. The supplier delivers each order within ten working days of its confirmation. Goods that arrive damaged are replaced at no cost once the buyer reports them in writing. Prices stay fixed for the term of this agreement unless both parties agree otherwise. Invoices are paid within thirty days, and late payments carry interest at the agreed rate.",
+      "owner": "Both parties, as set out in the schedule of responsibilities"
+    },
+    {
+      "clause": "4. Payment",
+      "text": "Invoices are paid within thirty days, and late payments carry interest at the agreed rate. Either party may end the agreement with sixty days of written notice to the other.",
+      "owner": "Buyer"
+    }
+  ],
+  "lines": [
+    {
+      "n": "Line 1",
+      "v": "10 units"
+    },
+    {
+      "n": "Line 2",
+      "v": "47 units"
+    },
+    {
+      "n": "Line 3",
+      "v": "84 units"
+    },
+    {
+      "n": "Line 4",
+      "v": "31 units"
+    },
+    {
+      "n": "Line 5",
+      "v": "68 units"
+    },
+    {
+      "n": "Line 6",
+      "v": "15 units"
+    },
+    {
+      "n": "Line 7",
+      "v": "52 units"
+    },
+    {
+      "n": "Line 8",
+      "v": "89 units"
+    },
+    {
+      "n": "Line 9",
+      "v": "36 units"
+    },
+    {
+      "n": "Line 10",
+      "v": "73 units"
+    },
+    {
+      "n": "Line 11",
+      "v": "20 units"
+    },
+    {
+      "n": "Line 12",
+      "v": "57 units"
+    },
+    {
+      "n": "Line 13",
+      "v": "94 units"
+    },
+    {
+      "n": "Line 14",
+      "v": "41 units"
+    },
+    {
+      "n": "Line 15",
+      "v": "78 units"
+    },
+    {
+      "n": "Line 16",
+      "v": "25 units"
+    },
+    {
+      "n": "Line 17",
+      "v": "62 units"
+    },
+    {
+      "n": "Line 18",
+      "v": "99 units"
+    },
+    {
+      "n": "Line 19",
+      "v": "46 units"
+    },
+    {
+      "n": "Line 20",
+      "v": "83 units"
+    },
+    {
+      "n": "Line 21",
+      "v": "30 units"
+    },
+    {
+      "n": "Line 22",
+      "v": "67 units"
+    },
+    {
+      "n": "Line 23",
+      "v": "14 units"
+    },
+    {
+      "n": "Line 24",
+      "v": "51 units"
+    },
+    {
+      "n": "Line 25",
+      "v": "88 units"
+    },
+    {
+      "n": "Line 26",
+      "v": "35 units"
+    },
+    {
+      "n": "Line 27",
+      "v": "72 units"
+    },
+    {
+      "n": "Line 28",
+      "v": "19 units"
+    },
+    {
+      "n": "Line 29",
+      "v": "56 units"
+    },
+    {
+      "n": "Line 30",
+      "v": "93 units"
+    },
+    {
+      "n": "Line 31",
+      "v": "40 units"
+    },
+    {
+      "n": "Line 32",
+      "v": "77 units"
+    },
+    {
+      "n": "Line 33",
+      "v": "24 units"
+    },
+    {
+      "n": "Line 34",
+      "v": "61 units"
+    },
+    {
+      "n": "Line 35",
+      "v": "98 units"
+    },
+    {
+      "n": "Line 36",
+      "v": "45 units"
+    },
+    {
+      "n": "Line 37",
+      "v": "82 units"
+    },
+    {
+      "n": "Line 38",
+      "v": "29 units"
+    },
+    {
+      "n": "Line 39",
+      "v": "66 units"
+    },
+    {
+      "n": "Line 40",
+      "v": "13 units"
+    }
+  ]
+}

@@ -21,7 +21,7 @@ import {
   type PdfMetadata,
   type PdfSink,
 } from '@pageloom/pdf';
-import { GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
+import { type BreakOpportunity, GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
   KeepIgnored,
@@ -626,9 +626,20 @@ export async function layoutDocument(
       },
       layoutChildren: (blocks, width, height) =>
         blocks.map((child) => layoutBlock(child, width, height)),
+      split: (box, at) => splitBox(box, at),
       ...(pageRoom !== undefined && { pageRoom }),
       ...(frameHeight !== undefined && { frameHeight }),
     };
+  };
+  /** Divides a box at one of its opportunities, through the plugin that made it. */
+  const splitBox = (box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox] => {
+    const found = laidOut.get(box.source.blockId);
+    const plugin = plugins.get(box.type);
+    if (!found || !plugin?.fragment) {
+      const detail = 'The block cannot be split: what it holds is not made smaller to fit it.';
+      throw renderError('render.block_too_tall', box.id, detail);
+    }
+    return plugin.fragment(box, at, found.ctx);
   };
   const layoutBlock = (block: Block, width: number, frameHeight?: number): LayoutBox => {
     const ctx = contextFor(block, frameHeight);
@@ -748,16 +759,7 @@ export async function layoutDocument(
               firstPage: pageCount,
               record: (decision) => trace.push(decision),
               adjust: (found) => kept.push(found),
-              split(box, at) {
-                const found = laidOut.get(box.source.blockId);
-                const plugin = plugins.get(box.type);
-                if (!found || !plugin?.fragment) {
-                  const detail =
-                    'The block cannot be split: what it holds is not made smaller to fit it.';
-                  throw renderError('render.block_too_tall', box.id, detail);
-                }
-                return plugin.fragment(box, at, found.ctx);
-              },
+              split: splitBox,
             });
       lap('paginate', paginateStart);
       pageCount += pages.length;
@@ -892,6 +894,9 @@ export async function layoutDocument(
     shrunk,
     overflowed,
     kept,
+    rowSplits: trace.flatMap(({ boxId, page, at }) =>
+      at?.kind === 'inside-row' ? [{ blockId: boxId, page }] : [],
+    ),
     ...(clock && { timings }),
   });
   return {

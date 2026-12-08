@@ -148,8 +148,10 @@ function leastHead(box: LayoutBox): number {
   if (box.keep.keepTogether === true || box.keep.allowSplit === false) return box.height;
   const [rows, lines] = [rowCheck(box), lineCheck(box)];
   let least = box.height;
-  for (const { at } of box.breaks) {
-    if (at > SLACK && at < box.height - SLACK && rows(at) && lines(at)) least = Math.min(least, at);
+  for (const { at, kind } of box.breaks) {
+    // A row no page holds divides whatever the minimum rows (adr/0073).
+    const kept = kind === 'inside-row' || rows(at);
+    if (at > SLACK && at < box.height - SLACK && kept && lines(at)) least = Math.min(least, at);
   }
   return least;
 }
@@ -168,16 +170,31 @@ function roomWith(tree: readonly LayoutBox[], position: number): number {
   return box.height + (box.keep.keepWithNext ? after(position + 1) : 0);
 }
 
-/** The latest of the cheapest breaks that fit. `minimum` also asks for the minimum rows. */
-function chooseBreak(box: LayoutBox, room: number, minimum: boolean): BreakOpportunity | undefined {
+/**
+ * The latest of the cheapest breaks that fit. `minimum` also asks for the minimum rows. A break
+ * inside a row that costs anything is taken only where the box stands at the top of its page, so that
+ * the row first moves to a page of its own (adr/0073).
+ */
+function chooseBreak(
+  box: LayoutBox,
+  room: number,
+  minimum: boolean,
+  top: boolean,
+): BreakOpportunity | undefined {
   const rows = minimum ? rowCheck(box) : undefined;
   const lines = minimum ? lineCheck(box) : undefined;
-  const keepsRows = rows && lines && ((at: number) => rows(at) && lines(at));
+  // A row no page holds divides whatever the minimum rows (adr/0073).
+  const keepsRows =
+    rows &&
+    lines &&
+    ((found: BreakOpportunity) =>
+      (found.kind === 'inside-row' || rows(found.at)) && lines(found.at));
   let best: BreakOpportunity | undefined;
   for (const found of box.breaks) {
     const { at, cost } = found;
     if (!(at > SLACK && at < box.height - SLACK && at <= room + SLACK)) continue;
-    if (keepsRows && !keepsRows(at)) continue;
+    if (keepsRows && !keepsRows(found)) continue;
+    if (found.kind === 'inside-row' && cost > 0 && !top) continue;
     if (!best || cost < best.cost || (cost === best.cost && at > best.at)) best = found;
   }
   return best;
@@ -433,7 +450,7 @@ function breakAll(
       }
       const empty = content.length === 0;
       const whole = box.keep.keepTogether === true || box.keep.allowSplit === false;
-      let at = whole ? undefined : chooseBreak(box, room, true);
+      let at = whole ? undefined : chooseBreak(box, room, true, empty);
       if (!at && empty) {
         // A later page may have more room, with a smaller header or footer.
         const next = areaOf(pages.length + 1);
@@ -444,8 +461,8 @@ function breakAll(
           continue;
         }
         // No page holds it: it is divided even if it should stay whole or keep more rows.
-        const kept = chooseBreak(box, room, true);
-        at = kept ?? chooseBreak(box, room, false);
+        const kept = chooseBreak(box, room, true, empty);
+        at = kept ?? chooseBreak(box, room, false, empty);
         // Said once, for the first part: the rest of a divided box is not a new decision.
         if (at && !continued && (whole || !kept)) {
           const short = shortOf(box, at.at);
@@ -468,7 +485,7 @@ function breakAll(
         breakPage(box.id, 'keep-together');
       } else {
         // A break would fit if it did not have to keep the minimum rows.
-        const short = chooseBreak(box, room, false);
+        const short = chooseBreak(box, room, false, empty);
         breakPage(box.id, short ? shortOf(box, short.at) : 'overflow');
       }
     }

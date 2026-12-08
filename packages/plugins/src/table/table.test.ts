@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type BuiltInBlock, build, type Column } from '@pageloom/core';
-import type { LayoutBox } from '@pageloom/engine';
+import type { LayoutBox, LayoutContext } from '@pageloom/engine';
 import fc from 'fast-check';
 import { render, runsOf } from '../testing';
 import { fragment } from './fragment';
@@ -159,9 +159,7 @@ describe('table', () => {
     await expect(render([table(options)], data(1))).resolves.toBeDefined();
   });
 
-  test('rejects a row taller than a page and inherited properties as data', async () => {
-    const tall = { items: [{ name: 'tall '.repeat(200), qty: 1 }] };
-    await expect(render([table()], tall, 100)).rejects.toThrow('render.block_too_tall');
+  test('rejects inherited properties as data', async () => {
     await expect(render([table({ binding: '__proto__' })], {})).rejects.toThrow('data.required');
     await expect(render([table({ binding: 'items.length' })], data(1))).rejects.toThrow();
   });
@@ -284,7 +282,7 @@ test('any break divides the rows without losing or moving one', () => {
       let rest = box;
       while (rest.breaks.length > 0) {
         const chosen = rest.breaks[pick % rest.breaks.length] as (typeof breaks)[number];
-        const [head, tail] = fragment(rest, chosen);
+        const [head, tail] = fragment(rest, chosen, {} as LayoutContext);
         expect(head.height + tail.height).toBe(rest.height);
         expect(head.breaks.length + tail.breaks.length).toBe(rest.breaks.length - 1);
         expect(tail.children[0]?.y).toBe(0);

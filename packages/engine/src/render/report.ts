@@ -27,6 +27,13 @@ export type ReportAdjustment =
       rule: KeepIgnored['rule'];
       /** Index of the page, in the document, where it was ignored. */
       page: number;
+    }
+  | {
+      /** A table row taller than a page, divided between the lines of its cells (adr/0073). */
+      kind: 'row-split';
+      blockId: string;
+      /** Index of the page, in the document, at whose foot it was divided. */
+      page: number;
     };
 
 /**
@@ -67,6 +74,8 @@ interface ReportInput {
   shrunk: ReadonlyMap<string, number>;
   overflowed: ReadonlyMap<string, number>;
   kept: readonly KeepIgnored[];
+  /** The tables whose rows were divided, and the page at whose foot each was. */
+  rowSplits: readonly { blockId: string; page: number }[];
   timings?: Partial<Record<Stage, number>>;
 }
 
@@ -75,6 +84,7 @@ export function buildReport({
   shrunk,
   overflowed,
   kept,
+  rowSplits,
   timings,
   ...rest
 }: ReportInput): RenderReport {
@@ -85,31 +95,30 @@ export function buildReport({
       bytes: data.length,
       ...(sha256 !== undefined && { sha256 }),
     })),
-    adjustments: adjustmentsOf(shrunk, overflowed, kept),
+    adjustments: adjustmentsOf(shrunk, overflowed, kept, rowSplits),
     ...(timings && { timings }),
   };
 }
 
-const KINDS = ['text-shrunk', 'text-overflow', 'keep-ignored'];
+const KINDS = ['text-shrunk', 'text-overflow', 'keep-ignored', 'row-split'];
 
 /** In an order that does not depend on how the document was laid out: by block, kind and page. */
 function adjustmentsOf(
   shrunk: ReadonlyMap<string, number>,
   overflowed: ReadonlyMap<string, number>,
   kept: readonly KeepIgnored[],
+  rowSplits: ReportInput['rowSplits'],
 ): ReportAdjustment[] {
   const found: ReportAdjustment[] = [
     ...[...shrunk].map(([blockId, scale]) => ({ kind: 'text-shrunk' as const, blockId, scale })),
     ...[...overflowed].map(([blockId, by]) => ({ kind: 'text-overflow' as const, blockId, by })),
     ...kept.map((one) => ({ kind: 'keep-ignored' as const, ...one })),
+    ...rowSplits.map((one) => ({ kind: 'row-split' as const, ...one })),
   ];
   const order = (a: ReportAdjustment, b: ReportAdjustment) => {
     if (a.blockId !== b.blockId) return a.blockId < b.blockId ? -1 : 1;
     if (a.kind !== b.kind) return KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind);
-    const [pa, pb] = [
-      a.kind === 'keep-ignored' ? a.page : 0,
-      b.kind === 'keep-ignored' ? b.page : 0,
-    ];
+    const [pa, pb] = ['page' in a ? a.page : 0, 'page' in b ? b.page : 0];
     return pa - pb;
   };
   return found.sort(order);

@@ -196,6 +196,7 @@ interface MeasureContext {
 }
 interface LayoutContext extends MeasureContext {
   layoutChildren(blocks: readonly Block[], width: number, frameHeight?: number): LayoutBox[];
+  split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox]; // a child's box, through its own plugin (adr/0073)
   frameHeight?: number; // of the canvas, underlay or overlay frame the block stands in (adr/0044)
   pageRoom?: number; // height for content on a page of the section; absent in headers and footers (adr/0044)
 }
