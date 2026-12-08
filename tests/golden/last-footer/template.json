@@ -1,0 +1,279 @@
+{
+  "formatVersion": 2,
+  "styles": {
+    "body": {
+      "size": 10,
+      "lineHeight": 1.3
+    },
+    "title": {
+      "size": 12
+    },
+    "small": {
+      "size": 8
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "sections": [
+    {
+      "id": "invoice",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 40,
+          "right": 30,
+          "bottom": 40,
+          "left": 30
+        }
+      },
+      "numbering": "section",
+      "header": {
+        "first": [
+          {
+            "id": "letterhead",
+            "t": "paragraph",
+            "style": "title",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Northwind Supplies \u00b7 Invoice INV-1042"
+              }
+            ]
+          }
+        ],
+        "default": [
+          {
+            "id": "running-head",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Invoice INV-1042, continued"
+              }
+            ]
+          }
+        ]
+      },
+      "footer": {
+        "default": [
+          {
+            "id": "foot",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Page "
+              },
+              {
+                "r": "pageNumber",
+                "scope": "section"
+              },
+              {
+                "r": "text",
+                "text": " of "
+              },
+              {
+                "r": "pageCount",
+                "scope": "section"
+              },
+              {
+                "r": "text",
+                "text": " \u00b7 continued on the next page"
+              }
+            ]
+          }
+        ],
+        "last": [
+          {
+            "id": "total",
+            "t": "paragraph",
+            "style": "title",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Total due: INR 48,250.00"
+              }
+            ]
+          },
+          {
+            "id": "terms",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Terms: payment within 30 days of the invoice date, by bank transfer to the account above."
+              }
+            ]
+          },
+          {
+            "id": "sign",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Signed for Northwind Supplies by the accounts team."
+              }
+            ]
+          },
+          {
+            "id": "last-page",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Page "
+              },
+              {
+                "r": "pageNumber",
+                "scope": "section"
+              },
+              {
+                "r": "text",
+                "text": " of "
+              },
+              {
+                "r": "pageCount",
+                "scope": "section"
+              },
+              {
+                "r": "text",
+                "text": " \u00b7 last page"
+              }
+            ]
+          }
+        ]
+      },
+      "body": [
+        {
+          "id": "intro",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Items supplied in November, as ordered."
+            }
+          ]
+        },
+        {
+          "id": "lines",
+          "t": "table",
+          "binding": "lines",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "item"
+            },
+            {
+              "width": 70,
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Amount (INR)"
+                }
+              ],
+              "path": "amount",
+              "align": "end"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "page": {
+        "size": "A6",
+        "margins": {
+          "top": 40,
+          "right": 30,
+          "bottom": 40,
+          "left": 30
+        }
+      },
+      "numbering": "section",
+      "linkToPrevious": false,
+      "footer": {
+        "default": [
+          {
+            "id": "notes-foot",
+            "t": "paragraph",
+            "style": "small",
+            "runs": [
+              {
+                "r": "text",
+                "text": "Notes, page "
+              },
+              {
+                "r": "pageNumber",
+                "scope": "section"
+              },
+              {
+                "r": "text",
+                "text": " (no footer on even pages)"
+              }
+            ]
+          }
+        ],
+        "even": null
+      },
+      "body": [
+        {
+          "id": "notes-p0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 1. The footer of this section is set to nothing on even pages, which shows nothing there."
+            }
+          ]
+        },
+        {
+          "id": "notes-br1",
+          "t": "pageBreak"
+        },
+        {
+          "id": "notes-p1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 2. The footer of this section is set to nothing on even pages, which shows nothing there."
+            }
+          ]
+        },
+        {
+          "id": "notes-br2",
+          "t": "pageBreak"
+        },
+        {
+          "id": "notes-p2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 3. The footer of this section is set to nothing on even pages, which shows nothing there."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

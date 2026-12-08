@@ -1,0 +1,144 @@
+{
+  "lines": [
+    {
+      "item": "Item 1: steel rods, grade A",
+      "amount": "250.00"
+    },
+    {
+      "item": "Item 2: steel rods, grade B",
+      "amount": "500.00"
+    },
+    {
+      "item": "Item 3: steel rods, grade C",
+      "amount": "750.00"
+    },
+    {
+      "item": "Item 4: steel rods, grade D",
+      "amount": "1,000.00"
+    },
+    {
+      "item": "Item 5: steel rods, grade E",
+      "amount": "1,250.00"
+    },
+    {
+      "item": "Item 6: steel rods, grade A",
+      "amount": "1,500.00"
+    },
+    {
+      "item": "Item 7: steel rods, grade B",
+      "amount": "1,750.00"
+    },
+    {
+      "item": "Item 8: steel rods, grade C",
+      "amount": "2,000.00"
+    },
+    {
+      "item": "Item 9: steel rods, grade D",
+      "amount": "2,250.00"
+    },
+    {
+      "item": "Item 10: steel rods, grade E",
+      "amount": "2,500.00"
+    },
+    {
+      "item": "Item 11: steel rods, grade A",
+      "amount": "2,750.00"
+    },
+    {
+      "item": "Item 12: steel rods, grade B",
+      "amount": "3,000.00"
+    },
+    {
+      "item": "Item 13: steel rods, grade C",
+      "amount": "3,250.00"
+    },
+    {
+      "item": "Item 14: steel rods, grade D",
+      "amount": "3,500.00"
+    },
+    {
+      "item": "Item 15: steel rods, grade E",
+      "amount": "3,750.00"
+    },
+    {
+      "item": "Item 16: steel rods, grade A",
+      "amount": "4,000.00"
+    },
+    {
+      "item": "Item 17: steel rods, grade B",
+      "amount": "4,250.00"
+    },
+    {
+      "item": "Item 18: steel rods, grade C",
+      "amount": "4,500.00"
+    },
+    {
+      "item": "Item 19: steel rods, grade D",
+      "amount": "4,750.00"
+    },
+    {
+      "item": "Item 20: steel rods, grade E",
+      "amount": "5,000.00"
+    },
+    {
+      "item": "Item 21: steel rods, grade A",
+      "amount": "5,250.00"
+    },
+    {
+      "item": "Item 22: steel rods, grade B",
+      "amount": "5,500.00"
+    },
+    {
+      "item": "Item 23: steel rods, grade C",
+      "amount": "5,750.00"
+    },
+    {
+      "item": "Item 24: steel rods, grade D",
+      "amount": "6,000.00"
+    },
+    {
+      "item": "Item 25: steel rods, grade E",
+      "amount": "6,250.00"
+    },
+    {
+      "item": "Item 26: steel rods, grade A",
+      "amount": "6,500.00"
+    },
+    {
+      "item": "Item 27: steel rods, grade B",
+      "amount": "6,750.00"
+    },
+    {
+      "item": "Item 28: steel rods, grade C",
+      "amount": "7,000.00"
+    },
+    {
+      "item": "Item 29: steel rods, grade D",
+      "amount": "7,250.00"
+    },
+    {
+      "item": "Item 30: steel rods, grade E",
+      "amount": "7,500.00"
+    },
+    {
+      "item": "Item 31: steel rods, grade A",
+      "amount": "7,750.00"
+    },
+    {
+      "item": "Item 32: steel rods, grade B",
+      "amount": "8,000.00"
+    },
+    {
+      "item": "Item 33: steel rods, grade C",
+      "amount": "8,250.00"
+    },
+    {
+      "item": "Item 34: steel rods, grade D",
+      "amount": "8,500.00"
+    },
+    {
+      "item": "Item 35: steel rods, grade E",
+      "amount": "8,750.00"
+    }
+  ]
+}

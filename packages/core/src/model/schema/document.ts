@@ -6,7 +6,7 @@ import type {
   Section,
   TemplateDocument,
 } from '../types';
-import { block, canvasItem } from './block';
+import { block, pageItem } from './block';
 import {
   blocks,
   box,
@@ -100,7 +100,12 @@ const pageSetup = object<PageSetup>()(
 
 const headerFooterSet = object<HeaderFooterSet>()(
   {},
-  { default: blocks, first: union(blocks, nil), even: blocks, last: blocks },
+  {
+    default: blocks,
+    first: union(blocks, nil),
+    even: union(blocks, nil),
+    last: union(blocks, nil),
+  },
 );
 
 const section = object<Section>()(
@@ -108,14 +113,15 @@ const section = object<Section>()(
   {
     header: headerFooterSet,
     footer: headerFooterSet,
-    underlay: withDefault(list(canvasItem), []),
-    overlay: withDefault(list(canvasItem), []),
+    underlay: withDefault(list(pageItem), []),
+    overlay: withDefault(list(pageItem), []),
     orderBinding: nonEmpty,
     linkToPrevious: withDefault(boolean, true),
     fitToPages: count,
     when: nonEmpty,
     forEach: nonEmpty,
     numbering: withDefault(numberScope, 'document'),
+    firstNumber: withDefault(integer(1, 1_000_000), 1),
     meta: withDefault(jsonObject, {}),
   },
 );

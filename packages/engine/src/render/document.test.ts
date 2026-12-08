@@ -194,16 +194,7 @@ describe('layoutDocument', () => {
   });
 
   test('reports what it would otherwise leave out', async () => {
-    const linked = template();
-    linked.sections.push({
-      ...(linked.sections[0] as TemplateDocument['sections'][number]),
-      id: 'second',
-      header: {},
-      footer: {},
-      body: [],
-    });
     const cases: [unknown, string][] = [
-      [linked, 'sections[1].header'],
       [{ ...template(), dataSchema: {} }, 'dataSchema'],
       [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
       [template({}, [paragraph('a', { id: 'a', breakBefore: 'column' })]), 'breakBefore'],
@@ -265,14 +256,172 @@ describe('layoutDocument', () => {
     expect(await code(unknownFont)).toBe('resource.font_missing');
   });
 
-  test('rejects a footer whose height changes with the page number', async () => {
-    // Room for "Page 1" on one line, but not for the "Page 999" its height is first found with.
-    const page = {
-      size: { width: 58, height: 400 },
-      margins: { top: 60, right: 10, bottom: 60, left: 10 },
+  test('shows the last variant on the last page only, and nothing where a variant is null', async () => {
+    const footer = (id: string, words: string) => [paragraph(words, { id })];
+    const built = template({
+      header: { default: [paragraph('Header', { id: 'head' })], last: null },
+      footer: {
+        default: footer('foot', 'More follows'),
+        last: footer('last', 'Total, terms and signature'),
+      },
+    });
+    const result = await layoutDocument(built, data, options);
+    const words = result.displayLists.map((list) =>
+      textOf(list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []))),
+    );
+    expect(words).toHaveLength(2);
+    expect(words[0]).toStartWith('Header');
+    expect(words[0]).toEndWith('More follows');
+    expect(words[1]).toBe('Total, terms and signature');
+    expect(result.pages[1]?.header).toBeUndefined();
+  });
+
+  test('a linked section takes the header and footer variants it does not set', async () => {
+    const built = template();
+    const base = built.sections[0] as TemplateDocument['sections'][number];
+    const next = (id: string, change: Partial<typeof base> = {}): typeof base => {
+      const { header: _, footer: __, ...rest } = base;
+      return { ...rest, id, body: [paragraph(id, { id: `${id}-p` })], ...change };
     };
+    built.sections.push(
+      // Its own footer, the header of the first section.
+      next('own-footer', { footer: { default: [paragraph('Own footer', { id: 'own' })] } }),
+      // Hidden, but still passes on a header of nothing.
+      next('hidden', { header: { first: null }, when: 'false' }),
+      next('after-hidden'),
+      next('unlinked', { linkToPrevious: false }),
+      next('linked-to-unlinked'),
+    );
+    const result = await layoutDocument(built, data, options);
+    const words = result.displayLists.map((list) =>
+      textOf(list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []))),
+    );
+    expect(words.slice(2)).toEqual([
+      'Headerown-footerOwn footer',
+      'after-hiddenOwn footer',
+      'unlinked',
+      'linked-to-unlinked',
+    ]);
+  });
+
+  test('stands underlay and overlay items on the pages they name', async () => {
+    const kinds = ['all', 'first', 'rest', 'odd', 'even', 'last'] as const;
+    const overlay = kinds.map((pages, i) => ({
+      frame: { x: 10, y: 10 + 20 * i, w: 100, h: 20 },
+      block: paragraph(pages, { id: `mark-${pages}` }),
+      pages,
+    }));
+    const body = [build.block({ t: 'table', id: 'table', columns: [{}], rows: rows(150) })];
+    const built = template(
+      {
+        header: {},
+        footer: {},
+        overlay,
+        underlay: [
+          {
+            frame: { x: 10, y: 10, w: 100, h: 20 },
+            block: paragraph('under', { id: 'under-first' }),
+            pages: 'first',
+          },
+        ],
+      },
+      body,
+    );
+    const result = await layoutDocument(built, data, options);
+    expect(result.pages.length).toBeGreaterThanOrEqual(3);
+    const marks = result.pages.map((page) => page.overlay.map((box) => box.id.slice(5)));
+    const last = result.pages.length - 1;
+    expect(marks[0]).toEqual(['all', 'first', 'odd']);
+    expect(marks[1]).toEqual(['all', 'rest', 'even', ...(last === 1 ? ['last'] : [])]);
+    expect(marks[last]).toContain('last');
+    expect(marks.flat().filter((mark) => mark === 'last')).toHaveLength(1);
+    expect(result.pages.map((page) => page.underlay.length)).toEqual(
+      result.pages.map((_, i) => (i === 0 ? 1 : 0)),
+    );
+  });
+
+  test('writes page numbers in their style, from the first number a section gives', async () => {
+    const footer = [
+      paragraph(
+        [
+          pageNumber({ scope: 'section', format: 'i' }),
+          text('/'),
+          pageCount({ format: 'A' }),
+          text('/'),
+          pageNumber({ format: 'a' }),
+        ],
+        { id: 'foot2' },
+      ),
+    ];
+    const built = template();
+    built.sections.push({
+      ...(built.sections[0] as TemplateDocument['sections'][number]),
+      id: 'second',
+      header: {},
+      footer: { default: footer },
+      linkToPrevious: false,
+      body: [paragraph('End', { id: 'end' })],
+      numbering: 'section',
+      firstNumber: 4,
+    });
+    const result = await layoutDocument(built, data, options);
+    expect(result.pages[2]?.numbering).toEqual({ number: 4, label: '4', scope: 'section' });
+    const last = result.displayLists[2]?.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []));
+    expect(textOf(last ?? [])).toBe('Endiv/C/c');
+  });
+
+  // Room for "Page 1" on one line, but not for the "Page 999" its height is first found with.
+  const narrow = {
+    size: { width: 58, height: 400 },
+    margins: { top: 60, right: 10, bottom: 60, left: 10 },
+  };
+
+  test('stands a footer shorter than with the placeholder numbers at the foot', async () => {
     const footer = [paragraph([text('Page '), pageNumber()], { id: 'foot' })];
-    const built = template({ page, header: {}, footer: { default: footer } }, []);
-    await expect(layoutDocument(built, data, options)).rejects.toThrow('render.running_height');
+    const built = template({ page: narrow, header: {}, footer: { default: footer } }, []);
+    const [page] = (await layoutDocument(built, data, options)).pages;
+    const box = page?.footer;
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(400 - 36, 6);
+  });
+
+  test('breaks the pages again when a footer grows with its numbers', async () => {
+    const footer = [
+      paragraph([text('Page '), pageNumber({ format: 'i', scope: 'section' })], { id: 'foot' }),
+    ];
+    const body = Array.from({ length: 30 }, (_, i) => paragraph(`Line ${i}`, { id: `p${i}` }));
+    // Room for "Page cmxcix", which the footer is first measured with, on one line, but not for
+    // "Page mmmdccclxxxviii".
+    const page = {
+      size: { width: 130, height: 400 },
+      // The footer, not the margin, decides where the body ends.
+      margins: { top: 60, right: 10, bottom: 40, left: 10 },
+    };
+    const heights = async (firstNumber: number) => {
+      const built = template(
+        {
+          page,
+          header: {},
+          footer: { default: footer },
+          numbering: 'section',
+          firstNumber,
+        },
+        body,
+      );
+      const { pages } = await layoutDocument(built, data, options);
+      // The body never reaches into the footer.
+      for (const page of pages) {
+        const lowest = Math.max(...page.content.map(({ box }) => box.y + box.height));
+        expect(lowest).toBeLessThanOrEqual(page.footer?.y ?? 0);
+      }
+      return {
+        // The first page holds fewer lines when the footer is taller.
+        lines: pages[0]?.content.length ?? 0,
+        footer: Math.max(...pages.map((page) => page.footer?.height ?? 0)),
+      };
+    };
+    const plain = await heights(1);
+    const grown = await heights(3888);
+    expect(grown.footer).toBeGreaterThan(plain.footer);
+    expect(grown.lines).toBeLessThan(plain.lines);
   });
 });

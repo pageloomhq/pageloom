@@ -3,16 +3,18 @@
 import type { Box } from '@pageloom/core';
 import type { BreakOpportunity, KeepRules, LayoutBox } from '../contracts/layout';
 import type {
+  BreakDecision,
   BreakReason,
   Fragment,
   KeepIgnored,
   Page,
   PageVariants,
+  PaginateContext,
   Paginator,
   RunningBox,
   SectionSetup,
 } from '../contracts/pagination';
-import { renderError } from '../render/error';
+import { RenderError, renderError } from '../render/error';
 
 export const MAX_PAGES = 10_000;
 // Lengths are sums of fractions, which need not add up exactly.
@@ -20,16 +22,21 @@ const SLACK = 0.001;
 
 /**
  * The header or footer of a page. `index` counts from the section's first page; even pages are
- * those with an even number in the document, which are the left-hand ones.
+ * those with an even number in the document, which are the left-hand ones. `last` says the page is
+ * the last of its section.
  */
 export function variantFor(
   variants: PageVariants,
   index: number,
   firstPage = 0,
+  last = false,
 ): RunningBox | undefined {
+  if (last && variants.last !== undefined) return variants.last ?? undefined;
   if (index === 0 && variants.first !== undefined) return variants.first ?? undefined;
   // Pages are indexed from 0, so even-numbered pages have odd indexes.
-  if ((firstPage + index) % 2 === 1 && variants.even) return variants.even;
+  if ((firstPage + index) % 2 === 1 && variants.even !== undefined) {
+    return variants.even ?? undefined;
+  }
   return variants.default;
 }
 
@@ -46,12 +53,12 @@ export function pageMargins(section: SectionSetup, index: number, firstPage = 0)
     : base;
 }
 
-/** The room for content on a page of the section. */
-export function contentArea(section: SectionSetup, index: number, firstPage = 0) {
+/** The room for content on a page of the section, or on it as the section's last page. */
+export function contentArea(section: SectionSetup, index: number, firstPage = 0, last = false) {
   const { size, headerDistance, footerDistance } = section;
   const margins = pageMargins(section, index, firstPage);
-  const header = variantFor(section.header, index, firstPage);
-  const footer = variantFor(section.footer, index, firstPage);
+  const header = variantFor(section.header, index, firstPage, last);
+  const footer = variantFor(section.footer, index, firstPage, last);
   const top = Math.max(margins.top, header ? headerDistance + header.height : 0);
   const bottom =
     size.height - Math.max(margins.bottom, footer ? footerDistance + footer.height : 0);
@@ -176,213 +183,315 @@ function chooseBreak(box: LayoutBox, room: number, minimum: boolean): BreakOppor
   return best;
 }
 
+/** Whether everything on a page stands within the room. */
+const within = (page: Page, room: { top: number; bottom: number }): boolean =>
+  page.content.every(
+    ({ box, repeat }) =>
+      Math.min(box.y, ...(repeat ?? []).map((row) => row.y)) >= room.top - SLACK &&
+      box.y + box.height <= room.bottom + SLACK,
+  );
+
 export function createPaginator(): Paginator {
   return {
     paginate(tree, section, ctx) {
-      const { size, numbering } = section;
-      const pages: Page[] = [];
-      let content: Fragment[] = [];
-      let area = contentArea(section, 0, ctx.firstPage);
-      let cursor = area.top;
-
-      const endPage = () => {
-        const index = ctx.firstPage + pages.length;
-        const number = index + 1;
-        pages.push({
-          index,
-          // A roll is as long as what is on it, and its foot margin and footer.
-          size: section.continuous
-            ? { ...size, height: cursor + (size.height - area.bottom) }
-            : size,
-          content,
-          underlay: [],
-          overlay: [],
-          numbering: { number, label: String(number), scope: numbering },
-        });
-        if (index + 1 > MAX_PAGES) throw renderError('render.page_limit');
-        content = [];
-        area = contentArea(section, pages.length, ctx.firstPage);
-        cursor = area.top;
-      };
-      const breakPage = (boxId: string, reason: BreakReason, at?: BreakOpportunity) => {
-        ctx.record({ page: ctx.firstPage + pages.length, boxId, reason, ...(at && { at }) });
-        endPage();
-      };
-
-      const place = (box: LayoutBox, continued: boolean, continues: boolean) => {
-        const rows = continued ? box.repeat : undefined;
-        const left = pageMargins(section, pages.length, ctx.firstPage).left + box.x;
-        const repeat = rows?.map((row) => ({ ...row, x: left + row.x, y: cursor + row.y }));
-        const y = cursor + repeatHeight(rows);
-        content.push({
-          box: { ...box, x: left, y },
-          continues,
-          ...(repeat && { repeat }),
-        });
-        cursor = y + box.height;
-      };
-
-      const ignored = (box: LayoutBox, rule: KeepIgnored['rule']) =>
-        ctx.adjust?.({ blockId: box.source.blockId, rule, page: ctx.firstPage + pages.length });
-      /** The sheet number counts from 1: an odd page is one with an even index. */
-      const startOn = (kind: Forced, boxId: string, reason: BreakReason) => {
-        if (content.length > 0) breakPage(boxId, reason);
-        const wanted = kind === 'oddPage' ? 0 : kind === 'evenPage' ? 1 : undefined;
-        // The only blank page there is: the one a break to an odd or even page asks for.
-        if (wanted !== undefined && (ctx.firstPage + pages.length) % 2 !== wanted) {
-          ctx.record({ page: ctx.firstPage + pages.length, boxId, reason: 'blank-page' });
-          endPage();
-        }
-      };
-      // What breaks earlier boxes asked for, which the next box that is placed carries out.
-      let force: { kind: Forced; boxId: string; reason: BreakReason } | undefined;
-      let ifLess: number | 'content' | undefined;
-      /** Boxes anchored to the foot of the last page, which wait for it. */
-      const atLast: LayoutBox[] = [];
-
-      for (const [position, first] of tree.entries()) {
-        checkKeep(first);
-        // A roll has no foot of a page to anchor to.
-        const anchor = section.continuous ? undefined : first.keep.anchor;
-        if (anchor === 'bottomOfLastPage') {
-          atLast.push(first);
-          continue;
-        }
-        const own = first.keep.breakBefore as Forced | undefined;
-        const after = first.keep.breakAfter as Forced | undefined;
-        if (isRequest(first)) {
-          const kind = stronger(own, after);
-          if (kind) {
-            const wins = stronger(force?.kind, kind) === kind;
-            if (wins || !force) force = { kind, boxId: first.id, reason: 'break-before' };
-          }
-          ifLess = first.keep.breakBeforeIfLessThan ?? ifLess;
-          continue;
-        }
-        if (own || force) {
-          const kind = stronger(force?.kind, own) as Forced;
-          const asked = own && stronger(force?.kind, own) === own ? undefined : force;
-          startOn(kind, asked?.boxId ?? first.id, asked?.reason ?? 'break-before');
-        }
-        force = undefined;
-        const less = first.keep.breakBeforeIfLessThan ?? ifLess;
-        ifLess = undefined;
-        if (less !== undefined && content.length > 0) {
-          const full = area.bottom - area.top;
-          const needed = less === 'content' ? Math.min(first.height, full) : less;
-          if (area.bottom - cursor < needed - SLACK) breakPage(first.id, 'break-if-less-than');
-        }
-        if (anchor === 'bottomOfPage') {
-          // It stands at the foot of the page it falls on, and the rest of the page flows above it.
-          while (first.height > area.bottom - cursor + SLACK) {
-            if (content.length === 0) {
-              const detail = 'It is anchored to the foot of a page, and does not fit one.';
-              throw renderError('render.block_too_tall', first.id, detail);
-            }
-            breakPage(first.id, 'overflow');
-          }
-          const left = pageMargins(section, pages.length, ctx.firstPage).left + first.x;
-          content.push({
-            box: { ...first, x: left, y: area.bottom - first.height },
-            continues: false,
-          });
-          area = { ...area, bottom: area.bottom - first.height };
-          if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
-          continue;
-        }
-        let box = first;
-        let continued = false;
-        for (;;) {
-          const room = area.bottom - cursor - repeatHeight(continued ? box.repeat : undefined);
-          // A box that keeps with the next goes to a new page if that would not follow it. Nothing is
-          // moved from the top of a page, which would not help.
-          if (
-            box.keep.keepWithNext &&
-            !continued &&
-            content.length > 0 &&
-            box.height <= room + SLACK &&
-            roomWith(tree, position) > room + SLACK
-          ) {
-            breakPage(box.id, 'keep-with-next');
-            continue;
-          }
-          if (
-            box.keep.keepWithNext &&
-            !continued &&
-            content.length === 0 &&
-            box.height <= room + SLACK &&
-            roomWith(tree, position) > room + SLACK
-          ) {
-            // At the top of a page, so moving it would not help.
-            ignored(box, 'keepWithNext');
-          }
-          if (box.height <= room + SLACK) {
-            place(box, continued, false);
-            break;
-          }
-          const empty = content.length === 0;
-          const whole = box.keep.keepTogether === true || box.keep.allowSplit === false;
-          let at = whole ? undefined : chooseBreak(box, room, true);
-          if (!at && empty) {
-            // A later page may have more room, with a smaller header or footer.
-            const next = contentArea(section, pages.length + 1, ctx.firstPage);
-            const later = next.bottom - next.top;
-            const needed = box.height + repeatHeight(continued ? box.repeat : undefined);
-            if (later > area.bottom - area.top && needed <= later + SLACK) {
-              breakPage(box.id, whole ? 'keep-together' : 'overflow');
-              continue;
-            }
-            // No page holds it: it is divided even if it should stay whole or keep more rows.
-            const kept = chooseBreak(box, room, true);
-            at = kept ?? chooseBreak(box, room, false);
-            // Said once, for the first part: the rest of a divided box is not a new decision.
-            if (at && !continued && (whole || !kept)) {
-              const short = shortOf(box, at.at);
-              ignored(box, whole ? 'keepTogether' : short === 'min-rows' ? 'minRows' : short);
-            }
-          }
-          if (at) {
-            const [head, tail] = ctx.split(box, at);
-            // Without this a plugin could make the same page for ever.
-            if (!(tail.height < box.height && head.height <= room + SLACK)) {
-              throw renderError('render.block_too_tall', box.id, 'The split made no progress.');
-            }
-            place(head, continued, true);
-            breakPage(box.id, 'overflow', at);
-            box = tail;
-            continued = true;
-          } else if (empty) {
-            throw renderError('render.block_too_tall', box.id);
-          } else if (whole) {
-            breakPage(box.id, 'keep-together');
-          } else {
-            // A break would fit if it did not have to keep the minimum rows.
-            const short = chooseBreak(box, room, false);
-            breakPage(box.id, short ? shortOf(box, short.at) : 'overflow');
-          }
-        }
-        if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
+      const decided: BreakDecision[] = [];
+      const kept: KeepIgnored[] = [];
+      let pages = breakAll(tree, section, ctx, decided, kept);
+      // The last page may have its own header or footer, with other room (adr/0067). If what stands
+      // on it does not fit that room, it is broken again as the last page; if it then still ends
+      // there, it is. If not, the pages from it on are broken with only the room that both its own
+      // header and footer and the last page's leave, so that whichever page turns out last fits.
+      const final = pages.length - 1;
+      const hasLast = section.header.last !== undefined || section.footer.last !== undefined;
+      if (
+        hasLast &&
+        !within(pages[final] as Page, contentArea(section, final, ctx.firstPage, true))
+      ) {
+        pages = breakForLast(tree, section, ctx, decided, kept, final);
       }
-      if (atLast.length > 0) {
-        // They stand together at the foot of the last page, on a new one if there is no room.
-        const total = atLast.reduce((sum, box) => sum + box.height, 0);
-        if (total > area.bottom - cursor + SLACK) {
-          if (content.length > 0) breakPage(atLast[0]?.id ?? '', 'overflow');
-          if (total > area.bottom - cursor + SLACK) {
-            const detail = 'What is anchored to the foot of the last page does not fit one page.';
-            throw renderError('render.block_too_tall', atLast[0]?.id, detail);
-          }
-        }
-        const left = pageMargins(section, pages.length, ctx.firstPage).left;
-        let y = area.bottom - total;
-        for (const box of atLast) {
-          content.push({ box: { ...box, x: left + box.x, y }, continues: false });
-          y += box.height;
-        }
-        cursor = area.bottom;
-      }
-      if (content.length > 0 || pages.length === 0) endPage();
+      for (const decision of decided) ctx.record(decision);
+      for (const found of kept) ctx.adjust?.(found);
       return pages;
     },
   };
+}
+
+/**
+ * Breaks the boxes again when what stands on the last page, `final`, does not fit the room its own
+ * header and footer leave (adr/0067).
+ */
+function breakForLast(
+  tree: readonly LayoutBox[],
+  section: SectionSetup,
+  ctx: PaginateContext,
+  decided: BreakDecision[],
+  kept: KeepIgnored[],
+  final: number,
+): Page[] {
+  const again = (near?: { from: number; room: 'last' | 'both' }) => {
+    decided.length = 0;
+    kept.length = 0;
+    return breakAll(tree, section, ctx, decided, kept, near);
+  };
+  const orNothing = (attempt: () => Page[]): Page[] | undefined => {
+    try {
+      return attempt();
+    } catch (error) {
+      // Too little room for a box: another way may have more.
+      if (error instanceof RenderError && error.errors[0]?.code === 'render.block_too_tall') return;
+      throw error;
+    }
+  };
+  // As the last page; it is, if it still ends there.
+  const asLast = orNothing(() => again({ from: final, room: 'last' }));
+  if (asLast?.length === final + 1) return asLast;
+  const both = orNothing(() => again({ from: final, room: 'both' }));
+  if (both) return both;
+  // Even that room holds too little: what is on the pages stands as it did, and the last page has
+  // nothing but its own header and footer.
+  const pages = again();
+  const index = ctx.firstPage + pages.length;
+  if (index + 1 > MAX_PAGES) throw renderError('render.page_limit');
+  const boxId = pages.at(-1)?.content.at(-1)?.box.id ?? section.id;
+  decided.push({ page: index - 1, boxId, reason: 'last-page' });
+  const { top, bottom } = contentArea(section, pages.length, ctx.firstPage, true);
+  const { size } = section;
+  pages.push({
+    index,
+    size: section.continuous ? { ...size, height: top + (size.height - bottom) } : size,
+    content: [],
+    underlay: [],
+    overlay: [],
+    numbering: { number: index + 1, label: String(index + 1), scope: section.numbering },
+  });
+  return pages;
+}
+
+/**
+ * Breaks the boxes into pages. From the page `from` on, each has the room of a last page, or only the
+ * room that both its own header and footer and the last page's leave.
+ */
+function breakAll(
+  tree: readonly LayoutBox[],
+  section: SectionSetup,
+  { firstPage, split }: PaginateContext,
+  decided: BreakDecision[],
+  kept: KeepIgnored[],
+  near?: { from: number; room: 'last' | 'both' },
+): Page[] {
+  const ctx = {
+    firstPage,
+    split,
+    record: (decision: BreakDecision) => decided.push(decision),
+    adjust: (found: KeepIgnored) => kept.push(found),
+  };
+  const areaOf = (index: number) => {
+    const own = contentArea(section, index, firstPage);
+    if (!near || index < near.from) return own;
+    const last = contentArea(section, index, firstPage, true);
+    if (near.room === 'last') return last;
+    return { top: Math.max(own.top, last.top), bottom: Math.min(own.bottom, last.bottom) };
+  };
+  const { size, numbering } = section;
+  const pages: Page[] = [];
+  let content: Fragment[] = [];
+  let area = areaOf(0);
+  let cursor = area.top;
+
+  const endPage = () => {
+    const index = ctx.firstPage + pages.length;
+    const number = index + 1;
+    pages.push({
+      index,
+      // A roll is as long as what is on it, and its foot margin and footer.
+      size: section.continuous ? { ...size, height: cursor + (size.height - area.bottom) } : size,
+      content,
+      underlay: [],
+      overlay: [],
+      numbering: { number, label: String(number), scope: numbering },
+    });
+    if (index + 1 > MAX_PAGES) throw renderError('render.page_limit');
+    content = [];
+    area = areaOf(pages.length);
+    cursor = area.top;
+  };
+  const breakPage = (boxId: string, reason: BreakReason, at?: BreakOpportunity) => {
+    ctx.record({ page: ctx.firstPage + pages.length, boxId, reason, ...(at && { at }) });
+    endPage();
+  };
+
+  const place = (box: LayoutBox, continued: boolean, continues: boolean) => {
+    const rows = continued ? box.repeat : undefined;
+    const left = pageMargins(section, pages.length, ctx.firstPage).left + box.x;
+    const repeat = rows?.map((row) => ({ ...row, x: left + row.x, y: cursor + row.y }));
+    const y = cursor + repeatHeight(rows);
+    content.push({
+      box: { ...box, x: left, y },
+      continues,
+      ...(repeat && { repeat }),
+    });
+    cursor = y + box.height;
+  };
+
+  const ignored = (box: LayoutBox, rule: KeepIgnored['rule']) =>
+    ctx.adjust({ blockId: box.source.blockId, rule, page: ctx.firstPage + pages.length });
+  /** The sheet number counts from 1: an odd page is one with an even index. */
+  const startOn = (kind: Forced, boxId: string, reason: BreakReason) => {
+    if (content.length > 0) breakPage(boxId, reason);
+    const wanted = kind === 'oddPage' ? 0 : kind === 'evenPage' ? 1 : undefined;
+    // The only blank page there is: the one a break to an odd or even page asks for.
+    if (wanted !== undefined && (ctx.firstPage + pages.length) % 2 !== wanted) {
+      ctx.record({ page: ctx.firstPage + pages.length, boxId, reason: 'blank-page' });
+      endPage();
+    }
+  };
+  // What breaks earlier boxes asked for, which the next box that is placed carries out.
+  let force: { kind: Forced; boxId: string; reason: BreakReason } | undefined;
+  let ifLess: number | 'content' | undefined;
+  /** Boxes anchored to the foot of the last page, which wait for it. */
+  const atLast: LayoutBox[] = [];
+
+  for (const [position, first] of tree.entries()) {
+    checkKeep(first);
+    // A roll has no foot of a page to anchor to.
+    const anchor = section.continuous ? undefined : first.keep.anchor;
+    if (anchor === 'bottomOfLastPage') {
+      atLast.push(first);
+      continue;
+    }
+    const own = first.keep.breakBefore as Forced | undefined;
+    const after = first.keep.breakAfter as Forced | undefined;
+    if (isRequest(first)) {
+      const kind = stronger(own, after);
+      if (kind) {
+        const wins = stronger(force?.kind, kind) === kind;
+        if (wins || !force) force = { kind, boxId: first.id, reason: 'break-before' };
+      }
+      ifLess = first.keep.breakBeforeIfLessThan ?? ifLess;
+      continue;
+    }
+    if (own || force) {
+      const kind = stronger(force?.kind, own) as Forced;
+      const asked = own && stronger(force?.kind, own) === own ? undefined : force;
+      startOn(kind, asked?.boxId ?? first.id, asked?.reason ?? 'break-before');
+    }
+    force = undefined;
+    const less = first.keep.breakBeforeIfLessThan ?? ifLess;
+    ifLess = undefined;
+    if (less !== undefined && content.length > 0) {
+      const full = area.bottom - area.top;
+      const needed = less === 'content' ? Math.min(first.height, full) : less;
+      if (area.bottom - cursor < needed - SLACK) breakPage(first.id, 'break-if-less-than');
+    }
+    if (anchor === 'bottomOfPage') {
+      // It stands at the foot of the page it falls on, and the rest of the page flows above it.
+      while (first.height > area.bottom - cursor + SLACK) {
+        if (content.length === 0) {
+          const detail = 'It is anchored to the foot of a page, and does not fit one.';
+          throw renderError('render.block_too_tall', first.id, detail);
+        }
+        breakPage(first.id, 'overflow');
+      }
+      const left = pageMargins(section, pages.length, ctx.firstPage).left + first.x;
+      content.push({
+        box: { ...first, x: left, y: area.bottom - first.height },
+        continues: false,
+      });
+      area = { ...area, bottom: area.bottom - first.height };
+      if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
+      continue;
+    }
+    let box = first;
+    let continued = false;
+    for (;;) {
+      const room = area.bottom - cursor - repeatHeight(continued ? box.repeat : undefined);
+      // A box that keeps with the next goes to a new page if that would not follow it. Nothing is
+      // moved from the top of a page, which would not help.
+      if (
+        box.keep.keepWithNext &&
+        !continued &&
+        content.length > 0 &&
+        box.height <= room + SLACK &&
+        roomWith(tree, position) > room + SLACK
+      ) {
+        breakPage(box.id, 'keep-with-next');
+        continue;
+      }
+      if (
+        box.keep.keepWithNext &&
+        !continued &&
+        content.length === 0 &&
+        box.height <= room + SLACK &&
+        roomWith(tree, position) > room + SLACK
+      ) {
+        // At the top of a page, so moving it would not help.
+        ignored(box, 'keepWithNext');
+      }
+      if (box.height <= room + SLACK) {
+        place(box, continued, false);
+        break;
+      }
+      const empty = content.length === 0;
+      const whole = box.keep.keepTogether === true || box.keep.allowSplit === false;
+      let at = whole ? undefined : chooseBreak(box, room, true);
+      if (!at && empty) {
+        // A later page may have more room, with a smaller header or footer.
+        const next = areaOf(pages.length + 1);
+        const later = next.bottom - next.top;
+        const needed = box.height + repeatHeight(continued ? box.repeat : undefined);
+        if (later > area.bottom - area.top && needed <= later + SLACK) {
+          breakPage(box.id, whole ? 'keep-together' : 'overflow');
+          continue;
+        }
+        // No page holds it: it is divided even if it should stay whole or keep more rows.
+        const kept = chooseBreak(box, room, true);
+        at = kept ?? chooseBreak(box, room, false);
+        // Said once, for the first part: the rest of a divided box is not a new decision.
+        if (at && !continued && (whole || !kept)) {
+          const short = shortOf(box, at.at);
+          ignored(box, whole ? 'keepTogether' : short === 'min-rows' ? 'minRows' : short);
+        }
+      }
+      if (at) {
+        const [head, tail] = ctx.split(box, at);
+        // Without this a plugin could make the same page for ever.
+        if (!(tail.height < box.height && head.height <= room + SLACK)) {
+          throw renderError('render.block_too_tall', box.id, 'The split made no progress.');
+        }
+        place(head, continued, true);
+        breakPage(box.id, 'overflow', at);
+        box = tail;
+        continued = true;
+      } else if (empty) {
+        throw renderError('render.block_too_tall', box.id);
+      } else if (whole) {
+        breakPage(box.id, 'keep-together');
+      } else {
+        // A break would fit if it did not have to keep the minimum rows.
+        const short = chooseBreak(box, room, false);
+        breakPage(box.id, short ? shortOf(box, short.at) : 'overflow');
+      }
+    }
+    if (after) force = { kind: after, boxId: first.id, reason: 'break-after' };
+  }
+  if (atLast.length > 0) {
+    // They stand together at the foot of the last page, on a new one if there is no room.
+    const total = atLast.reduce((sum, box) => sum + box.height, 0);
+    if (total > area.bottom - cursor + SLACK) {
+      if (content.length > 0) breakPage(atLast[0]?.id ?? '', 'overflow');
+      if (total > area.bottom - cursor + SLACK) {
+        const detail = 'What is anchored to the foot of the last page does not fit one page.';
+        throw renderError('render.block_too_tall', atLast[0]?.id, detail);
+      }
+    }
+    const left = pageMargins(section, pages.length, ctx.firstPage).left;
+    let y = area.bottom - total;
+    for (const box of atLast) {
+      content.push({ box: { ...box, x: left + box.x, y }, continues: false });
+      y += box.height;
+    }
+    cursor = area.bottom;
+  }
+  if (content.length > 0 || pages.length === 0) endPage();
+  return pages;
 }

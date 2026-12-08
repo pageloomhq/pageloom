@@ -7,6 +7,7 @@ import { renderError } from '../render/error';
 import { assetOf } from './asset';
 import { formatTime } from './format';
 import { checkFormat } from './format-value';
+import { formatNumber } from './number-format';
 
 export interface RunValues {
   values: ValueReader;
@@ -53,11 +54,8 @@ function replace(run: Run, context: RunValues, path: string): Run {
   }
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
     if (!numbers) throw renderError('render.unsupported', path, 'Page numbers in the body.');
-    if (run.format !== undefined && run.format !== '1') {
-      throw renderError('render.unsupported', path, 'Page number styles.');
-    }
     const found = numbers[run.scope ?? 'document'];
-    return text(String(run.r === 'pageNumber' ? found.number : found.count));
+    return text(formatNumber(run.r === 'pageNumber' ? found.number : found.count, run.format));
   }
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };

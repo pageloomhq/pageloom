@@ -34,6 +34,27 @@ describe('valid templates', () => {
   });
 });
 
+describe('underlay and overlay items', () => {
+  const frame = { x: 0, y: 0, w: 10, h: 10 };
+  test('name the pages they stand on, which canvas items do not', () => {
+    const template = withBlocks([]);
+    const [section] = template.sections as unknown as [Record<string, unknown>];
+    section.overlay = [{ frame, block: paragraph('o'), pages: 'last' }];
+    expect(errorsOf(template)).toEqual([]);
+    section.overlay = [{ frame, block: paragraph('o'), pages: 'middle' }];
+    expect(errorsOf(template).map(({ path }) => path)).toEqual(['sections[0].overlay[0].pages']);
+    const canvas = {
+      id: 'c',
+      t: 'canvas',
+      height: 50,
+      children: [{ frame, block: paragraph('p'), pages: 'all' }],
+    };
+    expect(errorsOf(withBlocks([canvas])).map(({ path }) => path)).toEqual([
+      'sections[0].body[0].children[0].pages',
+    ]);
+  });
+});
+
 describe('invalid templates', () => {
   const cases: [string, unknown, string][] = [
     ['unknown property', { ...paragraph('b1'), colour: 'red' }, 'colour'],

@@ -380,16 +380,30 @@
                 ]
               },
               "even": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Block"
-                }
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/Block"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "last": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Block"
-                }
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/Block"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
@@ -420,16 +434,30 @@
                 ]
               },
               "even": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Block"
-                }
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/Block"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "last": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/$defs/Block"
-                }
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/Block"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
@@ -489,6 +517,18 @@
                 "pushDown": {
                   "type": "boolean",
                   "default": false
+                },
+                "pages": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "first",
+                    "rest",
+                    "odd",
+                    "even",
+                    "last"
+                  ],
+                  "default": "all"
                 }
               }
             },
@@ -550,6 +590,18 @@
                 "pushDown": {
                   "type": "boolean",
                   "default": false
+                },
+                "pages": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "first",
+                    "rest",
+                    "odd",
+                    "even",
+                    "last"
+                  ],
+                  "default": "all"
                 }
               }
             },
@@ -583,6 +635,12 @@
               "record"
             ],
             "default": "document"
+          },
+          "firstNumber": {
+            "minimum": 1,
+            "maximum": 1000000,
+            "type": "integer",
+            "default": 1
           },
           "meta": {
             "type": "object",

@@ -18,7 +18,18 @@ Each block's position depends only on blocks above it, so when a paragraph grows
 | Content | Any blocks: logo, fields, tables, QR |
 | Running title | Last heading of a level started on or before the page |
 
-Page numbers: formats 1, i, I, a, A; scope document, section or record; start number configurable.
+Page numbers: formats 1, i, I, a, A; scope document, section or record; start number configurable
+(`firstNumber`). Roman numerals from 1 to 3999 and letters as a, …, z, aa, ab; outside, digits. A header or footer
+taller with its real numbers than with the placeholders makes the pages break again (adr/0066).
+
+Engine rules (2.3b, adr/0067): on a section's last page `last` wins, then `first`, then `even`, then `default`; `null`
+shows nothing. If the final page's content does not fit beside the last header and footer, the section is broken again
+so that it does, moving content to a new last page; with no room at all, the last page holds only its header and footer
+(trace: `last-page`).
+A linked section (`linkToPrevious`, default true) takes each header and footer variant it does not set, `null` included,
+from the section before it in the template, shown or not (2.3c, adr/0068).
+Underlay and overlay items stand on the pages their `pages` names: `all` (default), `first`, `rest` or `last` page of
+the section, or `odd` or `even` pages of the document (2.3d, adr/0069).
 
 ## Editing headers and footers
 

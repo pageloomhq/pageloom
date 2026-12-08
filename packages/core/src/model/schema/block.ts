@@ -6,6 +6,7 @@ import type {
   Column,
   Frame,
   KeyValueItem,
+  PageItem,
   PluginBlock,
   RowHeight,
   StyleRule,
@@ -117,6 +118,14 @@ const frame = object<Frame>()(
 export const canvasItem = object<CanvasItem>()(
   { frame, block: blockRef },
   { pushDown: withDefault(boolean, false) },
+);
+
+export const pageItem = object<PageItem>()(
+  { frame, block: blockRef },
+  {
+    pushDown: withDefault(boolean, false),
+    pages: withDefault(oneOfStrings('all', 'first', 'rest', 'odd', 'even', 'last'), 'all'),
+  },
 );
 
 type Content<T extends BlockContent['t']> = BlockBase & Extract<BlockContent, { t: T }>;
