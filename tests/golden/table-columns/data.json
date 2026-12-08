@@ -1,0 +1,485 @@
+{
+  "store": "Riverside depot",
+  "items": [
+    {
+      "code": "P-1000",
+      "name": "Oak shelf XL",
+      "supplier": "Northwind",
+      "shelf": "A1",
+      "received": "2026-01-01",
+      "qty": 3,
+      "reorder": 20,
+      "value": 7.5
+    },
+    {
+      "code": "P-1007",
+      "name": "Brass hinge",
+      "supplier": "Fabrikam",
+      "shelf": "B2",
+      "received": "2026-02-04",
+      "qty": 40,
+      "reorder": 30,
+      "value": 150.0
+    },
+    {
+      "code": "P-1014",
+      "name": "Pine board",
+      "supplier": "Contoso",
+      "shelf": "C3",
+      "received": "2026-03-07",
+      "qty": 77,
+      "reorder": 40,
+      "value": 385.0
+    },
+    {
+      "code": "P-1021",
+      "name": "Steel bracket",
+      "supplier": "Litware",
+      "shelf": "D4",
+      "received": "2026-04-10",
+      "qty": 24,
+      "reorder": 20,
+      "value": 150.0
+    },
+    {
+      "code": "P-1028",
+      "name": "Wall anchor",
+      "supplier": "Northwind",
+      "shelf": "E5",
+      "received": "2026-05-13",
+      "qty": 61,
+      "reorder": 30,
+      "value": 457.5
+    },
+    {
+      "code": "P-1035",
+      "name": "Wood glue XL",
+      "supplier": "Fabrikam",
+      "shelf": "F6",
+      "received": "2026-06-16",
+      "qty": 8,
+      "reorder": 40,
+      "value": 70.0
+    },
+    {
+      "code": "P-1042",
+      "name": "Sanding block",
+      "supplier": "Contoso",
+      "shelf": "A7",
+      "received": "2026-07-19",
+      "qty": 45,
+      "reorder": 20,
+      "value": 450.0
+    },
+    {
+      "code": "P-1049",
+      "name": "Hex key set",
+      "supplier": "Litware",
+      "shelf": "B8",
+      "received": "2026-08-22",
+      "qty": 82,
+      "reorder": 30,
+      "value": 205.0
+    },
+    {
+      "code": "P-1056",
+      "name": "Drill bit",
+      "supplier": "Northwind",
+      "shelf": "C9",
+      "received": "2026-09-25",
+      "qty": 29,
+      "reorder": 40,
+      "value": 108.75
+    },
+    {
+      "code": "P-1063",
+      "name": "Cabinet knob",
+      "supplier": "Fabrikam",
+      "shelf": "D1",
+      "received": "2026-10-01",
+      "qty": 66,
+      "reorder": 20,
+      "value": 330.0
+    },
+    {
+      "code": "P-1070",
+      "name": "Corner brace XL",
+      "supplier": "Contoso",
+      "shelf": "E2",
+      "received": "2026-11-04",
+      "qty": 13,
+      "reorder": 30,
+      "value": 81.25
+    },
+    {
+      "code": "P-1077",
+      "name": "Door stop",
+      "supplier": "Litware",
+      "shelf": "F3",
+      "received": "2026-01-07",
+      "qty": 50,
+      "reorder": 40,
+      "value": 375.0
+    },
+    {
+      "code": "P-1084",
+      "name": "Oak shelf",
+      "supplier": "Northwind",
+      "shelf": "A4",
+      "received": "2026-02-10",
+      "qty": 87,
+      "reorder": 20,
+      "value": 761.25
+    },
+    {
+      "code": "P-1091",
+      "name": "Brass hinge",
+      "supplier": "Fabrikam",
+      "shelf": "B5",
+      "received": "2026-03-13",
+      "qty": 34,
+      "reorder": 30,
+      "value": 340.0
+    },
+    {
+      "code": "P-1098",
+      "name": "Pine board",
+      "supplier": "Contoso",
+      "shelf": "C6",
+      "received": "2026-04-16",
+      "qty": 71,
+      "reorder": 40,
+      "value": 177.5
+    },
+    {
+      "code": "P-1105",
+      "name": "Steel bracket XL",
+      "supplier": "Litware",
+      "shelf": "D7",
+      "received": "2026-05-19",
+      "qty": 18,
+      "reorder": 20,
+      "value": 67.5
+    },
+    {
+      "code": "P-1112",
+      "name": "Wall anchor",
+      "supplier": "Northwind",
+      "shelf": "E8",
+      "received": "2026-06-22",
+      "qty": 55,
+      "reorder": 30,
+      "value": 275.0
+    },
+    {
+      "code": "P-1119",
+      "name": "Wood glue",
+      "supplier": "Fabrikam",
+      "shelf": "F9",
+      "received": "2026-07-25",
+      "qty": 92,
+      "reorder": 40,
+      "value": 575.0
+    },
+    {
+      "code": "P-1126",
+      "name": "Sanding block",
+      "supplier": "Contoso",
+      "shelf": "A1",
+      "received": "2026-08-01",
+      "qty": 39,
+      "reorder": 20,
+      "value": 292.5
+    },
+    {
+      "code": "P-1133",
+      "name": "Hex key set",
+      "supplier": "Litware",
+      "shelf": "B2",
+      "received": "2026-09-04",
+      "qty": 76,
+      "reorder": 30,
+      "value": 665.0
+    },
+    {
+      "code": "P-1140",
+      "name": "Drill bit XL",
+      "supplier": "Northwind",
+      "shelf": "C3",
+      "received": "2026-10-07",
+      "qty": 23,
+      "reorder": 40,
+      "value": 230.0
+    },
+    {
+      "code": "P-1147",
+      "name": "Cabinet knob",
+      "supplier": "Fabrikam",
+      "shelf": "D4",
+      "received": "2026-11-10",
+      "qty": 60,
+      "reorder": 20,
+      "value": 150.0
+    },
+    {
+      "code": "P-1154",
+      "name": "Corner brace",
+      "supplier": "Contoso",
+      "shelf": "E5",
+      "received": "2026-01-13",
+      "qty": 7,
+      "reorder": 30,
+      "value": 26.25
+    },
+    {
+      "code": "P-1161",
+      "name": "Door stop",
+      "supplier": "Litware",
+      "shelf": "F6",
+      "received": "2026-02-16",
+      "qty": 44,
+      "reorder": 40,
+      "value": 220.0
+    },
+    {
+      "code": "P-1168",
+      "name": "Oak shelf",
+      "supplier": "Northwind",
+      "shelf": "A7",
+      "received": "2026-03-19",
+      "qty": 81,
+      "reorder": 20,
+      "value": 506.25
+    },
+    {
+      "code": "P-1175",
+      "name": "Brass hinge XL",
+      "supplier": "Fabrikam",
+      "shelf": "B8",
+      "received": "2026-04-22",
+      "qty": 28,
+      "reorder": 30,
+      "value": 210.0
+    },
+    {
+      "code": "P-1182",
+      "name": "Pine board",
+      "supplier": "Contoso",
+      "shelf": "C9",
+      "received": "2026-05-25",
+      "qty": 65,
+      "reorder": 40,
+      "value": 568.75
+    },
+    {
+      "code": "P-1189",
+      "name": "Steel bracket",
+      "supplier": "Litware",
+      "shelf": "D1",
+      "received": "2026-06-01",
+      "qty": 12,
+      "reorder": 20,
+      "value": 120.0
+    },
+    {
+      "code": "P-1196",
+      "name": "Wall anchor",
+      "supplier": "Northwind",
+      "shelf": "E2",
+      "received": "2026-07-04",
+      "qty": 49,
+      "reorder": 30,
+      "value": 122.5
+    },
+    {
+      "code": "P-1203",
+      "name": "Wood glue",
+      "supplier": "Fabrikam",
+      "shelf": "F3",
+      "received": "2026-08-07",
+      "qty": 86,
+      "reorder": 40,
+      "value": 322.5
+    },
+    {
+      "code": "P-1210",
+      "name": "Sanding block XL",
+      "supplier": "Contoso",
+      "shelf": "A4",
+      "received": "2026-09-10",
+      "qty": 33,
+      "reorder": 20,
+      "value": 165.0
+    },
+    {
+      "code": "P-1217",
+      "name": "Hex key set",
+      "supplier": "Litware",
+      "shelf": "B5",
+      "received": "2026-10-13",
+      "qty": 70,
+      "reorder": 30,
+      "value": 437.5
+    },
+    {
+      "code": "P-1224",
+      "name": "Drill bit",
+      "supplier": "Northwind",
+      "shelf": "C6",
+      "received": "2026-11-16",
+      "qty": 17,
+      "reorder": 40,
+      "value": 127.5
+    },
+    {
+      "code": "P-1231",
+      "name": "Cabinet knob",
+      "supplier": "Fabrikam",
+      "shelf": "D7",
+      "received": "2026-01-19",
+      "qty": 54,
+      "reorder": 20,
+      "value": 472.5
+    },
+    {
+      "code": "P-1238",
+      "name": "Corner brace",
+      "supplier": "Contoso",
+      "shelf": "E8",
+      "received": "2026-02-22",
+      "qty": 91,
+      "reorder": 30,
+      "value": 910.0
+    },
+    {
+      "code": "P-1245",
+      "name": "Door stop XL",
+      "supplier": "Litware",
+      "shelf": "F9",
+      "received": "2026-03-25",
+      "qty": 38,
+      "reorder": 40,
+      "value": 95.0
+    },
+    {
+      "code": "P-1252",
+      "name": "Oak shelf",
+      "supplier": "Northwind",
+      "shelf": "A1",
+      "received": "2026-04-01",
+      "qty": 75,
+      "reorder": 20,
+      "value": 281.25
+    },
+    {
+      "code": "P-1259",
+      "name": "Brass hinge",
+      "supplier": "Fabrikam",
+      "shelf": "B2",
+      "received": "2026-05-04",
+      "qty": 22,
+      "reorder": 30,
+      "value": 110.0
+    },
+    {
+      "code": "P-1266",
+      "name": "Pine board",
+      "supplier": "Contoso",
+      "shelf": "C3",
+      "received": "2026-06-07",
+      "qty": 59,
+      "reorder": 40,
+      "value": 368.75
+    },
+    {
+      "code": "P-1273",
+      "name": "Steel bracket",
+      "supplier": "Litware",
+      "shelf": "D4",
+      "received": "2026-07-10",
+      "qty": 6,
+      "reorder": 20,
+      "value": 45.0
+    },
+    {
+      "code": "P-1280",
+      "name": "Wall anchor XL",
+      "supplier": "Northwind",
+      "shelf": "E5",
+      "received": "2026-08-13",
+      "qty": 43,
+      "reorder": 30,
+      "value": 376.25
+    },
+    {
+      "code": "P-1287",
+      "name": "Wood glue",
+      "supplier": "Fabrikam",
+      "shelf": "F6",
+      "received": "2026-09-16",
+      "qty": 80,
+      "reorder": 40,
+      "value": 800.0
+    },
+    {
+      "code": "P-1294",
+      "name": "Sanding block",
+      "supplier": "Contoso",
+      "shelf": "A7",
+      "received": "2026-10-19",
+      "qty": 27,
+      "reorder": 20,
+      "value": 67.5
+    },
+    {
+      "code": "P-1301",
+      "name": "Hex key set",
+      "supplier": "Litware",
+      "shelf": "B8",
+      "received": "2026-11-22",
+      "qty": 64,
+      "reorder": 30,
+      "value": 240.0
+    },
+    {
+      "code": "P-1308",
+      "name": "Drill bit",
+      "supplier": "Northwind",
+      "shelf": "C9",
+      "received": "2026-01-25",
+      "qty": 11,
+      "reorder": 40,
+      "value": 55.0
+    },
+    {
+      "code": "P-1315",
+      "name": "Cabinet knob XL",
+      "supplier": "Fabrikam",
+      "shelf": "D1",
+      "received": "2026-02-01",
+      "qty": 48,
+      "reorder": 20,
+      "value": 300.0
+    },
+    {
+      "code": "P-1322",
+      "name": "Corner brace",
+      "supplier": "Contoso",
+      "shelf": "E2",
+      "received": "2026-03-04",
+      "qty": 85,
+      "reorder": 30,
+      "value": 637.5
+    },
+    {
+      "code": "P-1329",
+      "name": "Door stop",
+      "supplier": "Litware",
+      "shelf": "F3",
+      "received": "2026-04-07",
+      "qty": 32,
+      "reorder": 40,
+      "value": 280.0
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Stock movements for "
+            },
+            {
+              "r": "field",
+              "path": "store",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ". Rows below the reorder level are marked in red."
+            }
+          ]
+        },
+        {
+          "id": "stock",
+          "t": "table",
+          "binding": "items",
+          "footer": "lastPage",
+          "rowStyleWhen": [
+            {
+              "when": "qty < reorder",
+              "style": {
+                "color": "#B00020",
+                "bold": true
+              }
+            }
+          ],
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Code"
+                }
+              ],
+              "path": "code",
+              "width": "auto",
+              "footer": [
+                {
+                  "r": "text",
+                  "text": "Totals",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ]
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Product"
+                }
+              ],
+              "cell": [
+                {
+                  "r": "field",
+                  "path": "name",
+                  "marks": {
+                    "bold": true
+                  }
+                },
+                {
+                  "r": "break"
+                },
+                {
+                  "r": "text",
+                  "text": "from "
+                },
+                {
+                  "r": "field",
+                  "path": "supplier"
+                },
+                {
+                  "r": "text",
+                  "text": ", shelf "
+                },
+                {
+                  "r": "field",
+                  "path": "shelf"
+                }
+              ],
+              "min": 160
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Received"
+                }
+              ],
+              "path": "received",
+              "format": "date",
+              "width": "auto"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Qty"
+                }
+              ],
+              "cell": [
+                {
+                  "r": "field",
+                  "path": "qty",
+                  "format": "integer"
+                },
+                {
+                  "r": "text",
+                  "text": " / "
+                },
+                {
+                  "r": "field",
+                  "path": "reorder",
+                  "format": "integer"
+                }
+              ],
+              "width": 70,
+              "align": "end",
+              "footer": [
+                {
+                  "r": "field",
+                  "path": "units",
+                  "format": "integer"
+                },
+                {
+                  "r": "text",
+                  "text": " units"
+                }
+              ]
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Value"
+                }
+              ],
+              "path": "value",
+              "align": "end",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "en-GB"
+              },
+              "min": 80,
+              "footer": [
+                {
+                  "r": "field",
+                  "path": "total",
+                  "format": {
+                    "type": "currency",
+                    "currency": "EUR",
+                    "locale": "en-GB"
+                  },
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.4
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, value)",
+    "units": "sum(items, qty)"
+  }
+}

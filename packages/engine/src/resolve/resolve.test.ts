@@ -32,8 +32,11 @@ test('replaces runs inside a block and leaves free JSON alone', () => {
   const replaced = replaceRuns(block, { values: createValues(undefined, { n: 5 }) });
   expect(replaced).toMatchObject({ runs: [{ r: 'text', text: '5' }], meta: { r: 'field' } });
   expect(block).toMatchObject({ runs: [{ r: 'field' }] });
+  // A column's cell is read for each row by the table, with the row's item.
   const table = build.table([{ cell: [build.field('x')] }], { id: 't' });
-  expect(() => replaceRuns(table, { values: empty })).toThrow('Column cell content');
+  expect(replaceRuns(table, { values: empty })).toMatchObject({
+    columns: [{ cell: [{ r: 'field', path: 'x' }] }],
+  });
 });
 
 test('sets the generation time it is given, and never reads the clock', () => {

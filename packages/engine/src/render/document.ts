@@ -53,7 +53,7 @@ import { checkFrames, inFrames } from '../resolve/frames';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
-import { createValues } from '../resolve/values';
+import { createValues, type Values } from '../resolve/values';
 import { createDocumentImages } from '../resources/images';
 import { backgroundId, createDocumentPdfPages } from '../resources/pdf-pages';
 import { TextError } from '../text/error';
@@ -292,19 +292,37 @@ export async function layoutDocument(
   /** What a block reads, and the runs it shows with its data in them. */
   // The lists already counted, as a block asks for one more than once.
   const counted = new Set<string>();
-  const read = (block: Block) => {
-    const own = expansion.valuesOf(block.id);
+  // The readers of a list's items, made once for each block.
+  const itemReaders = new Map<string, readonly Values[]>();
+  /** Values that count each list they show once, at `key`, as made by the block at `at`. */
+  const counting = (own: Values, key: string, at: string): Values => {
     const list = (path: string) => {
       const found = own.list(path);
-      const key = `${block.id}\n${path}`;
-      if (!counted.has(key)) {
+      const listed = `${key}\n${path}`;
+      if (!counted.has(listed)) {
         // Every block that shows a list makes something of each item (adr/0043).
-        own.take(found.length, block.id);
-        counted.add(key);
+        own.take(found.length, at);
+        counted.add(listed);
       }
       return found;
     };
-    return { data: own.data, values: { ...own, list } };
+    const eachItem = (path: string): readonly Values[] => {
+      const listed = `${key}\n${path}`;
+      let found = itemReaders.get(listed);
+      if (!found) {
+        list(path);
+        found = own
+          .items(path, {}, at, false)
+          .map((make, i) => counting(make(), `${listed}\n${i}`, at));
+        itemReaders.set(listed, found);
+      }
+      return found;
+    };
+    return { ...own, list, eachItem };
+  };
+  const read = (block: Block) => {
+    const own = expansion.valuesOf(block.id);
+    return { data: own.data, values: counting(own, block.id, block.id) };
   };
   const filled = (block: Block, page?: RunningPage): Block => {
     const held = heldBy(block);

@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import { render, runsOf } from '../testing';
 import { fragment } from './fragment';
 import { PADDING, type TableBox } from './layout';
-import { columnWidths } from './widths';
+import { tableWidths } from './widths';
 
 const COLUMNS: Column[] = [
   build.column('Item', { path: 'name' }),
@@ -175,19 +175,94 @@ describe('table', () => {
       [{ headerRows: 2 }, data(1), 't.headerRows'],
       [{ footer: 'everyPage' }, data(1), 't.footer'],
       [{ columns: [{ align: 'stretch' }] }, data(1), 'align'],
-      [{ columns: [{ width: 'auto' }] }, data(1), 'Automatic'],
-      [{ columns: [{ cell: [build.text('a')] }] }, data(1), 'cell'],
-      [{ columns: [{ width: 300 }] }, data(1), 'wider than the table'],
+      [{ columns: [{ cell: [{ r: 'pageNumber' }] }] }, data(1), 'runs in a column'],
+      [{ columns: [{ cell: [build.field('missing')] }] }, data(1), 'data.required'],
+      [{ columns: [{ width: 300 }] }, data(1), 'do not fit'],
     ];
     for (const [options, values, reason] of cases) {
       await expect(render([table(options)], values as never)).rejects.toThrow(reason);
     }
   });
+
+  test('sets cell runs from each item, with fields formatted and marks kept', async () => {
+    const cell = [
+      build.text('#'),
+      build.field('qty', { format: { type: 'number', decimals: 1 }, marks: { color: '#cc0000' } }),
+      build.text(' of '),
+      build.field('name'),
+    ];
+    const columns = [build.column('Row', { cell })];
+    const result = await render([table({ columns })], data(2));
+    const runs = runsOf(result);
+    expect(runs.map((run) => run.text)).toEqual([
+      'Row',
+      '#',
+      '0.0',
+      ' of Item 0',
+      '#',
+      '1.0',
+      ' of Item 1',
+    ]);
+    expect(runs[2]?.color).not.toEqual(runs[1]?.color);
+  });
+
+  test('sets a footer row once, after the last row, with no break before it', async () => {
+    const columns = [
+      build.column('Item', { path: 'name', footer: [build.text('Total')] }),
+      build.column('Qty', { path: 'qty', width: 50, footer: [build.field('total')] }),
+    ];
+    const pages = await texts([table({ columns })], { ...data(40), total: 780 }, 120);
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages.slice(0, -1)) expect(page).not.toContain('Total');
+    expect(pages.at(-1)?.slice(-4)).toEqual(['Item 39', '39', 'Total', '780']);
+    const none = await texts([table({ columns, footer: 'none' })], { ...data(2), total: 1 });
+    expect(none.flat()).not.toContain('Total');
+  });
+
+  test('keeps no room in other fill columns for the minimum of one', async () => {
+    const columns = [
+      build.column('Item', { path: 'name', min: 120 }),
+      build.column('Qty', { path: 'qty', width: 'auto' }),
+      build.column('Code', { path: 'qty', min: 40 }),
+    ];
+    const result = await render([table({ columns })], data(1));
+    const cells = result.pages[0]?.content[0]?.box.children[0]?.children ?? [];
+    expect(cells[0]?.width).toBeCloseTo(120);
+    expect(cells.reduce((sum, cell) => sum + cell.width, 0)).toBeCloseTo(200);
+  });
+
+  test('styles the rows whose rule holds', async () => {
+    const rowStyleWhen = [{ when: 'qty > 0', style: { color: '#cc0000' } }];
+    const result = await render([table({ rowStyleWhen })], data(2));
+    const runs = runsOf(result);
+    const color = (text: string) => runs.find((run) => run.text === text)?.color;
+    expect(color('Item 1')).not.toEqual(color('Item 0'));
+    expect(color('1')).toEqual(color('Item 1'));
+  });
 });
 
 test('shares what fixed and percentage widths leave', () => {
-  const widths = columnWidths([{ width: 20 }, { width: '25%' }, {}, { width: 'fill' }], 100, 't');
+  const none = () => ({ min: 0, max: 0 });
+  const widths = tableWidths(
+    [{ width: 20 }, { width: '25%' }, {}, { width: 'fill' }],
+    100,
+    none,
+    't',
+  );
   expect(widths).toEqual([20, 25, 27.5, 27.5]);
+});
+
+test('gives auto columns what their content needs, and no column less than its minimum', () => {
+  const content = (column: number) => (column === 1 ? { min: 10, max: 30 } : { min: 0, max: 0 });
+  // The auto column takes its widest; the fill columns share the rest.
+  expect(tableWidths([{}, { width: 'auto' }, {}], 100, content, 't')).toEqual([35, 30, 35]);
+  // A fill column under its minimum gets it, and the other fill column the rest.
+  expect(tableWidths([{ min: 50 }, { width: 'auto' }, {}], 100, content, 't')).toEqual([
+    50, 30, 20,
+  ]);
+  // A column of a set width keeps it, whatever its minimum.
+  expect(tableWidths([{ width: 20, min: 40 }, {}], 100, content, 't')).toEqual([20, 80]);
+  expect(() => tableWidths([{ min: 60 }, { min: 60 }], 100, content, 't')).toThrow('do not fit');
 });
 
 test('any break divides the rows without losing or moving one', () => {

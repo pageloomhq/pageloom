@@ -34,6 +34,14 @@ export interface ValueReader {
   text(path: string, format?: Format): string;
   /** The items of the list at a path. */
   list(path: string): readonly unknown[];
+  /** Whether a condition holds, as `when` reads it. Nothing does not. */
+  condition(source: string, path: string): boolean;
+  /**
+   * A reader for each item of the list at a path, as the children of a repeat read theirs: a name is
+   * looked for in the item first, then outside it, and `$index`, `$first`, `$last` and `$count` say
+   * where it stands (adr/0071).
+   */
+  eachItem(path: string): readonly ValueReader[];
 }
 
 export interface ValidationContext {
