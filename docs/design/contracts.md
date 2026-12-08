@@ -169,7 +169,7 @@ values in range. Neither direction checks that saves, groups and tags are balanc
 // B is the block as stored (built-in blocks keep their properties beside `t`); C is what boxes are drawn from
 interface BlockPlugin<B extends StoredBlock, C = unknown> {
   apiVersion: 1; type: string; version: number;
-  holdsChildren?: true | 'items'; // `children` are blocks, or items with a `block`; resolved by the engine (adr/0040, 0044)
+  holdsChildren?: true | 'items' | 'cells'; // `children` are blocks, items with a `block`, or the blocks of `rows` cells; resolved by the engine (adr/0040, 0044, 0072)
   schema: TSchema; defaults: Omit<B, keyof BlockBase | 't'>; migrate?(block: unknown, from: number): B;
   validate(block: B, ctx: ValidationContext): ValidationIssue[];         // config and data checks
   dataPaths(block: B): string[];

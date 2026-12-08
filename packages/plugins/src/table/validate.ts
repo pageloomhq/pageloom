@@ -1,16 +1,58 @@
 import { type BlockPlugin, checkFormat, RenderError, type ValidationIssue } from '@pageloom/engine';
+import { strokeIssues } from '../shared/container';
 import { issue, unsupported } from '../shared/issues';
 import { CELL_RUNS, type TableBlock } from './data';
+import { gridOf } from './static';
 
 // Items 2.4 and later.
-const NOT_YET = [
-  'rows',
-  'headerColumn',
-  'rowHeights',
-  'carryForward',
-  'continuationRows',
-  'columnsFrom',
-] as const;
+const NOT_YET = ['carryForward', 'continuationRows', 'columnsFrom'] as const;
+
+// What a column of a static table does not take: its cells and header are in its rows (adr/0072).
+const BOUND_ONLY = ['header', 'path', 'cell', 'footer', 'format'] as const;
+
+/** Issues with the rows of a static table. */
+function staticIssues(block: TableBlock, path: string): ValidationIssue[] {
+  const { rows = [], rowHeights = [] } = block;
+  const issues: ValidationIssue[] = [];
+  const unsupported = (at: string, detail?: string) =>
+    issues.push(issue('render.unsupported', at, detail));
+  if (rows.length === 0) unsupported(`${path}.rows`, 'A table without rows.');
+  if (block.rowStyleWhen?.length) unsupported(`${path}.rowStyleWhen`, 'Styles of bound rows.');
+  block.columns.forEach((column, i) => {
+    for (const key of BOUND_ONLY) {
+      if (column[key] !== undefined) {
+        unsupported(`${path}.columns[${i}].${key}`, 'A static table has its cells in its rows.');
+      }
+    }
+  });
+  for (const problem of gridOf(block).problems) {
+    // The grid names its places from the block's ID.
+    unsupported(`${path}${problem.path.slice(block.id.length)}`, problem.detail);
+  }
+  for (const [r, row] of rows.entries()) {
+    for (const [c, cell] of row.entries()) {
+      if (!cell) continue;
+      const at = `${path}.rows[${r}][${c}]`;
+      // Text is aligned by the blocks a cell holds.
+      if (cell.align !== undefined) unsupported(`${at}.align`, 'Align the blocks in the cell.');
+      if (cell.background && cell.background.kind !== 'solid') {
+        unsupported(`${at}.background`, 'Only solid colours.');
+      }
+      for (const [side, stroke] of Object.entries(cell.borders ?? {})) {
+        issues.push(...strokeIssues(stroke, `${at}.borders.${side}`));
+      }
+    }
+  }
+  if (rowHeights.length > rows.length) {
+    unsupported(`${path}.rowHeights`, 'More heights than rows.');
+  }
+  rowHeights.forEach(({ mode, value }, r) => {
+    if (mode !== 'auto' && value === undefined) {
+      unsupported(`${path}.rowHeights[${r}].value`, `A ${mode} height needs a value.`);
+    }
+  });
+  return issues;
+}
 
 export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, path }) => {
   const issues: ValidationIssue[] = [...unsupported(block, NOT_YET, path)];
@@ -26,19 +68,34 @@ export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, p
       }
     });
   });
+  const fixed = block.rows !== undefined;
   block.columns.forEach((column, i) => {
-    if (column.align === 'stretch') {
+    // In a static table, the blocks in its cells align their text.
+    if (column.align === 'stretch' || (fixed && column.align !== undefined)) {
       issues.push(issue('render.unsupported', `${path}.columns[${i}].align`));
     }
   });
-  if ((block.headerRows ?? 1) > 1) {
-    issues.push(issue('render.unsupported', `${path}.headerRows`));
-  }
   if (block.columns.length === 0) {
     issues.push(issue('render.unsupported', `${path}.columns`, 'A table without columns.'));
   }
+  if (fixed) {
+    if (block.binding !== undefined) {
+      const detail = 'A table has a binding or rows, not both.';
+      issues.push(issue('render.unsupported', `${path}.binding`, detail));
+    }
+    return [...issues, ...staticIssues(block, path)];
+  }
+  if ((block.headerRows ?? 1) > 1) {
+    const detail = 'More than one header row in a bound table.';
+    issues.push(issue('render.unsupported', `${path}.headerRows`, detail));
+  }
+  if (block.rowHeights?.length) {
+    const detail = 'Heights of bound rows.';
+    issues.push(issue('render.unsupported', `${path}.rowHeights`, detail));
+  }
   if (block.binding === undefined) {
-    issues.push(issue('render.unsupported', `${path}.binding`, 'A table without a binding.'));
+    const detail = 'A table needs a binding or rows.';
+    issues.push(issue('render.unsupported', `${path}.binding`, detail));
     return issues;
   }
   const check = (task: () => void) => {

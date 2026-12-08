@@ -1,4 +1,4 @@
-import type { CanvasItem, PageItem, PageKind } from '@pageloom/core';
+import type { CanvasItem, PageItem, PageKind, TableCell } from '@pageloom/core';
 // The engine's entry points: template and data in, pages, display lists or a PDF out
 // (docs/design/engine.md, "Pipeline").
 import {
@@ -282,6 +282,22 @@ export async function layoutDocument(
       const { children } = block as Block & { children: Block[] };
       return { blocks: children, with: (shown) => ({ ...block, children: shown.flat() }) as Block };
     }
+    if (mode === 'cells') {
+      const { rows } = block as Block & { rows?: (TableCell | null)[][] };
+      // A table of bound rows holds no blocks.
+      if (!rows) return undefined;
+      const blocks = rows.flatMap((row) => row.flatMap((cell) => cell?.blocks ?? []));
+      const withShown = (shown: readonly (readonly Block[])[]) => {
+        let at = 0;
+        const cells = rows.map((row) =>
+          row.map(
+            (cell) => cell && { ...cell, blocks: cell.blocks.flatMap(() => shown[at++] ?? []) },
+          ),
+        );
+        return { ...block, rows: cells } as Block;
+      };
+      return { blocks, with: withShown };
+    }
     const { children: items } = block as Block & { children: CanvasItem[] };
     return {
       blocks: items.map((item) => item.block),
@@ -327,7 +343,7 @@ export async function layoutDocument(
   const filled = (block: Block, page?: RunningPage): Block => {
     const held = heldBy(block);
     // What a container holds is filled block by block: each may read an item of its own.
-    const own = held ? ({ ...block, children: [] } as Block) : block;
+    const own = held ? held.with(held.blocks.map(() => [])) : block;
     const done = replaceRuns(own, {
       values: expansion.valuesOf(block.id),
       linkTarget: (target) => expansion.linkTarget(block.id, target),
