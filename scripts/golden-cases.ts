@@ -147,6 +147,7 @@ export const CASES: GoldenCase[] = [
   folderCase('table-row-split'),
   folderCase('table-carry'),
   folderCase('table-groups'),
+  folderCase('columns-resume', undefined, 8),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),

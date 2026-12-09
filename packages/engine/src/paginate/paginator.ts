@@ -68,7 +68,7 @@ export function contentArea(section: SectionSetup, index: number, firstPage = 0,
 function checkKeep({ id, keep }: LayoutBox): void {
   const unsupported = (name: keyof KeepRules) =>
     renderError('render.unsupported', id, `"${name}" is not supported yet.`);
-  // Columns come with flowing columns (2.5).
+  // A break to a column means something only inside a `columns` block (adr/0076).
   for (const name of ['breakBefore', 'breakAfter'] as const) {
     if (keep[name] === 'column') throw unsupported(name);
   }

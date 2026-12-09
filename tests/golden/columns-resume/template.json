@@ -1,0 +1,409 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Curriculum vitae, in two flowing columns."
+            }
+          ]
+        },
+        {
+          "id": "cv",
+          "t": "columns",
+          "count": 2,
+          "gap": 18,
+          "children": [
+            {
+              "id": "j0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Staff engineer, Northwind, 2021 to now",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "j0p0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j0p1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. Mentored four engineers, two of whom now lead teams of their own. Mentored four engineers, two of whom now lead teams of their own. "
+                }
+              ]
+            },
+            {
+              "id": "j0p2",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Senior engineer, Fabrikam, 2017 to 2021",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "j1p0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j1p1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. Mentored four engineers, two of whom now lead teams of their own. Mentored four engineers, two of whom now lead teams of their own. "
+                }
+              ]
+            },
+            {
+              "id": "j1p2",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j2",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Engineer, Contoso, 2014 to 2017",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "j2p0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j2p1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. Mentored four engineers, two of whom now lead teams of their own. Mentored four engineers, two of whom now lead teams of their own. "
+                }
+              ]
+            },
+            {
+              "id": "j2p2",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j3",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Intern, Tailspin, 2013",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "j3p0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            },
+            {
+              "id": "j3p1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. Mentored four engineers, two of whom now lead teams of their own. Mentored four engineers, two of whom now lead teams of their own. "
+                }
+              ]
+            },
+            {
+              "id": "j3p2",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Led the migration of the billing pipeline to a queue based design, cutting the time a customer waits for an invoice from minutes to seconds, and wrote the runbooks that the on call team still uses. "
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "title2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The same page with a sidebar: the first column is a third as wide, and a column break ends it."
+            }
+          ]
+        },
+        {
+          "id": "side",
+          "t": "columns",
+          "count": 2,
+          "gap": 18,
+          "widths": [
+            1,
+            2
+          ],
+          "children": [
+            {
+              "id": "s0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Contact",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "s1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Ada Example"
+                }
+              ]
+            },
+            {
+              "id": "s2",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "ada@example.test"
+                }
+              ]
+            },
+            {
+              "id": "s3",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Lisbon, Portugal"
+                }
+              ]
+            },
+            {
+              "id": "s4",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Skills",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "s5",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "TypeScript"
+                }
+              ]
+            },
+            {
+              "id": "s6",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "PDF and fonts"
+                }
+              ]
+            },
+            {
+              "id": "s7",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Databases"
+                }
+              ]
+            },
+            {
+              "id": "s8",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Mentoring"
+                }
+              ],
+              "breakAfter": "column"
+            },
+            {
+              "id": "m0",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "About",
+                  "marks": {
+                    "bold": true
+                  }
+                }
+              ],
+              "keepWithNext": true
+            },
+            {
+              "id": "m1",
+              "t": "paragraph",
+              "style": "body",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Engineer who likes small, well tested systems and clear documents. Happiest where a hard problem has a plain solution."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "total": {
+      "size": 12,
+      "lineHeight": 1.5,
+      "bold": true,
+      "align": "end"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, amount)"
+  }
+}
