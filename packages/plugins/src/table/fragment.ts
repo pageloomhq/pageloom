@@ -11,9 +11,28 @@ export function fragment(
   opportunity: BreakOpportunity,
   ctx: LayoutContext,
 ): [TableBox, TableBox] {
-  const parts = divide(box, opportunity, ctx);
+  const parts = withGroupHeading(box, divide(box, opportunity, ctx));
   const rows = box.content?.atBreak;
   return rows ? withBreakRows(box, parts, rows, ctx) : parts;
+}
+
+/** A group that goes on over a break shows its heading again over the part below. */
+function withGroupHeading(box: TableBox, [head, tail]: [TableBox, TableBox]): [TableBox, TableBox] {
+  const groups = box.content?.groupOf;
+  const first = tail.children[0];
+  const heading = first && groups?.[first.id];
+  const shown = heading && box.children.find((row) => row.id === heading);
+  if (!shown) return [head, tail];
+  const down = shown.height;
+  return [
+    head,
+    {
+      ...tail,
+      height: tail.height + down,
+      children: [{ ...shown, y: 0 }, ...tail.children.map((row) => ({ ...row, y: row.y + down }))],
+      breaks: tail.breaks.map((found) => ({ ...found, at: found.at + down })),
+    },
+  ];
 }
 
 /**

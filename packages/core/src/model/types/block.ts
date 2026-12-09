@@ -88,7 +88,20 @@ export type TableProps = {
   minRowsBottom?: number;
   /** Default `row`. */
   whenEmpty?: 'row' | 'hide';
-  columnsFrom?: { binding: string; header: Run[]; cell: Run[]; insertAfter?: string };
+  /** The most columns `columnsFrom` may add. Default 12. */
+  columnsFrom?: {
+    binding: string;
+    header: Run[];
+    cell: Run[];
+    insertAfter?: string;
+    max?: number;
+  };
+  /** Bound rows in groups of equal `by` values, each with a heading and a subtotal row. */
+  groups?: {
+    by: string;
+    header?: Run[];
+    subtotal?: { label?: Run[]; columns: string[] };
+  };
   rowStyleWhen?: StyleRule[];
 };
 

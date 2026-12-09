@@ -1,0 +1,426 @@
+{
+  "title": "Regional sales",
+  "quarters": [
+    {
+      "label": "Q1"
+    },
+    {
+      "label": "Q2"
+    },
+    {
+      "label": "Q3"
+    }
+  ],
+  "items": [
+    {
+      "region": "North region",
+      "name": "N-01 Tea",
+      "sales": [
+        100,
+        135,
+        170
+      ],
+      "total": 405
+    },
+    {
+      "region": "North region",
+      "name": "N-02 Jam",
+      "sales": [
+        165,
+        200,
+        235
+      ],
+      "total": 600
+    },
+    {
+      "region": "North region",
+      "name": "N-03 Rice",
+      "sales": [
+        230,
+        265,
+        300
+      ],
+      "total": 795
+    },
+    {
+      "region": "North region",
+      "name": "N-04 Salt",
+      "sales": [
+        295,
+        330,
+        365
+      ],
+      "total": 990
+    },
+    {
+      "region": "North region",
+      "name": "N-05 Oil",
+      "sales": [
+        360,
+        395,
+        430
+      ],
+      "total": 1185
+    },
+    {
+      "region": "North region",
+      "name": "N-06 Flour",
+      "sales": [
+        425,
+        460,
+        495
+      ],
+      "total": 1380
+    },
+    {
+      "region": "North region",
+      "name": "N-07 Honey",
+      "sales": [
+        490,
+        525,
+        110
+      ],
+      "total": 1125
+    },
+    {
+      "region": "North region",
+      "name": "N-08 Tea",
+      "sales": [
+        105,
+        140,
+        175
+      ],
+      "total": 420
+    },
+    {
+      "region": "North region",
+      "name": "N-09 Jam",
+      "sales": [
+        170,
+        205,
+        240
+      ],
+      "total": 615
+    },
+    {
+      "region": "South region",
+      "name": "S-01 Tea",
+      "sales": [
+        285,
+        320,
+        355
+      ],
+      "total": 960
+    },
+    {
+      "region": "South region",
+      "name": "S-02 Jam",
+      "sales": [
+        350,
+        385,
+        420
+      ],
+      "total": 1155
+    },
+    {
+      "region": "South region",
+      "name": "S-03 Rice",
+      "sales": [
+        415,
+        450,
+        485
+      ],
+      "total": 1350
+    },
+    {
+      "region": "South region",
+      "name": "S-04 Salt",
+      "sales": [
+        480,
+        515,
+        100
+      ],
+      "total": 1095
+    },
+    {
+      "region": "South region",
+      "name": "S-05 Oil",
+      "sales": [
+        545,
+        130,
+        165
+      ],
+      "total": 840
+    },
+    {
+      "region": "South region",
+      "name": "S-06 Flour",
+      "sales": [
+        160,
+        195,
+        230
+      ],
+      "total": 585
+    },
+    {
+      "region": "South region",
+      "name": "S-07 Honey",
+      "sales": [
+        225,
+        260,
+        295
+      ],
+      "total": 780
+    },
+    {
+      "region": "South region",
+      "name": "S-08 Tea",
+      "sales": [
+        290,
+        325,
+        360
+      ],
+      "total": 975
+    },
+    {
+      "region": "South region",
+      "name": "S-09 Jam",
+      "sales": [
+        355,
+        390,
+        425
+      ],
+      "total": 1170
+    },
+    {
+      "region": "South region",
+      "name": "S-10 Rice",
+      "sales": [
+        420,
+        455,
+        490
+      ],
+      "total": 1365
+    },
+    {
+      "region": "South region",
+      "name": "S-11 Salt",
+      "sales": [
+        485,
+        520,
+        105
+      ],
+      "total": 1110
+    },
+    {
+      "region": "South region",
+      "name": "S-12 Oil",
+      "sales": [
+        100,
+        135,
+        170
+      ],
+      "total": 405
+    },
+    {
+      "region": "South region",
+      "name": "S-13 Flour",
+      "sales": [
+        165,
+        200,
+        235
+      ],
+      "total": 600
+    },
+    {
+      "region": "South region",
+      "name": "S-14 Honey",
+      "sales": [
+        230,
+        265,
+        300
+      ],
+      "total": 795
+    },
+    {
+      "region": "East region",
+      "name": "E-01 Tea",
+      "sales": [
+        470,
+        505,
+        540
+      ],
+      "total": 1515
+    },
+    {
+      "region": "East region",
+      "name": "E-02 Jam",
+      "sales": [
+        535,
+        120,
+        155
+      ],
+      "total": 810
+    },
+    {
+      "region": "East region",
+      "name": "E-03 Rice",
+      "sales": [
+        150,
+        185,
+        220
+      ],
+      "total": 555
+    },
+    {
+      "region": "East region",
+      "name": "E-04 Salt",
+      "sales": [
+        215,
+        250,
+        285
+      ],
+      "total": 750
+    },
+    {
+      "region": "East region",
+      "name": "E-05 Oil",
+      "sales": [
+        280,
+        315,
+        350
+      ],
+      "total": 945
+    },
+    {
+      "region": "East region",
+      "name": "E-06 Flour",
+      "sales": [
+        345,
+        380,
+        415
+      ],
+      "total": 1140
+    },
+    {
+      "region": "East region",
+      "name": "E-07 Honey",
+      "sales": [
+        410,
+        445,
+        480
+      ],
+      "total": 1335
+    },
+    {
+      "region": "East region",
+      "name": "E-08 Tea",
+      "sales": [
+        475,
+        510,
+        545
+      ],
+      "total": 1530
+    },
+    {
+      "region": "East region",
+      "name": "E-09 Jam",
+      "sales": [
+        540,
+        125,
+        160
+      ],
+      "total": 825
+    },
+    {
+      "region": "West region",
+      "name": "W-01 Tea",
+      "sales": [
+        205,
+        240,
+        275
+      ],
+      "total": 720
+    },
+    {
+      "region": "West region",
+      "name": "W-02 Jam",
+      "sales": [
+        270,
+        305,
+        340
+      ],
+      "total": 915
+    },
+    {
+      "region": "West region",
+      "name": "W-03 Rice",
+      "sales": [
+        335,
+        370,
+        405
+      ],
+      "total": 1110
+    },
+    {
+      "region": "West region",
+      "name": "W-04 Salt",
+      "sales": [
+        400,
+        435,
+        470
+      ],
+      "total": 1305
+    },
+    {
+      "region": "West region",
+      "name": "W-05 Oil",
+      "sales": [
+        465,
+        500,
+        535
+      ],
+      "total": 1500
+    },
+    {
+      "region": "West region",
+      "name": "W-06 Flour",
+      "sales": [
+        530,
+        115,
+        150
+      ],
+      "total": 795
+    },
+    {
+      "region": "West region",
+      "name": "W-07 Honey",
+      "sales": [
+        145,
+        180,
+        215
+      ],
+      "total": 540
+    },
+    {
+      "region": "West region",
+      "name": "W-08 Tea",
+      "sales": [
+        210,
+        245,
+        280
+      ],
+      "total": 735
+    },
+    {
+      "region": "West region",
+      "name": "W-09 Jam",
+      "sales": [
+        275,
+        310,
+        345
+      ],
+      "total": 930
+    }
+  ]
+}

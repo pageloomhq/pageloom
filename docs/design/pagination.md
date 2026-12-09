@@ -101,7 +101,7 @@ if it exists, even pages the even variant, the last page the last-page variant, 
 | Row taller than space left | Moves whole if it fits next page, else splits between lines | `allowRowSplit` |
 | Row taller than a page | Splits between lines; images scaled with a warning | always |
 | Minimum rows | Never fewer than N rows at bottom or top | `minRowsTop`, `minRowsBottom` (default 2) |
-| Groups | Group heading stays with first row; subtotal with last | grouping |
+| Groups | Group heading stays with first row; subtotal with last | `groups` |
 | Row spans | Kept together when possible, else split and continued | always |
 | Nested tables | Split by their own rules inside the cell | always |
 | Empty data | Empty row or hide | `whenEmpty` |

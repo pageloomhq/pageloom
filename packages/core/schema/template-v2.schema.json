@@ -2085,6 +2085,57 @@
                 "insertAfter": {
                   "minLength": 1,
                   "type": "string"
+                },
+                "max": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            },
+            "groups": {
+              "patternProperties": {
+                "^x-": {}
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "by"
+              ],
+              "properties": {
+                "by": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "header": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Run"
+                  }
+                },
+                "subtotal": {
+                  "patternProperties": {
+                    "^x-": {}
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "columns"
+                  ],
+                  "properties": {
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "label": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/Run"
+                      }
+                    }
+                  }
                 }
               }
             },
