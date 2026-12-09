@@ -148,10 +148,13 @@ function leastHead(box: LayoutBox): number {
   if (box.keep.keepTogether === true || box.keep.allowSplit === false) return box.height;
   const [rows, lines] = [rowCheck(box), lineCheck(box)];
   let least = box.height;
+  const foot = box.breakFoot ?? 0;
   for (const { at, kind } of box.breaks) {
     // A row no page holds divides whatever the minimum rows (adr/0073).
     const kept = kind === 'inside-row' || rows(at);
-    if (at > SLACK && at < box.height - SLACK && kept && lines(at)) least = Math.min(least, at);
+    if (at > SLACK && at < box.height - SLACK && kept && lines(at)) {
+      least = Math.min(least, at + foot);
+    }
   }
   return least;
 }
@@ -189,10 +192,12 @@ function chooseBreak(
     lines &&
     ((found: BreakOpportunity) =>
       (found.kind === 'inside-row' || rows(found.at)) && lines(found.at));
+  // Rows the box adds under a break stand below it, in the same room (adr/0074).
+  const below = room - (box.breakFoot ?? 0);
   let best: BreakOpportunity | undefined;
   for (const found of box.breaks) {
     const { at, cost } = found;
-    if (!(at > SLACK && at < box.height - SLACK && at <= room + SLACK)) continue;
+    if (!(at > SLACK && at < box.height - SLACK && at <= below + SLACK)) continue;
     if (keepsRows && !keepsRows(found)) continue;
     if (found.kind === 'inside-row' && cost > 0 && !top) continue;
     if (!best || cost < best.cost || (cost === best.cost && at > best.at)) best = found;

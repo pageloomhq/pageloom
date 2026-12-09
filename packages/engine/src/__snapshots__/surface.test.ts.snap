@@ -18,6 +18,7 @@ exports[`the exported values are the ones listed 1`] = `
   "createTextIndex",
   "engineVersion",
   "firstStrong",
+  "formatValue",
   "generatePdf",
   "isVersion",
   "layoutDocument",

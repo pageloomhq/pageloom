@@ -248,6 +248,15 @@ export function createValues(
         return text;
       },
       list,
+      number(path) {
+        return guarded(path, () => {
+          const { value } = find(context, path);
+          if (value === null || value === undefined) return null;
+          if (value instanceof Decimal) return value;
+          if (typeof value === 'number') return Decimal.fromNumber(value);
+          throw renderError('data.type', full(context, path), 'A number is wanted.');
+        });
+      },
       take,
       work(steps, path) {
         guarded(path, () => formatting.spend(steps));

@@ -1,0 +1,161 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Invoice "
+            },
+            {
+              "r": "field",
+              "path": "number",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ". Each page carries its running total to the next."
+            }
+          ]
+        },
+        {
+          "id": "lines",
+          "t": "table",
+          "binding": "items",
+          "carryForward": "amount",
+          "footer": "everyPage",
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "SKU"
+                }
+              ],
+              "path": "sku",
+              "width": "auto",
+              "footer": [
+                {
+                  "r": "text",
+                  "text": "All prices include VAT."
+                }
+              ]
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "name"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Qty"
+                }
+              ],
+              "path": "qty",
+              "width": 40,
+              "align": "end",
+              "format": "integer"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Price"
+                }
+              ],
+              "path": "price",
+              "width": 70,
+              "align": "end",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "en-GB"
+              }
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Amount"
+                }
+              ],
+              "path": "amount",
+              "width": 85,
+              "align": "end",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "en-GB"
+              }
+            }
+          ]
+        },
+        {
+          "id": "total",
+          "t": "paragraph",
+          "style": "total",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Total due: "
+            },
+            {
+              "r": "field",
+              "path": "total",
+              "format": {
+                "type": "currency",
+                "currency": "EUR",
+                "locale": "en-GB"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "total": {
+      "size": 12,
+      "lineHeight": 1.5,
+      "bold": true,
+      "align": "end"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, amount)"
+  }
+}

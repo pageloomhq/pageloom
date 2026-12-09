@@ -1,0 +1,495 @@
+{
+  "number": "INV-2027-014",
+  "items": [
+    {
+      "sku": "SKU-2000",
+      "name": "Oak shelf XL",
+      "qty": 1,
+      "price": 2.5,
+      "amount": 2.5
+    },
+    {
+      "sku": "SKU-2003",
+      "name": "Brass hinge",
+      "qty": 8,
+      "price": 6.25,
+      "amount": 50.0
+    },
+    {
+      "sku": "SKU-2006",
+      "name": "Pine board",
+      "qty": 3,
+      "price": 10.0,
+      "amount": 30.0
+    },
+    {
+      "sku": "SKU-2009",
+      "name": "Steel bracket",
+      "qty": 10,
+      "price": 13.75,
+      "amount": 137.5
+    },
+    {
+      "sku": "SKU-2012",
+      "name": "Wall anchor",
+      "qty": 5,
+      "price": 17.5,
+      "amount": 87.5
+    },
+    {
+      "sku": "SKU-2015",
+      "name": "Wood glue",
+      "qty": 12,
+      "price": 21.25,
+      "amount": 255.0
+    },
+    {
+      "sku": "SKU-2018",
+      "name": "Sanding block",
+      "qty": 7,
+      "price": 25.0,
+      "amount": 175.0
+    },
+    {
+      "sku": "SKU-2021",
+      "name": "Hex key set XL",
+      "qty": 2,
+      "price": 28.75,
+      "amount": 57.5
+    },
+    {
+      "sku": "SKU-2024",
+      "name": "Drill bit",
+      "qty": 9,
+      "price": 32.5,
+      "amount": 292.5
+    },
+    {
+      "sku": "SKU-2027",
+      "name": "Cabinet knob",
+      "qty": 4,
+      "price": 2.5,
+      "amount": 10.0
+    },
+    {
+      "sku": "SKU-2030",
+      "name": "Corner brace",
+      "qty": 11,
+      "price": 6.25,
+      "amount": 68.75
+    },
+    {
+      "sku": "SKU-2033",
+      "name": "Door stop",
+      "qty": 6,
+      "price": 10.0,
+      "amount": 60.0
+    },
+    {
+      "sku": "SKU-2036",
+      "name": "Oak shelf",
+      "qty": 1,
+      "price": 13.75,
+      "amount": 13.75
+    },
+    {
+      "sku": "SKU-2039",
+      "name": "Brass hinge",
+      "qty": 8,
+      "price": 17.5,
+      "amount": 140.0
+    },
+    {
+      "sku": "SKU-2042",
+      "name": "Pine board XL",
+      "qty": 3,
+      "price": 21.25,
+      "amount": 63.75
+    },
+    {
+      "sku": "SKU-2045",
+      "name": "Steel bracket",
+      "qty": 10,
+      "price": 25.0,
+      "amount": 250.0
+    },
+    {
+      "sku": "SKU-2048",
+      "name": "Wall anchor",
+      "qty": 5,
+      "price": 28.75,
+      "amount": 143.75
+    },
+    {
+      "sku": "SKU-2051",
+      "name": "Wood glue",
+      "qty": 12,
+      "price": 32.5,
+      "amount": 390.0
+    },
+    {
+      "sku": "SKU-2054",
+      "name": "Sanding block",
+      "qty": 7,
+      "price": 2.5,
+      "amount": 17.5
+    },
+    {
+      "sku": "SKU-2057",
+      "name": "Hex key set",
+      "qty": 2,
+      "price": 6.25,
+      "amount": 12.5
+    },
+    {
+      "sku": "SKU-2060",
+      "name": "Drill bit",
+      "qty": 9,
+      "price": 10.0,
+      "amount": 90.0
+    },
+    {
+      "sku": "SKU-2063",
+      "name": "Cabinet knob XL",
+      "qty": 4,
+      "price": 13.75,
+      "amount": 55.0
+    },
+    {
+      "sku": "SKU-2066",
+      "name": "Corner brace",
+      "qty": 11,
+      "price": 17.5,
+      "amount": 192.5
+    },
+    {
+      "sku": "SKU-2069",
+      "name": "Door stop",
+      "qty": 6,
+      "price": 21.25,
+      "amount": 127.5
+    },
+    {
+      "sku": "SKU-2072",
+      "name": "Oak shelf",
+      "qty": 1,
+      "price": 25.0,
+      "amount": 25.0
+    },
+    {
+      "sku": "SKU-2075",
+      "name": "Brass hinge",
+      "qty": 8,
+      "price": 28.75,
+      "amount": 230.0
+    },
+    {
+      "sku": "SKU-2078",
+      "name": "Pine board",
+      "qty": 3,
+      "price": 32.5,
+      "amount": 97.5
+    },
+    {
+      "sku": "SKU-2081",
+      "name": "Steel bracket",
+      "qty": 10,
+      "price": 2.5,
+      "amount": 25.0
+    },
+    {
+      "sku": "SKU-2084",
+      "name": "Wall anchor XL",
+      "qty": 5,
+      "price": 6.25,
+      "amount": 31.25
+    },
+    {
+      "sku": "SKU-2087",
+      "name": "Wood glue",
+      "qty": 12,
+      "price": 10.0,
+      "amount": 120.0
+    },
+    {
+      "sku": "SKU-2090",
+      "name": "Sanding block",
+      "qty": 7,
+      "price": 13.75,
+      "amount": 96.25
+    },
+    {
+      "sku": "SKU-2093",
+      "name": "Hex key set",
+      "qty": 2,
+      "price": 17.5,
+      "amount": 35.0
+    },
+    {
+      "sku": "SKU-2096",
+      "name": "Drill bit",
+      "qty": 9,
+      "price": 21.25,
+      "amount": 191.25
+    },
+    {
+      "sku": "SKU-2099",
+      "name": "Cabinet knob",
+      "qty": 4,
+      "price": 25.0,
+      "amount": 100.0
+    },
+    {
+      "sku": "SKU-2102",
+      "name": "Corner brace",
+      "qty": 11,
+      "price": 28.75,
+      "amount": 316.25
+    },
+    {
+      "sku": "SKU-2105",
+      "name": "Door stop XL",
+      "qty": 6,
+      "price": 32.5,
+      "amount": 195.0
+    },
+    {
+      "sku": "SKU-2108",
+      "name": "Oak shelf",
+      "qty": 1,
+      "price": 2.5,
+      "amount": 2.5
+    },
+    {
+      "sku": "SKU-2111",
+      "name": "Brass hinge",
+      "qty": 8,
+      "price": 6.25,
+      "amount": 50.0
+    },
+    {
+      "sku": "SKU-2114",
+      "name": "Pine board",
+      "qty": 3,
+      "price": 10.0,
+      "amount": 30.0
+    },
+    {
+      "sku": "SKU-2117",
+      "name": "Steel bracket",
+      "qty": 10,
+      "price": 13.75,
+      "amount": 137.5
+    },
+    {
+      "sku": "SKU-2120",
+      "name": "Wall anchor",
+      "qty": 5,
+      "price": 17.5,
+      "amount": 87.5
+    },
+    {
+      "sku": "SKU-2123",
+      "name": "Wood glue",
+      "qty": 12,
+      "price": 21.25,
+      "amount": 255.0
+    },
+    {
+      "sku": "SKU-2126",
+      "name": "Sanding block XL",
+      "qty": 7,
+      "price": 25.0,
+      "amount": 175.0
+    },
+    {
+      "sku": "SKU-2129",
+      "name": "Hex key set",
+      "qty": 2,
+      "price": 28.75,
+      "amount": 57.5
+    },
+    {
+      "sku": "SKU-2132",
+      "name": "Drill bit",
+      "qty": 9,
+      "price": 32.5,
+      "amount": 292.5
+    },
+    {
+      "sku": "SKU-2135",
+      "name": "Cabinet knob",
+      "qty": 4,
+      "price": 2.5,
+      "amount": 10.0
+    },
+    {
+      "sku": "SKU-2138",
+      "name": "Corner brace",
+      "qty": 11,
+      "price": 6.25,
+      "amount": 68.75
+    },
+    {
+      "sku": "SKU-2141",
+      "name": "Door stop",
+      "qty": 6,
+      "price": 10.0,
+      "amount": 60.0
+    },
+    {
+      "sku": "SKU-2144",
+      "name": "Oak shelf",
+      "qty": 1,
+      "price": 13.75,
+      "amount": 13.75
+    },
+    {
+      "sku": "SKU-2147",
+      "name": "Brass hinge XL",
+      "qty": 8,
+      "price": 17.5,
+      "amount": 140.0
+    },
+    {
+      "sku": "SKU-2150",
+      "name": "Pine board",
+      "qty": 3,
+      "price": 21.25,
+      "amount": 63.75
+    },
+    {
+      "sku": "SKU-2153",
+      "name": "Steel bracket",
+      "qty": 10,
+      "price": 25.0,
+      "amount": 250.0
+    },
+    {
+      "sku": "SKU-2156",
+      "name": "Wall anchor",
+      "qty": 5,
+      "price": 28.75,
+      "amount": 143.75
+    },
+    {
+      "sku": "SKU-2159",
+      "name": "Wood glue",
+      "qty": 12,
+      "price": 32.5,
+      "amount": 390.0
+    },
+    {
+      "sku": "SKU-2162",
+      "name": "Sanding block",
+      "qty": 7,
+      "price": 2.5,
+      "amount": 17.5
+    },
+    {
+      "sku": "SKU-2165",
+      "name": "Hex key set",
+      "qty": 2,
+      "price": 6.25,
+      "amount": 12.5
+    },
+    {
+      "sku": "SKU-2168",
+      "name": "Drill bit XL",
+      "qty": 9,
+      "price": 10.0,
+      "amount": 90.0
+    },
+    {
+      "sku": "SKU-2171",
+      "name": "Cabinet knob",
+      "qty": 4,
+      "price": 13.75,
+      "amount": 55.0
+    },
+    {
+      "sku": "SKU-2174",
+      "name": "Corner brace",
+      "qty": 11,
+      "price": 17.5,
+      "amount": 192.5
+    },
+    {
+      "sku": "SKU-2177",
+      "name": "Door stop",
+      "qty": 6,
+      "price": 21.25,
+      "amount": 127.5
+    },
+    {
+      "sku": "SKU-2180",
+      "name": "Oak shelf",
+      "qty": 1,
+      "price": 25.0,
+      "amount": 25.0
+    },
+    {
+      "sku": "SKU-2183",
+      "name": "Brass hinge",
+      "qty": 8,
+      "price": 28.75,
+      "amount": 230.0
+    },
+    {
+      "sku": "SKU-2186",
+      "name": "Pine board",
+      "qty": 3,
+      "price": 32.5,
+      "amount": 97.5
+    },
+    {
+      "sku": "SKU-2189",
+      "name": "Steel bracket XL",
+      "qty": 10,
+      "price": 2.5,
+      "amount": 25.0
+    },
+    {
+      "sku": "SKU-2192",
+      "name": "Wall anchor",
+      "qty": 5,
+      "price": 6.25,
+      "amount": 31.25
+    },
+    {
+      "sku": "SKU-2195",
+      "name": "Wood glue",
+      "qty": 12,
+      "price": 10.0,
+      "amount": 120.0
+    },
+    {
+      "sku": "SKU-2198",
+      "name": "Sanding block",
+      "qty": 7,
+      "price": 13.75,
+      "amount": 96.25
+    },
+    {
+      "sku": "SKU-2201",
+      "name": "Hex key set",
+      "qty": 2,
+      "price": 17.5,
+      "amount": 35.0
+    },
+    {
+      "sku": "SKU-2204",
+      "name": "Drill bit",
+      "qty": 9,
+      "price": 21.25,
+      "amount": 191.25
+    },
+    {
+      "sku": "SKU-2207",
+      "name": "Cabinet knob",
+      "qty": 4,
+      "price": 25.0,
+      "amount": 100.0
+    }
+  ]
+}

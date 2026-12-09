@@ -114,6 +114,11 @@ export interface LayoutBox<C = unknown> {
   lines?: LineBox[];
   breaks: BreakOpportunity[];
   /**
+   * The height of the rows a box adds at the foot of a part that ends at one of its breaks, such as a
+   * table's carried total (adr/0074). The paginator keeps that room below the break it chooses.
+   */
+  breakFoot?: number;
+  /**
    * Rows shown again at the top of every later part of this box, such as table header rows,
    * positioned from the box's top-left corner. `fragment` leaves them out of the children of later
    * parts and keeps this list on them. They do not count towards the minimum rows.

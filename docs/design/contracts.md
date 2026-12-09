@@ -43,6 +43,7 @@ interface LayoutBox<C = unknown> {
   children: LayoutBox[];
   lines?: LineBox[];           // text content; a line's `map` leads each glyph back to the box's text (adr/0057)
   breaks: BreakOpportunity[];  // where this box may be split
+  breakFoot?: number;          // room for rows the box adds under a break it is divided at (adr/0074)
   repeat?: LayoutBox[];        // rows shown again on later parts, such as table headers
   keep: KeepRules;             // the block's flow options, minRowsTop, minRowsBottom
   source: { blockId: string; path: string };   // for inspection and hit testing
@@ -185,7 +186,9 @@ interface BlockPlugin<B extends StoredBlock, C = unknown> {
   fromHtml?(element: HtmlElement, ctx: HtmlContext): B | null;
 }
 // What a block shows: the data and computed values, formatted if asked (adr/0037). ValidationContext has it too.
-interface ValueReader { text(path: string, format?: Format): string; list(path: string): readonly unknown[]; }
+interface ValueReader { text(path: string, format?: Format): string; list(path: string): readonly unknown[];
+  number(path: string): Decimal | null; /* exact (adr/0074) */ condition(source: string, path: string): boolean;
+  eachItem(path: string): readonly ValueReader[]; /* adr/0071 */ }
 interface MeasureContext {
   switches: Readonly<Record<string, string | number | boolean>>;  // of the compatibility profile in use (adr/0056)
   data: JsonValue; values: ValueReader; style: ResolvedStyle;

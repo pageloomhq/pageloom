@@ -14,8 +14,12 @@ const usual = () => ({
 });
 
 /** Each cell's background and border. Lines run along the cell's edges, shared with its neighbours. */
-export function draw({ content, width, height }: TableBox, { origin, emit }: DrawContext): void {
-  if (!content) return;
+export function draw(
+  { content, kind, width, height }: TableBox,
+  { origin, emit }: DrawContext,
+): void {
+  // The table's own box carries what its breaks add, and draws nothing.
+  if (!content || kind !== 'cell') return;
   const { x, y } = origin;
   // A new path each time: a command owns what it holds.
   const outline = (): PathData => ({

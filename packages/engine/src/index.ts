@@ -36,7 +36,7 @@ export {
 } from './requires';
 export { assetOf } from './resolve/asset';
 export { textOf } from './resolve/data';
-export { checkFormat } from './resolve/format-value';
+export { checkFormat, formatValue } from './resolve/format-value';
 export {
   createMemoryResources,
   type MemoryFont,

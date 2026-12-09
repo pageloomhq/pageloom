@@ -145,6 +145,7 @@ export const CASES: GoldenCase[] = [
   folderCase('table-columns'),
   folderCase('table-static'),
   folderCase('table-row-split'),
+  folderCase('table-carry'),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),
