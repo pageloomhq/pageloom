@@ -1,0 +1,948 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "intro",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Lists with three levels, mixed markers, counting that goes on over the page."
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Chapter 1: the first level counts 1, 2, 3 and goes on after what is nested in it."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a11",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 1 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a111",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a112",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a12",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 2 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a121",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a122",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a13",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 3 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a131",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a132",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "b1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 1, a bullet at the first level"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "bullet",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Chapter 2: the first level counts 1, 2, 3 and goes on after what is nested in it."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a21",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 1 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a211",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a212",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a22",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 2 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a221",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a222",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a23",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 3 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a231",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a232",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "b2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 2, a bullet at the first level"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "bullet",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Chapter 3: the first level counts 1, 2, 3 and goes on after what is nested in it."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a31",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 1 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a311",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a312",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a32",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 2 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a321",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a322",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a33",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 3 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a331",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a332",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "b3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 3, a bullet at the first level"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "bullet",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Chapter 4: the first level counts 1, 2, 3 and goes on after what is nested in it."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "a41",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 1 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a411",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a412",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a42",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 2 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a421",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a422",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a43",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Section 3 of the chapter, counted a, b, c, with enough words that it needs a second line to show the hanging indent."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1
+            }
+          }
+        },
+        {
+          "id": "a431",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 1, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "a432",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Point 2, counted i, ii."
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 2
+            }
+          }
+        },
+        {
+          "id": "b4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Note 4, a bullet at the first level"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "bullet",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "mid",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A paragraph ends a list, so the next one starts again at one, or at another number."
+            }
+          ]
+        },
+        {
+          "id": "c1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Starts again at one"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "c2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Continues"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0
+            }
+          }
+        },
+        {
+          "id": "c3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Numbered 1.1 with its own format"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 1,
+              "format": "%1.%2"
+            }
+          }
+        },
+        {
+          "id": "c4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Restarts at five"
+            }
+          ],
+          "paragraph": {
+            "list": {
+              "kind": "number",
+              "level": 0,
+              "restart": true,
+              "start": 5
+            }
+          }
+        },
+        {
+          "id": "lb",
+          "t": "list",
+          "ordered": true,
+          "items": [
+            [
+              {
+                "id": "l1",
+                "t": "paragraph",
+                "style": "body",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "A list block, ordered"
+                  }
+                ]
+              },
+              {
+                "id": "ln",
+                "t": "list",
+                "ordered": false,
+                "items": [
+                  [
+                    {
+                      "id": "l1a",
+                      "t": "paragraph",
+                      "style": "body",
+                      "runs": [
+                        {
+                          "r": "text",
+                          "text": "with a bullet inside"
+                        }
+                      ]
+                    }
+                  ],
+                  [
+                    {
+                      "id": "l1b",
+                      "t": "paragraph",
+                      "style": "body",
+                      "runs": [
+                        {
+                          "r": "text",
+                          "text": "and another"
+                        }
+                      ]
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              {
+                "id": "l2",
+                "t": "paragraph",
+                "style": "body",
+                "runs": [
+                  {
+                    "r": "text",
+                    "text": "its second item"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "total": {
+      "size": 12,
+      "lineHeight": 1.5,
+      "bold": true,
+      "align": "end"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, amount)"
+  }
+}

@@ -13,9 +13,6 @@ import { runPaths, textContent, textRequests } from './runs';
 
 export type TextBlock = Extract<BuiltInBlock, { t: 'paragraph' | 'heading' }>;
 
-// Paragraph settings that need item 1.3.
-const NOT_YET: readonly (keyof ParagraphFormat)[] = ['list'];
-
 // Positions are sums of fractions, which need not add up exactly.
 const SLACK = 0.001;
 
@@ -53,7 +50,8 @@ export const textBlock = {
   apiVersion: 1,
   version: 1,
   defaults: { runs: [] },
-  validate: (block, { path }) => unsupported(block.paragraph ?? {}, NOT_YET, `${path}.paragraph`),
+  // A list is numbered by the engine, which makes it a marker, an indent and a tab (adr/0077).
+  validate: (block, { path }) => unsupported(block.paragraph ?? {}, ['list'], `${path}.paragraph`),
   dataPaths: (block) => runPaths(block.runs),
   resources: (block) => textRequests(block.runs, block.id),
   measure: (block, ctx) => ctx.text.measure(content(block, ctx)),

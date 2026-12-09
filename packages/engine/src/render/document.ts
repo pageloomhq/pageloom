@@ -50,6 +50,7 @@ import { blocksWithin } from '../resolve/blocks';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { checkFrames, inFrames } from '../resolve/frames';
+import { numberLists } from '../resolve/lists';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
@@ -424,7 +425,7 @@ export async function layoutDocument(
   const sections = written.map(
     (section): PreparedSection => ({
       ...section,
-      body: expansion.expand(section.body),
+      body: numberLists(expansion.expand(section.body), heldBy),
       header: shownRunning(section.header),
       footer: shownRunning(section.footer),
       underlay: shownFramed(section.underlay),
