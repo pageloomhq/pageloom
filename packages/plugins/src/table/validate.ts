@@ -1,15 +1,12 @@
 import { type BlockPlugin, checkFormat, RenderError, type ValidationIssue } from '@pageloom/engine';
 import { strokeIssues } from '../shared/container';
-import { issue, unsupported } from '../shared/issues';
+import { issue } from '../shared/issues';
 import { carriedColumn } from './carry';
 import { CELL_RUNS, type TableBlock } from './data';
 import { gridOf } from './static';
 
-// Items 2.4 and later.
-const NOT_YET = ['columnsFrom'] as const;
-
 // What only a bound table adds at its breaks (adr/0074).
-const AT_BREAKS = ['carryForward', 'continuationRows'] as const;
+const AT_BREAKS = ['carryForward', 'continuationRows', 'columnsFrom', 'groups'] as const;
 
 // What a column of a static table does not take: its cells and header are in its rows (adr/0072).
 const BOUND_ONLY = ['header', 'path', 'cell', 'footer', 'format'] as const;
@@ -65,7 +62,7 @@ function staticIssues(block: TableBlock, path: string): ValidationIssue[] {
 }
 
 export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, path }) => {
-  const issues: ValidationIssue[] = [...unsupported(block, NOT_YET, path)];
+  const issues: ValidationIssue[] = [];
   // A footer on every page comes with the rows a table adds at each break (2.4d).
   if (block.carryForward !== undefined && carriedColumn(block) === undefined) {
     const detail = 'It names the path of no column.';
@@ -126,7 +123,32 @@ export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, p
       }
     });
   });
-  const { binding } = block;
+  const { binding, columnsFrom, groups } = block;
+  const paths = block.columns.map((column) => column.path);
+  // Columns are added and summed by the path of a column (adr/0075).
+  if (columnsFrom?.insertAfter !== undefined && !paths.includes(columnsFrom.insertAfter)) {
+    const detail = 'It names the path of no column.';
+    issues.push(issue('render.unsupported', `${path}.columnsFrom.insertAfter`, detail));
+  }
+  for (const [place, runs] of [
+    ['columnsFrom.header', columnsFrom?.header],
+    ['columnsFrom.cell', columnsFrom?.cell],
+    ['groups.header', groups?.header],
+  ] as const) {
+    runs?.forEach((run, at) => {
+      if (!CELL_RUNS.has(run.r)) {
+        const detail = `"${run.r}" runs in a ${place.replace('.', "'s ")}.`;
+        issues.push(issue('render.unsupported', `${path}.${place}[${at}]`, detail));
+      }
+    });
+  }
+  groups?.subtotal?.columns.forEach((named, at) => {
+    if (!paths.includes(named)) {
+      const detail = 'It names the path of no column.';
+      issues.push(issue('render.unsupported', `${path}.groups.subtotal.columns[${at}]`, detail));
+    }
+  });
   check(() => values.list(binding));
+  if (columnsFrom) check(() => values.list(columnsFrom.binding));
   return issues;
 };

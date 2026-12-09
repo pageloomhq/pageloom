@@ -75,8 +75,9 @@ export function replaceRuns<B extends Block>(block: B, values: RunValues): B {
     return Object.fromEntries(
       Object.entries(value).map(([key, child]) => {
         if (FREE.has(key)) return [key, child];
-        // A column's cell is read once for each row, by the plugin, with the row's item (adr/0071).
-        if (key === 'cell') return [key, child];
+        // A column's cell is read once for each row, by the plugin, with the row's item (adr/0071);
+        // so are the runs of the columns and groups a table adds from data (adr/0075).
+        if (key === 'cell' || key === 'columnsFrom' || key === 'groups') return [key, child];
         return [key, copy(child, `${path}.${key}`)];
       }),
     );

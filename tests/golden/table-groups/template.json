@@ -1,0 +1,126 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 300,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "head",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "field",
+              "path": "title",
+              "marks": {
+                "bold": true
+              }
+            },
+            {
+              "r": "text",
+              "text": ", grouped by region with a subtotal each; the quarters come from the data."
+            }
+          ]
+        },
+        {
+          "id": "sales",
+          "t": "table",
+          "binding": "items",
+          "groups": {
+            "by": "region",
+            "header": [
+              {
+                "r": "field",
+                "path": "region",
+                "marks": {
+                  "bold": true
+                }
+              }
+            ],
+            "subtotal": {
+              "label": [
+                {
+                  "r": "text",
+                  "text": "Region total"
+                }
+              ],
+              "columns": [
+                "total"
+              ]
+            }
+          },
+          "columnsFrom": {
+            "binding": "quarters",
+            "header": [
+              {
+                "r": "field",
+                "path": "label"
+              }
+            ],
+            "cell": [
+              {
+                "r": "field",
+                "path": "sales.$column"
+              }
+            ],
+            "insertAfter": "name"
+          },
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "name"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Total"
+                }
+              ],
+              "path": "total",
+              "width": 70,
+              "align": "end",
+              "format": "integer"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "total": {
+      "size": 12,
+      "lineHeight": 1.5,
+      "bold": true,
+      "align": "end"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, amount)"
+  }
+}

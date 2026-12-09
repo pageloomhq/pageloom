@@ -3,7 +3,7 @@ import type { LayoutBox, LayoutContext, LineBox, ResolvedStyle } from '@pageloom
 import type { Range } from '../shared/columns';
 import { textContent } from '../shared/runs';
 import { addsAtBreaks, breakLabels, carriedColumn, runningTotals } from './carry';
-import type { TableBlock } from './data';
+import { type TableBlock, withColumns } from './data';
 import { columnRange, tableRows } from './measure';
 import { insideBreaks } from './split';
 import { PADDING, splitCost, staticLayout, staticRanges } from './static';
@@ -27,6 +27,8 @@ export interface CellContent {
   atBreak?: BreakRows;
   /** On a later part of the table's box: the total of the rows before it. */
   before?: string;
+  /** On the table's own box: the ID of the heading of the group each body or subtotal row is in. */
+  groupOf?: Record<string, string>;
 }
 
 /** What a bound table needs to set the rows it adds at a break. */
@@ -127,7 +129,8 @@ const shifted = ({ runs, leaders, decorations, links, images, y, ...line }: Line
   }),
 });
 
-export function layout(block: TableBlock, ctx: LayoutContext, width: number): TableBox {
+export function layout(given: TableBlock, ctx: LayoutContext, width: number): TableBox {
+  const block = withColumns(given, ctx.values);
   if (block.rows !== undefined) {
     const range = staticRanges(block, ctx);
     const known = new Map<number, Range>();
@@ -202,18 +205,38 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
     );
 
   const rows: TableBox[] = [];
+  const groupOf: Record<string, string> = {};
   let height = 0;
   let body = 0;
+  let groups = 0;
+  let sums = 0;
+  let heading: string | undefined;
   for (const { cells, style, kind } of found.rows) {
     const id =
       kind === 'header'
         ? `${block.id}.h`
         : kind === 'body'
           ? `${block.id}.r${body++}`
-          : kind === 'empty'
-            ? `${block.id}.empty`
-            : `${block.id}.f`;
-    const next = row(id, height, cells, kind === 'header', style, kind === 'footer');
+          : kind === 'group'
+            ? `${block.id}.g${groups++}`
+            : kind === 'subtotal'
+              ? `${block.id}.s${sums++}`
+              : kind === 'empty'
+                ? `${block.id}.empty`
+                : `${block.id}.f`;
+    if (kind === 'group') heading = id;
+    else if (heading && (kind === 'body' || kind === 'subtotal')) groupOf[id] = heading;
+    const next =
+      kind === 'group'
+        ? headingRow(ctx, block.id, id, height, width, cells[0] ?? [], style)
+        : row(
+            id,
+            height,
+            cells,
+            kind === 'header',
+            style,
+            kind === 'footer' || kind === 'subtotal',
+          );
     rows.push(next);
     height += next.height;
   }
@@ -225,9 +248,12 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
   // A header that appears once is not one of the rows a page must keep.
   if (header && first && !repeats) first.kind = 'block';
   // No break between the header and the first row under it, or above the footer row.
+  // A group's heading stays with its first row, and its subtotal with its last (adr/0075).
   const between = rows
+    .map((next, i) => ({ next, i }))
     .slice(header ? 2 : 1, footer ? -1 : undefined)
-    .map((next) => ({ at: next.y, cost: 0, kind: 'between-rows' as const }));
+    .filter(({ i }) => found.rows[i]?.kind !== 'subtotal' && found.rows[i - 1]?.kind !== 'group')
+    .map(({ next }) => ({ at: next.y, cost: 0, kind: 'between-rows' as const }));
   const repeat = header && first && repeats ? [first] : undefined;
   const atBreak = addsAtBreaks(block)
     ? breakRowsOf(block, ctx, widths, footer ? rows.at(-1)?.id : undefined)
@@ -257,13 +283,35 @@ export function layout(block: TableBlock, ctx: LayoutContext, width: number): Ta
     height,
     children: rows,
     breaks,
-    ...(atBreak && { content: { header: false, atBreak }, breakFoot }),
+    ...((atBreak || heading) && {
+      content: {
+        header: false,
+        ...(atBreak && { atBreak }),
+        ...(heading && { groupOf }),
+      },
+    }),
+    ...(atBreak && { breakFoot }),
     ...(repeat && { repeat }),
     keep: {
       minRowsTop: block.minRowsTop ?? 2,
       minRowsBottom: block.minRowsBottom ?? 2,
     },
   };
+}
+
+/** A group's heading: its runs in one cell across the table, shaded as a footer row is. */
+function headingRow(
+  ctx: LayoutContext,
+  blockId: string,
+  id: string,
+  y: number,
+  width: number,
+  runs: Run[],
+  style: ResolvedStyle,
+): TableBox {
+  const tag = { role: 'TH' as const, scope: 'Row' as const };
+  const content = { header: false, footer: true };
+  return textRow(ctx, blockId, id, y, width, [{ runs, x: 0, width, tag, content }], style);
 }
 
 /** What the rows a bound table adds at its breaks are set from. */

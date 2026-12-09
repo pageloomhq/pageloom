@@ -1,7 +1,7 @@
 import type { BlockPlugin } from '@pageloom/engine';
 import { runPaths, textRequests } from '../shared/runs';
 import { addsAtBreaks, breakLabels, runningTotals } from './carry';
-import { bodyRows, footerCells, hasFooter, hasHeader, type TableBlock } from './data';
+import { bodyRows, footerCells, hasFooter, hasHeader, type TableBlock, withColumns } from './data';
 import { draw } from './draw';
 import { fragment } from './fragment';
 import { type CellContent, layout } from './layout';
@@ -18,8 +18,10 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
   schema: tableSchema,
   defaults: { columns: [] },
   validate,
-  dataPaths({ binding, columns, continuationRows = {} }) {
+  dataPaths({ binding, columns, continuationRows = {}, columnsFrom, groups }) {
+    // The cells and header of added columns name the places of their items: nothing to check here.
     const outside = [
+      ...(columnsFrom ? [columnsFrom.binding] : []),
       ...columns.flatMap((column) => [
         ...runPaths(column.header ?? []),
         ...runPaths(column.footer ?? []),
@@ -32,9 +34,14 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
       ...(path ? [path] : []),
       ...cell.flatMap((run) => (run.r === 'field' ? [run.path] : [])),
     ]);
+    const grouped = groups
+      ? [groups.by, ...(groups.subtotal?.columns ?? []), ...runPaths(groups.header ?? [])]
+      : [];
+    bound.push(...grouped);
     return [...outside, binding, ...bound.map((path) => `${binding}.${path}`)];
   },
-  resources(block, _, values) {
+  resources(given, _, values) {
+    const block = withColumns(given, values);
     // The blocks in a static table's cells ask for their own.
     if (block.rows !== undefined) return [];
     const header = hasHeader(block) ? block.columns.map((column) => column.header ?? []) : [];

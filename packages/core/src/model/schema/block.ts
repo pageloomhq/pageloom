@@ -165,7 +165,17 @@ export const block = union(
       whenEmpty: withDefault(oneOfStrings('row', 'hide'), 'row'),
       columnsFrom: object<NonNullable<TableProps['columnsFrom']>>()(
         { binding: nonEmpty, header: runs, cell: runs },
-        { insertAfter: nonEmpty },
+        { insertAfter: nonEmpty, max: count },
+      ),
+      groups: object<NonNullable<TableProps['groups']>>()(
+        { by: nonEmpty },
+        {
+          header: runs,
+          subtotal: object<NonNullable<NonNullable<TableProps['groups']>['subtotal']>>()(
+            { columns: list(nonEmpty) },
+            { label: runs },
+          ),
+        },
       ),
       rowStyleWhen: withDefault(list(styleRule), []),
     },

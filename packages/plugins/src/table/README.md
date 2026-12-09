@@ -43,3 +43,14 @@ and `continuationRows` (`top`, `bottom`).
   "columns": [{ "header": [{ "r": "text", "text": "Item" }], "path": "description" },
               { "header": [{ "r": "text", "text": "Amount" }], "path": "amount", "width": 80, "align": "end" }] }
 ```
+
+## Groups and columns from data (adr/0075)
+
+- `groups: { by, header?, subtotal?: { label?, columns } }` sets a heading row over each run of adjacent items
+  with equal `by` values (the data is not sorted for you), and, with `subtotal`, a row under it with the exact sums
+  of the named columns. A heading stays with its first row, a subtotal with its last, and a group that goes on
+  over a page break shows its heading again. Group rows are not counted in `carryForward`.
+- `columnsFrom: { binding, header, cell, insertAfter?, max? }` adds a column for each item of the list at
+  `binding`. `header` is read from that item; fields in `cell` read the row's item, with `$column` in a path as the
+  column's place (`sales.$column`). More than `max` (default 12) is an error.
+- Static tables refuse both.
