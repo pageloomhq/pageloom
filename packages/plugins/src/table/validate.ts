@@ -1,11 +1,15 @@
 import { type BlockPlugin, checkFormat, RenderError, type ValidationIssue } from '@pageloom/engine';
 import { strokeIssues } from '../shared/container';
 import { issue, unsupported } from '../shared/issues';
+import { carriedColumn } from './carry';
 import { CELL_RUNS, type TableBlock } from './data';
 import { gridOf } from './static';
 
 // Items 2.4 and later.
-const NOT_YET = ['carryForward', 'continuationRows', 'columnsFrom'] as const;
+const NOT_YET = ['columnsFrom'] as const;
+
+// What only a bound table adds at its breaks (adr/0074).
+const AT_BREAKS = ['carryForward', 'continuationRows'] as const;
 
 // What a column of a static table does not take: its cells and header are in its rows (adr/0072).
 const BOUND_ONLY = ['header', 'path', 'cell', 'footer', 'format'] as const;
@@ -18,6 +22,12 @@ function staticIssues(block: TableBlock, path: string): ValidationIssue[] {
     issues.push(issue('render.unsupported', at, detail));
   if (rows.length === 0) unsupported(`${path}.rows`, 'A table without rows.');
   if (block.rowStyleWhen?.length) unsupported(`${path}.rowStyleWhen`, 'Styles of bound rows.');
+  for (const key of AT_BREAKS) {
+    if (block[key] !== undefined)
+      unsupported(`${path}.${key}`, 'Rows a bound table adds at its breaks.');
+  }
+  if (block.footer === 'everyPage')
+    unsupported(`${path}.footer`, 'A static table has no footer row.');
   block.columns.forEach((column, i) => {
     for (const key of BOUND_ONLY) {
       if (column[key] !== undefined) {
@@ -57,8 +67,9 @@ function staticIssues(block: TableBlock, path: string): ValidationIssue[] {
 export const validate: BlockPlugin<TableBlock>['validate'] = (block, { values, path }) => {
   const issues: ValidationIssue[] = [...unsupported(block, NOT_YET, path)];
   // A footer on every page comes with the rows a table adds at each break (2.4d).
-  if (block.footer === 'everyPage') {
-    issues.push(issue('render.unsupported', `${path}.footer`, 'A footer row on every page.'));
+  if (block.carryForward !== undefined && carriedColumn(block) === undefined) {
+    const detail = 'It names the path of no column.';
+    issues.push(issue('render.unsupported', `${path}.carryForward`, detail));
   }
   block.columns.forEach(({ cell = [] }, i) => {
     cell.forEach((run, at) => {

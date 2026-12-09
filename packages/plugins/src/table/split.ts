@@ -14,7 +14,7 @@ const repeatHeight = (rows: readonly LayoutBox[] = []) => bottomOf(rows);
 /** The room a row has on a page of its own, under the rows repeated there; none in a header or footer. */
 export function roomForRows(ctx: LayoutContext, box: TableBox): number | undefined {
   if (ctx.pageRoom === undefined) return undefined;
-  return ctx.pageRoom - repeatHeight(box.repeat);
+  return ctx.pageRoom - repeatHeight(box.repeat) - (box.content?.atBreak?.around ?? 0);
 }
 
 /**

@@ -1,5 +1,6 @@
 import type { BlockPlugin } from '@pageloom/engine';
 import { runPaths, textRequests } from '../shared/runs';
+import { addsAtBreaks, breakLabels, runningTotals } from './carry';
 import { bodyRows, footerCells, hasFooter, hasHeader, type TableBlock } from './data';
 import { draw } from './draw';
 import { fragment } from './fragment';
@@ -17,11 +18,14 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
   schema: tableSchema,
   defaults: { columns: [] },
   validate,
-  dataPaths({ binding, columns }) {
-    const outside = columns.flatMap((column) => [
-      ...runPaths(column.header ?? []),
-      ...runPaths(column.footer ?? []),
-    ]);
+  dataPaths({ binding, columns, continuationRows = {} }) {
+    const outside = [
+      ...columns.flatMap((column) => [
+        ...runPaths(column.header ?? []),
+        ...runPaths(column.footer ?? []),
+      ]),
+      ...runPaths([...(continuationRows.top ?? []), ...(continuationRows.bottom ?? [])]),
+    ];
     if (binding === undefined) return outside;
     // A cell's fields name the row's item.
     const bound = columns.flatMap(({ path, cell = [] }) => [
@@ -51,7 +55,16 @@ export const table: BlockPlugin<TableBlock, CellContent> = {
           : request,
       ),
     );
-    return [...outside, ...rows];
+    // What its breaks add: their labels and the totals they may show (adr/0074).
+    const { top, bottom } = breakLabels(block);
+    const totals = (runningTotals(block, values) ?? []).map((text) => ({
+      r: 'text' as const,
+      text,
+    }));
+    const atBreaks = addsAtBreaks(block)
+      ? textRequests([...top, ...bottom, ...totals], block.id)
+      : [];
+    return [...outside, ...rows, ...atBreaks];
   },
   measure,
   layout,

@@ -3,6 +3,7 @@
 import type {
   Block,
   BlockBase,
+  Decimal,
   Format,
   JsonValue,
   LintIssue,
@@ -34,6 +35,8 @@ export interface ValueReader {
   text(path: string, format?: Format): string;
   /** The items of the list at a path. */
   list(path: string): readonly unknown[];
+  /** The number at a path, exactly; nothing is `null`, and anything else an error (adr/0074). */
+  number(path: string): Decimal | null;
   /** Whether a condition holds, as `when` reads it. Nothing does not. */
   condition(source: string, path: string): boolean;
   /**

@@ -1,5 +1,5 @@
 import type { BreakOpportunity, LayoutContext } from '@pageloom/engine';
-import type { TableBox } from './layout';
+import { type BreakRows, breakRow, type TableBox } from './layout';
 import { insideBreaks, roomForRows, splitRow } from './split';
 
 /**
@@ -7,6 +7,65 @@ import { insideBreaks, roomForRows, splitRow } from './split';
  * stay out of the later part's children.
  */
 export function fragment(
+  box: TableBox,
+  opportunity: BreakOpportunity,
+  ctx: LayoutContext,
+): [TableBox, TableBox] {
+  const parts = divide(box, opportunity, ctx);
+  const rows = box.content?.atBreak;
+  return rows ? withBreakRows(box, parts, rows, ctx) : parts;
+}
+
+/**
+ * The rows a break adds: under the part above, its carried total or note and the footer row; over
+ * the part below, under its repeated header, its brought total or note (adr/0074).
+ */
+function withBreakRows(
+  box: TableBox,
+  [head, tail]: [TableBox, TableBox],
+  rows: BreakRows,
+  ctx: LayoutContext,
+): [TableBox, TableBox] {
+  const { carry } = rows;
+  // The total of the rows the part above ends with; a divided row counts in its last part.
+  let total = carry && (box.content?.before ?? carry.before);
+  if (carry) {
+    const divided = new Set(tail.children.map((row) => row.id));
+    for (const row of head.children) {
+      const through = carry.through[row.id];
+      if (through !== undefined && !divided.has(row.id)) total = through;
+    }
+  }
+  const footer = rows.footer && box.children.find((row) => row.id === rows.footer);
+  const below = [
+    breakRow(rows, 'bottom', total, ctx, box.source.blockId, box.width),
+    footer,
+  ].filter((row): row is TableBox => row !== undefined);
+  let y = head.height;
+  const closed = below.map((row) => {
+    const placed = { ...row, y };
+    y += row.height;
+    return placed;
+  });
+  const above = breakRow(rows, 'top', total, ctx, box.source.blockId, box.width);
+  const down = above?.height ?? 0;
+  return [
+    { ...head, height: y, children: [...head.children, ...closed] },
+    {
+      ...tail,
+      height: tail.height + down,
+      children: [
+        ...(above ? [above] : []),
+        ...tail.children.map((row) => ({ ...row, y: row.y + down })),
+      ],
+      breaks: tail.breaks.map((found) => ({ ...found, at: found.at + down })),
+      ...(total !== undefined && { content: { ...box.content, header: false, before: total } }),
+    },
+  ];
+}
+
+/** Divides a table between two rows, or inside a row taller than a page (adr/0073). */
+function divide(
   box: TableBox,
   opportunity: BreakOpportunity,
   ctx: LayoutContext,
