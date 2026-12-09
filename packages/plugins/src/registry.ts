@@ -7,6 +7,7 @@ import {
 } from '@pageloom/engine';
 import { barcode } from './barcode';
 import { canvas } from './canvas';
+import { columns } from './columns';
 import { grid } from './grid';
 import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
@@ -28,6 +29,7 @@ export const PLUGIN_LIST = [
   stack,
   row,
   grid,
+  columns,
   horizontalRule,
   keyValue,
   canvas,

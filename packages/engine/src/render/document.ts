@@ -195,6 +195,12 @@ const FLOW = [
   'breakBeforeIfLessThan',
 ] as const satisfies readonly (keyof FlowOptions)[];
 
+/** Whether the columns around a block carry out one of its rules. */
+const columnRule = (key: keyof FlowOptions, rules: FlowOptions): boolean => {
+  if (key === 'breakBefore' || key === 'breakAfter') return rules[key] === 'column';
+  return ['keepTogether', 'keepWithNext', 'orphans', 'widows', 'allowSplit'].includes(key);
+};
+
 const flowOptions = (block: Block): FlowOptions =>
   Object.fromEntries(FLOW.flatMap((key) => (block[key] === undefined ? [] : [[key, block[key]]])));
 
@@ -478,9 +484,19 @@ export async function layoutDocument(
   /** A block of the body, a header or a footer, and every block inside it. */
   const collectAll = (top: Block) => {
     collect(top);
-    for (const inner of blocksWithin(top)) {
+    const within = blocksWithin(top);
+    // The blocks directly in columns: the columns carry out some of what they ask (adr/0076).
+    const ofColumns = new Set(
+      [top, ...within].flatMap((found) =>
+        found.t === 'columns' ? found.children.map((child) => child.id) : [],
+      ),
+    );
+    for (const inner of within) {
       // The paginator sees only the outer box, so a rule on an inner one would be lost.
-      const [rule] = Object.keys(flowOptions(inner));
+      const rules = flowOptions(inner);
+      const [rule] = Object.keys(rules).filter(
+        (key) => !(ofColumns.has(inner.id) && columnRule(key as keyof FlowOptions, rules)),
+      );
       if (rule) throw renderError('render.unsupported', `${inner.id}.${rule}`);
       collect(inner);
     }

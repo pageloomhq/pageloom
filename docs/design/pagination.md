@@ -123,7 +123,7 @@ if it exists, even pages the even variant, the last page the last-page variant, 
 | Repeated sections | Items kept together or each on a new page | on `repeat` |
 | Stacks | Split between children | always |
 | Rows and grids | Move whole unless split allowed | `allowSplit` |
-| Flowing columns | Column to column, then next page; sidebar may stop after page 1 | `columns` |
+| Flowing columns | Column to column, then next page; a part that ends the flow is balanced; `column` breaks end a column (adr/0076) | `columns` |
 
 ## Conditional page breaks
 
@@ -140,7 +140,7 @@ Start a new page only when too little space is left, so signatures, chapters and
 
 Rules: space measured after header and footer are reserved; never creates an empty page at the top of a page; decision recorded in the pagination trace; golden tests just above, at and just below the threshold.
 
-Engine rules (2.2c, adr/0063): `breakBefore` and `breakAfter` take `page`, `oddPage` and `evenPage` (`column` waits for 2.5); the only blank page is one a break to an odd or even page asks for, and the trace says `blank-page`. A `pageBreak` block has no height and is not placed: the next block carries out its request, so one at the end of a section makes no page. A section with nothing to show makes no page unless the document would have none.
+Engine rules (2.2c, adr/0063): `breakBefore` and `breakAfter` take `page`, `oddPage` and `evenPage` (`column` works only inside `columns`, adr/0076); the only blank page is one a break to an odd or even page asks for, and the trace says `blank-page`. A `pageBreak` block has no height and is not placed: the next block carries out its request, so one at the end of a section makes no page. A section with nothing to show makes no page unless the document would have none.
 
 ## Anchored content
 
