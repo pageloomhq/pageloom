@@ -1,4 +1,4 @@
-import type { CanvasItem, PageItem, PageKind, TableCell } from '@pageloom/core';
+import type { CanvasItem, PageItem, PageKind, Run, TableCell } from '@pageloom/core';
 // The engine's entry points: template and data in, pages, display lists or a PDF out
 // (docs/design/engine.md, "Pipeline").
 import {
@@ -48,13 +48,14 @@ import { contentArea, createPaginator, pageMargins, variantFor } from '../pagina
 import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
 import { type Captioned, newCounters, numberCaptions } from '../resolve/captions';
+import { fillContents } from '../resolve/contents';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { checkFrames, inFrames } from '../resolve/frames';
 import { numberLists } from '../resolve/lists';
 import { type OutlineEntry, outlineOf } from '../resolve/outline';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
-import { indexBlocks, referenceText } from '../resolve/refs';
+import { indexBlocks, plain, referenceText } from '../resolve/refs';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues, type Values } from '../resolve/values';
@@ -460,6 +461,8 @@ export async function layoutDocument(
     for (const block of lists.flatMap((blocks) => branches(blocks ?? [], components, heldBy))) {
       // Third-party blocks are refused with their own message, when shown.
       if (block.t.startsWith('x-')) continue;
+      // A contents is filled by the engine, in the body of a section (adr/0081).
+      if (block.t === 'toc') continue;
       if (pluginFor(block).holdsChildren === 'items') {
         const { children } = block as Block & { children: CanvasItem[] };
         checkFrames(children, `${block.id}.children`);
@@ -479,17 +482,29 @@ export async function layoutDocument(
     );
   const captionCounters = newCounters();
   const captioned = new Map<string, Captioned>();
+  const contentsWarnings: PageloomError[] = [];
+  const captionedBodies = written.map((section) =>
+    numberCaptions(expansion.expand(section.body), heldBy, {
+      counters: captionCounters,
+      found: captioned,
+      styled: template.styles?.caption !== undefined,
+    }),
+  );
+  const filledBodies = fillContents(
+    captionedBodies,
+    written.map(({ geometry: { size, margins } }) => size.width - margins.left - margins.right),
+    heldBy,
+    {
+      titleOf: (heading) =>
+        plain((heading as Block & { runs: Run[] }).runs, expansion.valuesOf(heading.id)).trim(),
+      styled: template.styles?.toc !== undefined,
+      warnings: contentsWarnings,
+    },
+  );
   const sections = written.map(
-    (section): PreparedSection => ({
+    (section, at): PreparedSection => ({
       ...section,
-      body: numberLists(
-        numberCaptions(expansion.expand(section.body), heldBy, {
-          counters: captionCounters,
-          found: captioned,
-          styled: template.styles?.caption !== undefined,
-        }),
-        heldBy,
-      ),
+      body: numberLists(filledBodies[at] as Block[], heldBy),
       header: shownRunning(section.header),
       footer: shownRunning(section.footer),
       underlay: shownFramed(section.underlay),
@@ -998,7 +1013,7 @@ export async function layoutDocument(
       fonts: fonts.data.length,
     },
     fonts: fonts.data,
-    warnings: [...lintWarnings, ...fonts.warnings],
+    warnings: [...lintWarnings, ...contentsWarnings, ...fonts.warnings],
     shrunk,
     overflowed,
     kept,
@@ -1017,7 +1032,7 @@ export async function layoutDocument(
     fonts: fonts.data,
     images: files,
     pdfPages: pdfPages.files(),
-    warnings: fonts.warnings,
+    warnings: [...contentsWarnings, ...fonts.warnings],
   };
 }
 
