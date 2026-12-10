@@ -1,16 +1,17 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** 2.5 flowing columns (PR #69), 2.6a lists (#70), 2.6b captions (#71); 2.4 tables finished before (#63 to #68)
-- **State:** all on `main`, CI green (`bench` timing flaked on #70 and #71, passed on rerun; hashes always match). `golden` passes (54).
-  2.6 is in slices: a lists, b captions done; c references (`ref` runs, page numbers in body text: needs a second pass), d bookmarks (PDF
-  outline), e contents (`toc`). User checks unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf` in three readers;
-  goldens `columns-resume`, `lists`, `captions` were approved before the user had seen the images
-- **Next item:** 2.6c references: plan with the running-titles approach (ADR 0070: measure the widest page number, re-break if taller)
+- **Last item worked on:** 2.6c references (#73), 2.6d bookmarks / PDF outline (#74), CI change (#75); 2.5, 2.6a, 2.6b before (#69 to #71)
+- **State:** all on `main`, CI green. `golden` passes (55). CI: `bench` warns on time and fails only on hash or memory (ADR 0060);
+  four canvas shards (about 7 min each). 2.6 slices a to d done; e contents (`toc`) left. User checks unconfirmed: 1.6 phone scan;
+  1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf` in three readers; goldens `columns-resume`, `lists`, `captions` approved before the
+  user saw the images (the agent cannot read `tests/golden` snapshots)
+- **Next item:** 2.6e `toc` (headings, leader dots, page numbers through the 2.6c fixpoint, links) and the gate "update after edits"
+  (edit with core commands, re-render: numbers, references, outline, contents follow). Plan first.
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
     a new level 1 heading does not clear level 2 and 3 running titles (`engine/src/render/document.ts:748`); `page.numbering.label` stays
-    in digits (`document.ts:762`), no PDF page labels. Also: should `bench` block CI (timing fails on slow runners, hashes always match); a 4th canvas shard (shards take 6 to 11 of 15 minutes)
+    in digits (`document.ts:762`), no PDF page labels. Page numbers in references and headers are plain digits, not the section's roman or letter style (ADR 0079): decide
   - Backgrounds (ADR 0053, 0054): annotations, form fields, transparency, optional content not copied; `color`, `image` backgrounds
     refused; canvas draws a grey sheet; a file is parsed twice. Structure tree (ADR 0049-0051): links not elements; no `THead`, lists;
     `alt` not bindable; no PDF/A, PDF/UA (PR.12). Pictures (ADR 0047): split `text/paragraph.ts` (over 1,200 lines)
@@ -20,9 +21,9 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
     Containers (ADR 0040, 0041): only a grid divides inside; no nested `stretch`, `groupBy`, `forEach`, `dataSchema`
   - Formats (ADR 0028): `check:format` not in CI. Reviews owed: text C1, C2a, C2b, hyphenation (ADR 0025), fit D2. Text: no CJK justify,
     CFF, variable fonts, italics; huge RTL line crashes (`text/bidi.ts`); RTL cluster across fonts rejected (`text/itemize.ts:100`)
-  - Not built: body page numbers (2.6c), `address` (2.9); `cell` rejected (`engine/src/resolve/runs.ts:79`); pdfme import needs a size limit (ADR 0008); third-party blocks refused at render
+  - Not built: `address` (2.9); `cell` rejected (`engine/src/resolve/runs.ts:79`); pdfme import needs a size limit (ADR 0008); third-party blocks refused at render
     (`engine/src/render/document.ts:403`); `checkRequires` not called at render (3.2). Print-first: `print` may not use `plugins` (PR.2)
-- **2.1 to 2.3 notes:** engine page limits are a positive content area and 14,400 pt sides; `firstPageMargins` may not change width
+- **2.1 to 2.3:** engine page limits are a positive content area and 14,400 pt sides; `firstPageMargins` may not change width
   (`engine/src/resolve/page.ts:139`). Profile 2 (unreleased) holds `splitParagraphs` and `keepHeadingsWithNext`. Empty sections make no
   page, also in profile 1 (ADR 0063): confirm. A last page with no room holds only its header and footer (`last-page`). Linked sections
   take from the previous section in the template, shown or not. Running titles: longest heading measured, taller ones re-break
@@ -32,7 +33,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs)
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden)
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`
