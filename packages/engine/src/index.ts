@@ -37,6 +37,7 @@ export {
 export { assetOf } from './resolve/asset';
 export { textOf } from './resolve/data';
 export { checkFormat, formatValue } from './resolve/format-value';
+export type { OutlineEntry } from './resolve/outline';
 export {
   createMemoryResources,
   type MemoryFont,

@@ -1,6 +1,6 @@
 import type { DisplayList } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
-import { type FontSlot, type FontUse, opacityName, pageContent } from './content';
+import { type FontSlot, type FontUse, nameHex, opacityName, pageContent } from './content';
 import { createEmbedder, type EmbeddedPage } from './embed';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
@@ -17,6 +17,7 @@ import {
   xmpPacket,
 } from './metadata';
 import { encodeObject, type ObjectBody } from './object';
+import { checkOutline, outlineObjects, type PdfOutlineItem } from './outline';
 import { type PdfDocument, parsePdf } from './parse';
 import { createStructure, recordTags } from './structure';
 import { formatNumber, hexByte, utf16Hex } from './syntax';
@@ -43,6 +44,8 @@ export interface PdfResources {
   tagged?: boolean;
   /** Files carried inside the PDF, held as they are given (adr/0052). */
   attachments?: PdfAttachment[];
+  /** The bookmarks a reader shows beside the pages, in order (adr/0080). */
+  outline?: PdfOutlineItem[];
 }
 
 export interface PdfWriter {
@@ -120,6 +123,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
 
   // Checked at the start, so that nothing is written before a bad value is found.
   checkAttachments(resources.attachments);
+  checkOutline(resources.outline);
+  const outline = [...(resources.outline ?? [])];
   // A copy of the list, which is checked again at the end: the caller may change what it holds.
   const attachments = [...(resources.attachments ?? [])];
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
@@ -398,9 +403,29 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           nextId += structure.count(pages.length);
           await structure.write(treeAt, pages.length, (id, dict) => writeObject(id, { dict }));
         }
+        // The outline, which the catalog names, and the places its items lead to.
+        let outlineAt: number | undefined;
+        if (outline.length > 0) {
+          for (const { destination } of outline) {
+            if (!destinations.has(nameHex(destination))) {
+              throw new PdfError('an outline item leads to a destination that no page has');
+            }
+          }
+          outlineAt = nextId;
+          const bodies = outlineObjects(
+            outline,
+            outlineAt,
+            (destination) => destinations.get(nameHex(destination)) as string,
+          );
+          nextId += bodies.length;
+          for (const [i, dict] of bodies.entries()) await writeObject(outlineAt + i, { dict });
+        }
         const catalog = [
           '/Type /Catalog',
           `/Pages ${reference(PAGES)}`,
+          ...(outlineAt !== undefined
+            ? [`/Outlines ${reference(outlineAt)} /PageMode /UseOutlines`]
+            : []),
           `/Metadata ${reference(xmp)}`,
           ...(tagged ? [`/StructTreeRoot ${reference(treeAt)} /MarkInfo << /Marked true >>`] : []),
           ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),

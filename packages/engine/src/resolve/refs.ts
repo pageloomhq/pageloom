@@ -5,10 +5,8 @@ import { renderError } from '../render/error';
 import type { Captioned } from './captions';
 import type { HeldBy } from './expand';
 
-export interface Blocks {
-  /** The block of the body with this ID, if there is one. */
-  get(id: string): Block | undefined;
-}
+/** The blocks of the body by ID. */
+export type Blocks = ReadonlyMap<string, Block>;
 
 /** Every block the bodies show, by ID, through the blocks that hold others. */
 export function indexBlocks(bodies: readonly (readonly Block[])[], heldBy: HeldBy): Blocks {
@@ -25,7 +23,7 @@ export function indexBlocks(bodies: readonly (readonly Block[])[], heldBy: HeldB
 }
 
 /** The text of runs, as they show without pages: text, fields and line breaks. */
-function plain(runs: readonly Run[], values: ValueReader): string {
+export function plain(runs: readonly Run[], values: ValueReader): string {
   return runs
     .map((run) => {
       if (run.r === 'text') return run.text;
