@@ -61,7 +61,7 @@ type TableBlock = {
 | Feature | Behaviour |
 |---|---|
 | Levels | Up to 6; Tab/Shift+Tab or indent buttons; 24 pt per level |
-| Bullets | • ◦ ▪ repeating every three levels; customisable |
+| Bullets | • – ‣ repeating every three levels (the bundled fonts lack ◦ ▪; set `format`); customisable |
 | Numbering | 1. → a. → i. repeating; custom formats such as 1.1.1 |
 | Counting | Per level; outer levels continue after nested items |
 | Restart / continue | Restart at any number or continue an earlier list |
@@ -74,3 +74,5 @@ type TableBlock = {
 ```ts
 list?: { kind: 'bullet' | 'number' | 'check'; level: number; format?: string; start?: number; restart?: boolean };
 ```
+
+Engine rules (2.6a, adr/0077): a list is the run of list paragraphs in document order; any other block ends it. `start` sets where a list begins, `restart` begins again in the middle. `format` takes `%1`..`%6` (decimal) and `%n:a|A|i|I`. Right-to-left items are not built.

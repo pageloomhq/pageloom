@@ -310,11 +310,6 @@ describe('paragraph and heading', () => {
   });
 
   test('reject what they do not set yet', async () => {
-    const tabbed = paragraph('a', {
-      id: 'p',
-      paragraph: { tabStops: [], list: { kind: 'bullet', level: 0 } },
-    });
-    await expect(render([tabbed])).rejects.toThrow('p.paragraph.list');
     const lit = paragraph([text('a', { highlight: '#ffff00' })], { id: 'p' });
     await expect(render([lit])).rejects.toThrow('highlight');
   });

@@ -9,6 +9,7 @@ import type { Values } from './values';
 type IfBlock = Extract<BuiltInBlock, { t: 'if' }> & Block;
 type RepeatBlock = Extract<BuiltInBlock, { t: 'repeat' }> & Block;
 type ComponentBlock = Extract<BuiltInBlock, { t: 'component' }> & Block;
+type ListBlock = Extract<BuiltInBlock, { t: 'list' }> & Block;
 
 /** The blocks a container holds, and how to put back what each of them shows. */
 export interface Held {
@@ -29,15 +30,21 @@ const KEPT: Record<string, ReadonlySet<string>> = {
   if: new Set(['id', 't', 'name', 'meta', 'when', 'children', 'else']),
   repeat: new Set(['id', 't', 'name', 'meta', 'binding', 'where', 'sortBy', 'children']),
   component: new Set(['id', 't', 'name', 'meta', 'ref']),
+  list: new Set(['id', 't', 'name', 'meta', 'ordered', 'items', 'binding']),
 };
 
 // Looking at a container takes far more time than a step of an expression.
 const CONTAINER_STEPS = 10;
 
+/** The deepest level of a list: six levels, counted from 0. */
+const MOST_LEVEL = 5;
+
 const isIf = (block: Block): block is IfBlock => block.t === 'if';
 const isRepeat = (block: Block): block is RepeatBlock => block.t === 'repeat';
 const isComponent = (block: Block): block is ComponentBlock => block.t === 'component';
-const isContainer = (block: Block) => isIf(block) || isRepeat(block) || isComponent(block);
+const isList = (block: Block): block is ListBlock => block.t === 'list';
+const isContainer = (block: Block) =>
+  isIf(block) || isRepeat(block) || isComponent(block) || isList(block);
 
 function blocksOf(components: Components, { id, ref }: ComponentBlock): readonly Block[] {
   const found = Object.hasOwn(components, ref) ? components[ref] : undefined;
@@ -111,11 +118,13 @@ export function createExpansion(root: Values, components: Components, heldBy: He
     suffix: string,
     span: Span | undefined,
     into: Block[],
+    // The level of the list the blocks are items of, or -1 if they are in none.
+    level = -1,
   ): Block[] => {
     /** Walks what one item or use holds. */
-    const within = (held: readonly Block[], values: Values, ending: string) => {
+    const within = (held: readonly Block[], values: Values, ending: string, deeper = level) => {
       const inner: Span = { from: made, to: Number.POSITIVE_INFINITY, around: span };
-      walk(held, values, ending, inner, into);
+      walk(held, values, ending, inner, into, deeper);
       inner.to = made;
     };
     for (const block of blocks) {
@@ -126,11 +135,42 @@ export function createExpansion(root: Values, components: Components, heldBy: He
       if (isIf(block)) {
         refuseLost(block);
         const holds = own.condition(block.when, `${block.id}.when`);
-        walk(holds ? block.children : (block.else ?? []), own, suffix, span, into);
+        walk(holds ? block.children : (block.else ?? []), own, suffix, span, into, level);
       } else if (isComponent(block)) {
         refuseLost(block);
         // `@` is in no ID of a template, and keeps these copies apart from those of a repeat.
         within(blocksOf(components, block), own, `${suffix}@${block.id}`);
+      } else if (isList(block)) {
+        refuseLost(block);
+        const next = level + 1;
+        if (next > MOST_LEVEL)
+          throw renderError('render.unsupported', block.id, 'Lists nest six levels.');
+        const kind = block.ordered ? 'number' : 'bullet';
+        // What one item shows: its first block, a paragraph, carries the marker (adr/0077).
+        const item = (held: readonly Block[], values: Values, ending: string) => {
+          const first = into.length;
+          within(held, values, ending, next);
+          const shown = into[first];
+          if (!shown || (shown.t === 'paragraph' && shown.paragraph?.list)) return;
+          if (shown.t !== 'paragraph') {
+            throw renderError(
+              'render.unsupported',
+              shown.id,
+              'An item of a list starts with a paragraph.',
+            );
+          }
+          into[first] = {
+            ...shown,
+            paragraph: { ...shown.paragraph, list: { kind, level: next } },
+          };
+        };
+        if (block.binding !== undefined) {
+          const items = own.items(block.binding, {}, block.id);
+          for (const [i, make] of items.entries())
+            item(block.items[0] ?? [], make(), `${suffix}~${i}`);
+        } else {
+          for (const held of block.items) item(held, own, suffix);
+        }
       } else if (isRepeat(block)) {
         refuseLost(block);
         const { binding, where, sortBy, children } = block;
@@ -198,6 +238,7 @@ export function branches(
     list.flatMap((block) => {
       if (isIf(block)) return within([...block.children, ...(block.else ?? [])]);
       if (isRepeat(block)) return within(block.children);
+      if (isList(block)) return within(block.items.flat());
       if (!isComponent(block)) {
         const held = heldBy(block);
         return held ? [block, ...within(held.blocks)] : [block];

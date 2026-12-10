@@ -14,3 +14,10 @@ Text with marks. Properties: `runs` and `paragraph` (`align`, `direction`, `line
 - Not yet: tab stops, lists and splitting between lines (items 1.2, 1.3, 2.2). A template that uses them is
   rejected.
 - Tag: `P`.
+
+## Lists
+
+`paragraph.list` (`kind`, `level` 0 to 5, `format`, `start`, `restart`) makes the paragraph an item. The engine
+numbers items in document order and sets each one's marker, a tab and a hanging indent before the plugin sees
+it (adr/0077); a list in a header or footer is refused. The `list` block shows the same items. Right-to-left
+items are not built.
