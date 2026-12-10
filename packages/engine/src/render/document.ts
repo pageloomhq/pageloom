@@ -47,12 +47,13 @@ import { drawPage, linkTargets } from '../draw/draw';
 import { contentArea, createPaginator, pageMargins, variantFor } from '../paginate/paginator';
 import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
-import { newCounters, numberCaptions } from '../resolve/captions';
+import { type Captioned, newCounters, numberCaptions } from '../resolve/captions';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { checkFrames, inFrames } from '../resolve/frames';
 import { numberLists } from '../resolve/lists';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
+import { indexBlocks, referenceText } from '../resolve/refs';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues, type Values } from '../resolve/values';
@@ -128,6 +129,17 @@ function titleOf(block: Block): { level: 1 | 2 | 3; text: string } | undefined {
   if (level > 3) return undefined;
   const text = block.runs.map((run) => (run.r === 'text' ? run.text : '')).join('');
   return { level: level as 1 | 2 | 3, text };
+}
+
+/** The page, by its number in the document, on which each box first stands. */
+function pagesOf(pages: readonly Page[]): Map<string, number> {
+  const found = new Map<string, number>();
+  const visit = (box: LayoutBox, number: number) => {
+    if (!found.has(box.id)) found.set(box.id, number);
+    for (const child of box.children) visit(child, number);
+  };
+  for (const page of pages) for (const { box } of page.content) visit(box, page.index + 1);
+  return found;
 }
 
 /** Whether a block, or one in it, shows a running title. Templates hold no data, so this reads only them. */
@@ -344,6 +356,19 @@ export async function layoutDocument(
     };
     return { ...own, list, eachItem };
   };
+  // Where each block stands, as the last pass found it, for references to a page (adr/0079). Before
+  // the first pass they show as many zeros as the pages have digits.
+  let pageOf = new Map<string, number>();
+  let pageDigits = 1;
+  const shownPages = new Map<string, number | undefined>();
+  let indexed: ReturnType<typeof indexBlocks> | undefined;
+  const bodyBlocks = () => {
+    indexed ??= indexBlocks(
+      sections.map((section) => section.body),
+      heldBy,
+    );
+    return indexed;
+  };
   const read = (block: Block) => {
     const own = expansion.valuesOf(block.id);
     return { data: own.data, values: counting(own, block.id, block.id) };
@@ -355,6 +380,32 @@ export async function layoutDocument(
     const done = replaceRuns(own, {
       values: expansion.valuesOf(block.id),
       linkTarget: (target) => expansion.linkTarget(block.id, target),
+      reference: (run, path) => {
+        const target = expansion.linkTarget(block.id, run.target);
+        if (!bodyBlocks().get(target)) {
+          throw renderError(
+            'render.unsupported',
+            path,
+            `"${run.target}" is not a block of the body.`,
+          );
+        }
+        let shown: string;
+        if (run.show === 'page') {
+          const number = pageOf.get(target);
+          shownPages.set(target, number);
+          shown = number === undefined ? '0'.repeat(pageDigits) : String(number);
+        } else {
+          shown = referenceText(
+            run.show,
+            target,
+            path,
+            bodyBlocks(),
+            captioned,
+            expansion.valuesOf,
+          );
+        }
+        return { r: 'text', text: shown, marks: { link: `#${target}` } };
+      },
       ...(page && { page }),
       ...(now && { now }),
     });
@@ -424,12 +475,14 @@ export async function layoutDocument(
       items.map((item) => expansion.expand([item.block])),
     );
   const captionCounters = newCounters();
+  const captioned = new Map<string, Captioned>();
   const sections = written.map(
     (section): PreparedSection => ({
       ...section,
       body: numberLists(
         numberCaptions(expansion.expand(section.body), heldBy, {
           counters: captionCounters,
+          found: captioned,
           styled: template.styles?.caption !== undefined,
         }),
         heldBy,
@@ -874,13 +927,37 @@ export async function layoutDocument(
     lap('paginate', runningStart);
     return { trace, results, grown };
   };
-  let pass = paginateAll(new Map());
   const taller = new Map<string, number>();
-  for (let tries = 1; pass.grown.size > 0; tries++) {
-    if (tries === MOST_PASSES)
-      throw renderError('render.running_height', [...pass.grown.keys()][0]);
-    for (const [id, height] of pass.grown) taller.set(id, Math.max(taller.get(id) ?? 0, height));
-    pass = paginateAll(taller);
+  const settle = () => {
+    let found = paginateAll(taller);
+    for (let tries = 1; found.grown.size > 0; tries++) {
+      if (tries === MOST_PASSES)
+        throw renderError('render.running_height', [...found.grown.keys()][0]);
+      for (const [id, height] of found.grown) {
+        taller.set(id, Math.max(taller.get(id) ?? 0, height));
+      }
+      found = paginateAll(taller);
+    }
+    return found;
+  };
+  let pass = settle();
+  // A reference to a page shows the page the last pass found; the pages are broken again until each one
+  // shows the page its block stands on (adr/0079).
+  for (let tries = 1; ; tries++) {
+    const stands = pagesOf(pass.results.flatMap((result) => result.pages));
+    pageDigits = String(pass.results.reduce((sum, result) => sum + result.pages.length, 0)).length;
+    const unsettled = [...shownPages].find(([id, number]) => stands.get(id) !== number);
+    pageOf = stands;
+    if (!unsettled) break;
+    if (tries === MOST_PASSES + 1) {
+      throw renderError(
+        'render.unsupported',
+        unsettled[0],
+        'The page numbers of references do not settle.',
+      );
+    }
+    shownPages.clear();
+    pass = settle();
   }
   const { trace, results } = pass;
   const pages = results.flatMap((result) => result.pages);

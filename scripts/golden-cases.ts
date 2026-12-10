@@ -150,6 +150,7 @@ export const CASES: GoldenCase[] = [
   folderCase('columns-resume', undefined, 8),
   folderCase('lists'),
   folderCase('captions'),
+  folderCase('references'),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),

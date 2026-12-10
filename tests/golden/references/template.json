@@ -1,0 +1,514 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "intro",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Overview. The device is shown in "
+            },
+            {
+              "r": "ref",
+              "target": "fig",
+              "show": "number"
+            },
+            {
+              "r": "text",
+              "text": " on page "
+            },
+            {
+              "r": "ref",
+              "target": "fig",
+              "show": "page"
+            },
+            {
+              "r": "text",
+              "text": "; the results, under the heading \u201c"
+            },
+            {
+              "r": "ref",
+              "target": "res",
+              "show": "title"
+            },
+            {
+              "r": "text",
+              "text": "\u201d, start on page "
+            },
+            {
+              "r": "ref",
+              "target": "res",
+              "show": "page"
+            },
+            {
+              "r": "text",
+              "text": ", and "
+            },
+            {
+              "r": "ref",
+              "target": "tab",
+              "show": "number"
+            },
+            {
+              "r": "text",
+              "text": " lists them (page "
+            },
+            {
+              "r": "ref",
+              "target": "tab",
+              "show": "page"
+            },
+            {
+              "r": "text",
+              "text": ")."
+            }
+          ]
+        },
+        {
+          "id": "fig",
+          "t": "qr",
+          "value": "https://example.test/device",
+          "style": "body",
+          "caption": {
+            "kind": "figure",
+            "position": "below",
+            "numbered": true,
+            "runs": [
+              {
+                "r": "text",
+                "text": "The device and its link"
+              }
+            ]
+          }
+        },
+        {
+          "id": "f0",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 1: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 2: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f2",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 3: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f3",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 4: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f4",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 5: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f5",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 6: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f6",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 7: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f7",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 8: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f8",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 9: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f9",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 10: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f10",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 11: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f11",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 12: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f12",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 13: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f13",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 14: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f14",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 15: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f15",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 16: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f16",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 17: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f17",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 18: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f18",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 19: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f19",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 20: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f20",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 21: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f21",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 22: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f22",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 23: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f23",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 24: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f24",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 25: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "f25",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Background paragraph 26: the apparatus was assembled and calibrated before each series of measurements, as described in the appendix."
+            }
+          ]
+        },
+        {
+          "id": "res",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Results"
+            }
+          ]
+        },
+        {
+          "id": "r1",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "As "
+            },
+            {
+              "r": "ref",
+              "target": "tab",
+              "show": "number"
+            },
+            {
+              "r": "text",
+              "text": " ("
+            },
+            {
+              "r": "ref",
+              "target": "tab",
+              "show": "title"
+            },
+            {
+              "r": "text",
+              "text": ") shows, the figures on page "
+            },
+            {
+              "r": "ref",
+              "target": "tab",
+              "show": "page"
+            },
+            {
+              "r": "text",
+              "text": " agree with "
+            },
+            {
+              "r": "ref",
+              "target": "fig",
+              "show": "number"
+            },
+            {
+              "r": "text",
+              "text": " on page "
+            },
+            {
+              "r": "ref",
+              "target": "fig",
+              "show": "page"
+            },
+            {
+              "r": "text",
+              "text": "."
+            }
+          ]
+        },
+        {
+          "id": "tab",
+          "t": "table",
+          "binding": "rows",
+          "caption": {
+            "kind": "table",
+            "position": "above",
+            "numbered": true,
+            "runs": [
+              {
+                "r": "text",
+                "text": "Measured values"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Run"
+                }
+              ],
+              "path": "run"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Value"
+                }
+              ],
+              "path": "value",
+              "width": 70,
+              "align": "end"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "total": {
+      "size": 12,
+      "lineHeight": 1.5,
+      "bold": true,
+      "align": "end"
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, amount)"
+  }
+}

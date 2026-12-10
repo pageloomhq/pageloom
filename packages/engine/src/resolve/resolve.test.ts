@@ -52,13 +52,13 @@ test('sets the generation time it is given, and never reads the clock', () => {
   );
 });
 
-test('turns a break into a newline and still rejects other runs', () => {
+test('turns a break into a newline, and rejects a reference where nothing reads them', () => {
   const block = build.paragraph([build.text('a'), { r: 'break' }, build.text('b')], { id: 'p' });
   expect(replaceRuns(block, { values: empty })).toMatchObject({
     runs: [{ text: 'a' }, { r: 'text', text: '\n' }, { text: 'b' }],
   });
   const referred = build.paragraph([{ r: 'ref', target: 'p', show: 'page' }], { id: 'p' });
-  expect(() => replaceRuns(referred, { values: empty })).toThrow('"ref" runs.');
+  expect(() => replaceRuns(referred, { values: empty })).toThrow('References.');
 });
 
 test('shows the running title of its level on a page, and none in the body', () => {

@@ -17,6 +17,8 @@ export interface RunValues {
   now?: Date;
   /** The block a link to `#target` leads to from here, where a repeat has made copies of it. */
   linkTarget?(target: string): string;
+  /** The text a reference shows, and where it leads (adr/0079). */
+  reference?(run: Extract<Run, { r: 'ref' }>, path: string): Run;
 }
 
 // Free JSON, in which nothing is a run.
@@ -60,6 +62,10 @@ function replace(run: Run, context: RunValues, path: string): Run {
   if (run.r === 'runningTitle') {
     if (!page) throw renderError('render.unsupported', path, 'Running titles in the body.');
     return text(page.titles[run.level] ?? '');
+  }
+  if (run.r === 'ref') {
+    if (!context.reference) throw renderError('render.unsupported', path, 'References.');
+    return context.reference(run, path);
   }
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };

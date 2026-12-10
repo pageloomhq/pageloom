@@ -1,0 +1,36 @@
+{
+  "rows": [
+    {
+      "run": "Run 1",
+      "value": "1.5"
+    },
+    {
+      "run": "Run 2",
+      "value": "3.0"
+    },
+    {
+      "run": "Run 3",
+      "value": "4.5"
+    },
+    {
+      "run": "Run 4",
+      "value": "6.0"
+    },
+    {
+      "run": "Run 5",
+      "value": "7.5"
+    },
+    {
+      "run": "Run 6",
+      "value": "9.0"
+    },
+    {
+      "run": "Run 7",
+      "value": "10.5"
+    },
+    {
+      "run": "Run 8",
+      "value": "12.0"
+    }
+  ]
+}
