@@ -7,7 +7,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf` in three readers; goldens `columns-resume`, `lists`, `captions` approved before the
   user saw the images (the agent cannot read `tests/golden` snapshots)
 - **Next item:** 2.6e `toc` (headings, leader dots, page numbers through the 2.6c fixpoint, links) and the gate "update after edits"
-  (edit with core commands, re-render: numbers, references, outline, contents follow). Plan first, wait for approval
+  (edit with core commands, re-render: numbers, references, outline, contents follow). Plan first.
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
     a new level 1 heading does not clear level 2 and 3 running titles (`engine/src/render/document.ts:748`); `page.numbering.label` stays
@@ -23,7 +23,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
     CFF, variable fonts, italics; huge RTL line crashes (`text/bidi.ts`); RTL cluster across fonts rejected (`text/itemize.ts:100`)
   - Not built: `address` (2.9); `cell` rejected (`engine/src/resolve/runs.ts:79`); pdfme import needs a size limit (ADR 0008); third-party blocks refused at render
     (`engine/src/render/document.ts:403`); `checkRequires` not called at render (3.2). Print-first: `print` may not use `plugins` (PR.2)
-- **2.1 to 2.3 notes:** engine page limits are a positive content area and 14,400 pt sides; `firstPageMargins` may not change width
+- **2.1 to 2.3:** engine page limits are a positive content area and 14,400 pt sides; `firstPageMargins` may not change width
   (`engine/src/resolve/page.ts:139`). Profile 2 (unreleased) holds `splitParagraphs` and `keepHeadingsWithNext`. Empty sections make no
   page, also in profile 1 (ADR 0063): confirm. A last page with no room holds only its header and footer (`last-page`). Linked sections
   take from the previous section in the template, shown or not. Running titles: longest heading measured, taller ones re-break
@@ -33,8 +33,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline
-  (headings and `bookmark` blocks; `/Outlines`, at most 10,000 items; no golden, not visible)
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden)
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`
