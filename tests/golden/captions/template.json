@@ -1,0 +1,176 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "intro",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Captions are numbered by kind, in the order they stand, and kept with what they describe."
+            }
+          ]
+        },
+        {
+          "id": "t1",
+          "t": "table",
+          "binding": "few",
+          "caption": {
+            "kind": "table",
+            "position": "above",
+            "numbered": true,
+            "runs": [
+              {
+                "r": "text",
+                "text": "Stock on hand"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "name"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Qty"
+                }
+              ],
+              "path": "qty",
+              "width": 50,
+              "align": "end"
+            }
+          ]
+        },
+        {
+          "id": "q1",
+          "t": "qr",
+          "value": "https://example.test/q1",
+          "style": "body",
+          "caption": {
+            "kind": "figure",
+            "position": "below",
+            "numbered": true,
+            "runs": [
+              {
+                "r": "text",
+                "text": "Link to the shop"
+              }
+            ]
+          }
+        },
+        {
+          "id": "mid",
+          "t": "paragraph",
+          "style": "body",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A table with a long list under a caption above it never leaves the caption alone at a page foot."
+            }
+          ]
+        },
+        {
+          "id": "t2",
+          "t": "table",
+          "binding": "items",
+          "caption": {
+            "kind": "table",
+            "position": "above",
+            "numbered": true,
+            "runs": [
+              {
+                "r": "text",
+                "text": "Stock by shelf, continued over the page"
+              }
+            ]
+          },
+          "columns": [
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Item"
+                }
+              ],
+              "path": "name"
+            },
+            {
+              "header": [
+                {
+                  "r": "text",
+                  "text": "Qty"
+                }
+              ],
+              "path": "qty",
+              "width": 50,
+              "align": "end"
+            }
+          ]
+        },
+        {
+          "id": "q2",
+          "t": "qr",
+          "value": "https://example.test/q2",
+          "style": "body",
+          "caption": {
+            "kind": "figure",
+            "position": "below",
+            "numbered": false,
+            "runs": [
+              {
+                "r": "text",
+                "text": "Link to the store"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "total": {
+      "size": 12,
+      "lineHeight": 1.5,
+      "bold": true,
+      "align": "end"
+    },
+    "caption": {
+      "size": 9
+    }
+  },
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "computed": {
+    "total": "sum(items, amount)"
+  }
+}

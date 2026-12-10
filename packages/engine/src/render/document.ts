@@ -47,6 +47,7 @@ import { drawPage, linkTargets } from '../draw/draw';
 import { contentArea, createPaginator, pageMargins, variantFor } from '../paginate/paginator';
 import { type Profile, resolveProfile } from '../profile';
 import { blocksWithin } from '../resolve/blocks';
+import { newCounters, numberCaptions } from '../resolve/captions';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { checkFrames, inFrames } from '../resolve/frames';
@@ -422,10 +423,17 @@ export async function layoutDocument(
       items,
       items.map((item) => expansion.expand([item.block])),
     );
+  const captionCounters = newCounters();
   const sections = written.map(
     (section): PreparedSection => ({
       ...section,
-      body: numberLists(expansion.expand(section.body), heldBy),
+      body: numberLists(
+        numberCaptions(expansion.expand(section.body), heldBy, {
+          counters: captionCounters,
+          styled: template.styles?.caption !== undefined,
+        }),
+        heldBy,
+      ),
       header: shownRunning(section.header),
       footer: shownRunning(section.footer),
       underlay: shownFramed(section.underlay),
@@ -443,7 +451,7 @@ export async function layoutDocument(
     if (block.t.startsWith('x-')) {
       throw renderError('render.unsupported', block.id, 'Third-party blocks.');
     }
-    for (const key of ['caption', 'bookmark', 'effects'] as const) {
+    for (const key of ['bookmark', 'effects'] as const) {
       if (block[key] !== undefined) {
         throw renderError('render.unsupported', `${block.id}.${key}`);
       }
