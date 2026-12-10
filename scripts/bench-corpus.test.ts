@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   type BaselineFile,
   type BudgetFile,
+  findings,
   type Measured,
   median,
   problems,
@@ -48,4 +49,15 @@ test('fails a case with no budget, no baseline, or no measurement', () => {
   expect(problems({ b: now() }, budgets, baseline, 'm').join()).toContain('b: no budget');
   expect(problems({ a: now() }, budgets, undefined, 'm').join()).toContain('no baseline');
   expect(problems({}, budgets, baseline, 'm').join()).toContain('was not measured');
+});
+
+test('a time over its budget or baseline is slow, and not broken; a changed output or memory is broken', () => {
+  const found = (measured: Measured, machine = 'm') =>
+    findings({ a: measured }, budgets, baseline, machine);
+  const slow = found(now({ ms: 101 }));
+  expect(slow.broken).toEqual([]);
+  expect(slow.slow).toHaveLength(2);
+  expect(found(now({ hash: 'bbb' })).broken).toHaveLength(1);
+  expect(found(now({ memoryMb: 401 })).broken).toHaveLength(1);
+  expect(found(now()).slow).toEqual([]);
 });
