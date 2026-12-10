@@ -1,6 +1,6 @@
 // Gives each block with a caption the paragraph that shows it, above or below, numbered by its kind in
 // document order (adr/0078).
-import type { Block, Caption } from '@pageloom/core';
+import type { Block, Caption, Run } from '@pageloom/core';
 import type { HeldBy } from './expand';
 
 /** The words before a caption's number, unless the template sets a caption style that says otherwise. */
@@ -11,8 +11,16 @@ export type CaptionCounters = Record<Caption['kind'], number>;
 
 export const newCounters = (): CaptionCounters => ({ figure: 0, table: 0, equation: 0 });
 
+/** What a reference to a block with a caption reads: its label and number, and its caption's text. */
+export interface Captioned {
+  label?: string;
+  runs: readonly Run[];
+}
+
 export interface CaptionSettings {
   counters: CaptionCounters;
+  /** Where each captioned block's number and text are put down, by its ID. */
+  found?: Map<string, Captioned>;
   /** The template names a style `caption`, which the paragraphs use. */
   styled: boolean;
 }
@@ -25,7 +33,7 @@ export interface CaptionSettings {
 export function numberCaptions(
   blocks: readonly Block[],
   heldBy: HeldBy,
-  { counters, styled }: CaptionSettings,
+  { counters, styled, found }: CaptionSettings,
 ): Block[] {
   const walk = (list: readonly Block[], keeps: boolean): Block[] =>
     list.flatMap((block): Block[] => {
@@ -36,9 +44,11 @@ export function numberCaptions(
         : block;
       const { caption, ...rest } = own;
       if (!caption) return [own];
-      const label = caption.numbered
-        ? `${CAPTION_LABELS[caption.kind]} ${++counters[caption.kind]}. `
-        : '';
+      const named = caption.numbered
+        ? `${CAPTION_LABELS[caption.kind]} ${++counters[caption.kind]}`
+        : undefined;
+      found?.set(block.id, { ...(named && { label: named }), runs: caption.runs });
+      const label = named ? `${named}. ` : '';
       const above = caption.position === 'above';
       const text = {
         id: `${block.id}.caption`,

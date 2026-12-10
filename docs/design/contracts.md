@@ -113,7 +113,8 @@ Every decision is recorded in the pagination trace.
 
 Headers, footers, underlays and overlays declare a height before pagination, so breaking pages does not depend on
 page numbers. They are laid out for each page once the pages are counted, and a box of another height is
-rejected. Page numbers in body text (cross-references, contents lists) are not covered here.
+rejected. Page numbers in body text (cross-references, contents lists) are found by breaking the pages again
+until each one shows the page its target stands on (adr/0079).
 
 A box's `repeat` rows are positioned from its top-left corner. `fragment` leaves them out of the children of
 later parts and keeps the list on them; the paginator copies them to `Fragment.repeat`, leaves room for them and

@@ -102,7 +102,7 @@ Paragraph styles and marks: see `editor.md` (`ParagraphFormat` is `ParagraphStyl
 - `formatVersion` with tested forward migrations; pdfme converts to sections whose body is a `canvas` per page.
 - Editor commands (`insertBlock`, `updateBlock`, `moveBlock`, `wrapInStack`, `setRunMarks`, `insertField`) are pure functions in `packages/core`, shared by editors, undo and AI.
 - Dynamic columns capped (about 60); wide tables shrink, repeat a key column, or warn.
-- Cross-references and page references are filled in the second pagination pass.
+- Cross-references and page references are filled in the second pagination pass (adr/0079).
 - Address formats come from a country data pack.
 
 ## Planned extensions (not in v1 of the build)
