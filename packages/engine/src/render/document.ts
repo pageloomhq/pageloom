@@ -52,6 +52,7 @@ import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { checkFrames, inFrames } from '../resolve/frames';
 import { numberLists } from '../resolve/lists';
+import { type OutlineEntry, outlineOf } from '../resolve/outline';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { indexBlocks, referenceText } from '../resolve/refs';
 import { replaceRuns } from '../resolve/runs';
@@ -99,6 +100,8 @@ export interface LaidOutDocument {
   report: RenderReport;
   pages: Page[];
   displayLists: DisplayList[];
+  /** The bookmarks, in the order they stand (adr/0080). */
+  outline: OutlineEntry[];
   /** The pagination trace. */
   trace: BreakDecision[];
   fonts: DocumentFonts['data'];
@@ -504,7 +507,7 @@ export async function layoutDocument(
     if (block.t.startsWith('x-')) {
       throw renderError('render.unsupported', block.id, 'Third-party blocks.');
     }
-    for (const key of ['bookmark', 'effects'] as const) {
+    for (const key of ['effects'] as const) {
       if (block[key] !== undefined) {
         throw renderError('render.unsupported', `${block.id}.${key}`);
       }
@@ -963,6 +966,9 @@ export async function layoutDocument(
   const pages = results.flatMap((result) => result.pages);
   // Running blocks are laid out again for every page, so the last layout's block stands for all.
   const targets = linkTargets(pages);
+  const outline = outlineOf(pages, bodyBlocks(), captioned, expansion.valuesOf);
+  // Each bookmark leads to an anchor, as a link does.
+  for (const { blockId } of outline) if (!targets.has(blockId)) targets.set(blockId, blockId);
   const sources = {
     plugins,
     block: (id: string) => laidOut.get(id)?.block,
@@ -1006,6 +1012,7 @@ export async function layoutDocument(
     report,
     pages,
     displayLists,
+    outline,
     trace,
     fonts: fonts.data,
     images: files,
@@ -1051,6 +1058,13 @@ export async function writeDocument(
       metadata: { ...metadata, ...dates },
       ...(options.tagged !== undefined && { tagged: options.tagged }),
       ...(options.attachments && { attachments: options.attachments }),
+      ...(document.outline.length > 0 && {
+        outline: document.outline.map(({ title, level, blockId }) => ({
+          title,
+          level,
+          destination: blockId,
+        })),
+      }),
     });
   } catch (error) {
     if (!(error instanceof BackgroundError)) throw error;

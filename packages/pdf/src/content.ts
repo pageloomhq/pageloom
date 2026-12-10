@@ -70,7 +70,8 @@ function strokeOperators({ paint, width, dash = [], cap = 'butt', join = 'miter'
 }
 
 /** A string's UTF-8 bytes in hex, which sort as the bytes do. */
-const nameHex = (text: string) => Array.from(new TextEncoder().encode(text), hexByte).join('');
+export const nameHex = (text: string) =>
+  Array.from(new TextEncoder().encode(text), hexByte).join('');
 
 /** The name of the graphics state that sets an opacity, which is made from the value. */
 export const opacityName = (value: number) => `A${formatNumber(value).replace('.', '_')}`;

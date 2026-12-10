@@ -61,7 +61,7 @@ export type Block = { id: string; name?: string; style?: string } & BlockCommon 
 type BlockCommon = {
   styleWhen?: { when: string; style: Partial<Style> }[];          // conditional formatting
   caption?: { kind: 'figure' | 'table' | 'equation'; position: 'above' | 'below'; runs: Run[]; numbered: boolean };  // a numbered paragraph the engine adds (adr/0078)
-  bookmark?: boolean | string;                                     // PDF outline entry
+  bookmark?: boolean | string;                                     // PDF outline entry (adr/0080)
   effects?: Effect[];                                              // see extensions.md (rendered later, with policy)
 } & FlowOptions;                                                   // see pagination.md
 
