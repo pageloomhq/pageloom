@@ -56,47 +56,59 @@ export const median = (values: readonly number[]): number => {
     : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
 };
 
-/** What is wrong with the measurements, one line each. */
+/** What is wrong with the measurements, one line each: what is broken, and what is only slow. */
+export function findings(
+  measured: Record<string, Measured>,
+  budgets: BudgetFile,
+  baseline: BaselineFile | undefined,
+  machine: string,
+): { broken: string[]; slow: string[] } {
+  const broken: string[] = [];
+  const slow: string[] = [];
+  for (const [name, now] of Object.entries(measured)) {
+    const budget = budgets.cases[name];
+    if (!budget) {
+      broken.push(`${name}: no budget`);
+      continue;
+    }
+    if (now.ms > budget.maxMs)
+      slow.push(`${name}: ${now.ms.toFixed(1)} ms, budget ${budget.maxMs} ms`);
+    if (now.memoryMb > budget.maxMemoryMb) {
+      broken.push(`${name}: ${now.memoryMb.toFixed(0)} MB, budget ${budget.maxMemoryMb} MB`);
+    }
+    const before = baseline?.cases[name];
+    if (!before) {
+      broken.push(`${name}: no baseline: run bench:corpus --save`);
+      continue;
+    }
+    // The output is the same wherever it is made.
+    if (now.hash !== before.hash) {
+      broken.push(
+        `${name}: the output changed (${now.hash.slice(0, 12)}, baseline ${before.hash.slice(0, 12)})`,
+      );
+    }
+    // Times only mean something next to times from the same kind of machine.
+    if (baseline?.machine === machine && now.ms > before.ms * (1 + baseline.tolerance)) {
+      slow.push(
+        `${name}: ${now.ms.toFixed(1)} ms is over ${before.ms.toFixed(1)} ms by more than ${baseline.tolerance * 100}%`,
+      );
+    }
+  }
+  for (const name of Object.keys(budgets.cases)) {
+    if (!(name in measured)) broken.push(`${name}: has a budget but was not measured`);
+  }
+  return { broken, slow };
+}
+
+/** Every problem, one line each. */
 export function problems(
   measured: Record<string, Measured>,
   budgets: BudgetFile,
   baseline: BaselineFile | undefined,
   machine: string,
 ): string[] {
-  const found: string[] = [];
-  for (const [name, now] of Object.entries(measured)) {
-    const budget = budgets.cases[name];
-    if (!budget) {
-      found.push(`${name}: no budget`);
-      continue;
-    }
-    if (now.ms > budget.maxMs)
-      found.push(`${name}: ${now.ms.toFixed(1)} ms, budget ${budget.maxMs} ms`);
-    if (now.memoryMb > budget.maxMemoryMb) {
-      found.push(`${name}: ${now.memoryMb.toFixed(0)} MB, budget ${budget.maxMemoryMb} MB`);
-    }
-    const before = baseline?.cases[name];
-    if (!before) {
-      found.push(`${name}: no baseline: run bench:corpus --save`);
-      continue;
-    }
-    // The output is the same wherever it is made.
-    if (now.hash !== before.hash) {
-      found.push(
-        `${name}: the output changed (${now.hash.slice(0, 12)}, baseline ${before.hash.slice(0, 12)})`,
-      );
-    }
-    // Times only mean something next to times from the same kind of machine.
-    if (baseline?.machine === machine && now.ms > before.ms * (1 + baseline.tolerance)) {
-      found.push(
-        `${name}: ${now.ms.toFixed(1)} ms is over ${before.ms.toFixed(1)} ms by more than ${baseline.tolerance * 100}%`,
-      );
-    }
-  }
-  for (const name of Object.keys(budgets.cases)) {
-    if (!(name in measured)) found.push(`${name}: has a budget but was not measured`);
-  }
-  return found;
+  const { broken, slow } = findings(measured, budgets, baseline, machine);
+  return [...broken, ...slow];
 }
 
 // ---- The corpus ----
@@ -263,10 +275,16 @@ if (import.meta.main) {
       console.log('bench: baseline saved');
     }
     if (flag('--check')) {
-      const found = problems(measured, budgets, baseline, machineLabel());
-      for (const line of found) console.error(line);
-      if (found.length > 0) process.exit(1);
-      console.log('check:bench: within budgets');
+      // With `--timing=warn` a time over budget is reported and does not fail the run: runners differ in
+      // speed, and what must not change, the output and the memory, still fails it (adr/0060).
+      const warn = process.argv.includes('--timing=warn');
+      const { broken, slow } = findings(measured, budgets, baseline, machineLabel());
+      for (const line of slow) console.error(warn ? `::warning title=bench time::${line}` : line);
+      for (const line of broken) console.error(line);
+      if (broken.length > 0 || (slow.length > 0 && !warn)) process.exit(1);
+      console.log(
+        slow.length > 0 ? 'check:bench: over time, warned' : 'check:bench: within budgets',
+      );
     }
   }
 }

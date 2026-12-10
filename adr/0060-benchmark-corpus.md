@@ -36,3 +36,11 @@ exceeded. Until now only micro-benchmarks existed (`packages/engine/bench`, `scr
   about 60% of it on this machine, which is a margin and not "well under".
 - The `write` stage (subsetting fonts and writing objects) is where the time goes, so that is where a speed-up would start.
 - Baselines taken on one machine mean little on another; the first CI runs will say whether the budgets hold there.
+
+## Amendment (2026-12-10)
+
+`bench` in CI is no longer allowed to fail without effect, and no longer fails on speed. A time over its budget or
+over the baseline is a warning on the run (`--timing=warn`); a changed output hash, memory over its budget, or a
+missing budget or baseline fails the job, since those are the same on every machine. Timing alone had failed the job
+four times in a row on slow runners with identical hashes. The canvas check has a fourth shard: with three, one took
+11 minutes of its 15.
