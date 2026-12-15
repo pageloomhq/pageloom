@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { PrintError } from './errors';
+import type { FallbackFace, FontFallbacks } from './fallbacks';
 import { createPrinter, type PrinterFont } from './printer';
 
 const assets = join(import.meta.dir, '../../../assets/fonts');
@@ -275,5 +276,44 @@ describe('variants', () => {
       lastPage: { header: { html: 'End', distance: 30 } },
     });
     expect(result.warnings.map((w) => w.code)).toEqual(['print.variant_distance']);
+  });
+});
+
+describe('fallback fonts', () => {
+  test('a printer with only fallbacks loads the files a print needs, once', async () => {
+    const listed: (FallbackFace & { style: string })[] = await Bun.file(
+      join(assets, 'manifest.json'),
+    ).json();
+    const manifest: FallbackFace[] = listed.map(({ file, family, weight, style, scripts }) => ({
+      file,
+      family,
+      weight,
+      style: style as 'normal',
+      scripts,
+    }));
+    const loaded: string[] = [];
+    const fallbacks: FontFallbacks = {
+      id: 'test',
+      faces: manifest,
+      load: async (face) => {
+        loaded.push(face.file);
+        return Bun.file(join(assets, face.file)).bytes();
+      },
+    };
+    const subsetter = await Bun.file(
+      Bun.resolveSync('harfbuzzjs/dist/harfbuzz-subset.wasm', import.meta.dir),
+    ).bytes();
+    const noto = createPrinter({ subsetter, fallbacks });
+    const first = await noto.print({ html: '<p>Hello <b>สวัสดี</b></p>' });
+    expect(first.pages).toBe(1);
+    expect([...loaded].sort()).toEqual([
+      'NotoSans-Bold.ttf',
+      'NotoSans-Regular.ttf',
+      'NotoSansThai-Regular.ttf',
+    ]);
+    expect(text(first.pdf)).toContain('NotoSansThai');
+    const again = await noto.print({ html: '<p>Hello <b>สวัสดี</b></p>' });
+    expect(again.hash).toBe(first.hash);
+    expect(loaded).toHaveLength(3);
   });
 });

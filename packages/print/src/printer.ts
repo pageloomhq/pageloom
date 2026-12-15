@@ -14,6 +14,7 @@ import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
 import { fontFace } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
+import { type FontFallbacks, fallbackLoader, withFallbacks } from './fallbacks';
 import { fetchImages, type ImageAsset, imageSources } from './images';
 import {
   type FontInput,
@@ -40,6 +41,11 @@ export interface PrinterSetup {
   subsetter: Uint8Array;
   /** Fonts for every print, before those a print brings itself. */
   fonts?: readonly PrinterFont[];
+  /**
+   * Fonts for scripts and families the others lack, such as `notoFonts()` of
+   * `@pageloom/print-fonts-noto`; each file is loaded when a print first needs it.
+   */
+  fallbacks?: FontFallbacks;
 }
 
 export interface PrintResult {
@@ -268,11 +274,18 @@ export function createPrinter(setup: PrinterSetup): Printer {
   }
   const shared = (setup.fonts ?? []).map((font, i) => memoryFont(font, `printer-${i}`));
   const fontCache = createFontCache({ limit: FONT_CACHE_BYTES });
+  const { fallbacks } = setup;
+  const loadFallback = fallbacks && fallbackLoader(fallbacks);
 
   return {
     async print(options) {
       const started = now();
-      const families = shared.map((font) => font.family);
+      const families = [
+        ...new Set([
+          ...shared.map((font) => font.family),
+          ...(setup.fallbacks?.faces.map((face) => face.family) ?? []),
+        ]),
+      ];
       let printed = printTemplate(options, families);
       if (printed.remote.length > 0) {
         // Remote images load between two passes: the first lists them, the second uses them.
@@ -297,7 +310,10 @@ export function createPrinter(setup: PrinterSetup): Printer {
       const { title, author, subject, keywords, creator, language } = resolved.metadata;
       const pdfOptions: PdfOptions = {
         plugins: builtinPlugins,
-        resources: await createMemoryResources(fonts, images),
+        resources:
+          fallbacks && loadFallback
+            ? withFallbacks(await createMemoryResources(fonts, images), fallbacks, loadFallback)
+            : await createMemoryResources(fonts, images),
         fontCache,
         subsetter: setup.subsetter,
         tagged: resolved.output.tagged,

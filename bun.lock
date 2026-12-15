@@ -117,6 +117,9 @@
         "@pageloom/plugins": "workspace:*",
       },
     },
+    "packages/print-fonts-noto": {
+      "name": "@pageloom/print-fonts-noto",
+    },
     "packages/sdk": {
       "name": "@pageloom/sdk",
     },
@@ -190,6 +193,8 @@
     "@pageloom/plugins": ["@pageloom/plugins@workspace:packages/plugins"],
 
     "@pageloom/print": ["@pageloom/print@workspace:packages/print"],
+
+    "@pageloom/print-fonts-noto": ["@pageloom/print-fonts-noto@workspace:packages/print-fonts-noto"],
 
     "@pageloom/sdk": ["@pageloom/sdk@workspace:packages/sdk"],
 
