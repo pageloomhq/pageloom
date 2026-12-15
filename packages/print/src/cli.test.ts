@@ -1,0 +1,99 @@
+import { describe, expect, test } from 'bun:test';
+import { type CliIo, marginFlag, runCli, sizeFlag } from './cli';
+import type { PrintOptions } from './options';
+import { printHtml } from './server';
+
+const encode = (text: string) => new TextEncoder().encode(text);
+
+/** A CLI over files in memory, printing for real unless `print` is given. */
+function harness(files: Record<string, string>, print?: CliIo['print']) {
+  const written = new Map<string, Uint8Array>();
+  const out: string[] = [];
+  const err: string[] = [];
+  let asked: PrintOptions | undefined;
+  const io: CliIo = {
+    read: async (path) => {
+      const found = files[path];
+      if (found === undefined) throw new Error(`ENOENT: ${path}`);
+      return encode(found);
+    },
+    write: async (path, data) => {
+      written.set(path, data);
+    },
+    out: (text) => out.push(text),
+    err: (text) => err.push(text),
+    print: (options) => {
+      asked = options;
+      return (print ?? printHtml)(options);
+    },
+  };
+  return { io, written, out, err, asked: () => asked };
+}
+
+describe('flags', () => {
+  test('size and margin read like CSS', () => {
+    expect(sizeFlag('A5')).toBe('A5');
+    expect(sizeFlag('210mm 297mm')).toEqual({ width: '210mm', height: '297mm' });
+    expect(sizeFlag('400 600')).toEqual({ width: 400, height: 600 });
+    expect(marginFlag('30mm 18mm')).toEqual({
+      top: '30mm',
+      right: '18mm',
+      bottom: '30mm',
+      left: '18mm',
+    });
+    expect(marginFlag('1 2 3')).toEqual({ top: 1, right: 2, bottom: 3, left: 2 });
+    expect(() => marginFlag('1 2 3 4 5')).toThrow('one to four');
+  });
+});
+
+describe('runCli', () => {
+  test('prints a file with header, footer and options, flags winning', async () => {
+    const { io, written, out, asked } = harness({
+      'in.html': '<h1>Hi</h1>',
+      'f.html': 'Page <span class="pageNumber"></span>',
+      'print.json': JSON.stringify({
+        page: { size: 'A4', margins: '10mm' },
+        metadata: { author: 'A' },
+      }),
+    });
+    const code = await runCli(
+      ['in.html', '--options', 'print.json', '--size', 'A5', '--footer', 'f.html', '--title', 'T'],
+      io,
+    );
+    expect(code).toBe(0);
+    expect(asked()).toMatchObject({
+      page: { size: 'A5', margins: '10mm' },
+      footer: { html: 'Page <span class="pageNumber"></span>' },
+      metadata: { author: 'A', title: 'T' },
+    });
+    const pdf = written.get('in.pdf');
+    expect(new TextDecoder().decode(pdf?.slice(0, 5))).toBe('%PDF-');
+    expect(out).toEqual(['in.pdf: 1 page\n']);
+  });
+
+  test('usage errors exit 2, print errors exit 1 with their code', async () => {
+    const none = harness({});
+    expect(await runCli([], none.io)).toBe(2);
+    expect(await runCli(['--nope', 'a.html'], none.io)).toBe(2);
+    const bad = harness({ 'in.html': '<p>x</p>' });
+    expect(await runCli(['in.html', '--margin', '1 2 3 4 5'], bad.io)).toBe(2);
+    expect(await runCli(['in.html', '--size', 'B99'], bad.io)).toBe(1);
+    expect(bad.err.at(-1)).toStartWith('error print.invalid_options: page.size');
+    expect(bad.written.size).toBe(0);
+  });
+
+  test('warnings go to stderr unless quiet', async () => {
+    const files = { 'in.html': '<p style="float: left">x</p>' };
+    const loud = harness(files);
+    await runCli(['in.html', '-o', 'out.pdf'], loud.io);
+    expect(loud.err.join('')).toContain('warning html.unsupported');
+    const quiet = harness(files);
+    await runCli(['in.html', '-o', 'out.pdf', '-q'], quiet.io);
+    expect(quiet.err).toEqual([]);
+  });
+});
+
+test('printHtml prints Thai with the built-in Noto fonts', async () => {
+  const result = await printHtml({ html: '<p>Hello สวัสดี</p>' });
+  expect(new TextDecoder('latin1').decode(result.pdf)).toContain('NotoSansThai');
+});
