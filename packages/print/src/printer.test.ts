@@ -88,6 +88,17 @@ describe('printing the body', () => {
     ).rejects.toThrow('output.password: Not supported yet.');
   });
 
+  test('mirrored margins swap left and right on even pages', async () => {
+    const page = { margins: { left: '30mm', right: '10mm' } } as const;
+    const html = `<table>${rows(80)}</table>`;
+    const plain = await printer.print({ html, page });
+    const mirrored = await printer.print({ html, page: { ...page, mirrorMargins: true } });
+    expect(mirrored.warnings.filter((w) => w.code.startsWith('print.'))).toEqual([]);
+    expect(mirrored.pages).toBe(plain.pages);
+    expect(mirrored.pages).toBeGreaterThan(1);
+    expect(mirrored.hash).not.toBe(plain.hash);
+  });
+
   test('limits: HTML bytes and pages', async () => {
     const tooLong = printer.print({ html: '<p>ééé</p>', limits: { maxHtmlBytes: 12 } });
     await expect(tooLong).rejects.toMatchObject({ code: 'html.too_large' });

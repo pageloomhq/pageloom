@@ -471,6 +471,11 @@ describe('pagination', () => {
     expect(unsupported).toEqual(['orphans and widows inside a box']);
   });
 
+  test('page options can mirror the margins', () => {
+    const { template } = htmlToTemplate('<p>a</p>', { page: { mirrored: true } });
+    expect(template.sections[0]?.page).toMatchObject({ mirrored: true });
+  });
+
   test('gives the first page its own margins above and below', () => {
     const { page: setup, unsupported } = converted(
       '<p>a</p>',
@@ -483,7 +488,7 @@ describe('pagination', () => {
     });
     expect(unsupported).toEqual([
       '@page :first margin left or right',
-      '@page :left',
+      '@page :left margin',
       'page margin box @top-left-corner',
     ]);
   });
@@ -526,6 +531,30 @@ describe('running headers and footers', () => {
     expect(row.children.map((c) => c.t)).toEqual(['paragraph', 'stack', 'paragraph']);
     expect(text(row.children[0]?.runs ?? [])).toBe('Northwind');
     expect(text((section.body as (Block & { runs: Run[] })[])[0]?.runs ?? [])).toBe('body');
+  });
+
+  test(':left and :right margin boxes become the even-page variant', () => {
+    const { section, unsupported } = sectionOf(
+      '<style>@page { @bottom-right { content: counter(page) } } @page :left { @bottom-right { content: none } @bottom-left { content: counter(page) } } @page :right { @top-right { content: "Odd" } }</style>',
+    );
+    const footer = section.footer as Record<string, (Block & { paragraph?: object })[]>;
+    expect(Object.keys(footer).sort()).toEqual(['default', 'even']);
+    expect(footer.default?.[0]?.paragraph).toMatchObject({ align: 'end' });
+    expect(footer.even?.[0]?.paragraph).toBeUndefined();
+    const header = section.header as Record<string, unknown>;
+    expect(header.even).toBeNull();
+    expect(header.default).toHaveLength(1);
+    expect(unsupported).toEqual([]);
+  });
+
+  test(':first wins over :right on the first page', () => {
+    const { section } = sectionOf(
+      '<style>@page :right { @top-center { content: "R" } } @page :first { @top-center { content: "F" } }</style>',
+    );
+    const header = section.header as Record<string, (Block & { runs: Run[] })[]>;
+    expect(text(header.first?.[0]?.runs ?? [])).toBe('F');
+    expect(text(header.default?.[0]?.runs ?? [])).toBe('R');
+    expect(header.even).toBeNull();
   });
 
   test('reports content it cannot show', () => {

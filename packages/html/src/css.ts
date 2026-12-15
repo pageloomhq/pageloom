@@ -43,6 +43,8 @@ export type MarginBoxName = (typeof MARGIN_BOXES)[number];
 export interface MarginBox {
   name: MarginBoxName;
   first: boolean;
+  /** `@page :left` (even pages, left to right) or `@page :right` (odd pages). */
+  side?: 'left' | 'right';
   declarations: Declaration[];
 }
 
@@ -80,7 +82,8 @@ export function parseStyleSheets(texts: string[], report: Report): StyleSheet {
         const name = node.name.toLowerCase();
         const prelude = rawText(node.prelude).trim().toLowerCase();
         if (name === 'page') {
-          const known = prelude === '' || prelude === ':first';
+          const side = prelude === ':left' ? 'left' : prelude === ':right' ? 'right' : undefined;
+          const known = prelude === '' || prelude === ':first' || side !== undefined;
           for (const box of toArray(node.block?.type === 'Block' ? node.block.children : null)) {
             if (box.type !== 'Atrule') continue;
             const name = box.name.toLowerCase();
@@ -88,13 +91,18 @@ export function parseStyleSheets(texts: string[], report: Report): StyleSheet {
               sheet.marginBoxes.push({
                 name: name as MarginBoxName,
                 first: prelude === ':first',
+                ...(side && { side }),
                 declarations: declarationsOf(box.block),
               });
             } else report.add(`page margin box @${name}`);
           }
           if (prelude === '') sheet.page.push(...declarationsOf(node.block));
           else if (prelude === ':first') sheet.firstPage.push(...declarationsOf(node.block));
-          else report.add(`@page ${prelude}`);
+          else if (side) {
+            // Margin boxes only: other declarations of a side are not taken.
+            for (const d of declarationsOf(node.block))
+              report.add(`@page ${prelude} ${d.property}`);
+          } else report.add(`@page ${prelude}`);
         } else if (name === 'media') {
           // We make print: rules for print or all media apply, others do not.
           if (prelude === 'print' || prelude === 'all') collect(toArray(node.block?.children));

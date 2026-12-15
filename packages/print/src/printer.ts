@@ -77,7 +77,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
   const skipped = [
     ['data', given.data],
     ['helpers', given.helpers],
-    ['page.mirrorMargins', given.page?.mirrorMargins],
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
     ['toc', given.toc],
@@ -215,6 +214,7 @@ export function printTemplate(
       ...(page.size !== undefined && { size: resolved.page.size }),
       ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),
       ...(page.margins !== undefined && { margins: resolved.page.margins }),
+      ...(resolved.page.mirrorMargins && { mirrored: true }),
     },
   };
   let parsed: ReturnType<typeof htmlToTemplate>;

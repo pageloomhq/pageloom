@@ -20,6 +20,7 @@ import type {
 } from '@pageloom/core';
 import { presetSize } from '@pageloom/engine';
 import { Cascade, type ComputedStyle, type Edge, rootStyle } from './cascade';
+import type { MarginBox } from './css';
 import { type ElementNode, type Node, parseDocument } from './dom';
 import { Report } from './report';
 import { boxSides, collapseSpaces, length, ROOT_SIZE, words } from './values';
@@ -137,6 +138,8 @@ export interface PageOverrides {
   size?: PagePreset | { width: number; height: number };
   orientation?: 'portrait' | 'landscape';
   margins?: { top?: number; right?: number; bottom?: number; left?: number };
+  /** Swaps the left and right margins on even (left) pages, for binding. */
+  mirrored?: boolean;
 }
 
 /** What a header or footer field shows: text, inserted as text and never as HTML, or a page number. */
@@ -997,22 +1000,26 @@ class Converter {
   }
 
   /**
-   * The header or footer that the margin boxes along one edge make, with the height of a line of it.
-   * Boxes of `@page :first` add to those of `@page` on the first page. Undefined when no box shows.
+   * The blocks of an edge's margin boxes on some pages: `right` for odd pages, `left` for even ones and
+   * `first` for the first, which is a right page. More specific rules win: :first, then a side.
    */
   marginBlocks(
     edge: 'top' | 'bottom',
-    first: boolean,
+    pages: 'right' | 'left' | 'first',
     root: ComputedStyle,
   ): { blocks: Block[]; height: number } | undefined {
+    const side = pages === 'left' ? 'left' : 'right';
+    const applies = (box: MarginBox) =>
+      (!box.first || pages === 'first') && (box.side === undefined || box.side === side);
+    const rank = (box: MarginBox) => (box.first ? 2 : box.side ? 1 : 0);
     const sides = ['left', 'center', 'right'] as const;
     const aligns = { left: 'start', center: 'center', right: 'end' } as const;
     let height = 0;
     const cells = sides.map((side) => {
       const name = `${edge}-${side}`;
       const declarations = this.cascade.marginBoxes
-        .filter((box) => box.name === name && (!box.first || first))
-        .sort((a, b) => Number(a.first) - Number(b.first))
+        .filter((box) => box.name === name && applies(box))
+        .sort((a, b) => rank(a) - rank(b))
         .flatMap((box) => box.declarations);
       const content = [
         ...declarations.filter((d) => d.property === 'content' && !d.important),
@@ -1383,6 +1390,7 @@ class Converter {
         typeof size === 'object' ? { width: round(size.width), height: round(size.height) } : size,
       margins: box(margins.map(round)),
       ...(Object.keys(firstPageMargins).length > 0 && { firstPageMargins }),
+      ...(forced.mirrored === true && { mirrored: true }),
     };
   }
 
@@ -1609,29 +1617,35 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
   });
   // Margin boxes: the header and footer, set in the middle of the page margin as CSS sets them.
   const rootLook = converter.style(root);
-  const header = converter.marginBlocks('top', false, rootLook);
-  const footer = converter.marginBlocks('bottom', false, rootLook);
-  const firstHeader = converter.marginBlocks('top', true, rootLook);
-  const firstFooter = converter.marginBlocks('bottom', true, rootLook);
-  const hasFirst = (edge: string) =>
-    converter.cascade.marginBoxes.some((box) => box.first && box.name.startsWith(edge));
-  const running = (
-    main: typeof header,
-    first: typeof header,
-    edge: 'top' | 'bottom',
-  ): HeaderFooterSet | undefined => {
-    if (!main && !(hasFirst(edge) && first)) return undefined;
-    return {
+  const header = converter.marginBlocks('top', 'right', rootLook);
+  const footer = converter.marginBlocks('bottom', 'right', rootLook);
+  const has = (edge: string, which: (box: MarginBox) => boolean) =>
+    converter.cascade.marginBoxes.some((box) => which(box) && box.name.startsWith(edge));
+  const running = (edge: 'top' | 'bottom'): HeaderFooterSet | undefined => {
+    const main = edge === 'top' ? header : footer;
+    const first = has(edge, (box) => box.first)
+      ? converter.marginBlocks(edge, 'first', rootLook)
+      : undefined;
+    const even = has(edge, (box) => box.side !== undefined)
+      ? converter.marginBlocks(edge, 'left', rootLook)
+      : undefined;
+    const set: HeaderFooterSet = {
       ...(main && { default: main.blocks }),
-      ...(hasFirst(edge) && { first: first ? first.blocks : null }),
+      ...(has(edge, (box) => box.first) && { first: first ? first.blocks : null }),
+      ...(has(edge, (box) => box.side !== undefined) && { even: even ? even.blocks : null }),
     };
+    return Object.keys(set).length > 0 ? set : undefined;
   };
+  const firstHeader = converter.marginBlocks('top', 'first', rootLook);
+  const firstFooter = converter.marginBlocks('bottom', 'first', rootLook);
+  const evenHeader = converter.marginBlocks('top', 'left', rootLook);
+  const evenFooter = converter.marginBlocks('bottom', 'left', rootLook);
   const distance = (marginSize: number, found: typeof header) =>
     found ? round(Math.max(0, (marginSize - found.height) / 2)) : undefined;
-  const headerSet = running(header, firstHeader, 'top');
-  const footerSet = running(footer, firstFooter, 'bottom');
-  const headerDistance = distance(margins.top, header ?? firstHeader);
-  const footerDistance = distance(margins.bottom, footer ?? firstFooter);
+  const headerSet = running('top');
+  const footerSet = running('bottom');
+  const headerDistance = distance(margins.top, header ?? firstHeader ?? evenHeader);
+  const footerDistance = distance(margins.bottom, footer ?? firstFooter ?? evenFooter);
   if (headerSet && headerDistance !== undefined) page.headerDistance = headerDistance;
   if (footerSet && footerDistance !== undefined) page.footerDistance = footerDistance;
   const { underlay, overlay } = converter.layers(
