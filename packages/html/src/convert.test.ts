@@ -475,7 +475,7 @@ describe('pagination', () => {
     const { page: setup, unsupported } = converted(
       '<p>a</p>',
       '<style>@page { margin: 20pt } @page :first { margin-top: 60pt; margin-left: 30pt } ' +
-        '@page :left { margin: 0 } @page { @top-center { content: "x" } } body { margin: 0 }</style>',
+        '@page :left { margin: 0 } @page { @top-left-corner { content: "x" } } body { margin: 0 }</style>',
     );
     expect(setup).toMatchObject({
       margins: { top: 20, right: 20, bottom: 20, left: 20 },
@@ -484,7 +484,59 @@ describe('pagination', () => {
     expect(unsupported).toEqual([
       '@page :first margin left or right',
       '@page :left',
-      'page margin box @top-center',
+      'page margin box @top-left-corner',
+    ]);
+  });
+});
+
+describe('running headers and footers', () => {
+  const sectionOf = (head: string, body = '<p>a</p>') => {
+    const { template, unsupported } = htmlToTemplate(page(body, head));
+    expect(validateTemplate(template).ok).toBe(true);
+    return { section: template.sections[0] as Record<string, unknown>, unsupported };
+  };
+
+  test('margin boxes with page counters become the footer, set in the middle of the margin', () => {
+    const { section, unsupported } = sectionOf(
+      '<style>@page { margin: 40pt; @bottom-right { content: "Page " counter(page) " of " counter(pages, upper-roman); font-size: 8pt; color: #555 } }</style>',
+    );
+    const footer = section.footer as { default: (Block & { runs: Run[]; paragraph: object })[] };
+    expect(footer.default).toHaveLength(1);
+    expect(footer.default[0]?.runs).toEqual([
+      { r: 'text', text: 'Page ' },
+      { r: 'pageNumber' },
+      { r: 'text', text: ' of ' },
+      { r: 'pageCount', format: 'I' },
+    ]);
+    expect(footer.default[0]?.paragraph).toMatchObject({ align: 'end' });
+    expect(section.page).toMatchObject({ footerDistance: 15.2 });
+    expect(section.header).toBeUndefined();
+    expect(unsupported).toEqual([]);
+  });
+
+  test('a running element stands in the header, and :first can take it away', () => {
+    const { section } = sectionOf(
+      '<style>.top { position: running(top) } @page { @top-left { content: element(top) } @top-right { content: "x" } } @page :first { @top-left { content: none } @top-right { content: none } }</style>',
+      '<div class="top">Northwind</div><p>body</p>',
+    );
+    const header = section.header as { default: Block[]; first: null };
+    expect(header.first).toBeNull();
+    expect(header.default[0]).toMatchObject({ t: 'row' });
+    const row = header.default[0] as Block & { children: (Block & { runs: Run[] })[] };
+    expect(row.children.map((c) => c.t)).toEqual(['paragraph', 'stack', 'paragraph']);
+    expect(text(row.children[0]?.runs ?? [])).toBe('Northwind');
+    expect(text((section.body as (Block & { runs: Run[] })[])[0]?.runs ?? [])).toBe('body');
+  });
+
+  test('reports content it cannot show', () => {
+    const { section, unsupported } = sectionOf(
+      '<style>@page { @top-center { content: attr(title) } @bottom-center { content: element(nope) } @left-middle { content: "x" } }</style>',
+    );
+    expect(section.header).toBeUndefined();
+    expect(unsupported).toEqual([
+      'page margin box @left-middle',
+      'running element nope (none in the document)',
+      'value content: attr(title)',
     ]);
   });
 });

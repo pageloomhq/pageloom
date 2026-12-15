@@ -167,6 +167,7 @@ export const CASES: GoldenCase[] = [
   folderCase('references'),
   folderCase('contents'),
   htmlCase('certificate'),
+  htmlCase('handbook'),
   htmlCase('invoice'),
   htmlCase('letter'),
   htmlCase('notice'),

@@ -25,6 +25,25 @@ export interface StyleSheet {
   page: Declaration[];
   /** Declarations of `@page :first` rules, in order. */
   firstPage: Declaration[];
+  /** Margin boxes of `@page` and `@page :first` rules, in order. */
+  marginBoxes: MarginBox[];
+}
+
+/** The margin boxes that become running headers and footers. */
+export const MARGIN_BOXES = [
+  'top-left',
+  'top-center',
+  'top-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
+] as const;
+export type MarginBoxName = (typeof MARGIN_BOXES)[number];
+
+export interface MarginBox {
+  name: MarginBoxName;
+  first: boolean;
+  declarations: Declaration[];
 }
 
 const toArray = <T>(list: List<T> | null | undefined): T[] => (list ? list.toArray() : []);
@@ -53,7 +72,7 @@ export function parseStyleSheets(texts: string[], report: Report): StyleSheet {
   if (total > LIMITS.cssChars) {
     throw new HtmlError('html.too_large', `The CSS is longer than ${LIMITS.cssChars} characters.`);
   }
-  const sheet: StyleSheet = { rules: [], page: [], firstPage: [] };
+  const sheet: StyleSheet = { rules: [], page: [], firstPage: [], marginBoxes: [] };
   let order = 0;
   const collect = (nodes: CssNode[]) => {
     for (const node of nodes) {
@@ -61,8 +80,17 @@ export function parseStyleSheets(texts: string[], report: Report): StyleSheet {
         const name = node.name.toLowerCase();
         const prelude = rawText(node.prelude).trim().toLowerCase();
         if (name === 'page') {
+          const known = prelude === '' || prelude === ':first';
           for (const box of toArray(node.block?.type === 'Block' ? node.block.children : null)) {
-            if (box.type === 'Atrule') report.add(`page margin box @${box.name.toLowerCase()}`);
+            if (box.type !== 'Atrule') continue;
+            const name = box.name.toLowerCase();
+            if (known && (MARGIN_BOXES as readonly string[]).includes(name)) {
+              sheet.marginBoxes.push({
+                name: name as MarginBoxName,
+                first: prelude === ':first',
+                declarations: declarationsOf(box.block),
+              });
+            } else report.add(`page margin box @${name}`);
           }
           if (prelude === '') sheet.page.push(...declarationsOf(node.block));
           else if (prelude === ':first') sheet.firstPage.push(...declarationsOf(node.block));

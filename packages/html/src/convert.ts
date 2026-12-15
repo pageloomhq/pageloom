@@ -3,8 +3,10 @@ import type {
   Block,
   Border,
   Frame,
+  HeaderFooterSet,
   ListStyle,
   Marks,
+  NumberStyle,
   PageItem,
   PageSetup,
   ParagraphFormat,
@@ -135,6 +137,8 @@ class Converter {
   private readonly ids = new Set<string>();
   private counter = 0;
   pageBackground: string | undefined;
+  /** Running elements by name, the first of each name, converted. */
+  readonly running = new Map<string, Block[]>();
   /** Boxes out of the flow, in document order. */
   readonly positioned: { style: ComputedStyle; block: Block; empty: boolean }[] = [];
   /** Named styles for paragraphs, by size, colour and weight, in order of first use. */
@@ -459,7 +463,7 @@ class Converter {
         inline.push(child);
         continue;
       }
-      if (this.outOfFlow(child as ElementNode)) continue;
+      if (this.outOfFlow(child as ElementNode) || this.takeRunning(child as ElementNode)) continue;
       flush();
       // `break-before: avoid` keeps the block before with this one.
       const previous = items.at(-1);
@@ -583,7 +587,8 @@ class Converter {
         continue;
       }
       const childStyle = this.style(child);
-      if (childStyle.display === 'none' || this.outOfFlow(child)) continue;
+      if (childStyle.display === 'none' || this.outOfFlow(child) || this.takeRunning(child))
+        continue;
       const items =
         this.isBlockLevel(child) || childStyle.display === 'inline-block'
           ? this.block(child, 0, true)
@@ -807,6 +812,110 @@ class Converter {
       (style.zIndex < 0 ? underlay : overlay).push(item);
     }
     return { underlay, overlay };
+  }
+
+  /** Takes an element with `position: running(name)` out of the flow, for margin boxes to show. */
+  takeRunning(element: ElementNode): boolean {
+    const name = this.style(element).running;
+    if (name === undefined) return false;
+    if (!this.running.has(name)) {
+      const items = this.block(element, 0, true).map((item) => ({
+        ...item,
+        margin: [0, 0, 0, 0] as Item['margin'],
+      }));
+      const blocks = this.assemble(items).map((block) => {
+        const placed = hoistFlow(block, this.report) as Block & Record<string, unknown>;
+        for (const key of FLOW_KEYS) delete placed[key];
+        return placed;
+      });
+      this.running.set(name, blocks);
+    }
+    return true;
+  }
+
+  /**
+   * The header or footer that the margin boxes along one edge make, with the height of a line of it.
+   * Boxes of `@page :first` add to those of `@page` on the first page. Undefined when no box shows.
+   */
+  marginBlocks(
+    edge: 'top' | 'bottom',
+    first: boolean,
+    root: ComputedStyle,
+  ): { blocks: Block[]; height: number } | undefined {
+    const sides = ['left', 'center', 'right'] as const;
+    const aligns = { left: 'start', center: 'center', right: 'end' } as const;
+    let height = 0;
+    const cells = sides.map((side) => {
+      const name = `${edge}-${side}`;
+      const declarations = this.cascade.marginBoxes
+        .filter((box) => box.name === name && (!box.first || first))
+        .sort((a, b) => Number(a.first) - Number(b.first))
+        .flatMap((box) => box.declarations);
+      const content = [
+        ...declarations.filter((d) => d.property === 'content' && !d.important),
+        ...declarations.filter((d) => d.property === 'content' && d.important),
+      ].at(-1);
+      if (!content) return undefined;
+      const parts = contentParts(content.value);
+      if (!parts) {
+        this.report.add(`value content: ${content.value}`);
+        return undefined;
+      }
+      if (parts.length === 0) return undefined;
+      const style = this.cascade.marginStyle(declarations, root, aligns[side]);
+      height = Math.max(height, style.fontSize * style.lineHeight);
+      const element = parts.find((part) => part.kind === 'element');
+      if (element) {
+        if (parts.length > 1) this.report.add('element() with other content in a margin box');
+        const blocks = this.running.get(element.name);
+        if (!blocks) {
+          this.report.add(`running element ${element.name} (none in the document)`);
+          return undefined;
+        }
+        const copies = blocks.map((block) => this.renamed(block));
+        return copies.length === 1
+          ? (copies[0] as Block)
+          : ({ id: this.id('s'), t: 'stack', children: copies } as Block);
+      }
+      const runs = parts.flatMap((part): Run[] =>
+        part.kind === 'text'
+          ? this.textRuns(part.text, style)
+          : part.kind === 'element'
+            ? []
+            : [
+                {
+                  r: part.kind === 'page' ? 'pageNumber' : 'pageCount',
+                  ...(part.format !== '1' && { format: part.format }),
+                },
+              ],
+      );
+      return this.paragraph(runs, style);
+    });
+    const shown = cells.filter((cell): cell is Block => cell !== undefined);
+    if (shown.length === 0) return undefined;
+    if (shown.length === 1) return { blocks: shown, height };
+    // Each box has a third of the width, as the boxes of an edge do when all three are given.
+    const spacer = () => ({ id: this.id('g'), t: 'stack', children: [] }) as unknown as Block;
+    const row = {
+      id: this.id('r'),
+      t: 'row',
+      children: cells.map((cell) => cell ?? spacer()),
+    } as Block;
+    return { blocks: [row], height };
+  }
+
+  /** A copy of a block with new IDs, so that it can stand in several headers or footers. */
+  renamed(block: Block): Block {
+    const visit = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(visit);
+      if (value === null || typeof value !== 'object') return value;
+      const out = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, visit(v)]));
+      if (typeof out.id === 'string' && typeof out.t === 'string') {
+        out.id = this.id('c');
+      }
+      return out;
+    };
+    return visit(block) as Block;
   }
 
   /** A rectangle filling a frame, its border drawn inside the frame as CSS draws it. */
@@ -1144,6 +1253,75 @@ function textOf(node: Node): string {
   return node.kind === 'text' ? node.text : node.children.map(textOf).join('');
 }
 
+type ContentPart =
+  | { kind: 'text'; text: string }
+  | { kind: 'page' | 'pages'; format: NumberStyle }
+  | { kind: 'element'; name: string };
+
+const COUNTER_STYLES: Record<string, NumberStyle> = {
+  decimal: '1',
+  'lower-roman': 'i',
+  'upper-roman': 'I',
+  'lower-alpha': 'a',
+  'lower-latin': 'a',
+  'upper-alpha': 'A',
+  'upper-latin': 'A',
+};
+const MOST_CONTENT_PARTS = 64;
+
+/**
+ * The parts of a margin box's `content`: strings, `counter(page)`, `counter(pages)` with an optional
+ * style, and `element(name)`. Empty for `none` and `normal`; undefined for anything else.
+ */
+function contentParts(raw: string): ContentPart[] | undefined {
+  const value = raw.trim();
+  if (value === 'none' || value === 'normal') return [];
+  const parts: ContentPart[] = [];
+  let i = 0;
+  while (i < value.length) {
+    const char = value[i] as string;
+    if (char === ' ' || char === '\t' || char === '\n') {
+      i += 1;
+      continue;
+    }
+    if (parts.length >= MOST_CONTENT_PARTS) return undefined;
+    if (char === '"' || char === "'") {
+      let text = '';
+      i += 1;
+      while (i < value.length && value[i] !== char) {
+        if (value[i] === '\\' && i + 1 < value.length) i += 1;
+        text += value[i];
+        i += 1;
+      }
+      if (i >= value.length) return undefined;
+      i += 1;
+      parts.push({ kind: 'text', text });
+      continue;
+    }
+    const open = value.indexOf('(', i);
+    const close = value.indexOf(')', open);
+    if (open < 0 || close < 0) return undefined;
+    const name = value.slice(i, open).trim().toLowerCase();
+    const args = value
+      .slice(open + 1, close)
+      .split(',')
+      .map((arg) => arg.trim().toLowerCase());
+    i = close + 1;
+    if (name === 'element' && args.length === 1 && args[0]) {
+      parts.push({ kind: 'element', name: args[0] });
+    } else if (
+      name === 'counter' &&
+      (args[0] === 'page' || args[0] === 'pages') &&
+      args.length <= 2
+    ) {
+      const format = args[1] === undefined ? '1' : COUNTER_STYLES[args[1]];
+      if (!format) return undefined;
+      parts.push({ kind: args[0], format });
+    } else return undefined;
+  }
+  return parts;
+}
+
 const NO_BREAK_SPACE = '\u00a0';
 const TAB_SIZE = 8;
 
@@ -1239,6 +1417,33 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     w: (paper?.width ?? 0) - m.left - m.right,
     h: (paper?.height ?? 0) - m.top - m.bottom,
   });
+  // Margin boxes: the header and footer, set in the middle of the page margin as CSS sets them.
+  const rootLook = converter.style(root);
+  const header = converter.marginBlocks('top', false, rootLook);
+  const footer = converter.marginBlocks('bottom', false, rootLook);
+  const firstHeader = converter.marginBlocks('top', true, rootLook);
+  const firstFooter = converter.marginBlocks('bottom', true, rootLook);
+  const hasFirst = (edge: string) =>
+    converter.cascade.marginBoxes.some((box) => box.first && box.name.startsWith(edge));
+  const running = (
+    main: typeof header,
+    first: typeof header,
+    edge: 'top' | 'bottom',
+  ): HeaderFooterSet | undefined => {
+    if (!main && !(hasFirst(edge) && first)) return undefined;
+    return {
+      ...(main && { default: main.blocks }),
+      ...(hasFirst(edge) && { first: first ? first.blocks : null }),
+    };
+  };
+  const distance = (marginSize: number, found: typeof header) =>
+    found ? round(Math.max(0, (marginSize - found.height) / 2)) : undefined;
+  const headerSet = running(header, firstHeader, 'top');
+  const footerSet = running(footer, firstFooter, 'bottom');
+  const headerDistance = distance(margins.top, header ?? firstHeader);
+  const footerDistance = distance(margins.bottom, footer ?? firstFooter);
+  if (headerSet && headerDistance !== undefined) page.headerDistance = headerDistance;
+  if (footerSet && footerDistance !== undefined) page.footerDistance = footerDistance;
   const { underlay, overlay } = converter.layers(
     areaOf(margins),
     areaOf({ ...margins, ...page.firstPageMargins }),
@@ -1279,6 +1484,8 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
         {
           id: 'main',
           page: { ...page, ...(background && { background: { color: background } }) },
+          ...(headerSet && { header: headerSet }),
+          ...(footerSet && { footer: footerSet }),
           ...(underlay.length > 0 && { underlay }),
           ...(overlay.length > 0 && { overlay }),
           body: blocks,

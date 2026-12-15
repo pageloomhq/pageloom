@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Handbook</title>
+<style>
+  @page {
+    size: A4;
+    margin: 28mm 22mm 24mm;
+    @top-left { content: element(masthead) }
+    @top-right { content: "Studio handbook"; font-size: 8pt; color: #6b7480 }
+    @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #6b7480 }
+  }
+  @page :first {
+    @top-left { content: none }
+    @top-right { content: none }
+  }
+  body { margin: 0; font-size: 10.5pt; line-height: 1.5; color: #22272e }
+  /* biome-ignore lint/correctness/noUnknownFunction: running() is paged media CSS */
+  .masthead { position: running(masthead); font-size: 9pt; font-weight: bold; color: #0f5c4c }
+  h1 { font-size: 24pt; margin: 0 0 6pt; color: #0f5c4c }
+  .lead { font-size: 12pt; color: #4a525c; margin: 0 0 18pt }
+  h2 { font-size: 13pt; margin: 16pt 0 6pt; color: #0f5c4c }
+  p { margin: 0 0 8pt; orphans: 3; widows: 3 }
+</style>
+</head>
+<body>
+  <div class="masthead">Northwind Studio</div>
+  <h1>Studio handbook</h1>
+  <p class="lead">How we work, look after the presses and keep each other safe. Edition of December 2026.</p>
+  <h2>Welcome</h2>
+  <p>This handbook is for everyone who joins the studio. It explains how we plan work, how we look after the presses and the paper store, and how we keep the building safe. Read it in your first week and keep it at hand; your mentor will go through the parts that matter most for your role.</p>
+  <p>Ask whenever something here is unclear. The studio changes faster than any handbook, and the questions new people ask are the best way we have of finding the parts that need writing again.</p>
+  <h2>How work flows</h2>
+  <p>Every job starts as a brief from a client and becomes a ticket on the board in the hall. The ticket names the paper, the run length, the finishing and the date the client needs the work. Nothing goes to press without a signed proof, and the proof stays with the ticket until the job ships.</p>
+  <p>Plan a job backwards from its ship date. Leave a day for drying on coated stock, two for anything that needs folding or binding, and more in winter, when the store is cold and paper takes longer to settle.</p>
+  <p>When a job runs late, tell the client the same day, with a new date you can keep. A late job with good notice is a small thing; a surprise is not.</p>
+  <h2>Presses and paper</h2>
+  <p>Only people trained on a press may run it. Training takes a week for the small offset press and a month for the large one; your mentor signs you off on each, and the sign-off is kept on the press log.</p>
+  <p>Keep paper in its wrapping until the day you print, and bring it into the press room the evening before so it reaches the room's temperature. Paper that is cold or damp curls, jams and takes ink badly.</p>
+  <p>Write every run in the press log: the job, the stock, the number of sheets, and anything that went wrong. The log is how we find faults early and how we order paper before it runs out.</p>
+  <h2>Safety</h2>
+  <p>Wear the ear defenders by the large press and gloves when you handle solvents. Keep the walkways clear; the guillotine and the presses need room around them, and the fire doors must always open.</p>
+  <p>Report every accident and every near miss in the book by the kitchen, however small. We read the book each month and change how we work when it shows a pattern.</p>
+  <p>The first aiders this year are Noor in the press room and Daniel in the office. Their names are on the board by the door, with the number to call out of hours.</p>
+  <h2>Leaving at the end of the day</h2>
+  <p>The last person out turns off the presses at the wall, closes the paper store, sets the alarm and locks the yard gate. The checklist is on the back of the door; tick it and sign it before you go.</p>
+</body>
+</html>
