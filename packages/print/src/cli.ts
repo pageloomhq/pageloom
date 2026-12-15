@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 // The print CLI (Bun and Node): `pageloom-print in.html -o out.pdf --size A4 --margin "30mm 18mm"`
 // (spec, sections 2 and 13). Flags win over `--options print.json`. No network: remote images stay out.
+import { realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { PrintError } from './errors';
 import type { FontInput, Length, Margins, PrintOptions } from './options';
@@ -189,6 +191,13 @@ async function optionsOf(input: string, values: Values, io: CliIo): Promise<Prin
   };
 }
 
-if (import.meta.main) {
+/** Whether this file is the program being run (Bun, and Node before `import.meta.main`). */
+function isMain(): boolean {
+  if (import.meta.main !== undefined) return import.meta.main;
+  const script = process.argv[1];
+  return script !== undefined && realpathSync(script) === fileURLToPath(import.meta.url);
+}
+
+if (isMain()) {
   process.exitCode = await runCli(process.argv.slice(2), nodeIo);
 }

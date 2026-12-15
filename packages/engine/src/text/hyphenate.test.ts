@@ -2,11 +2,11 @@
 import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import fc from 'fast-check';
-import de from 'hyphen/patterns/de-1996';
-import enGb from 'hyphen/patterns/en-gb';
-import enUs from 'hyphen/patterns/en-us';
-import es from 'hyphen/patterns/es';
-import fr from 'hyphen/patterns/fr';
+import de from 'hyphen/patterns/de-1996.js';
+import enGb from 'hyphen/patterns/en-gb.js';
+import enUs from 'hyphen/patterns/en-us.js';
+import es from 'hyphen/patterns/es.js';
+import fr from 'hyphen/patterns/fr.js';
 import type { ResolvedStyle } from '../contracts/text';
 import { resolveStyle } from '../resolve/style';
 import { hyphenPoints } from './hyphenate';

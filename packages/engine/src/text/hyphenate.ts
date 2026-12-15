@@ -1,11 +1,11 @@
 // Where words may be divided, from the patterns of their language (adr/0025).
 /// <reference path="./hyphen-modules.d.ts" />
 import createHyphenator from 'hyphen';
-import de from 'hyphen/patterns/de-1996';
-import enGb from 'hyphen/patterns/en-gb';
-import enUs from 'hyphen/patterns/en-us';
-import es from 'hyphen/patterns/es';
-import fr from 'hyphen/patterns/fr';
+import de from 'hyphen/patterns/de-1996.js';
+import enGb from 'hyphen/patterns/en-gb.js';
+import enUs from 'hyphen/patterns/en-us.js';
+import es from 'hyphen/patterns/es.js';
+import fr from 'hyphen/patterns/fr.js';
 import { SPACES } from './hyphen';
 
 const SHY = '­';
