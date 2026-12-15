@@ -14,6 +14,7 @@ import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
 import { fontFace } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
+import { fetchImages, type ImageAsset, imageSources } from './images';
 import {
   type FontInput,
   type PrintOptions,
@@ -83,7 +84,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     ['watermark', given.watermark],
     ['prepend', given.prepend],
     ['append', given.append],
-    ['resources.fetch', given.resources?.fetch],
     ['resources.decoders', given.resources?.decoders],
     ['images', given.images],
     ['math', given.math],
@@ -187,10 +187,16 @@ export function printTemplate(
   options: PrintOptions,
   /** Families the printer always has, which `font-family` may choose as well as the print's own. */
   families: readonly string[] = [],
+  /** Bytes of remote images, by absolute URL, fetched after an earlier pass listed them. */
+  fetched: ReadonlyMap<string, Uint8Array> = new Map(),
 ): {
   resolved: ResolvedOptions;
   template: TemplateDocument;
   warnings: PrintWarning[];
+  /** Images from data URLs and fetches, by the asset IDs the template uses. */
+  images: ImageAsset[];
+  /** Remote images the HTML asked for that `fetched` does not have. */
+  remote: string[];
   /** The print's own fonts, named from their files where the options do not name them. */
   fonts: MemoryFont[];
 } {
@@ -207,8 +213,16 @@ export function printTemplate(
 
   // Options win over the document's @page rules, which win over the defaults (spec, section 3).
   const page = options.page ?? {};
+  const sources = imageSources({
+    ...(resolved.baseUrl !== undefined && { baseUrl: resolved.baseUrl }),
+    fetched,
+    taken: new Set(Object.keys(resolved.resources.images)),
+    strict: resolved.limits.strictResources,
+    warnings,
+  });
   const htmlOptions: HtmlOptions = {
     css: resolved.css,
+    images: sources.lookup,
     fonts: [...new Set([...families, ...fonts.map((font) => font.family)])],
     page: {
       ...(page.size !== undefined && { size: resolved.page.size }),
@@ -240,7 +254,7 @@ export function printTemplate(
       message: `{{${name}}} has no value; it is left empty.`,
     });
   }
-  return { resolved, template, warnings, fonts };
+  return { resolved, template, warnings, fonts, images: sources.images, remote: sources.remote };
 }
 
 /** A printer with the subsetter and fonts every print shares, and caches kept between prints. */
@@ -259,10 +273,26 @@ export function createPrinter(setup: PrinterSetup): Printer {
     async print(options) {
       const started = now();
       const families = shared.map((font) => font.family);
-      const { resolved, template, warnings, fonts: own } = printTemplate(options, families);
+      let printed = printTemplate(options, families);
+      if (printed.remote.length > 0) {
+        // Remote images load between two passes: the first lists them, the second uses them.
+        const fetchWarnings: PrintWarning[] = [];
+        const fetched = await fetchImages(
+          printed.remote,
+          printed.resolved.resources.fetch,
+          printed.resolved.limits.strictResources,
+          fetchWarnings,
+        );
+        printed = printTemplate(options, families, fetched);
+        printed.warnings.push(...fetchWarnings);
+      }
+      const { resolved, template, warnings, fonts: own } = printed;
       const parse = now() - started;
 
-      const images = Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data }));
+      const images = [
+        ...Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data })),
+        ...printed.images,
+      ];
       const fonts = [...own, ...shared];
       const { title, author, subject, keywords, creator, language } = resolved.metadata;
       const pdfOptions: PdfOptions = {

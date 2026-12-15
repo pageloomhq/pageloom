@@ -99,6 +99,32 @@ describe('printing the body', () => {
     expect(mirrored.hash).not.toBe(plain.hash);
   });
 
+  test('images from data URLs and fetch are embedded once each', async () => {
+    const png = await Bun.file(join(assets, '../../tests/corpus/html/assets/logo.png')).bytes();
+    const inline = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
+    const asked: string[] = [];
+    const result = await printer.print({
+      html: `<img src="${inline}" style="width: 40pt; height: 40pt"><img src="img/logo.png" style="width: 40pt; height: 40pt"><img src="https://example.com/docs/img/logo.png" style="width: 20pt; height: 20pt"><img src="missing.png" style="width: 20pt; height: 20pt">`,
+      baseUrl: 'https://example.com/docs/',
+      resources: {
+        fetch: async (url) => {
+          asked.push(url);
+          if (url.endsWith('missing.png')) throw new Error('404');
+          return png;
+        },
+      },
+    });
+    expect(asked).toEqual([
+      'https://example.com/docs/img/logo.png',
+      'https://example.com/docs/missing.png',
+    ]);
+    expect(text(result.pdf).split('/Subtype /Image').length - 1).toBe(2);
+    expect(result.warnings.map((w) => w.code)).toEqual([
+      'html.unsupported',
+      'resource.image_missing',
+    ]);
+  });
+
   test('limits: HTML bytes and pages', async () => {
     const tooLong = printer.print({ html: '<p>ééé</p>', limits: { maxHtmlBytes: 12 } });
     await expect(tooLong).rejects.toMatchObject({ code: 'html.too_large' });
