@@ -25,6 +25,14 @@ function record() {
     fill: log('fill'),
     stroke: log('stroke'),
     setLineDash: set('dash'),
+    createLinearGradient: (...values: number[]) => {
+      calls.push(`linear ${values.join(' ')}`);
+      return { addColorStop: log('stop'), toString: () => 'gradient' };
+    },
+    createRadialGradient: (...values: number[]) => {
+      calls.push(`radial ${values.join(' ')}`);
+      return { addColorStop: log('stop'), toString: () => 'gradient' };
+    },
   } as unknown as CanvasSurface<string>;
   for (const name of [
     'fillStyle',
@@ -136,6 +144,32 @@ describe('drawPage', () => {
     const path = { ...(box as Extract<DisplayCommand, { op: 'path' }>).path, rule: 'evenodd' };
     drawPage(surface, page({ ...box, path } as DisplayCommand), options);
     expect(calls).toContain('fill path1 evenodd');
+  });
+
+  test('fills with gradients in page space, as the PDF writer does', () => {
+    const { calls, options, surface } = record();
+    const stops = [
+      { at: 0, color: [1, 0, 0] as [number, number, number] },
+      { at: 1, color: [0, 0, 1] as [number, number, number] },
+    ];
+    const linear = { kind: 'linear', from: { x: 1, y: 2 }, to: { x: 3, y: 4 }, stops };
+    const radial = { kind: 'radial', center: { x: 5, y: 6 }, radius: 7, stops };
+    drawPage(
+      surface,
+      page({ ...box, fill: linear } as DisplayCommand, { ...box, fill: radial } as DisplayCommand),
+      options,
+    );
+    // After the white sheet.
+    expect(calls.filter((c) => /^(linear|radial|stop|fillStyle)/.test(c)).slice(1)).toEqual([
+      'linear 1 2 3 4',
+      'stop 0 rgb(255, 0, 0)',
+      'stop 1 rgb(0, 0, 255)',
+      'fillStyle gradient',
+      'radial 5 6 0 5 6 7',
+      'stop 0 rgb(255, 0, 0)',
+      'stop 1 rgb(0, 0, 255)',
+      'fillStyle gradient',
+    ]);
   });
 
   test('rejects an unknown font', () => {

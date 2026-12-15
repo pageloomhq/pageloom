@@ -52,8 +52,10 @@ describe('styleWhen', () => {
   });
 
   test('refuses what it cannot set or decide, whether or not it holds', async () => {
-    const unset = styled(rules(['false', { highlight: red }]));
-    await expect(render([unset])).rejects.toThrow('highlight');
+    const unset = styled(
+      rules(['false', { outline: { width: 1, paint: { kind: 'solid', color: '#000000' } } }]),
+    );
+    await expect(render([unset])).rejects.toThrow('outline');
     const number = styled(rules(['1', { size: 20 }]));
     await expect(render([number])).rejects.toThrow('p.styleWhen[0].when');
     await expect(render([styled(rules(['missing', {}]))])).rejects.toThrow('data.required');

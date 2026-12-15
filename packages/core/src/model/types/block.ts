@@ -112,6 +112,10 @@ export type ContainerProps = {
   padding?: Box;
   background?: Fill;
   border?: Border;
+  /** Rounds the background's and border's corners; the border must be alike on every side (adr/0090). */
+  cornerRadius?: number;
+  /** Draws the box and what is in it at this opacity, each part on its own (adr/0090). */
+  opacity?: number;
   /** Grid column count. */
   columns?: number;
   /** Widths of a row's or grid's columns; default equal fill. */
@@ -156,6 +160,9 @@ export type BlockContent =
       d?: string;
       stroke?: Stroke;
       fill?: Paint;
+      /** For `rect` only (adr/0090). */
+      cornerRadius?: number;
+      opacity?: number;
     }
   | { t: 'signature' | 'formField'; kind?: string; field: string }
   | { t: 'chart'; kind: 'bar' | 'line' | 'pie'; binding: string; props?: JsonObject }

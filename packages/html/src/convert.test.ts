@@ -540,3 +540,115 @@ describe('running headers and footers', () => {
     ]);
   });
 });
+
+describe('drawing', () => {
+  test('dashed and dotted borders become dashed strokes', () => {
+    const [box] = blocks(
+      page(
+        '<div style="border: 2pt dashed #333; border-bottom-style: dotted">a</div><div style="border: 1pt double">b</div>',
+      ),
+    ) as (Block & { border: Record<string, unknown> })[];
+    expect(box?.border.top).toEqual({
+      width: 2,
+      paint: { kind: 'solid', color: '#333333' },
+      dash: [6, 6],
+    });
+    expect(box?.border.bottom).toMatchObject({ dash: [0, 4], cap: 'round' });
+    expect(htmlToTemplate(page('<div style="border: 1pt double">b</div>')).unsupported).toEqual([
+      'value border-style: double (as solid)',
+    ]);
+  });
+
+  test('an inline background highlights its text, also inside other inline elements', () => {
+    const p = first(
+      page('<p>a <span style="background: #ffe0e0">b <b>c</b></span> <mark>d</mark></p>'),
+    );
+    expect(p.runs.map((r) => (r as { marks?: { highlight?: string } }).marks?.highlight)).toEqual([
+      undefined,
+      '#ffe0e0',
+      '#ffe0e0',
+      undefined,
+      '#ffff00',
+    ]);
+  });
+});
+
+describe('gradients', () => {
+  test('a linear gradient fills a box, with stops spread as in CSS', () => {
+    const [box] = blocks(
+      page(
+        '<div style="background: linear-gradient(90deg, #fff, rgb(0, 0, 255) 75%, red); padding: 4pt">a</div>' +
+          '<div style="background-image: linear-gradient(to top, #000, #fff)">b</div>',
+      ),
+    ) as (Block & { background: unknown })[];
+    expect(box?.background).toEqual({
+      kind: 'linear',
+      angle: 90,
+      stops: [
+        { at: 0, color: '#ffffff' },
+        { at: 0.75, color: '#0000ff' },
+        { at: 1, color: '#ff0000' },
+      ],
+    });
+    const { template, unsupported } = htmlToTemplate(
+      page(
+        '<div style="background: linear-gradient(to top right, #000, #111 , #222, #333 60%); height: 1pt">x</div>' +
+          '<div style="background: radial-gradient(#000, #fff)">y</div>',
+      ),
+    );
+    expect(validateTemplate(template).ok).toBe(true);
+    const corner = template.sections[0]?.body[0] as Block & {
+      background: { angle: number; stops: { at: number }[] };
+    };
+    expect(corner.background.angle).toBe(45);
+    expect(corner.background.stops.map((s) => s.at)).toEqual([0, 0.2, 0.4, 0.6]);
+    expect(unsupported).toEqual([
+      'linear-gradient to a corner (as 45 degree steps)',
+      'property height (outside an image or a positioned box)',
+      'value background: radial-gradient(...)',
+    ]);
+  });
+});
+
+describe('rounded corners and opacity', () => {
+  test('a box takes one corner radius and an opacity, which a list gets from a stack', () => {
+    const { template, unsupported } = htmlToTemplate(
+      page(
+        '<div style="background: #eee; border-radius: 6pt; opacity: 0.5">a</div>' +
+          '<ul style="opacity: 40%"><li>b</li></ul>' +
+          '<div style="border-radius: 2pt 4pt; border: 1pt solid; border-left-color: red">c</div>' +
+          '<div style="border-radius: 50%; background: #eee">d</div>' +
+          '<img src="asset:pic" style="border-radius: 3pt / 5pt; opacity: .25">',
+      ),
+    );
+    expect(validateTemplate(template).ok).toBe(true);
+    const [box, list, uneven, flowing, image] = (template.sections[0]?.body ?? []) as (Block &
+      Record<string, unknown>)[];
+    expect(box).toMatchObject({ t: 'stack', cornerRadius: 6, opacity: 0.5 });
+    // The list's margins stand around the stack that fades it.
+    expect((list?.children as Block[] | undefined)?.[0]).toMatchObject({
+      t: 'stack',
+      opacity: 0.4,
+    });
+    expect(uneven?.cornerRadius).toBeUndefined();
+    expect(flowing?.cornerRadius).toBeUndefined();
+    expect(image).toMatchObject({ t: 'image', cornerRadius: 3, opacity: 0.25 });
+    expect(unsupported).toEqual([
+      'corners with different radii (as the largest)',
+      'elliptical corners (as round ones)',
+      'percentage corner radius on a box in the flow',
+      'rounded corners with border sides that differ (as square corners)',
+    ]);
+  });
+
+  test('an empty positioned box becomes a rounded shape, its corner inside the border', () => {
+    const { template } = htmlToTemplate(
+      page(
+        '<div style="position: absolute; top: 0; left: 0; width: 40pt; height: 20pt; border: 2pt solid #000; border-radius: 50%; opacity: 0.3"></div>',
+      ),
+    );
+    const layer = JSON.stringify(template);
+    expect(layer).toContain('"cornerRadius":11');
+    expect(layer).toContain('"opacity":0.3');
+  });
+});

@@ -41,6 +41,7 @@ interface LayoutBox<C = unknown> {
   width: number; height: number;
   baseline?: number;           // for lines and atomic inline boxes
   children: LayoutBox[];
+  opacity?: number;            // below 1: the box and its content are drawn faded, each part on its own (adr/0090)
   lines?: LineBox[];           // text content; a line's `map` leads each glyph back to the box's text (adr/0057)
   breaks: BreakOpportunity[];  // where this box may be split
   breakFoot?: number;          // room for rows the box adds under a break it is divided at (adr/0074)

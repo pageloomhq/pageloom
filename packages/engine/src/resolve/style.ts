@@ -14,6 +14,7 @@ const SUPPORTED = new Set<string>([
   'color',
   'underline',
   'strike',
+  'highlight',
   'script',
   'lineHeight',
   'letterSpacing',
@@ -117,6 +118,9 @@ export function resolveStyle(
     ...(found.fallback !== undefined && { fallback: found.fallback }),
     ...(found.underline !== undefined && { underline: found.underline }),
     ...(found.strike !== undefined && { strike: found.strike }),
+    ...(found.highlight !== undefined && {
+      highlight: { kind: 'solid', color: parseColor(found.highlight, `${path}.highlight`) },
+    }),
     ...(found.script !== undefined && { script: found.script }),
   };
 }

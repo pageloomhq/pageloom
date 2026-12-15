@@ -7,11 +7,13 @@ import type { LoadedFont } from './shape';
 export interface Decorated {
   underline?: boolean;
   strike?: boolean;
+  highlight?: Paint;
 }
 
 export interface Strokes {
   underlines: LeaderLine[];
   strikes: LeaderLine[];
+  highlights: LeaderLine[];
 }
 
 // Positions closer than this are one: sums of advances carry rounding errors.
@@ -51,11 +53,23 @@ export interface Piece {
  * it is; a strike goes through the text where it is.
  */
 export function decorate(
-  { underlines, strikes }: Strokes,
-  { underline, strike }: Decorated,
+  { underlines, strikes, highlights }: Strokes,
+  { underline, strike, highlight }: Decorated,
   font: LoadedFont,
   { x, y, width, size, rise, base, color }: Piece,
 ): void {
+  if (highlight && width > 0) {
+    // From the ascent to the descent of the text where it is, raised or lowered with it.
+    const scale = size / font.unitsPerEm;
+    const top = y - rise - font.ascender * scale;
+    const height = (font.ascender + font.descender) * scale;
+    add(highlights, {
+      x,
+      y: top + height / 2,
+      length: width,
+      stroke: { paint: highlight, width: height },
+    });
+  }
   const wanted = [
     [underlines, underline && font.underline, y, base],
     [strikes, strike && font.strikeout, y - rise, size],

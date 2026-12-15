@@ -48,6 +48,43 @@ export function solidColor(paint: Paint): Color {
   return color;
 }
 
+/** The most stops of one gradient. */
+export const MOST_STOPS = 64;
+
+/**
+ * A fill: a solid colour, or a linear or radial gradient of opaque stops in order from 0 to 1.
+ * Strokes and text stay solid.
+ */
+export function checkFill(paint: Paint): void {
+  if (paint.kind === 'solid') {
+    solidColor(paint);
+    return;
+  }
+  const { stops } = paint;
+  if (stops.length < 2 || stops.length > MOST_STOPS) {
+    throw new PdfError(`a gradient has from 2 to ${MOST_STOPS} stops`);
+  }
+  for (const [i, stop] of stops.entries()) {
+    solidColor({
+      kind: 'solid',
+      color: stop.color,
+      ...(stop.opacity !== undefined && { opacity: stop.opacity }),
+    });
+    const before = stops[i - 1]?.at ?? 0;
+    if (!(stop.at >= before && stop.at <= 1)) {
+      throw new PdfError('gradient stops go in order from 0 to 1');
+    }
+  }
+  if (paint.kind === 'linear') {
+    const { from, to } = paint;
+    checkNumbers(from.x, from.y, to.x, to.y);
+    if (from.x === to.x && from.y === to.y) throw new PdfError('a linear gradient needs a length');
+  } else {
+    checkNumbers(paint.center.x, paint.center.y);
+    if (!positive(paint.radius)) throw new PdfError('a radial gradient needs a radius');
+  }
+}
+
 /** Whether a value is still above zero when written to the file. */
 const positive = (value: number) => Number(formatNumber(value)) > 0;
 
@@ -157,7 +194,7 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
       case 'path':
         if (!command.fill && !command.stroke) throw new PdfError('a path needs a fill or a stroke');
         checkPath(command.path);
-        if (command.fill) solidColor(command.fill);
+        if (command.fill) checkFill(command.fill);
         if (command.stroke) checkStroke(command.stroke);
         break;
       case 'clip':

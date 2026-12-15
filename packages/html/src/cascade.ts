@@ -9,7 +9,7 @@ import {
 import type { ElementNode } from './dom';
 import { LIMITS, type Report } from './report';
 import { type Budget, compare, matches } from './selectors';
-import { boxSides, color, length, ROOT_SIZE, words } from './values';
+import { boxSides, color, type Gradient, length, linearGradient, ROOT_SIZE, words } from './values';
 
 /** The default style sheet: what a browser shows for unstyled HTML, kept to what we support. */
 const DEFAULT_CSS = `
@@ -42,6 +42,7 @@ i, em, cite, var, dfn, address { font-style: italic }
 u, ins { text-decoration: underline }
 s, strike, del { text-decoration: line-through }
 a { color: #0000ee; text-decoration: underline }
+mark { background-color: #ffff00; color: #000000 }
 sup { vertical-align: super }
 sub { vertical-align: sub }
 small { font-size: smaller }
@@ -55,6 +56,8 @@ hr { border-top: 1px solid #808080; margin-top: 0.5em; margin-bottom: 0.5em }
 export interface Edge {
   width: number;
   color: string;
+  /** Solid when left out. */
+  style?: 'dashed' | 'dotted';
 }
 
 export interface ComputedStyle {
@@ -80,6 +83,12 @@ export interface ComputedStyle {
   padding: [number, number, number, number];
   border: [Edge | undefined, Edge | undefined, Edge | undefined, Edge | undefined];
   background?: string;
+  /** A linear gradient over the background colour. */
+  gradient?: Gradient;
+  /** `border-radius` from the top-left corner clockwise: points or a percentage of the box. */
+  radius: [Corner, Corner, Corner, Corner];
+  /** Not inherited: a child is drawn inside its parent's opacity. */
+  opacity: number;
   /** Points, or a percentage of the containing block. */
   width?: number | `${number}%`;
   /** Points; read for images only. */
@@ -111,6 +120,7 @@ export interface ComputedStyle {
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
 export type Inset = number | `${number}%` | undefined;
+export type Corner = number | `${number}%`;
 
 export function rootStyle(): ComputedStyle {
   return {
@@ -140,6 +150,8 @@ export function rootStyle(): ComputedStyle {
     position: 'static',
     inset: [undefined, undefined, undefined, undefined],
     zIndex: 0,
+    radius: [0, 0, 0, 0],
+    opacity: 1,
     orphans: 2,
     widows: 2,
     vars: new Map(),
@@ -183,6 +195,14 @@ const BREAKS: Record<string, ComputedStyle['breakBefore']> = {
 
 /** Properties read without a value check, because any value is fine or they change nothing here. */
 const ACCEPTED = new Set(['border-collapse']);
+
+/** The corners' own radius properties, in the order of the shorthand's values. */
+const CORNERS = [
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+];
 
 /** Custom properties kept per element. */
 const MAX_VARIABLES = 256;
@@ -278,7 +298,8 @@ const FIELDS: Record<string, string[]> = {
   'text-decoration-line': ['underline', 'strike'],
   'vertical-align': ['verticalAlign'],
   'background-color': ['background'],
-  background: ['background'],
+  background: ['background', 'gradient'],
+  'background-image': ['gradient'],
   width: ['width'],
   gap: ['gap'],
   'column-gap': ['gap'],
@@ -294,6 +315,12 @@ const FIELDS: Record<string, string[]> = {
   'page-break-after': ['breakAfter'],
   'box-sizing': ['borderBox'],
   'z-index': ['zIndex'],
+  opacity: ['opacity'],
+  'border-radius': ['radius'],
+  'border-top-left-radius': ['radius'],
+  'border-top-right-radius': ['radius'],
+  'border-bottom-right-radius': ['radius'],
+  'border-bottom-left-radius': ['radius'],
   top: ['inset'],
   right: ['inset'],
   bottom: ['inset'],
@@ -509,7 +536,8 @@ export class Cascade {
       }
     }
     if (kind === 'none' || kind === 'hidden' || width <= 0 || edgeColor === '') return undefined;
-    if (kind !== 'solid') this.report.add(`value border-style: ${kind}`);
+    if (kind === 'dashed' || kind === 'dotted') return { width, color: edgeColor, style: kind };
+    if (kind !== 'solid') this.report.add(`value border-style: ${kind} (as solid)`);
     return { width, color: edgeColor };
   }
 
@@ -664,7 +692,8 @@ export class Cascade {
           this.skip(d);
           return;
         }
-        style.border = [e, e, e, e];
+        // A side of its own each, which a longhand after this may change alone.
+        style.border = [0, 1, 2, 3].map(() => (e ? { ...e } : e)) as ComputedStyle['border'];
         return;
       }
       case 'border-top':
@@ -676,36 +705,141 @@ export class Cascade {
           this.skip(d);
           return;
         }
-        style.border[side] = e;
+        // A new list, as one copied by `inherit` may be the parent's.
+        style.border = style.border.map((edge, i) =>
+          i === side ? e : edge,
+        ) as ComputedStyle['border'];
         return;
       }
       case 'border-color':
       case 'border-width':
-      case 'border-style': {
-        const parts = boxSides(words(value));
-        if (!parts) {
+      case 'border-style':
+      case 'border-top-color':
+      case 'border-right-color':
+      case 'border-bottom-color':
+      case 'border-left-color':
+      case 'border-top-width':
+      case 'border-right-width':
+      case 'border-bottom-width':
+      case 'border-left-width':
+      case 'border-top-style':
+      case 'border-right-style':
+      case 'border-bottom-style':
+      case 'border-left-style': {
+        const part = property.slice(property.lastIndexOf('-') + 1);
+        const one = SIDES.findIndex((s) => property === `border-${s}-${part}`);
+        const parts = one >= 0 ? [value] : boxSides(words(value));
+        if (!parts || (one >= 0 && words(value).length !== 1)) {
           this.skip(d);
           return;
         }
-        SIDES.forEach((_, i) => {
+        const sides = one >= 0 ? [one] : [0, 1, 2, 3];
+        style.border = [...style.border] as ComputedStyle['border'];
+        sides.forEach((i, at) => {
           const current = style.border[i];
-          const word = parts[i] as string;
-          if (property === 'border-style') {
+          const word = parts[one >= 0 ? 0 : at] as string;
+          if (part === 'style') {
             const e = this.edge(word, style);
-            style.border[i] = e === null ? undefined : e && current ? { ...current } : e;
+            if (!e) {
+              style.border[i] = undefined;
+              return;
+            }
+            // A new style keeps the width and colour already given.
+            const kept = current ? { width: current.width, color: current.color } : e;
+            style.border[i] = e.style ? { ...kept, style: e.style } : kept;
           } else if (current) {
-            if (property === 'border-color') {
+            // Its own copy: the edge may be shared with another side or another element.
+            const own = { ...current };
+            style.border[i] = own;
+            if (part === 'color') {
               const c = color(word);
-              if (c && c !== 'transparent') current.color = c;
+              if (c && c !== 'transparent') own.color = c;
             } else {
               const w = LINE_WIDTHS[word] ?? len(word);
-              if (w !== undefined) current.width = w;
+              if (w !== undefined) own.width = w;
             }
           }
         });
         return;
       }
+      case 'border-radius':
+      case 'border-top-left-radius':
+      case 'border-top-right-radius':
+      case 'border-bottom-right-radius':
+      case 'border-bottom-left-radius': {
+        const corner = (word: string): Corner | undefined => {
+          const found = len(word);
+          if (found !== undefined && found >= 0) return found;
+          const share = Number(word.slice(0, -1));
+          return word.endsWith('%') && share >= 0 ? `${share}%` : undefined;
+        };
+        // The horizontal radii: an elliptical corner, after `/` or as a second value, is round.
+        const slash = value.indexOf('/');
+        const across = words(slash < 0 ? value : value.slice(0, slash));
+        const one = CORNERS.indexOf(property);
+        if (slash >= 0 || (one >= 0 && across.length === 2)) {
+          this.report.add('elliptical corners (as round ones)');
+        }
+        const parts = one >= 0 ? across.slice(0, 1) : boxSides(across);
+        const found = parts?.map(corner);
+        if (!found || found.some((c) => c === undefined) || (one >= 0 && across.length > 2)) {
+          this.skip(d);
+          return;
+        }
+        // A new list, as one copied by `inherit` may be the parent's.
+        const radius = one >= 0 ? style.radius.map((c, i) => (i === one ? found[0] : c)) : found;
+        style.radius = radius as [Corner, Corner, Corner, Corner];
+        return;
+      }
+      case 'opacity': {
+        const share = value.endsWith('%') ? Number(value.slice(0, -1)) / 100 : Number(value);
+        if (value === '' || !Number.isFinite(share)) {
+          this.skip(d);
+          return;
+        }
+        style.opacity = Math.min(1, Math.max(0, share));
+        return;
+      }
       case 'background':
+      case 'background-image': {
+        const parts = words(value);
+        const image = parts.find((part) => part.includes('gradient(') || part.startsWith('url('));
+        if (property === 'background-image' && value === 'none') {
+          delete style.gradient;
+          return;
+        }
+        if (image === undefined && property === 'background-image') {
+          this.skip(d);
+          return;
+        }
+        if (image !== undefined) {
+          const found = linearGradient(image);
+          if (!found) {
+            this.report.add(`value ${property}: ${image.slice(0, image.indexOf('(') + 1)}...)`);
+          } else {
+            if (found.corner) this.report.add('linear-gradient to a corner (as 45 degree steps)');
+            style.gradient = found.gradient;
+          }
+          if (property === 'background-image') return;
+          // The rest of the shorthand: a colour under the picture.
+          delete style.background;
+          const rest = parts.filter((part) => part !== image);
+          if (rest.length === 0) return;
+          const c = color(rest.join(' '));
+          if (c && c !== 'transparent') style.background = c;
+          else this.skip(d);
+          return;
+        }
+        delete style.gradient;
+        const c = color(value);
+        if (c === undefined) {
+          this.skip(d);
+          return;
+        }
+        if (c === 'transparent') delete style.background;
+        else style.background = c;
+        return;
+      }
       case 'background-color': {
         const c = color(value);
         if (c === undefined) {
@@ -822,6 +956,7 @@ export class Cascade {
       case 'left': {
         const index = (SIDES as readonly string[]).indexOf(property);
         const found = len(value);
+        style.inset = [...style.inset] as ComputedStyle['inset'];
         if (value === 'auto') style.inset[index] = undefined;
         else if (found !== undefined) style.inset[index] = found;
         else if (value.endsWith('%') && Number.isFinite(Number(value.slice(0, -1))))

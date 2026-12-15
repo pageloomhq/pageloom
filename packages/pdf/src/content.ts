@@ -73,6 +73,35 @@ function strokeOperators({ paint, width, dash = [], cap = 'butt', join = 'miter'
 export const nameHex = (text: string) =>
   Array.from(new TextEncoder().encode(text), hexByte).join('');
 
+/**
+ * A gradient as a shading pattern in page space, which the content stream also draws in: points are
+ * turned upside down like every other coordinate. Stops before the first and after the last colour
+ * repeat their colour, as `Extend` does past the ends.
+ */
+export function shadingPattern(paint: Exclude<Paint, { kind: 'solid' }>, height: number): string {
+  const stops = [...paint.stops];
+  const first = stops[0] as (typeof stops)[number];
+  const last = stops[stops.length - 1] as (typeof stops)[number];
+  if (first.at > 0) stops.unshift({ ...first, at: 0 });
+  if (last.at < 1) stops.push({ ...last, at: 1 });
+  const colour = (stop: (typeof stops)[number]) => `[${numbers(...stop.color)}]`;
+  const pieces = stops.slice(1).map((stop, i) => {
+    const start = stops[i] as (typeof stops)[number];
+    return `<< /FunctionType 2 /Domain [0 1] /C0 ${colour(start)} /C1 ${colour(stop)} /N 1 >>`;
+  });
+  const fn =
+    pieces.length === 1
+      ? (pieces[0] as string)
+      : `<< /FunctionType 3 /Domain [0 1] /Functions [${pieces.join(' ')}] /Bounds [${numbers(
+          ...stops.slice(1, -1).map((stop) => stop.at),
+        )}] /Encode [${pieces.map(() => '0 1').join(' ')}] >>`;
+  const coords =
+    paint.kind === 'linear'
+      ? `/ShadingType 2 /Coords [${numbers(paint.from.x, height - paint.from.y, paint.to.x, height - paint.to.y)}]`
+      : `/ShadingType 3 /Coords [${numbers(paint.center.x, height - paint.center.y, 0, paint.center.x, height - paint.center.y, paint.radius)}]`;
+  return `<< /PatternType 2 /Shading << ${coords} /ColorSpace /DeviceRGB /Function ${fn} /Extend [true true] >> >>`;
+}
+
 /** The name of the graphics state that sets an opacity, which is made from the value. */
 export const opacityName = (value: number) => `A${formatNumber(value).replace('.', '_')}`;
 
@@ -87,6 +116,8 @@ export function pageContent(
   tags?: TagRecorder,
   /** The resource name and shown size of each PDF page the writer was given, by its ID. */
   pdfPages: ReadonlyMap<string, { name: string; width: number; height: number }> = new Map(),
+  /** The resource name of each shading pattern, by its definition; new ones are added in order. */
+  patterns: Map<string, string> = new Map(),
 ): {
   content: string;
   used: Map<string, FontUse>;
@@ -213,7 +244,16 @@ export function pageContent(
 
   const paint = (path: PathData, fill: Paint | undefined, stroke: Stroke | undefined) => {
     const evenOdd = path.rule === 'evenodd' ? '*' : '';
-    if (fill) content += `${numbers(...solidColor(fill))} rg\n`;
+    if (fill?.kind === 'solid') content += `${numbers(...solidColor(fill))} rg\n`;
+    else if (fill) {
+      const definition = shadingPattern(fill, height);
+      let name = patterns.get(definition);
+      if (name === undefined) {
+        name = `G${patterns.size + 1}`;
+        patterns.set(definition, name);
+      }
+      content += `/Pattern cs /${name} scn\n`;
+    }
     // `B` keeps the stroke from blending with its own fill, which a canvas cannot do, so a
     // see-through shape is filled and then stroked.
     const apart = fill !== undefined && stroke !== undefined && alpha < 1;

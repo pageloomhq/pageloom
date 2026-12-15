@@ -19,6 +19,8 @@ const MIXED = new Set([
   'html-certificate',
   'html-letter',
   'html-notice',
+  'html-plans',
+  'html-ticket',
   'page-numbers',
   'last-footer',
   'linked-sections',

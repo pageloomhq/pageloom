@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Plans</title>
+<style>
+  @page { size: A5; margin: 14mm }
+  body { margin: 0; font-size: 10pt; line-height: 1.4; color: #1f2430 }
+  h1 { font-size: 20pt; margin: 0 0 4pt }
+  .lead { margin: 0 0 14pt; color: #5b6472 }
+  .plans { display: flex; gap: 10pt }
+  .plan { flex: 1; border: 1pt solid #c9ced8; border-radius: 8pt; padding: 10pt 12pt }
+  .plan.popular { border: 1.5pt solid #3b5bdb; background: #f1f4ff }
+  .plan h2 { font-size: 13pt; margin: 0 0 2pt }
+  .price { font-size: 14pt; font-weight: bold; margin: 0 0 6pt }
+  .plan p { margin: 0 0 4pt }
+  .tag { display: inline-block; background: #3b5bdb; color: #ffffff; font-size: 8pt; padding: 1pt 6pt; border-radius: 6pt }
+  .plan .badge { margin: 0 0 4pt }
+  .faded { opacity: 0.55 }
+  .note { margin-top: 14pt; padding: 8pt 10pt; border-radius: 6pt; background: linear-gradient(90deg, #e7f5ff, #f8f0fc) }
+  .stamp { position: absolute; top: 100mm; left: 62mm; width: 50mm; padding: 4mm 0; border: 2pt solid #c92a2a; border-radius: 9mm; opacity: 0.4; color: #c92a2a; font-size: 14pt; font-weight: bold; text-align: center }
+</style>
+</head>
+<body>
+  <h1>Print plans for 2027</h1>
+  <p class="lead">Every plan includes templates, fonts and the HTML renderer.</p>
+  <div class="plans">
+    <div class="plan">
+      <h2>Starter</h2>
+      <p class="price">€9 / month</p>
+      <p>1,000 pages</p>
+      <p class="faded">No custom fonts</p>
+    </div>
+    <div class="plan popular">
+      <p class="badge"><span class="tag">Popular</span></p>
+      <h2>Studio</h2>
+      <p class="price">€29 / month</p>
+      <p>10,000 pages</p>
+      <p>Custom fonts</p>
+    </div>
+    <div class="plan">
+      <h2>Press</h2>
+      <p class="price">€99 / month</p>
+      <p>100,000 pages</p>
+      <p>Priority support</p>
+    </div>
+  </div>
+  <div class="note">Prices exclude VAT. Unused pages do not carry over to the next month.</div>
+  <div class="stamp">SAMPLE PRICES</div>
+</body>
+</html>

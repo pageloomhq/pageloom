@@ -73,9 +73,15 @@ function stroked({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCo
 export function drawPage(page: Page, sources: DrawSources): DisplayList {
   const { plugins, block, targets, count } = sources;
   const commands: DisplayCommand[] = [];
+  // The opacity a box is drawn in, by which any opacity set inside it is multiplied (adr/0090).
+  let faded = 1;
   const emit = (command: DisplayCommand) => {
-    count?.(command);
-    commands.push(command);
+    const drawn =
+      command.op === 'opacity' && faded < 1
+        ? { ...command, value: command.value * faded }
+        : command;
+    count?.(drawn);
+    commands.push(drawn);
   };
 
   const box = (target: LayoutBox, origin: Point, tagged: boolean) => {
@@ -97,6 +103,13 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
         : undefined;
     const tag = ownTag ?? (tagged ? target.tag : undefined);
     if (tag) emit({ op: 'beginTag', ...tag });
+    const outer = faded;
+    const fading = target.opacity !== undefined && target.opacity < 1;
+    if (fading) {
+      emit({ op: 'save' });
+      emit({ op: 'opacity', value: target.opacity ?? 1 });
+      faded = outer * (target.opacity ?? 1);
+    }
     // The background and border of a container are not part of what it says.
     const decoration = tagged && plugin?.decorative === true;
     if (decoration) emit({ op: 'beginTag', role: 'Artifact' });
@@ -104,6 +117,7 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     if (decoration) emit({ op: 'endTag' });
     for (const line of target.lines ?? []) {
       const top = { x: origin.x, y: origin.y + line.y };
+      for (const drawn of line.highlights ?? []) emit(stroked(drawn, top));
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
@@ -120,6 +134,10 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     }
     for (const child of target.children) {
       box(child, { x: origin.x + child.x, y: origin.y + child.y }, tagged);
+    }
+    if (fading) {
+      emit({ op: 'restore' });
+      faded = outer;
     }
     if (tag) emit({ op: 'endTag' });
   };

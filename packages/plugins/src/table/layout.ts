@@ -117,13 +117,23 @@ export function textRow(
 const moved = (strokes: NonNullable<LineBox['leaders']>) =>
   strokes.map((drawn) => ({ ...drawn, x: drawn.x + PADDING }));
 
-const shifted = ({ runs, leaders, decorations, links, images, y, ...line }: LineBox): LineBox => ({
+const shifted = ({
+  runs,
+  leaders,
+  decorations,
+  highlights,
+  links,
+  images,
+  y,
+  ...line
+}: LineBox): LineBox => ({
   ...line,
   y: y + PADDING,
   ...(images && { images: images.map((image) => ({ ...image, x: image.x + PADDING })) }),
   runs: runs.map((run) => ({ ...run, x: run.x.map((value) => value + PADDING) })),
   ...(leaders && { leaders: moved(leaders) }),
   ...(decorations && { decorations: moved(decorations) }),
+  ...(highlights && { highlights: moved(highlights) }),
   ...(links && {
     links: links.map(({ rect, target }) => ({ rect: { ...rect, x: rect.x + PADDING }, target })),
   }),

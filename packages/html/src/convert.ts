@@ -9,6 +9,7 @@ import type {
   NumberStyle,
   PageItem,
   PageSetup,
+  Paint,
   ParagraphFormat,
   Run,
   Style,
@@ -85,7 +86,13 @@ const isValidId = (id: string) =>
       c === '-',
   );
 
-const solid = (edge: Edge) => ({ width: edge.width, paint: { kind: 'solid', color: edge.color } });
+/** A CSS border edge as a stroke: dashes three widths long, dots as round caps two widths apart. */
+const solid = (edge: Edge) => ({
+  width: edge.width,
+  paint: { kind: 'solid', color: edge.color },
+  ...(edge.style === 'dashed' && { dash: [round(edge.width * 3), round(edge.width * 3)] }),
+  ...(edge.style === 'dotted' && { dash: [0, round(edge.width * 2)], cap: 'round' as const }),
+});
 
 function borderOf(style: ComputedStyle): Border | undefined {
   const [top, right, bottom, left] = style.border;
@@ -99,7 +106,22 @@ function borderOf(style: ComputedStyle): Border | undefined {
 }
 
 const hasBox = (style: ComputedStyle) =>
-  style.padding.some((n) => n !== 0) || style.background !== undefined || borderOf(style);
+  style.padding.some((n) => n !== 0) ||
+  style.background !== undefined ||
+  style.gradient !== undefined ||
+  style.opacity < 1 ||
+  borderOf(style);
+
+/** An opacity below 1, as a block takes it. */
+const fadeOf = (style: ComputedStyle) => (style.opacity < 1 ? { opacity: style.opacity } : {});
+
+/** A box's fill: its gradient, which covers the colour under it, or its colour. */
+const fillOf = (style: ComputedStyle): Paint | undefined =>
+  style.gradient
+    ? { kind: 'linear', angle: style.gradient.angle, stops: style.gradient.stops }
+    : style.background
+      ? { kind: 'solid', color: style.background }
+      : undefined;
 
 const box = ([top, right, bottom, left]: number[]) => ({
   top: top ?? 0,
@@ -197,11 +219,11 @@ class Converter {
   // Inline content -------------------------------------------------------------------------
 
   /** Runs for inline nodes, with marks relative to the base style. */
-  runs(nodes: Node[], parent: ComputedStyle, link?: string): Run[] {
+  runs(nodes: Node[], parent: ComputedStyle, link?: string, highlight?: string): Run[] {
     const out: Run[] = [];
     for (const node of nodes) {
       if (node.kind === 'text') {
-        out.push(...this.textRuns(node.text, parent, link));
+        out.push(...this.textRuns(node.text, parent, link, highlight));
         continue;
       }
       const style = this.style(node);
@@ -237,12 +259,14 @@ class Converter {
         // A block inside inline content: keep its text in the line.
         this.report.add(`block in inline ${node.tag}`);
       }
-      out.push(...this.runs(node.children, style, target));
+      // An inline box's background is drawn behind its text.
+      if (style.gradient) this.report.add('gradient behind inline text');
+      out.push(...this.runs(node.children, style, target, style.background ?? highlight));
     }
     return out;
   }
 
-  textRuns(raw: string, style: ComputedStyle, link?: string): Run[] {
+  textRuns(raw: string, style: ComputedStyle, link?: string, highlight?: string): Run[] {
     let text = style.whiteSpace === 'pre' ? preserveSpaces(raw) : collapseSpaces(raw);
     if (style.textTransform === 'uppercase') text = text.toUpperCase();
     else if (style.textTransform === 'lowercase') text = text.toLowerCase();
@@ -268,6 +292,7 @@ class Converter {
       color: style.color,
       ...(style.letterSpacing !== 0 && { letterSpacing: style.letterSpacing }),
       ...(link && { link }),
+      ...(highlight && { highlight }),
     };
     if (style.whiteSpace !== 'pre') return [{ r: 'text', text, marks }];
     const out: Run[] = [];
@@ -415,12 +440,15 @@ class Converter {
       if (!source) continue;
       const alt = node.attrs.get('alt');
       const x = style.textAlign === 'justify' ? 'start' : style.textAlign;
+      const own = this.style(node);
       const image = {
         id: this.id('i', node),
         t: 'image',
         source,
         align: { x, y: 'start' },
         ...(alt && { alt }),
+        ...this.corner(own),
+        ...fadeOf(own),
       } as Block;
       // A width makes the picture that wide (it is never set larger than its pixels).
       const width = this.imageSize(node, 'width') ?? percentWidth(this.style(node));
@@ -500,11 +528,11 @@ class Converter {
       return this.flow(element, style, listLevel);
     }
     if (element.tag === 'hr') {
-      return one({ id: this.id('hr', element), t: 'horizontalRule' } as Block);
+      return this.faded(one({ id: this.id('hr', element), t: 'horizontalRule' } as Block), style);
     }
-    if (style.display === 'table') return one(this.table(element));
+    if (style.display === 'table') return this.faded(one(this.table(element)), style);
     if (element.tag === 'ul' || element.tag === 'ol') {
-      return this.list(element, style, listLevel);
+      return this.faded(this.list(element, style, listLevel), style);
     }
     if (style.display === 'flex') return one(this.flex(element, style));
 
@@ -550,6 +578,14 @@ class Converter {
     return one(this.container('stack', element, style, children));
   }
 
+  /** Blocks that cannot take an opacity themselves, in a stack that does. */
+  faded(items: Item[], style: ComputedStyle): Item[] {
+    if (style.opacity >= 1 || items.length === 0) return items;
+    const blocks = items.map((item) => item.block);
+    const stack = { id: this.id('s'), t: 'stack', children: blocks, ...fadeOf(style) } as Block;
+    return [{ block: stack, margin: style.margin }];
+  }
+
   container(
     t: 'stack' | 'row',
     element: ElementNode,
@@ -568,10 +604,41 @@ class Converter {
           ? children
           : [{ id: this.id('p'), t: 'paragraph', style: BASE, runs: [] } as Block],
       ...(style.padding.some((n) => n !== 0) && { padding: box(style.padding) }),
-      ...(style.background && { background: { kind: 'solid', color: style.background } }),
+      ...(fillOf(style) && { background: fillOf(style) }),
       ...(border && { border }),
+      ...this.corner(style),
+      ...fadeOf(style),
       ...extra,
     } as Block;
+  }
+
+  /**
+   * A box's corner radius, where the model can draw it: one radius for every corner, and the same
+   * border on every side (adr/0090). A percentage needs the box's size, known in a frame only.
+   */
+  corner(style: ComputedStyle, frame?: { w: number; h: number }): { cornerRadius?: number } {
+    if (style.radius.every((c) => c === 0)) return {};
+    if (frame && frame.w !== frame.h && style.radius.some((c) => typeof c === 'string')) {
+      this.report.add('elliptical corners (as round ones)');
+    }
+    const radii = style.radius.map((c) =>
+      typeof c === 'number'
+        ? c
+        : frame && (Number(c.slice(0, -1)) / 100) * Math.min(frame.w, frame.h),
+    );
+    if (radii.some((r) => r === undefined)) {
+      this.report.add('percentage corner radius on a box in the flow');
+      return {};
+    }
+    const largest = Math.max(...(radii as number[]));
+    if (radii.some((r) => r !== largest))
+      this.report.add('corners with different radii (as the largest)');
+    const sides = style.border.map((edge) => JSON.stringify(edge ?? null));
+    if (sides.some((side) => side !== sides[0])) {
+      this.report.add('rounded corners with border sides that differ (as square corners)');
+      return {};
+    }
+    return largest > 0 ? { cornerRadius: round(largest) } : {};
   }
 
   flex(element: ElementNode, style: ComputedStyle): Block | undefined {
@@ -928,6 +995,9 @@ class Converter {
       this.report.add('border sides that differ on an empty positioned box');
     const edge = same ? edges[0] : undefined;
     const half = (edge?.width ?? 0) / 2;
+    // The outline runs through the middle of the border, so its corners are half a line smaller.
+    const { cornerRadius } = edges.length === 0 || same ? this.corner(style, frame) : {};
+    const inner = cornerRadius === undefined ? 0 : round(Math.max(0, cornerRadius - half));
     return {
       frame: {
         x: round(frame.x + half),
@@ -939,8 +1009,10 @@ class Converter {
         id,
         t: 'shape',
         kind: 'rect',
-        ...(style.background && { fill: { kind: 'solid', color: style.background } }),
+        ...(fillOf(style) && { fill: fillOf(style) }),
         ...(edge && { stroke: solid(edge) }),
+        ...(inner > 0 && { cornerRadius: inner }),
+        ...fadeOf(style),
       } as Block,
     };
   }
@@ -1115,6 +1187,7 @@ class Converter {
     const [top, right, bottom, left] = edges;
     const background =
       style.background ?? (header ? (this.pageBackground ?? '#ffffff') : undefined);
+    if (style.gradient) this.report.add('gradient in a table cell');
     return {
       blocks,
       ...((style.verticalAlign === 'middle' || style.verticalAlign === 'bottom') && {
@@ -1161,7 +1234,7 @@ class Converter {
   page(): PageSetup {
     let size: PageSetup['size'] = 'A4';
     let landscape = false;
-    let margins = [DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN];
+    const margins = [DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN];
     for (const d of this.cascade.page) {
       const value = d.value.toLowerCase();
       if (d.property === 'size') {
@@ -1401,6 +1474,9 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     root.children.find((n): n is ElementNode => n.kind === 'element' && n.tag === 'body') ?? root;
   const bodyStyle = converter.style(body);
   const background = bodyStyle.background ?? converter.style(root).background;
+  if (bodyStyle.gradient || converter.style(root).gradient) {
+    converter.report.add('gradient behind the page');
+  }
   converter.pageBackground = background;
   const blocks = converter
     .assemble(converter.flow(body, bodyStyle))

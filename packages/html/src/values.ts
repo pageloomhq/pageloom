@@ -250,3 +250,89 @@ export function collapseSpaces(text: string): string {
 }
 
 export { isSpace };
+
+export interface Gradient {
+  /** Degrees clockwise from the top: 180 runs downwards. */
+  angle: number;
+  stops: { at: number; color: string }[];
+}
+
+const ANGLE_UNITS: Record<string, number> = { deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+const SIDE_ANGLES: Record<string, number> = { top: 0, right: 90, bottom: 180, left: 270 };
+
+/**
+ * `linear-gradient(...)` as an angle and stops placed from 0 to 1. Stops without a place are spread
+ * between their neighbours, as in CSS. A corner (`to top right`) needs the box's shape, so it is
+ * taken as the diagonal of a square and `corner` says so. Undefined when the value is not one.
+ */
+export function linearGradient(value: string): { gradient: Gradient; corner: boolean } | undefined {
+  const text = value.trim().toLowerCase();
+  if (!text.startsWith('linear-gradient(') || !text.endsWith(')')) return undefined;
+  const args = commaList(text.slice('linear-gradient('.length, -1));
+  let angle = 180;
+  let corner = false;
+  const first = words(args[0] ?? '');
+  if (first[0] === 'to') {
+    const sides = first.slice(1);
+    const known = sides.map((side) => SIDE_ANGLES[side]);
+    if (sides.length < 1 || sides.length > 2 || known.some((a) => a === undefined))
+      return undefined;
+    if (sides.length === 1) angle = known[0] as number;
+    else {
+      const vertical = sides.includes('top') ? 0 : 180;
+      const horizontal = sides.includes('right') ? 90 : 270;
+      if (!sides.includes('top') && !sides.includes('bottom')) return undefined;
+      angle = vertical === 0 ? (horizontal === 90 ? 45 : 315) : horizontal === 90 ? 135 : 225;
+      corner = true;
+    }
+    args.shift();
+  } else {
+    const found = dimension(args[0] ?? '');
+    const unit = found ? ANGLE_UNITS[found.unit] : undefined;
+    if (found && unit !== undefined) {
+      angle = found.number * unit;
+      args.shift();
+    }
+  }
+  if (args.length < 2 || args.length > 64) return undefined;
+  const raw: { at?: number; color: string }[] = [];
+  for (const arg of args) {
+    const [c, place, extra] = words(arg);
+    const found = color(c ?? '');
+    if (!found || found === 'transparent' || extra !== undefined) return undefined;
+    let at: number | undefined;
+    if (place !== undefined) {
+      if (!place.endsWith('%')) return undefined;
+      const n = Number(place.slice(0, -1));
+      if (!Number.isFinite(n)) return undefined;
+      at = Math.min(1, Math.max(0, n / 100));
+    }
+    raw.push({ color: found, ...(at !== undefined && { at }) });
+  }
+  // The first and last default to the ends; a place before an earlier one moves up to it.
+  if (raw[0] && raw[0].at === undefined) raw[0].at = 0;
+  const last = raw[raw.length - 1];
+  if (last && last.at === undefined) last.at = 1;
+  let previous = 0;
+  for (const stop of raw)
+    if (stop.at !== undefined) previous = stop.at = Math.max(stop.at, previous);
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i]?.at !== undefined) continue;
+    let j = i;
+    while (raw[j]?.at === undefined) j++;
+    const from = raw[i - 1]?.at as number;
+    const to = raw[j]?.at as number;
+    for (let k = i; k < j; k++) {
+      (raw[k] as { at?: number }).at = from + ((to - from) * (k - i + 1)) / (j - i + 1);
+    }
+    i = j;
+  }
+  const round = (n: number) => Math.round(n * 10000) / 10000;
+  return {
+    gradient: {
+      angle: round(((angle % 360) + 360) % 360),
+      stops: raw.map((stop) => ({ at: round(stop.at as number), color: stop.color })),
+    },
+    corner,
+  };
+}

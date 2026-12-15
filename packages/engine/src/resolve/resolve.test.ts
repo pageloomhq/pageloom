@@ -105,7 +105,12 @@ describe('resolveStyle', () => {
   });
 
   test('reports what it does not draw', () => {
-    expect(() => resolveStyle(template, { highlight: '#ffff00' })).toThrow('highlight');
+    const outline = { width: 1, paint: { kind: 'solid', color: '#000000' } } as const;
+    expect(() => resolveStyle(template, { outline })).toThrow('outline');
+    expect(resolveStyle(template, { highlight: '#ffff00' }).highlight).toEqual({
+      kind: 'solid',
+      color: [1, 1, 0],
+    });
     expect(() => resolveStyle(template, 'toString')).toThrow('does not exist');
     expect(() => resolveStyle({ ...template, fonts: [] }, undefined)).toThrow('font');
   });

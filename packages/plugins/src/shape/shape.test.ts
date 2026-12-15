@@ -33,6 +33,18 @@ describe('shape', () => {
     expect(path?.stroke?.width).toBe(2);
   });
 
+  test('rounds a rectangle and fades it, and keeps corners for rectangles', async () => {
+    const rect = shape('rect', { fill: red, cornerRadius: 30, opacity: 0.5 });
+    const { displayLists } = await render([canvas([item(rect)])]);
+    const commands = displayLists[0]?.commands ?? [];
+    const path = commands.find((c) => c.op === 'path');
+    // The radius is at most half the shorter side, so the ends are half circles.
+    expect(path?.op === 'path' && path.path.segments[0]).toEqual(['M', 25, 17]);
+    expect(commands).toContainEqual({ op: 'opacity', value: 0.5 });
+    const round = shape('ellipse', { fill: red, cornerRadius: 3 });
+    await expect(render([canvas([item(round)])])).rejects.toThrow('cornerRadius');
+  });
+
   test('draws a line from corner to corner, so a frame of no height lies across', async () => {
     const found = await paths([
       canvas([

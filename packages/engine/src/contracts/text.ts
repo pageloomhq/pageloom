@@ -15,6 +15,8 @@ export interface ResolvedStyle {
   color: Paint;
   underline?: boolean;
   strike?: boolean;
+  /** Painted behind the text, from the font's ascent to its descent (adr/0089). */
+  highlight?: Paint;
   /** Set smaller, above or below the baseline (adr/0031). */
   script?: 'super' | 'sub';
   /** A multiple of the font's line height. */

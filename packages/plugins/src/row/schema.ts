@@ -10,4 +10,6 @@ export const rowSchema = Type.Object({
   padding: Type.Optional(Type.Object({})),
   background: Type.Optional(Type.Object({})),
   border: Type.Optional(Type.Object({})),
+  cornerRadius: Type.Optional(Type.Number({ minimum: 0 })),
+  opacity: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
 });

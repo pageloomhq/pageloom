@@ -68,6 +68,8 @@ export interface LineBox {
   leaders?: LeaderLine[];
   /** Underlines and strikes, drawn over the runs (adr/0030). */
   decorations?: LeaderLine[];
+  /** Highlights: strokes as tall as the text, drawn under the runs (adr/0089). */
+  highlights?: LeaderLine[];
   /** UTF-16 offsets of the line within the box's text. */
   start: number;
   end: number;
@@ -110,6 +112,11 @@ export interface LayoutBox<C = unknown> {
   /** For lines and atomic inline boxes. */
   baseline?: number;
   children: LayoutBox[];
+  /**
+   * Below 1, the box and everything in it are drawn at this opacity, each part on its own and
+   * times any opacity it is already in (adr/0090).
+   */
+  opacity?: number;
   /** Text content. */
   lines?: LineBox[];
   breaks: BreakOpportunity[];

@@ -30,6 +30,11 @@ const PROPERTIES = [
   'column-gap',
   'position',
   'z-index',
+  'opacity',
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
   'box-sizing',
   'orphans',
   'widows',
@@ -165,6 +170,16 @@ export function compare(ours: ComputedStyle, theirs: BrowserStyle): string[] {
   check('position', position === ours.position, ours.position);
   const zIndex = get('z-index');
   check('z-index', (zIndex === 'auto' ? 0 : Number(zIndex)) === ours.zIndex, ours.zIndex);
+  check('opacity', near(Number(get('opacity')), ours.opacity), ours.opacity);
+  const corners = ['top-left', 'top-right', 'bottom-right', 'bottom-left'];
+  corners.forEach((corner, i) => {
+    const name = `border-${corner}-radius`;
+    const mine = ours.radius[i] ?? 0;
+    // A percentage stays one in the browser; an elliptical corner keeps its first radius here.
+    const browser = get(name).split(' ')[0] ?? '0px';
+    const same = typeof mine === 'number' ? near(px(browser), mine) : browser === mine;
+    check(name, same, mine);
+  });
   check('orphans', Number(get('orphans')) === ours.orphans, ours.orphans);
   check('widows', Number(get('widows')) === ours.widows, ours.widows);
   const breaks: Record<string, string> = { page: 'page', left: 'evenPage', right: 'oddPage' };
