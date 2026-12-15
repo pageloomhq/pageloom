@@ -78,6 +78,8 @@ export interface ComputedStyle {
   width?: number | `${number}%`;
   gap: number;
   flexDirection: 'row' | 'column';
+  /** Above 0, the item takes a share of the room left in its row. */
+  flexGrow: number;
   justifyContent: string;
   verticalAlign: 'top' | 'middle' | 'bottom';
   breakBefore?: 'page';
@@ -110,6 +112,7 @@ export function rootStyle(): ComputedStyle {
     border: [undefined, undefined, undefined, undefined],
     gap: 0,
     flexDirection: 'row',
+    flexGrow: 0,
     justifyContent: 'normal',
     verticalAlign: 'top',
     vars: new Map(),
@@ -239,6 +242,8 @@ const FIELDS: Record<string, string[]> = {
   gap: ['gap'],
   'column-gap': ['gap'],
   display: ['display'],
+  'flex-grow': ['flexGrow'],
+  flex: ['flexGrow'],
   ...Object.fromEntries(
     ['margin', 'padding', 'border'].flatMap((box) => [
       [box, [box]],
@@ -635,13 +640,37 @@ export class Cascade {
         // Only the built-in Noto Sans is used for now.
         if (!value.includes('sans-serif') && !value.includes('noto sans')) this.skip(d);
         return;
+      case 'flex-grow': {
+        const n = Number(value);
+        if (value !== '' && Number.isFinite(n) && n >= 0) style.flexGrow = n;
+        else this.skip(d);
+        return;
+      }
+      case 'flex': {
+        const [first = ''] = words(value);
+        const n = Number(first);
+        if (value === 'auto') style.flexGrow = 1;
+        else if (value === 'none') style.flexGrow = 0;
+        else if (first !== '' && Number.isFinite(n) && n >= 0) {
+          style.flexGrow = n;
+          if (words(value).length > 1) this.report.add('value flex: shrink and basis');
+        } else this.skip(d);
+        return;
+      }
       case 'flex-direction':
         if (value === 'row' || value === 'column') style.flexDirection = value;
         else this.skip(d);
         return;
       case 'justify-content':
         style.justifyContent = value;
-        if (!['normal', 'flex-start', 'start', 'space-between'].includes(value)) this.skip(d);
+        if (value === 'space-around' || value === 'space-evenly') {
+          this.report.add(`value justify-content: ${value} (as center)`);
+        } else if (
+          !['normal', 'flex-start', 'start', 'space-between', 'center', 'flex-end', 'end'].includes(
+            value,
+          )
+        )
+          this.skip(d);
         return;
       case 'align-items':
         if (!['normal', 'stretch', 'flex-start', 'start'].includes(value)) this.skip(d);
