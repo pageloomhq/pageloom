@@ -1,5 +1,7 @@
 // @pageloom/print: HTML to PDF (docs/specs/print-package.md).
+
 export { PrintError, type PrintErrorCode, type PrintWarning } from './errors';
+export type { FallbackFace, FontFallbacks } from './fallbacks';
 export {
   type Box,
   DEFAULTS,

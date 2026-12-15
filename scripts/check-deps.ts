@@ -31,6 +31,7 @@ const ALLOWED: Record<string, string[]> = {
   plugins: ['core', 'display-list', 'engine'],
   html: ['core', 'engine'],
   print: ['core', 'display-list', 'pdf', 'engine', 'html', 'plugins'],
+  'print-fonts-noto': [],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
@@ -38,7 +39,16 @@ const DB_USERS = new Set(['api', 'worker', 'db']);
 const TEST_ONLY = /^mupdf(\/|$)/;
 // The same package installed under another name.
 const TEST_ONLY_ALIAS = /^npm:mupdf(@|$)/;
-const PORTABLE = new Set(['core', 'display-list', 'pdf', 'engine', 'html', 'plugins', 'print']);
+const PORTABLE = new Set([
+  'core',
+  'display-list',
+  'pdf',
+  'engine',
+  'html',
+  'plugins',
+  'print',
+  'print-fonts-noto',
+]);
 
 const TEST_FILE = /\.test\.tsx?$/;
 const PANEL_FILE = /(^|\/)panel\.tsx$/;
@@ -97,7 +107,9 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
         violations.push(`${where}: only ${SCOPE}testing may import "${spec}"`);
       } else if (PORTABLE.has(self) && !isTest) {
         const panel = self === 'plugins' && PANEL_FILE.test(path);
-        const cli = self === 'print' && path === 'src/cli.ts';
+        const cli =
+          (self === 'print' && path === 'src/cli.ts') ||
+          (self === 'print-fonts-noto' && path === 'src/server.ts');
         if ((isRuntimeModule(spec) && !cli) || (REACT.test(spec) && !panel)) {
           violations.push(`${where}: portable package must not import "${spec}"`);
         }

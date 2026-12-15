@@ -22,6 +22,7 @@ exports[`the exported values are the ones listed 1`] = `
   "generatePdf",
   "isVersion",
   "layoutDocument",
+  "nearestFace",
   "pluginProblem",
   "presetSize",
   "renderError",
