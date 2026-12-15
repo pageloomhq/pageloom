@@ -1,9 +1,11 @@
 // HTML to PDF: options → @pageloom/html → template → engine → PDF (adr/0091). No layout here.
 
+import type { TemplateDocument } from '@pageloom/core';
 import {
   createFontCache,
   createMemoryResources,
   type MemoryFont,
+  type Page,
   type PdfOptions,
   RenderError,
   writeDocument,
@@ -12,6 +14,8 @@ import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
 import { type FontInput, type PrintOptions, type ResolvedOptions, resolveOptions } from './options';
+import { fieldsOf } from './placeholders';
+import { ENGINE_DISTANCE, withRunning } from './running';
 
 /** A font the printer always has, such as the faces of `@pageloom/print-fonts-noto`. */
 export interface PrinterFont {
@@ -64,18 +68,14 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     if (asked) throw new PrintError('print.invalid_options', 'Not supported yet.', path);
   }
   const skipped = [
-    ['header', given.header],
-    ['footer', given.footer],
     ['firstPage', given.firstPage],
     ['evenPages', given.evenPages],
     ['lastPage', given.lastPage],
     ['data', given.data],
     ['helpers', given.helpers],
-    ['variables', given.variables],
-    ['baseUrl', given.baseUrl],
     ['page.mirrorMargins', given.page?.mirrorMargins],
     ['page.background', given.page?.background],
-    ['pageNumbers', given.pageNumbers],
+    ['pageNumbers.start', given.pageNumbers?.start],
     ['toc', given.toc],
     ['watermark', given.watermark],
     ['prepend', given.prepend],
@@ -132,6 +132,87 @@ function translated(error: unknown): unknown {
   return found && error instanceof Error ? new PrintError(found, error.message) : error;
 }
 
+/** A header or footer taller than its room: an automatic one pushes the body, a fixed one overflows. */
+function runningWarnings(
+  pages: readonly Page[],
+  template: TemplateDocument,
+  resolved: ResolvedOptions,
+  given: PrintOptions,
+): PrintWarning[] {
+  const margins = template.sections[0]?.page.margins;
+  const warnings: PrintWarning[] = [];
+  for (const kind of ['header', 'footer'] as const) {
+    const part = resolved[kind];
+    if (given[kind] === undefined || !part || !margins) continue;
+    const tallest = Math.max(0, ...pages.map((page) => page[kind]?.height ?? 0));
+    const room =
+      part.height === 'auto'
+        ? (kind === 'header' ? margins.top : margins.bottom) - (part.distance ?? ENGINE_DISTANCE)
+        : part.height;
+    if (tallest > room + 0.01) {
+      const what =
+        part.height === 'auto' ? 'pushes the body away from the edge' : 'overlaps the body';
+      warnings.push({
+        code: `print.${kind}_too_tall`,
+        message: `The ${kind} is ${tallest.toFixed(1)}pt tall, more than the ${room.toFixed(1)}pt it has, so it ${what}.`,
+      });
+    }
+  }
+  return warnings;
+}
+
+/** The template a print lays out, with the options resolved and the warnings so far. No fonts are read. */
+export function printTemplate(options: PrintOptions): {
+  resolved: ResolvedOptions;
+  template: TemplateDocument;
+  warnings: PrintWarning[];
+} {
+  const resolved = resolveOptions(options);
+  const warnings = notYet(options, resolved);
+  const htmlBytes = new TextEncoder().encode(resolved.html).length;
+  if (htmlBytes > resolved.limits.maxHtmlBytes) {
+    throw new PrintError(
+      'html.too_large',
+      `The HTML is ${htmlBytes} bytes, over the limit of ${resolved.limits.maxHtmlBytes}.`,
+    );
+  }
+
+  // Options win over the document's @page rules, which win over the defaults (spec, section 3).
+  const page = options.page ?? {};
+  const htmlOptions: HtmlOptions = {
+    css: resolved.css,
+    page: {
+      ...(page.size !== undefined && { size: resolved.page.size }),
+      ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),
+      ...(page.margins !== undefined && { margins: resolved.page.margins }),
+    },
+  };
+  let parsed: ReturnType<typeof htmlToTemplate>;
+  try {
+    parsed = htmlToTemplate(resolved.html, htmlOptions);
+  } catch (error) {
+    throw translated(error);
+  }
+  for (const item of parsed.unsupported) {
+    warnings.push({ code: 'html.unsupported', message: `${item} is not supported.` });
+  }
+  const missing = new Set<string>();
+  const template = withRunning(
+    parsed.template,
+    resolved,
+    options,
+    { ...htmlOptions, css: [], fields: fieldsOf(resolved, missing) },
+    warnings,
+  );
+  for (const name of missing) {
+    warnings.push({
+      code: 'print.missing_value',
+      message: `{{${name}}} has no value; it is left empty.`,
+    });
+  }
+  return { resolved, template, warnings };
+}
+
 /** A printer with the subsetter and fonts every print shares, and caches kept between prints. */
 export function createPrinter(setup: PrinterSetup): Printer {
   if (!(setup.subsetter instanceof Uint8Array)) {
@@ -147,36 +228,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
   return {
     async print(options) {
       const started = now();
-      const resolved = resolveOptions(options);
-      const warnings = notYet(options, resolved);
-      const htmlBytes = new TextEncoder().encode(resolved.html).length;
-      if (htmlBytes > resolved.limits.maxHtmlBytes) {
-        throw new PrintError(
-          'html.too_large',
-          `The HTML is ${htmlBytes} bytes, over the limit of ${resolved.limits.maxHtmlBytes}.`,
-        );
-      }
-
-      // Options win over the document's @page rules, which win over the defaults (spec, section 3).
-      const page = options.page ?? {};
-      const htmlOptions: HtmlOptions = {
-        css: resolved.css,
-        page: {
-          ...(page.size !== undefined && { size: resolved.page.size }),
-          ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),
-          ...(page.margins !== undefined && { margins: resolved.page.margins }),
-        },
-      };
-      let parsed: ReturnType<typeof htmlToTemplate>;
-      try {
-        parsed = htmlToTemplate(resolved.html, htmlOptions);
-      } catch (error) {
-        throw translated(error);
-      }
-      for (const item of parsed.unsupported) {
-        warnings.push({ code: 'html.unsupported', message: `${item} is not supported.` });
-      }
-      const { template } = parsed;
+      const { resolved, template, warnings } = printTemplate(options);
       const parse = now() - started;
 
       const images = Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data }));
@@ -224,6 +276,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
         throw translated(error);
       }
       const pages = document.pages.length;
+      warnings.push(...runningWarnings(document.pages, template, resolved, options));
       if (pages > resolved.limits.maxPages) {
         throw new PrintError(
           'render.page_limit',

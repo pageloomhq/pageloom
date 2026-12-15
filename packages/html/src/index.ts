@@ -2,6 +2,8 @@ export type { ComputedStyle } from './cascade';
 export {
   computedStyles,
   type ElementStyle,
+  type Fields,
+  type FieldValue,
   type HtmlOptions,
   type HtmlResult,
   htmlToTemplate,
