@@ -540,3 +540,35 @@ describe('running headers and footers', () => {
     ]);
   });
 });
+
+describe('drawing', () => {
+  test('dashed and dotted borders become dashed strokes', () => {
+    const [box] = blocks(
+      page(
+        '<div style="border: 2pt dashed #333; border-bottom-style: dotted">a</div><div style="border: 1pt double">b</div>',
+      ),
+    ) as (Block & { border: Record<string, unknown> })[];
+    expect(box?.border.top).toEqual({
+      width: 2,
+      paint: { kind: 'solid', color: '#333333' },
+      dash: [6, 6],
+    });
+    expect(box?.border.bottom).toMatchObject({ dash: [0, 4], cap: 'round' });
+    expect(htmlToTemplate(page('<div style="border: 1pt double">b</div>')).unsupported).toEqual([
+      'value border-style: double (as solid)',
+    ]);
+  });
+
+  test('an inline background highlights its text, also inside other inline elements', () => {
+    const p = first(
+      page('<p>a <span style="background: #ffe0e0">b <b>c</b></span> <mark>d</mark></p>'),
+    );
+    expect(p.runs.map((r) => (r as { marks?: { highlight?: string } }).marks?.highlight)).toEqual([
+      undefined,
+      '#ffe0e0',
+      '#ffe0e0',
+      undefined,
+      '#ffff00',
+    ]);
+  });
+});

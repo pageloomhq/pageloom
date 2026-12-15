@@ -42,6 +42,7 @@ i, em, cite, var, dfn, address { font-style: italic }
 u, ins { text-decoration: underline }
 s, strike, del { text-decoration: line-through }
 a { color: #0000ee; text-decoration: underline }
+mark { background-color: #ffff00; color: #000000 }
 sup { vertical-align: super }
 sub { vertical-align: sub }
 small { font-size: smaller }
@@ -55,6 +56,8 @@ hr { border-top: 1px solid #808080; margin-top: 0.5em; margin-bottom: 0.5em }
 export interface Edge {
   width: number;
   color: string;
+  /** Solid when left out. */
+  style?: 'dashed' | 'dotted';
 }
 
 export interface ComputedStyle {
@@ -509,7 +512,8 @@ export class Cascade {
       }
     }
     if (kind === 'none' || kind === 'hidden' || width <= 0 || edgeColor === '') return undefined;
-    if (kind !== 'solid') this.report.add(`value border-style: ${kind}`);
+    if (kind === 'dashed' || kind === 'dotted') return { width, color: edgeColor, style: kind };
+    if (kind !== 'solid') this.report.add(`value border-style: ${kind} (as solid)`);
     return { width, color: edgeColor };
   }
 
@@ -681,20 +685,41 @@ export class Cascade {
       }
       case 'border-color':
       case 'border-width':
-      case 'border-style': {
-        const parts = boxSides(words(value));
-        if (!parts) {
+      case 'border-style':
+      case 'border-top-color':
+      case 'border-right-color':
+      case 'border-bottom-color':
+      case 'border-left-color':
+      case 'border-top-width':
+      case 'border-right-width':
+      case 'border-bottom-width':
+      case 'border-left-width':
+      case 'border-top-style':
+      case 'border-right-style':
+      case 'border-bottom-style':
+      case 'border-left-style': {
+        const part = property.slice(property.lastIndexOf('-') + 1);
+        const one = SIDES.findIndex((s) => property === `border-${s}-${part}`);
+        const parts = one >= 0 ? [value] : boxSides(words(value));
+        if (!parts || (one >= 0 && words(value).length !== 1)) {
           this.skip(d);
           return;
         }
-        SIDES.forEach((_, i) => {
+        const sides = one >= 0 ? [one] : [0, 1, 2, 3];
+        sides.forEach((i, at) => {
           const current = style.border[i];
-          const word = parts[i] as string;
-          if (property === 'border-style') {
+          const word = parts[one >= 0 ? 0 : at] as string;
+          if (part === 'style') {
             const e = this.edge(word, style);
-            style.border[i] = e === null ? undefined : e && current ? { ...current } : e;
+            if (!e) {
+              style.border[i] = undefined;
+              return;
+            }
+            // A new style keeps the width and colour already given.
+            const kept = current ? { width: current.width, color: current.color } : e;
+            style.border[i] = e.style ? { ...kept, style: e.style } : kept;
           } else if (current) {
-            if (property === 'border-color') {
+            if (part === 'color') {
               const c = color(word);
               if (c && c !== 'transparent') current.color = c;
             } else {

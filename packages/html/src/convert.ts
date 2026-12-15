@@ -85,7 +85,13 @@ const isValidId = (id: string) =>
       c === '-',
   );
 
-const solid = (edge: Edge) => ({ width: edge.width, paint: { kind: 'solid', color: edge.color } });
+/** A CSS border edge as a stroke: dashes three widths long, dots as round caps two widths apart. */
+const solid = (edge: Edge) => ({
+  width: edge.width,
+  paint: { kind: 'solid', color: edge.color },
+  ...(edge.style === 'dashed' && { dash: [round(edge.width * 3), round(edge.width * 3)] }),
+  ...(edge.style === 'dotted' && { dash: [0, round(edge.width * 2)], cap: 'round' as const }),
+});
 
 function borderOf(style: ComputedStyle): Border | undefined {
   const [top, right, bottom, left] = style.border;
@@ -197,11 +203,11 @@ class Converter {
   // Inline content -------------------------------------------------------------------------
 
   /** Runs for inline nodes, with marks relative to the base style. */
-  runs(nodes: Node[], parent: ComputedStyle, link?: string): Run[] {
+  runs(nodes: Node[], parent: ComputedStyle, link?: string, highlight?: string): Run[] {
     const out: Run[] = [];
     for (const node of nodes) {
       if (node.kind === 'text') {
-        out.push(...this.textRuns(node.text, parent, link));
+        out.push(...this.textRuns(node.text, parent, link, highlight));
         continue;
       }
       const style = this.style(node);
@@ -237,12 +243,13 @@ class Converter {
         // A block inside inline content: keep its text in the line.
         this.report.add(`block in inline ${node.tag}`);
       }
-      out.push(...this.runs(node.children, style, target));
+      // An inline box's background is drawn behind its text.
+      out.push(...this.runs(node.children, style, target, style.background ?? highlight));
     }
     return out;
   }
 
-  textRuns(raw: string, style: ComputedStyle, link?: string): Run[] {
+  textRuns(raw: string, style: ComputedStyle, link?: string, highlight?: string): Run[] {
     let text = style.whiteSpace === 'pre' ? preserveSpaces(raw) : collapseSpaces(raw);
     if (style.textTransform === 'uppercase') text = text.toUpperCase();
     else if (style.textTransform === 'lowercase') text = text.toLowerCase();
@@ -268,6 +275,7 @@ class Converter {
       color: style.color,
       ...(style.letterSpacing !== 0 && { letterSpacing: style.letterSpacing }),
       ...(link && { link }),
+      ...(highlight && { highlight }),
     };
     if (style.whiteSpace !== 'pre') return [{ r: 'text', text, marks }];
     const out: Run[] = [];
