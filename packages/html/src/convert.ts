@@ -417,9 +417,6 @@ class Converter {
       const children = this.assemble(this.flow(element, style));
       return this.container('stack', element, style, children);
     }
-    if (style.justifyContent === 'space-between') {
-      this.report.add('value justify-content: space-between (equal widths)');
-    }
     const children: Block[] = [];
     const widths: Width[] = [];
     for (const child of element.children) {
@@ -441,8 +438,39 @@ class Converter {
             : undefined;
       if (!block) continue;
       children.push(block);
+      // Items take their content's width unless they grow; growing items share the rest equally.
       const w = childStyle.width;
-      widths.push(w === undefined ? 'fill' : typeof w === 'number' ? Math.round(w * 100) / 100 : w);
+      if (childStyle.flexGrow > 0 && childStyle.flexGrow !== 1) {
+        this.report.add('value flex-grow (other than 0 or 1)');
+      }
+      widths.push(
+        w !== undefined
+          ? typeof w === 'number'
+            ? round(w)
+            : w
+          : childStyle.flexGrow > 0
+            ? 'fill'
+            : 'auto',
+      );
+    }
+    // space-between, space-around and the end and center packings: empty growing items take the room.
+    const justify = style.justifyContent;
+    const spacer = (): Block =>
+      ({ id: this.id('g'), t: 'stack', children: [] }) as unknown as Block;
+    const grows = widths.some((w) => w === 'fill');
+    if (!grows && children.length > 0 && justify !== 'normal' && !justify.includes('start')) {
+      const at: number[] =
+        justify === 'space-between'
+          ? children.slice(1).map((_, i) => i + 1)
+          : justify === 'center' || justify.startsWith('space-')
+            ? [0, children.length]
+            : justify === 'flex-end' || justify === 'end'
+              ? [0]
+              : [];
+      for (const index of [...at].reverse()) {
+        children.splice(index, 0, spacer());
+        widths.splice(index, 0, 'fill');
+      }
     }
     return this.container('row', element, style, children, {
       ...(widths.some((w) => w !== 'fill') && { widths }),
@@ -535,6 +563,7 @@ class Converter {
 
     const grid: (TableCell | null | undefined)[][] = rowElements.map(() => []);
     const widths: (Width | undefined)[] = [];
+    const chars: number[] = [];
     rowElements.forEach((tr, r) => {
       let c = 0;
       for (const td of tr.children) {
@@ -556,6 +585,9 @@ class Converter {
           for (let dc = 0; dc < colspan; dc += 1)
             (grid[r + dr] as (TableCell | null | undefined)[])[c + dc] = null;
         row[c] = cell;
+        if (colspan === 1) {
+          chars[c] = Math.max(chars[c] ?? 0, collapseSpaces(textOf(td)).trim().length);
+        }
         if (colspan === 1 && widths[c] === undefined && cellStyle.width !== undefined) {
           const w = cellStyle.width;
           widths[c] = typeof w === 'number' ? Math.round(w * 100) / 100 : w;
@@ -574,10 +606,27 @@ class Converter {
     return {
       id: this.id('t', element),
       t: 'table',
-      columns: Array.from({ length: count }, (_, i) => ({ width: widths[i] ?? 'fill' })),
+      columns: this.columnWidths(element, widths, chars, count).map((width) => ({ width })),
       rows,
       headerRows: Math.min(headerRows, 3),
     } as Block;
+  }
+
+  /**
+   * Columns without a width take their content's width, as in a browser's automatic table layout. A
+   * table with a width of its own stretches: the room left goes to the column with the most text, as
+   * the nearest our columns come to a browser sharing it out by content width.
+   */
+  columnWidths(table: ElementNode, widths: (Width | undefined)[], chars: number[], count: number) {
+    const out: Width[] = Array.from({ length: count }, (_, i) => widths[i] ?? 'auto');
+    if (this.style(table).width === undefined) return out;
+    let widest = -1;
+    for (let i = 0; i < count; i += 1) {
+      if (out[i] !== 'auto') continue;
+      if (widest < 0 || (chars[i] ?? 0) > (chars[widest] ?? 0)) widest = i;
+    }
+    if (widest >= 0) out[widest] = 'fill';
+    return out;
   }
 
   cell(td: ElementNode, style: ComputedStyle, header: boolean): TableCell {
@@ -670,6 +719,11 @@ class Converter {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/** The text inside an element, as written. */
+function textOf(node: Node): string {
+  return node.kind === 'text' ? node.text : node.children.map(textOf).join('');
+}
 
 const NO_BREAK_SPACE = '\u00a0';
 const TAB_SIZE = 8;

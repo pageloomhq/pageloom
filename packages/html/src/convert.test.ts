@@ -35,11 +35,7 @@ describe('the invoice of the corpus', () => {
     ).text();
     const { template, unsupported } = htmlToTemplate(html);
     expect(validateTemplate(template).ok).toBe(true);
-    expect(unsupported).toEqual([
-      'attribute lang',
-      'value font-style: italic (no italic font)',
-      'value justify-content: space-between (equal widths)',
-    ]);
+    expect(unsupported).toEqual(['attribute lang', 'value font-style: italic (no italic font)']);
     expect(template.sections[0]?.page).toEqual({
       size: { width: 595.28, height: 841.89 },
       margins: { top: 57.02, right: 51.35, bottom: 57.02, left: 51.35 },
@@ -214,7 +210,36 @@ describe('blocks', () => {
         '<div style="display: flex; gap: 6pt"><div style="width: 100pt">a</div><div>b</div></div>',
       ),
     );
-    expect(row).toMatchObject({ t: 'row', gap: 6, widths: [100, 'fill'] });
+    expect(row).toMatchObject({ t: 'row', gap: 6, widths: [100, 'auto'] });
+  });
+
+  test('sizes flex items by content, lets them grow, and packs them', () => {
+    const widths = (css: string, items = '<div>a</div><div>b</div>') =>
+      (blocks(page(`<div style="display: flex; ${css}">${items}</div>`))[0] as { widths?: unknown })
+        .widths;
+    expect(widths('', '<div style="flex: 1">a</div><div>b</div>')).toEqual(['fill', 'auto']);
+    expect(widths('justify-content: space-between')).toEqual(['auto', 'fill', 'auto']);
+    expect(widths('justify-content: flex-end')).toEqual(['fill', 'auto', 'auto']);
+    expect(widths('justify-content: center')).toEqual(['fill', 'auto', 'auto', 'fill']);
+    expect(
+      validateTemplate(
+        htmlToTemplate(page('<div style="display:flex;justify-content:center"><p>a</p></div>'))
+          .template,
+      ).ok,
+    ).toBe(true);
+  });
+
+  test('sizes table columns by content, and a table with a width stretches its widest', () => {
+    const columns = (attrs: string) =>
+      (
+        blocks(
+          page(
+            `<table ${attrs}><tr><td>a</td><td style="width: 50pt">b</td><td>long text</td></tr></table>`,
+          ),
+        )[0] as { columns: { width: unknown }[] }
+      ).columns.map((c) => c.width);
+    expect(columns('')).toEqual(['auto', 50, 'auto']);
+    expect(columns('style="width: 100%"')).toEqual(['auto', 50, 'fill']);
   });
 
   test('turns lists into list paragraphs with levels', () => {
