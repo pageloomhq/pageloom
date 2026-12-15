@@ -1,0 +1,249 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "cap",
+          "t": "paragraph",
+          "style": "title",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Contents"
+            }
+          ]
+        },
+        {
+          "id": "toc",
+          "t": "toc",
+          "levels": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "intro",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Introduction"
+            }
+          ],
+          "breakBefore": "page"
+        },
+        {
+          "id": "a0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "a1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "a2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "aim",
+          "t": "heading",
+          "level": 2,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Aims"
+            }
+          ]
+        },
+        {
+          "id": "b0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "b1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "meth",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Method"
+            }
+          ],
+          "breakBefore": "page"
+        },
+        {
+          "id": "c0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "c1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "c2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "set",
+          "t": "heading",
+          "level": 2,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Set-up and materials"
+            }
+          ]
+        },
+        {
+          "id": "d0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "d1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "res",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Results"
+            }
+          ]
+        },
+        {
+          "id": "e0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        },
+        {
+          "id": "e1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. Pageloom lays the text of this document out in lines, fills each page, and numbers what the contents lists. "
+            }
+          ],
+          "style": "body"
+        }
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ],
+  "styles": {
+    "body": {
+      "size": 11,
+      "lineHeight": 1.35
+    },
+    "title": {
+      "size": 24,
+      "bold": true,
+      "lineHeight": 1.3
+    },
+    "toc": {
+      "size": 12,
+      "lineHeight": 1.6
+    }
+  }
+}
