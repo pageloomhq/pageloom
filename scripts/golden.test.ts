@@ -23,6 +23,7 @@ const MIXED = new Set([
   'html-ticket',
   'print-minutes',
   'print-variants',
+  'print-toc',
   'page-numbers',
   'last-footer',
   'linked-sections',

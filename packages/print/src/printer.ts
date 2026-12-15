@@ -91,6 +91,9 @@ const FONT_CACHE_BYTES = 64 * 1024 * 1024;
 
 const now = () => globalThis.performance.now();
 
+/** Header and footer HTML takes no table of contents. */
+const withoutToc = ({ toc: _, ...rest }: HtmlOptions): HtmlOptions => rest;
+
 /**
  * Options this release does not carry out yet. Those that protect or certify a file fail rather than
  * print without what was asked; the rest are left out with a warning.
@@ -110,7 +113,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     ['helpers', given.helpers],
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
-    ['toc', given.toc],
     ['watermark', given.watermark],
     ['prepend', given.prepend],
     ['append', given.append],
@@ -253,6 +255,14 @@ export function printTemplate(
   const htmlOptions: HtmlOptions = {
     css: resolved.css,
     images: sources.lookup,
+    bookmarks: resolved.bookmarks,
+    ...(resolved.toc?.enabled && {
+      toc: {
+        levels: resolved.toc.levels,
+        position: resolved.toc.position,
+        ...(resolved.toc.title !== undefined && { title: resolved.toc.title }),
+      },
+    }),
     fonts: [...new Set([...families, ...fonts.map((font) => font.family)])],
     page: {
       ...(page.size !== undefined && { size: resolved.page.size }),
@@ -275,7 +285,7 @@ export function printTemplate(
     parsed.template,
     resolved,
     options,
-    { ...htmlOptions, css: [], fields: fieldsOf(resolved, missing) },
+    { ...withoutToc(htmlOptions), css: [], bookmarks: [], fields: fieldsOf(resolved, missing) },
     warnings,
   );
   for (const name of missing) {
