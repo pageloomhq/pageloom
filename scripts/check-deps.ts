@@ -30,7 +30,7 @@ const ALLOWED: Record<string, string[]> = {
   engine: ['core', 'display-list', 'pdf'],
   plugins: ['core', 'display-list', 'engine'],
   html: ['core', 'engine'],
-  print: ['core', 'display-list', 'pdf', 'engine', 'html', 'plugins'],
+  print: ['core', 'display-list', 'pdf', 'engine', 'html', 'plugins', 'print-fonts-noto'],
   'print-fonts-noto': [],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
@@ -102,13 +102,19 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
           violations.push(`${where}: relative import "${spec}" leaves the package`);
         }
       } else if (spec.startsWith(SCOPE)) {
-        checkInternal(spec.slice(SCOPE.length).split('/')[0] ?? '', isTest, where);
+        const target = spec.slice(SCOPE.length).split('/')[0] ?? '';
+        checkInternal(target, isTest, where);
+        // The add-on stays optional: only print's server and CLI entries load it.
+        const entry = path === 'src/cli.ts' || path === 'src/server.ts';
+        if (self === 'print' && target === 'print-fonts-noto' && !entry && !isTest) {
+          violations.push(`${where}: only src/server.ts and src/cli.ts may import "${spec}"`);
+        }
       } else if (self !== 'testing' && TEST_ONLY.test(spec)) {
         violations.push(`${where}: only ${SCOPE}testing may import "${spec}"`);
       } else if (PORTABLE.has(self) && !isTest) {
         const panel = self === 'plugins' && PANEL_FILE.test(path);
         const cli =
-          (self === 'print' && path === 'src/cli.ts') ||
+          (self === 'print' && (path === 'src/cli.ts' || path === 'src/server.ts')) ||
           (self === 'print-fonts-noto' && path === 'src/server.ts');
         if ((isRuntimeModule(spec) && !cli) || (REACT.test(spec) && !panel)) {
           violations.push(`${where}: portable package must not import "${spec}"`);

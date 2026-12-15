@@ -171,6 +171,15 @@ describe('portable packages', () => {
     expect(check('packages/print', file('src/cli.ts'))).toEqual([]);
     expect(check('packages/print', file('src/index.ts'))).toHaveLength(1);
     expect(check('packages/print', source("import 'react';", 'src/cli.ts'))).toHaveLength(1);
+    expect(check('packages/print', file('src/server.ts'))).toEqual([]);
+    expect(check('packages/print-fonts-noto', file('src/server.ts'))).toEqual([]);
+    expect(check('packages/print-fonts-noto', file('src/index.ts'))).toHaveLength(1);
+  });
+
+  test('keeps the Noto add-on out of the portable print library', () => {
+    const noto = (path: string) => source("import '@pageloom/print-fonts-noto/server';", path);
+    expect(check('packages/print', noto('src/server.ts'))).toEqual([]);
+    expect(check('packages/print', noto('src/printer.ts'))).toHaveLength(1);
   });
 
   test('lets test files use bun:test', () => {

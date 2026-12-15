@@ -1,0 +1,194 @@
+#!/usr/bin/env bun
+// The print CLI (Bun and Node): `pageloom-print in.html -o out.pdf --size A4 --margin "30mm 18mm"`
+// (spec, sections 2 and 13). Flags win over `--options print.json`. No network: remote images stay out.
+import { readFile, writeFile } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { PrintError } from './errors';
+import type { FontInput, Length, Margins, PrintOptions } from './options';
+import { printHtml } from './server';
+
+export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
+
+  -o, --output <file>     PDF to write (default: the input with .pdf)
+      --options <file>    print options as JSON; flags win over it
+      --size <size>       A4, Letter, ... or "<width> <height>" such as "210mm 297mm"
+      --landscape         turn the page
+      --margin <m>        CSS shorthand: "20mm", "30mm 18mm", up to four lengths
+      --header <file>     header HTML
+      --footer <file>     footer HTML
+      --css <file>        extra style sheet (repeatable)
+      --font <file>       TrueType or OpenType font (repeatable)
+      --asset <name=file> image for src="asset:name" (repeatable)
+      --title <text>      document title
+      --lang <tag>        document language, such as en
+  -q, --quiet             no warnings on stderr
+  -h, --help              this help
+`;
+
+/** What the CLI reads, writes and reports through, so tests can run it without a terminal. */
+export interface CliIo {
+  read(path: string): Promise<Uint8Array>;
+  write(path: string, data: Uint8Array): Promise<void>;
+  out(text: string): void;
+  err(text: string): void;
+  print(options: PrintOptions): ReturnType<typeof printHtml>;
+}
+
+const nodeIo: CliIo = {
+  read: async (path) => new Uint8Array(await readFile(path)),
+  write: (path, data) => writeFile(path, data),
+  out: (text) => process.stdout.write(text),
+  err: (text) => process.stderr.write(text),
+  print: printHtml,
+};
+
+class UsageError extends Error {}
+
+type PageSize = NonNullable<NonNullable<PrintOptions['page']>['size']>;
+
+/** A size flag: a preset name, or two lengths. */
+export function sizeFlag(value: string): PageSize {
+  const parts = value.trim().split(' ').filter(Boolean);
+  if (parts.length === 1) return parts[0] as PageSize;
+  if (parts.length === 2) {
+    const [width, height] = parts.map(lengthFlag) as [Length, Length];
+    return { width, height };
+  }
+  throw new UsageError(`--size takes a name or two lengths, not "${value}"`);
+}
+
+const lengthFlag = (part: string): Length => {
+  const number = Number(part);
+  return (Number.isFinite(number) ? number : part) as Length;
+};
+
+/** A margin flag, as the CSS shorthand reads one to four lengths. */
+export function marginFlag(value: string): Margins {
+  const parts = value.trim().split(' ').filter(Boolean).map(lengthFlag);
+  const [top, right = top, bottom = top, left = right] = parts;
+  if (parts.length < 1 || parts.length > 4 || top === undefined) {
+    throw new UsageError(`--margin takes one to four lengths, not "${value}"`);
+  }
+  return { top, right, bottom, left } as Margins;
+}
+
+const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+/** Runs the CLI; the exit code: 0 printed, 1 the print failed, 2 a usage error. */
+export async function runCli(args: readonly string[], io: CliIo = nodeIo): Promise<number> {
+  let parsed: ReturnType<typeof parse>;
+  try {
+    parsed = parse(args);
+  } catch (error) {
+    io.err(`${(error as Error).message}\n\n${USAGE}`);
+    return 2;
+  }
+  const { values, positionals } = parsed;
+  if (values.help) {
+    io.out(USAGE);
+    return 0;
+  }
+  const input = positionals[0];
+  if (input === undefined || positionals.length > 1) {
+    io.err(`Give one HTML file.\n\n${USAGE}`);
+    return 2;
+  }
+  const output = values.output ?? join(dirname(input), `${basename(input, extname(input))}.pdf`);
+  try {
+    const options = await optionsOf(input, values, io);
+    const result = await io.print(options);
+    await io.write(output, result.pdf);
+    if (!values.quiet) {
+      for (const warning of result.warnings)
+        io.err(`warning ${warning.code}: ${warning.message}\n`);
+    }
+    io.out(`${output}: ${result.pages} page${result.pages === 1 ? '' : 's'}\n`);
+    return 0;
+  } catch (error) {
+    if (error instanceof UsageError) {
+      io.err(`${error.message}\n\n${USAGE}`);
+      return 2;
+    }
+    const code = error instanceof PrintError ? `${error.code}: ` : '';
+    io.err(`error ${code}${(error as Error).message}\n`);
+    return 1;
+  }
+}
+
+function parse(args: readonly string[]) {
+  return parseArgs({
+    args: [...args],
+    allowPositionals: true,
+    strict: true,
+    options: {
+      output: { type: 'string', short: 'o' },
+      options: { type: 'string' },
+      size: { type: 'string' },
+      landscape: { type: 'boolean' },
+      margin: { type: 'string' },
+      header: { type: 'string' },
+      footer: { type: 'string' },
+      css: { type: 'string', multiple: true },
+      font: { type: 'string', multiple: true },
+      asset: { type: 'string', multiple: true },
+      title: { type: 'string' },
+      lang: { type: 'string' },
+      quiet: { type: 'boolean', short: 'q' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+}
+
+type Values = ReturnType<typeof parse>['values'];
+
+async function optionsOf(input: string, values: Values, io: CliIo): Promise<PrintOptions> {
+  let base: PrintOptions = { html: '' };
+  if (values.options !== undefined) {
+    try {
+      base = JSON.parse(text(await io.read(values.options)));
+    } catch (error) {
+      throw new UsageError(`--options ${values.options}: ${(error as Error).message}`);
+    }
+    if (typeof base !== 'object' || base === null || Array.isArray(base)) {
+      throw new UsageError(`--options ${values.options}: not a JSON object`);
+    }
+  }
+  const page = { ...base.page };
+  if (values.size !== undefined) page.size = sizeFlag(values.size);
+  if (values.landscape) page.orientation = 'landscape';
+  if (values.margin !== undefined) page.margins = marginFlag(values.margin);
+  const assets: Record<string, Uint8Array> = { ...base.resources?.images };
+  for (const asset of values.asset ?? []) {
+    const equals = asset.indexOf('=');
+    if (equals < 1) throw new UsageError(`--asset takes name=file, not "${asset}"`);
+    assets[asset.slice(0, equals)] = await io.read(asset.slice(equals + 1));
+  }
+  const fonts: FontInput[] = [...(base.resources?.fonts ?? [])];
+  for (const font of values.font ?? []) fonts.push({ data: await io.read(font) });
+  const css = [...[base.css ?? []].flat()];
+  for (const sheet of values.css ?? []) css.push(text(await io.read(sheet)));
+  const html = (path: string) => io.read(path).then(text);
+  return {
+    ...base,
+    html: await html(input),
+    ...(css.length > 0 && { css }),
+    ...(Object.keys(page).length > 0 && { page }),
+    ...(values.header !== undefined && { header: { html: await html(values.header) } }),
+    ...(values.footer !== undefined && { footer: { html: await html(values.footer) } }),
+    ...((fonts.length > 0 || Object.keys(assets).length > 0) && {
+      resources: { ...base.resources, fonts, images: assets },
+    }),
+    ...((values.title !== undefined || values.lang !== undefined) && {
+      metadata: {
+        ...base.metadata,
+        ...(values.title !== undefined && { title: values.title }),
+        ...(values.lang !== undefined && { language: values.lang }),
+      },
+    }),
+  };
+}
+
+if (import.meta.main) {
+  process.exitCode = await runCli(process.argv.slice(2), nodeIo);
+}

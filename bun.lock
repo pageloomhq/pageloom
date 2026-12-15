@@ -109,12 +109,17 @@
     },
     "packages/print": {
       "name": "@pageloom/print",
+      "bin": {
+        "pageloom-print": "./src/cli.ts",
+      },
       "dependencies": {
         "@pageloom/core": "workspace:*",
         "@pageloom/engine": "workspace:*",
         "@pageloom/html": "workspace:*",
         "@pageloom/pdf": "workspace:*",
         "@pageloom/plugins": "workspace:*",
+        "@pageloom/print-fonts-noto": "workspace:*",
+        "harfbuzzjs": "1.6.4",
       },
     },
     "packages/print-fonts-noto": {
