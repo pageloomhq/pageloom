@@ -709,3 +709,24 @@ describe('header and footer fields', () => {
     expect(text(plain.runs)).toBe('{{page}}');
   });
 });
+
+describe('font families', () => {
+  test('the first family with fonts is used, sans-serif is Noto Sans, others are reported', () => {
+    const html = page(
+      '<p style="font-family: \'Brand Serif\', serif">a</p><p style="font-family: Courier, sans-serif">b</p><p style="font-family: monospace">c</p>',
+    );
+    const { template, unsupported } = htmlToTemplate(html, { fonts: ['Brand Serif'] });
+    const [a, b, c] = (template.sections[0]?.body ?? []) as (Block & { runs: Run[] })[];
+    const font = (block: typeof a) =>
+      (block?.runs[0] as { marks?: { font?: string } } | undefined)?.marks?.font;
+    expect(font(a)).toBe('font-1');
+    expect(font(b)).toBeUndefined();
+    expect(font(c)).toBeUndefined();
+    expect(template.fonts).toEqual([
+      { id: 'body', family: 'Noto Sans', source: 'builtin' },
+      { id: 'font-1', family: 'Brand Serif', source: 'builtin' },
+    ]);
+    expect(unsupported).toEqual(['value font-family: monospace']);
+    expect(validateTemplate(template).ok).toBe(true);
+  });
+});

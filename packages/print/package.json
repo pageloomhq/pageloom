@@ -13,6 +13,7 @@
     "@pageloom/core": "workspace:*",
     "@pageloom/engine": "workspace:*",
     "@pageloom/html": "workspace:*",
+    "@pageloom/pdf": "workspace:*",
     "@pageloom/plugins": "workspace:*"
   }
 }

@@ -99,11 +99,18 @@ describe('printing the body', () => {
     await expect(tooMany).rejects.toMatchObject({ code: 'render.page_limit' });
   });
 
-  test('a font of the print needs a family name for now', async () => {
+  test('a font of the print is named from its file, and font-family can choose it', async () => {
+    const math = await Bun.file(join(assets, 'NotoSansMath-Regular.ttf')).bytes();
+    const result = await printer.print({
+      html: '<p style="font-family: \'Noto Sans Math\', serif">x + y</p>',
+      resources: { fonts: [math] },
+    });
+    expect(result.warnings).toEqual([]);
+    expect(text(result.pdf)).toContain('NotoSansMath-Regular');
     const bytes = new Uint8Array([0, 1, 0, 0]);
     await expect(
       printer.print({ html: '<p>x</p>', resources: { fonts: [bytes] } }),
-    ).rejects.toThrow('resources.fonts[0]: Needs a family name for now.');
+    ).rejects.toThrow('resources.fonts[0]: The font file names no family; give one.');
   });
 });
 

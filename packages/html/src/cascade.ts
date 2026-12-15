@@ -67,6 +67,8 @@ export interface ComputedStyle {
   fontSize: number;
   bold: boolean;
   italic: boolean;
+  /** Inherited: a family the caller has fonts for; left out, the built-in Noto Sans. */
+  fontFamily?: string;
   textAlign: 'start' | 'center' | 'end' | 'justify';
   /** A multiple of the font size. */
   lineHeight: number;
@@ -166,6 +168,7 @@ function inherit(parent: ComputedStyle): ComputedStyle {
     fontSize: parent.fontSize,
     bold: parent.bold,
     italic: parent.italic,
+    ...(parent.fontFamily !== undefined && { fontFamily: parent.fontFamily }),
     textAlign: parent.textAlign,
     lineHeight: parent.lineHeight,
     letterSpacing: parent.letterSpacing,
@@ -287,6 +290,7 @@ const FIELDS: Record<string, string[]> = {
   'font-size': ['fontSize'],
   'font-weight': ['bold'],
   'font-style': ['italic'],
+  'font-family': ['fontFamily'],
   'text-align': ['textAlign'],
   'line-height': ['lineHeight'],
   'letter-spacing': ['letterSpacing'],
@@ -340,6 +344,7 @@ const INHERITED = new Set<keyof ComputedStyle>([
   'fontSize',
   'bold',
   'italic',
+  'fontFamily',
   'textAlign',
   'lineHeight',
   'letterSpacing',
@@ -357,10 +362,15 @@ export class Cascade {
   private readonly defaults: StyleSheet;
   private readonly budget: Budget = { left: LIMITS.matchSteps };
 
+  /** The families fonts are given for, by their name in lower case. */
+  private readonly families: Map<string, string>;
+
   constructor(
     styleTexts: string[],
     private readonly report: Report,
+    families: readonly string[] = [],
   ) {
+    this.families = new Map(families.map((family) => [family.toLowerCase(), family]));
     this.author = parseStyleSheets(styleTexts, report);
     this.defaults = parseStyleSheets([DEFAULT_CSS], report);
   }
@@ -876,10 +886,29 @@ export class Cascade {
         style.gap = l;
         return;
       }
-      case 'font-family':
-        // Only the built-in Noto Sans is used for now.
-        if (!value.includes('sans-serif') && !value.includes('noto sans')) this.skip(d);
+      case 'font-family': {
+        // The first family with fonts, or the built-in Noto Sans for sans-serif and itself.
+        for (const raw of d.value.split(',')) {
+          let name = raw.trim();
+          const quote = name[0];
+          if ((quote === '"' || quote === "'") && name.endsWith(quote) && name.length > 1) {
+            name = name.slice(1, -1).trim();
+          }
+          const key = name.toLowerCase();
+          const found = this.families.get(key);
+          if (found !== undefined && key !== 'noto sans') {
+            style.fontFamily = found;
+            return;
+          }
+          if (key === 'sans-serif' || key === 'noto sans' || key === 'system-ui') {
+            delete style.fontFamily;
+            return;
+          }
+        }
+        delete style.fontFamily;
+        this.skip(d);
         return;
+      }
       case 'flex-grow': {
         const n = Number(value);
         if (value !== '' && Number.isFinite(n) && n >= 0) style.flexGrow = n;

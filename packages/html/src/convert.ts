@@ -157,6 +157,8 @@ export interface Fields {
 
 export interface HtmlOptions {
   fields?: Fields;
+  /** Families the caller has fonts for, which `font-family` may choose; Noto Sans is always there. */
+  fonts?: readonly string[];
   /** Style sheets after the document's own, so they win where specificity is equal. */
   css?: readonly string[];
   page?: PageOverrides;
@@ -211,6 +213,16 @@ class Converter {
     return name;
   }
   cascade!: Cascade;
+  /** The template's fonts beside the body's Noto Sans, by family, in order of first use. */
+  readonly fonts = new Map<string, string>();
+
+  fontId(family: string): string {
+    const found = this.fonts.get(family);
+    if (found) return found;
+    const id = `font-${this.fonts.size + 1}`;
+    this.fonts.set(family, id);
+    return id;
+  }
 
   id(prefix: string, element?: ElementNode): string {
     const own = element?.id;
@@ -368,6 +380,7 @@ class Converter {
       ...(style.strike && { strike: true }),
       ...(style.script && { script: style.script }),
       color: style.color,
+      ...(style.fontFamily !== undefined && { font: this.fontId(style.fontFamily) }),
       ...(style.letterSpacing !== 0 && { letterSpacing: style.letterSpacing }),
       ...(link && { link }),
       ...(highlight && { highlight }),
@@ -1568,7 +1581,11 @@ function hoistFlow(top: Block, report: Report): Block {
 export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlResult {
   const converter = new Converter(options);
   const { root, styles } = parseDocument(html, converter.report);
-  converter.cascade = new Cascade([...styles, ...(options.css ?? [])], converter.report);
+  converter.cascade = new Cascade(
+    [...styles, ...(options.css ?? [])],
+    converter.report,
+    options.fonts ?? [],
+  );
   const body =
     root.children.find((n): n is ElementNode => n.kind === 'element' && n.tag === 'body') ?? root;
   const bodyStyle = converter.style(body);
@@ -1648,7 +1665,10 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
   return {
     template: {
       formatVersion: 2,
-      fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+      fonts: [
+        { id: 'body', family: 'Noto Sans', source: 'builtin' },
+        ...[...converter.fonts].map(([family, id]) => ({ id, family, source: 'builtin' as const })),
+      ],
       styles: {
         [BASE]: BASE_STYLE,
         ...Object.fromEntries([...converter.namedStyles.values()].map((n) => [n.name, n.style])),
