@@ -97,7 +97,7 @@ const htmlCase = (file: string): GoldenCase => ({
   async build() {
     const path = join(import.meta.dir, '../tests/corpus/html', `${file}.html`);
     const { template } = htmlToTemplate(await Bun.file(path).text());
-    const options = await allFontOptions([], []);
+    const options = await allFontOptions(await readAssets(join(path, '..')), []);
     const { displayLists, pdf, images } = await renderDocument(options, template, {});
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
     return { pages: displayLists, fonts, pdf, images };
@@ -168,6 +168,7 @@ export const CASES: GoldenCase[] = [
   folderCase('contents'),
   htmlCase('invoice'),
   htmlCase('letter'),
+  htmlCase('notice'),
   htmlCase('report'),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),

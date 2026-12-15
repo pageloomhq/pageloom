@@ -1,11 +1,11 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** HTML N2a (ADR 0084): content-sized flex items and table columns, flex packing. N1 cascade (#80,
-  ADR 0083, `check:html-styles` in CI), N0 (#79). Corpus: invoice, letter, report (goldens user approved).
-- **State:** all on `main` once the N2a PR merges; CI green. `golden` 59. CI: `bench` warns on time, fails on hash or memory (ADR 0060);
+- **Last item worked on:** HTML N2b images (ADR 0085: `asset:` or `options.images`); N2a (#81, ADR 0084) content sizing. N1 cascade (#80,
+  ADR 0083, `check:html-styles` in CI), N0 (#79). Corpus: invoice, letter, notice, report.
+- **State:** all on `main` once the N2a PR merges; CI green. `golden` 60. CI: `bench` warns on time, fails on hash or memory (ADR 0060);
   four canvas shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens `columns-resume`, `lists`, `captions`
-- **Next item:** N2 rest: images (`img` with https and asset sources), inline-block, relative and absolute positioning. Gaps: italics,
+- **Next item:** N2 rest: inline-block, relative and absolute positioning; then N3 pagination and print CSS. Gaps: italics,
   monospace, `lang` (named-style `lang` not requested from fonts, `engine/src/resolve/fonts.ts:245`); hairlines between filled cells
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
@@ -32,7 +32,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). After each `/handoff`, run `/next-step` and start the item without waiting (user rule). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`

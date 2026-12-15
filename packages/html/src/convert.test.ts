@@ -295,3 +295,39 @@ describe('hostile input', () => {
     expect(code(page('<p style="color: ;;; {{">x</p><table><td>y', '<style>p { color'))).toBe('ok');
   });
 });
+
+describe('images', () => {
+  test('an image alone on its line is an image block, placed by the text alignment', () => {
+    expect(blocks(page('<div><img src="asset:logo" alt="Logo"></div>'))[0]).toMatchObject({
+      t: 'image',
+      source: { kind: 'asset', assetId: 'logo' },
+      align: { x: 'start', y: 'start' },
+      alt: 'Logo',
+    });
+    expect(
+      blocks(
+        page('<div style="text-align: center"><img src="asset:a" style="width: 50%"></div>'),
+      )[0],
+    ).toMatchObject({ t: 'row', widths: ['fill', '50%', 'fill'] });
+  });
+
+  test('an image in text is an image run, which needs a height', () => {
+    const { template, unsupported } = htmlToTemplate(
+      page('<p>a <img src="asset:x" height="16"> b <img src="asset:y"></p>'),
+    );
+    const p = template.sections[0]?.body[0] as Block & { runs: Run[] };
+    expect(p.runs[1]).toEqual({ r: 'image', source: { kind: 'asset', assetId: 'x' }, height: 12 });
+    expect(unsupported).toEqual(['inline image without a height']);
+  });
+
+  test('other sources go through the resolver, or are reported', () => {
+    const images = (src: string) => (src === 'https://example.com/a.png' ? 'a' : undefined);
+    const html = page(
+      '<p><img src="https://example.com/a.png"></p><p><img src="data:image/png;base64,AA"></p>',
+    );
+    const result = htmlToTemplate(html, { images });
+    expect(result.template.sections[0]?.body).toHaveLength(1);
+    expect(result.unsupported).toEqual(['image source data:']);
+    expect(htmlToTemplate(html).unsupported).toEqual(['image source data:', 'image source https:']);
+  });
+});
