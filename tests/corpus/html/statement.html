@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Statement</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm }
+  @page :first { margin-top: 30mm }
+  body { margin: 0; font-size: 9pt; line-height: 1.35; color: #1d2530 }
+  h1 { font-size: 18pt; margin: 0 0 4pt; color: #0f3d5e }
+  h2 { font-size: 12pt; margin: 14pt 0 6pt; color: #0f3d5e; break-after: avoid }
+  .meta { color: #4a5663; margin: 0 0 10pt }
+  table { width: 100%; border-collapse: collapse }
+  th { text-align: left; padding: 4pt; border-bottom: 1pt solid #0f3d5e; font-size: 8.5pt }
+  td { padding: 4pt; border-bottom: 0.5pt solid #c9d2db }
+  tr { break-inside: avoid }
+  .num { text-align: right }
+  .notes { break-before: page }
+  .notes p { orphans: 3; widows: 3 }
+</style>
+</head>
+<body>
+  <h1>Account statement</h1>
+  <p class="meta">Northwind Studio · Current account 4402 1187 · 1 to 22 November 2026</p>
+  <h2>Transactions</h2>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Description</th><th class="num">Paid out</th><th class="num">Paid in</th><th class="num">Balance</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>01 Nov</td><td>Card payment, Harbour Café</td><td class="num">856.90</td><td class="num"></td><td class="num">49,143.10</td></tr>
+      <tr><td>01 Nov</td><td>Software subscription</td><td class="num">403.44</td><td class="num"></td><td class="num">48,739.66</td></tr>
+      <tr><td>01 Nov</td><td>Paper stock, Mill Lane Supplies</td><td class="num">1,043.00</td><td class="num"></td><td class="num">47,696.66</td></tr>
+      <tr><td>02 Nov</td><td>Client payment, Brightwater Hotel</td><td class="num"></td><td class="num">1,714.38</td><td class="num">49,411.04</td></tr>
+      <tr><td>02 Nov</td><td>Printer maintenance</td><td class="num">134.57</td><td class="num"></td><td class="num">49,276.47</td></tr>
+      <tr><td>02 Nov</td><td>Bank charges</td><td class="num">197.88</td><td class="num"></td><td class="num">49,078.59</td></tr>
+      <tr><td>03 Nov</td><td>Ink and toner</td><td class="num">1,412.78</td><td class="num"></td><td class="num">47,665.81</td></tr>
+      <tr><td>03 Nov</td><td>Transfer from Lindqvist & Co</td><td class="num"></td><td class="num">254.75</td><td class="num">47,920.56</td></tr>
+      <tr><td>03 Nov</td><td>Rent, Harbour Lane studio</td><td class="num">966.63</td><td class="num"></td><td class="num">46,953.93</td></tr>
+      <tr><td>04 Nov</td><td>Courier, Swift Parcel</td><td class="num">1,535.74</td><td class="num"></td><td class="num">45,418.19</td></tr>
+      <tr><td>04 Nov</td><td>Electricity</td><td class="num">160.04</td><td class="num"></td><td class="num">45,258.15</td></tr>
+      <tr><td>04 Nov</td><td>Client payment, Oak Street Books</td><td class="num"></td><td class="num">1,338.21</td><td class="num">46,596.36</td></tr>
+      <tr><td>05 Nov</td><td>Card payment, Harbour Café</td><td class="num">570.81</td><td class="num"></td><td class="num">46,025.55</td></tr>
+      <tr><td>05 Nov</td><td>Software subscription</td><td class="num">106.29</td><td class="num"></td><td class="num">45,919.26</td></tr>
+      <tr><td>05 Nov</td><td>Paper stock, Mill Lane Supplies</td><td class="num">233.30</td><td class="num"></td><td class="num">45,685.96</td></tr>
+      <tr><td>06 Nov</td><td>Client payment, Brightwater Hotel</td><td class="num"></td><td class="num">1,144.77</td><td class="num">46,830.73</td></tr>
+      <tr><td>06 Nov</td><td>Printer maintenance</td><td class="num">1,104.21</td><td class="num"></td><td class="num">45,726.52</td></tr>
+      <tr><td>06 Nov</td><td>Bank charges</td><td class="num">191.12</td><td class="num"></td><td class="num">45,535.40</td></tr>
+      <tr><td>07 Nov</td><td>Ink and toner</td><td class="num">638.88</td><td class="num"></td><td class="num">44,896.52</td></tr>
+      <tr><td>07 Nov</td><td>Transfer from Lindqvist & Co</td><td class="num"></td><td class="num">245.79</td><td class="num">45,142.31</td></tr>
+      <tr><td>07 Nov</td><td>Rent, Harbour Lane studio</td><td class="num">1,452.53</td><td class="num"></td><td class="num">43,689.78</td></tr>
+      <tr><td>08 Nov</td><td>Courier, Swift Parcel</td><td class="num">1,120.85</td><td class="num"></td><td class="num">42,568.93</td></tr>
+      <tr><td>08 Nov</td><td>Electricity</td><td class="num">162.95</td><td class="num"></td><td class="num">42,405.98</td></tr>
+      <tr><td>08 Nov</td><td>Client payment, Oak Street Books</td><td class="num"></td><td class="num">1,490.30</td><td class="num">43,896.28</td></tr>
+      <tr><td>09 Nov</td><td>Card payment, Harbour Café</td><td class="num">332.53</td><td class="num"></td><td class="num">43,563.75</td></tr>
+      <tr><td>09 Nov</td><td>Software subscription</td><td class="num">593.20</td><td class="num"></td><td class="num">42,970.55</td></tr>
+      <tr><td>09 Nov</td><td>Paper stock, Mill Lane Supplies</td><td class="num">1,661.14</td><td class="num"></td><td class="num">41,309.41</td></tr>
+      <tr><td>10 Nov</td><td>Client payment, Brightwater Hotel</td><td class="num"></td><td class="num">1,652.77</td><td class="num">42,962.18</td></tr>
+      <tr><td>10 Nov</td><td>Printer maintenance</td><td class="num">1,536.29</td><td class="num"></td><td class="num">41,425.89</td></tr>
+      <tr><td>10 Nov</td><td>Bank charges</td><td class="num">170.16</td><td class="num"></td><td class="num">41,255.73</td></tr>
+      <tr><td>11 Nov</td><td>Ink and toner</td><td class="num">1,520.84</td><td class="num"></td><td class="num">39,734.89</td></tr>
+      <tr><td>11 Nov</td><td>Transfer from Lindqvist & Co</td><td class="num"></td><td class="num">1,542.96</td><td class="num">41,277.85</td></tr>
+      <tr><td>11 Nov</td><td>Rent, Harbour Lane studio</td><td class="num">1,047.87</td><td class="num"></td><td class="num">40,229.98</td></tr>
+      <tr><td>12 Nov</td><td>Courier, Swift Parcel</td><td class="num">137.99</td><td class="num"></td><td class="num">40,091.99</td></tr>
+      <tr><td>12 Nov</td><td>Electricity</td><td class="num">587.55</td><td class="num"></td><td class="num">39,504.44</td></tr>
+      <tr><td>12 Nov</td><td>Client payment, Oak Street Books</td><td class="num"></td><td class="num">130.11</td><td class="num">39,634.55</td></tr>
+      <tr><td>13 Nov</td><td>Card payment, Harbour Café</td><td class="num">1,467.26</td><td class="num"></td><td class="num">38,167.29</td></tr>
+      <tr><td>13 Nov</td><td>Software subscription</td><td class="num">357.10</td><td class="num"></td><td class="num">37,810.19</td></tr>
+      <tr><td>13 Nov</td><td>Paper stock, Mill Lane Supplies</td><td class="num">767.19</td><td class="num"></td><td class="num">37,043.00</td></tr>
+      <tr><td>14 Nov</td><td>Client payment, Brightwater Hotel</td><td class="num"></td><td class="num">1,106.74</td><td class="num">38,149.74</td></tr>
+      <tr><td>14 Nov</td><td>Printer maintenance</td><td class="num">386.15</td><td class="num"></td><td class="num">37,763.59</td></tr>
+      <tr><td>14 Nov</td><td>Bank charges</td><td class="num">1,425.37</td><td class="num"></td><td class="num">36,338.22</td></tr>
+      <tr><td>15 Nov</td><td>Ink and toner</td><td class="num">316.78</td><td class="num"></td><td class="num">36,021.44</td></tr>
+      <tr><td>15 Nov</td><td>Transfer from Lindqvist & Co</td><td class="num"></td><td class="num">1,504.61</td><td class="num">37,526.05</td></tr>
+      <tr><td>15 Nov</td><td>Rent, Harbour Lane studio</td><td class="num">816.66</td><td class="num"></td><td class="num">36,709.39</td></tr>
+      <tr><td>16 Nov</td><td>Courier, Swift Parcel</td><td class="num">1,476.68</td><td class="num"></td><td class="num">35,232.71</td></tr>
+      <tr><td>16 Nov</td><td>Electricity</td><td class="num">1,795.82</td><td class="num"></td><td class="num">33,436.89</td></tr>
+      <tr><td>16 Nov</td><td>Client payment, Oak Street Books</td><td class="num"></td><td class="num">481.76</td><td class="num">33,918.65</td></tr>
+      <tr><td>17 Nov</td><td>Card payment, Harbour Café</td><td class="num">278.15</td><td class="num"></td><td class="num">33,640.50</td></tr>
+      <tr><td>17 Nov</td><td>Software subscription</td><td class="num">1,532.62</td><td class="num"></td><td class="num">32,107.88</td></tr>
+      <tr><td>17 Nov</td><td>Paper stock, Mill Lane Supplies</td><td class="num">1,505.37</td><td class="num"></td><td class="num">30,602.51</td></tr>
+      <tr><td>18 Nov</td><td>Client payment, Brightwater Hotel</td><td class="num"></td><td class="num">1,682.87</td><td class="num">32,285.38</td></tr>
+      <tr><td>18 Nov</td><td>Printer maintenance</td><td class="num">500.49</td><td class="num"></td><td class="num">31,784.89</td></tr>
+      <tr><td>18 Nov</td><td>Bank charges</td><td class="num">984.21</td><td class="num"></td><td class="num">30,800.68</td></tr>
+      <tr><td>19 Nov</td><td>Ink and toner</td><td class="num">263.40</td><td class="num"></td><td class="num">30,537.28</td></tr>
+      <tr><td>19 Nov</td><td>Transfer from Lindqvist & Co</td><td class="num"></td><td class="num">1,443.87</td><td class="num">31,981.15</td></tr>
+      <tr><td>19 Nov</td><td>Rent, Harbour Lane studio</td><td class="num">172.59</td><td class="num"></td><td class="num">31,808.56</td></tr>
+      <tr><td>20 Nov</td><td>Courier, Swift Parcel</td><td class="num">1,487.45</td><td class="num"></td><td class="num">30,321.11</td></tr>
+      <tr><td>20 Nov</td><td>Electricity</td><td class="num">164.24</td><td class="num"></td><td class="num">30,156.87</td></tr>
+      <tr><td>20 Nov</td><td>Client payment, Oak Street Books</td><td class="num"></td><td class="num">1,630.69</td><td class="num">31,787.56</td></tr>
+      <tr><td>21 Nov</td><td>Card payment, Harbour Café</td><td class="num">547.90</td><td class="num"></td><td class="num">31,239.66</td></tr>
+      <tr><td>21 Nov</td><td>Software subscription</td><td class="num">1,309.32</td><td class="num"></td><td class="num">29,930.34</td></tr>
+      <tr><td>21 Nov</td><td>Paper stock, Mill Lane Supplies</td><td class="num">1,791.62</td><td class="num"></td><td class="num">28,138.72</td></tr>
+      <tr><td>22 Nov</td><td>Client payment, Brightwater Hotel</td><td class="num"></td><td class="num">1,401.87</td><td class="num">29,540.59</td></tr>
+    </tbody>
+  </table>
+  <div class="notes">
+    <h2>Notes</h2>
+    <p>Balances are shown in rupees at the end of each day's last transaction. Card payments appear on the day the merchant
+       settles them, which may be a day or two after the purchase. Transfers between your own accounts are listed once.</p>
+    <p>If anything on this statement looks wrong, tell us within sixty days of the statement date. We look into every
+       question and write back within ten working days, sooner for card payments you do not recognise. Keep this statement
+       with your accounts: it is a record of every payment in and out for the period.</p>
+  </div>
+</body>
+</html>

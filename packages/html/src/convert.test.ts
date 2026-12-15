@@ -35,7 +35,11 @@ describe('the invoice of the corpus', () => {
     ).text();
     const { template, unsupported } = htmlToTemplate(html);
     expect(validateTemplate(template).ok).toBe(true);
-    expect(unsupported).toEqual(['attribute lang', 'value font-style: italic (no italic font)']);
+    expect(unsupported).toEqual([
+      'attribute lang',
+      'table footer on every page (shown once, at the end)',
+      'value font-style: italic (no italic font)',
+    ]);
     expect(template.sections[0]?.page).toEqual({
       size: { width: 595.28, height: 841.89 },
       margins: { top: 57.02, right: 51.35, bottom: 57.02, left: 51.35 },
@@ -422,6 +426,65 @@ describe('inline-block and positioning', () => {
       'position: absolute inside a positioned box (kept in the flow)',
       'position: fixed without top, or bottom and height (kept in the flow)',
       'value position: relative (offsets ignored)',
+    ]);
+  });
+});
+
+describe('pagination', () => {
+  const converted = (body: string, head = '') => {
+    const { template, unsupported } = htmlToTemplate(page(body, head));
+    expect(validateTemplate(template).ok).toBe(true);
+    const section = template.sections[0] as { body: Block[]; page: object };
+    return {
+      body: section.body as (Block & Record<string, unknown>)[],
+      page: section.page,
+      unsupported,
+    };
+  };
+
+  test('maps break rules, orphans and widows onto the blocks of the body', () => {
+    const { body, unsupported } = converted(
+      '<h2 style="break-after: avoid">A</h2><p style="orphans: 3; widows: 4">b</p>' +
+        '<p style="break-before: right">c</p><p>d</p><p style="break-before: avoid">e</p>' +
+        '<div style="page-break-inside: avoid; border: 1pt solid">f</div>',
+    );
+    expect(
+      body.map((b) => [b.keepWithNext, b.orphans, b.widows, b.breakBefore, b.keepTogether]),
+    ).toEqual([
+      [true, undefined, undefined, undefined, undefined],
+      [undefined, 3, 4, undefined, undefined],
+      [undefined, undefined, undefined, 'oddPage', undefined],
+      [true, undefined, undefined, undefined, undefined],
+      [undefined, undefined, undefined, undefined, undefined],
+      [undefined, undefined, undefined, undefined, true],
+    ]);
+    expect(unsupported).toEqual([]);
+  });
+
+  test('keeps rows whole when they ask, and reports rules inside a box', () => {
+    const { body, unsupported } = converted(
+      '<style>td, th { padding: 4pt }</style><table><thead><tr><th>h</th></tr></thead>' +
+        '<tr style="break-inside: avoid"><td>a</td></tr></table>' +
+        '<div style="border: 1pt solid"><p>x</p><p style="widows: 3">y</p></div>',
+    );
+    expect(body[0]).toMatchObject({ t: 'table', headerRows: 1, allowRowSplit: false });
+    expect(unsupported).toEqual(['orphans and widows inside a box']);
+  });
+
+  test('gives the first page its own margins above and below', () => {
+    const { page: setup, unsupported } = converted(
+      '<p>a</p>',
+      '<style>@page { margin: 20pt } @page :first { margin-top: 60pt; margin-left: 30pt } ' +
+        '@page :left { margin: 0 } @page { @top-center { content: "x" } } body { margin: 0 }</style>',
+    );
+    expect(setup).toMatchObject({
+      margins: { top: 20, right: 20, bottom: 20, left: 20 },
+      firstPageMargins: { top: 60 },
+    });
+    expect(unsupported).toEqual([
+      '@page :first margin left or right',
+      '@page :left',
+      'page margin box @top-center',
     ]);
   });
 });

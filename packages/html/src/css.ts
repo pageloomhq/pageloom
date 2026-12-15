@@ -23,6 +23,8 @@ export interface StyleSheet {
   rules: Rule[];
   /** Declarations of `@page` rules without a page selector, in order. */
   page: Declaration[];
+  /** Declarations of `@page :first` rules, in order. */
+  firstPage: Declaration[];
 }
 
 const toArray = <T>(list: List<T> | null | undefined): T[] => (list ? list.toArray() : []);
@@ -51,15 +53,20 @@ export function parseStyleSheets(texts: string[], report: Report): StyleSheet {
   if (total > LIMITS.cssChars) {
     throw new HtmlError('html.too_large', `The CSS is longer than ${LIMITS.cssChars} characters.`);
   }
-  const sheet: StyleSheet = { rules: [], page: [] };
+  const sheet: StyleSheet = { rules: [], page: [], firstPage: [] };
   let order = 0;
   const collect = (nodes: CssNode[]) => {
     for (const node of nodes) {
       if (node.type === 'Atrule') {
         const name = node.name.toLowerCase();
         const prelude = rawText(node.prelude).trim().toLowerCase();
-        if (name === 'page' && prelude === '') {
-          sheet.page.push(...declarationsOf(node.block));
+        if (name === 'page') {
+          for (const box of toArray(node.block?.type === 'Block' ? node.block.children : null)) {
+            if (box.type === 'Atrule') report.add(`page margin box @${box.name.toLowerCase()}`);
+          }
+          if (prelude === '') sheet.page.push(...declarationsOf(node.block));
+          else if (prelude === ':first') sheet.firstPage.push(...declarationsOf(node.block));
+          else report.add(`@page ${prelude}`);
         } else if (name === 'media') {
           // We make print: rules for print or all media apply, others do not.
           if (prelude === 'print' || prelude === 'all') collect(toArray(node.block?.children));

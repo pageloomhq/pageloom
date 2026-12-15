@@ -346,6 +346,9 @@ class Converter {
       style: this.styleName(base),
       runs: relative,
       ...(Object.keys(paragraph).length > 0 && { paragraph }),
+      // CSS and the engine both keep two lines by default.
+      ...(style.orphans !== 2 && { orphans: style.orphans }),
+      ...(style.widows !== 2 && { widows: style.widows }),
     } as Block;
   }
 
@@ -458,6 +461,11 @@ class Converter {
       }
       if (this.outOfFlow(child as ElementNode)) continue;
       flush();
+      // `break-before: avoid` keeps the block before with this one.
+      const previous = items.at(-1);
+      if (previous && this.style(child as ElementNode).breakBefore === 'avoid') {
+        previous.block = { ...previous.block, keepWithNext: true } as Block;
+      }
       items.push(...this.block(child as ElementNode, listLevel));
     }
     flush();
@@ -469,8 +477,9 @@ class Converter {
     const style = this.style(element);
     const margin = style.margin;
     const flowOptions = {
-      ...(style.breakBefore && { breakBefore: style.breakBefore }),
-      ...(style.breakAfter && { breakAfter: style.breakAfter }),
+      ...(style.breakBefore && style.breakBefore !== 'avoid' && { breakBefore: style.breakBefore }),
+      ...(style.breakAfter && style.breakAfter !== 'avoid' && { breakAfter: style.breakAfter }),
+      ...(style.breakAfter === 'avoid' && { keepWithNext: true }),
       ...(style.breakInside && { keepTogether: true }),
     };
     const one = (block: Block | undefined): Item[] =>
@@ -732,11 +741,16 @@ class Converter {
    * The positioned boxes as underlay (negative z-index) and overlay items. Their containing block is
    * the page area: of the first page for `absolute`, of every page for `fixed`.
    */
-  layers(area: Frame, body: ComputedStyle): { underlay: PageItem[]; overlay: PageItem[] } {
+  layers(
+    pageArea: Frame,
+    firstArea: Frame,
+    body: ComputedStyle,
+  ): { underlay: PageItem[]; overlay: PageItem[] } {
     const underlay: PageItem[] = [];
     const overlay: PageItem[] = [];
     const sorted = [...this.positioned].sort((a, b) => a.style.zIndex - b.style.zIndex);
     for (const { style, block, empty } of sorted) {
+      const area = style.position === 'fixed' ? pageArea : firstArea;
       const [top, right, bottom, left] = style.inset.map((inset, i) =>
         inset === undefined
           ? undefined
@@ -947,12 +961,18 @@ class Converter {
       }),
     );
     if (headerRows > 3) this.report.add('more than 3 header rows');
+    // Browsers repeat a table's footer on every page; ours stands once, at the end.
+    if (groups.some((g) => g.footer && g.rows.length > 0)) {
+      this.report.add('table footer on every page (shown once, at the end)');
+    }
+    const keepRows = rowElements.some((tr) => this.style(tr).breakInside === 'avoid');
     return {
       id: this.id('t', element),
       t: 'table',
       columns: this.columnWidths(element, widths, chars, count).map((width) => ({ width })),
       rows,
       headerRows: Math.min(headerRows, 3),
+      ...(keepRows && { allowRowSplit: false }),
     } as Block;
   }
 
@@ -1047,20 +1067,45 @@ class Converter {
         else if (lengths.length === 1) size = { width: lengths[0], height: lengths[0] } as never;
         else if (!parts.every((p) => p === 'landscape' || p === 'portrait' || p === 'auto'))
           this.report.add(`value @page size: ${value}`);
-      } else if (d.property === 'margin') {
-        const sides = boxSides(words(value).map((p) => length(p, { fontSize: ROOT_SIZE })));
-        if (sides?.every((n) => n !== undefined && n >= 0)) margins = sides as number[];
-        else this.report.add(`value @page margin: ${value}`);
-      } else this.report.add(`property @page ${d.property}`);
+      } else if (!this.pageMargin(d, margins)) this.report.add(`property @page ${d.property}`);
+    }
+    // The first page may have other margins above and below; the engine keeps its width.
+    const first = [...margins];
+    for (const d of this.cascade.firstPage) {
+      if (!this.pageMargin(d, first)) this.report.add(`property @page :first ${d.property}`);
+    }
+    if (first[1] !== margins[1] || first[3] !== margins[3]) {
+      this.report.add('@page :first margin left or right');
     }
     if (typeof size === 'object' && landscape && size.width < size.height) {
       size = { width: size.height, height: size.width };
     }
+    const firstPageMargins = {
+      ...(first[0] !== margins[0] && { top: round(first[0] ?? 0) }),
+      ...(first[2] !== margins[2] && { bottom: round(first[2] ?? 0) }),
+    };
     return {
       size:
         typeof size === 'object' ? { width: round(size.width), height: round(size.height) } : size,
       margins: box(margins.map(round)),
+      ...(Object.keys(firstPageMargins).length > 0 && { firstPageMargins }),
     };
+  }
+
+  /** Applies an `@page` margin declaration to `margins`; false for another property. */
+  pageMargin(d: { property: string; value: string }, margins: number[]): boolean {
+    const value = d.value.toLowerCase();
+    const side = ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'].indexOf(d.property);
+    if (d.property !== 'margin' && side < 0) return false;
+    const parts = words(value).map((p) => length(p, { fontSize: ROOT_SIZE }));
+    const sides = side < 0 ? boxSides(parts) : parts.length === 1 ? parts : undefined;
+    if (!sides?.every((n) => n !== undefined && n >= 0)) {
+      this.report.add(`value @page ${d.property}: ${value}`);
+      return true;
+    }
+    if (side < 0) margins.splice(0, 4, ...(sides as number[]));
+    else margins[side] = sides[0] as number;
+    return true;
   }
 }
 
@@ -1124,7 +1169,14 @@ function preserveSpaces(text: string): string {
   return out;
 }
 
-const FLOW_KEYS = ['breakBefore', 'breakAfter', 'keepTogether'] as const;
+const FLOW_KEYS = [
+  'breakBefore',
+  'breakAfter',
+  'keepTogether',
+  'keepWithNext',
+  'orphans',
+  'widows',
+] as const;
 
 /** The blocks directly inside a block, in order. */
 function inner(block: Block): Block[] {
@@ -1149,6 +1201,9 @@ function hoistFlow(top: Block, report: Report): Block {
         if (record[key] === undefined) continue;
         if (key === 'breakBefore' && isFirst) out.breakBefore = record[key];
         else if (key === 'breakAfter' && isLast) out.breakAfter = record[key];
+        else if (key === 'keepWithNext' && isLast) out.keepWithNext = record[key];
+        else if (key === 'orphans' || key === 'widows')
+          report.add('orphans and widows inside a box');
         else report.add(`page break rule inside a box (${key})`);
         delete record[key];
       }
@@ -1178,13 +1233,15 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
       ? page.size
       : (PAGE_SIZES[page.size.toLowerCase()] ?? PAGE_SIZES.a4);
   const margins = page.margins as { top: number; right: number; bottom: number; left: number };
+  const areaOf = (m: typeof margins): Frame => ({
+    x: m.left,
+    y: m.top,
+    w: (paper?.width ?? 0) - m.left - m.right,
+    h: (paper?.height ?? 0) - m.top - m.bottom,
+  });
   const { underlay, overlay } = converter.layers(
-    {
-      x: margins.left,
-      y: margins.top,
-      w: (paper?.width ?? 0) - margins.left - margins.right,
-      h: (paper?.height ?? 0) - margins.top - margins.bottom,
-    },
+    areaOf(margins),
+    areaOf({ ...margins, ...page.firstPageMargins }),
     bodyStyle,
   );
   // The body's margins (8 px by default, as in browsers) and padding add to the page margins.
@@ -1200,6 +1257,13 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     bottom: round(page.margins.bottom + mb),
     left: round(page.margins.left + ml),
   };
+  if (page.firstPageMargins) {
+    const { top, bottom } = page.firstPageMargins;
+    page.firstPageMargins = {
+      ...(top !== undefined && { top: round(top + mt) }),
+      ...(bottom !== undefined && { bottom: round(bottom + mb) }),
+    };
+  }
   // The `lang` attribute is not passed on yet: a language on a named style is not requested from
   // the fonts (engine/src/resolve/fonts.ts:245).
   if (root.attrs.has('lang')) converter.report.add('attribute lang');
