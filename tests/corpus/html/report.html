@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quarterly report</title>
+<style>
+  :root { --ink: #1b2430; --muted: hsl(215, 14%, 45%); --accent: hsl(162, 63%, 32%); --rule: #d5dbe3 }
+  @page { size: A4; margin: 20mm }
+  body { margin: 0; font: 10.5pt/1.45 "Noto Sans", sans-serif; color: var(--ink) }
+  h1 { font-size: 20pt; margin: 0 0 4pt; color: var(--accent) }
+  h1 + p { margin-top: 0; color: var(--muted) }
+  h2 { font-size: 13pt; margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid var(--rule) }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt }
+  p { margin: 0 0 8pt }
+  .summary { display: flex; gap: 10pt; margin: 12pt 0 }
+  .summary > div { padding: 8pt; border: 1px solid var(--rule); background: #f7f9fb }
+  .summary strong { font-size: 16pt; color: var(--accent) }
+  .summary span { color: var(--muted); font-size: 8.5pt; text-transform: uppercase; letter-spacing: 0.4pt }
+  table { margin: 6pt 0 10pt }
+  th { text-align: left; padding: 5pt; border-bottom: 1.5pt solid var(--ink) }
+  td { padding: 5pt; border-bottom: 0.5pt solid var(--rule) }
+  tbody tr:nth-child(even) td { background: #f2f5f8 }
+  td:not(:first-child), th:not(:first-child) { text-align: right }
+  tr:last-child td { border-bottom: none }
+  ul ul { margin: 0 }
+  li + li { margin-top: 2pt }
+  blockquote { margin: 10pt 0; padding: 6pt 10pt; border-left: 3pt solid var(--accent); color: var(--muted) }
+  pre { font-size: 9pt; background: #f2f5f8; padding: 6pt; margin: 6pt 0 }
+  [data-status="late"] { color: #b42318; font-weight: 600 }
+  .page-break { break-before: page }
+  .small { font-size: smaller }
+</style>
+</head>
+<body>
+  <h1>Quarterly operations report</h1>
+  <p>Third quarter, July to September 2026 · Prepared for the board</p>
+
+  <div class="summary">
+    <div><span>Revenue</span><br><strong>₹ 4.82 Cr</strong></div>
+    <div><span>Orders shipped</span><br><strong>18,940</strong></div>
+    <div><span>On-time rate</span><br><strong>96.4%</strong></div>
+  </div>
+
+  <h2>Highlights</h2>
+  <p>Revenue grew <b>12%</b> on the second quarter, led by the new subscription plans. Returns fell to
+     <u>1.8%</u> after the packaging change in August, and the warehouse in Kochi reached full capacity.</p>
+  <ul>
+    <li>Subscription plans launched in three cities
+      <ul>
+        <li>Kochi and Thrissur in July</li>
+        <li>Kozhikode in September</li>
+      </ul>
+    </li>
+    <li>Second shift added at the Kochi warehouse</li>
+    <li>Supplier contracts renewed for 2027</li>
+  </ul>
+
+  <h2>Results by region</h2>
+  <table>
+    <thead>
+      <tr><th style="width: 40%">Region</th><th>Orders</th><th>Revenue (₹ lakh)</th><th>On time</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Kochi</td><td>8,412</td><td>214.6</td><td>97.9%</td></tr>
+      <tr><td>Thrissur</td><td>4,130</td><td>102.3</td><td>96.1%</td></tr>
+      <tr><td>Kozhikode</td><td>3,655</td><td>91.8</td><td>95.0%</td></tr>
+      <tr><td>Thiruvananthapuram</td><td>2,743</td><td data-status="late">73.5</td><td data-status="late">91.2%</td></tr>
+    </tbody>
+  </table>
+
+  <blockquote>Thiruvananthapuram missed its target while a new courier partner was brought on; the
+    September figures are back above 95%.</blockquote>
+
+  <h2 class="page-break">Plan for the fourth quarter</h2>
+  <h3>Priorities</h3>
+  <ol>
+    <li>Open the Kozhikode hub in November.</li>
+    <li>Move every region to next-day delivery for subscription orders.</li>
+    <li>Cut packaging cost per order by 8%.</li>
+  </ol>
+  <h3>Budget request</h3>
+  <p>The plan needs <strong>₹ 62 lakh</strong> of capital, mostly for racking and two delivery vans.
+     <span class="small">Figures exclude GST.</span></p>
+  <pre>Racking and fit-out      ₹ 38,00,000
+Delivery vans (2)        ₹ 21,50,000
+Training                 ₹  2,50,000</pre>
+  <p>Questions on this report go to the operations team at <a href="mailto:ops@northwind.example">ops@northwind.example</a>.</p>
+</body>
+</html>

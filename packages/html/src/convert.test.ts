@@ -6,7 +6,27 @@ const page = (body: string, head = '') =>
   `<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`;
 const blocks = (html: string): Block[] => htmlToTemplate(html).template.sections[0]?.body ?? [];
 const first = (html: string) => blocks(html)[0] as Block & { runs: Run[]; paragraph?: object };
+/** The first run's look: its paragraph's named style with the run's marks over it. */
+const look = (html: string, at = 0) => {
+  const { template } = htmlToTemplate(html);
+  const block = template.sections[0]?.body[at] as Block & { runs: Run[]; style?: string };
+  const run = block.runs[0] as { marks?: Record<string, unknown> };
+  const { lineHeight: _, ...named } = (template.styles?.[block.style ?? ''] ?? {}) as Record<
+    string,
+    unknown
+  >;
+  return { color: '#000000', size: 12, ...named, ...run.marks };
+};
 const text = (runs: Run[]) => runs.map((r) => (r.r === 'text' ? r.text : `[${r.r}]`)).join('');
+
+const code = (html: string) => {
+  try {
+    htmlToTemplate(html);
+    return 'ok';
+  } catch (error) {
+    return error instanceof HtmlError ? error.code : String(error);
+  }
+};
 
 describe('the invoice of the corpus', () => {
   test('converts to a valid template and names what it skipped', async () => {
@@ -43,19 +63,26 @@ describe('text', () => {
 
   test('keeps line breaks and preformatted lines', () => {
     expect(text(first(page('<p>one<br>two</p>')).runs)).toBe('one[break]two');
-    expect(text(first(page('<pre>a  b\nc</pre>')).runs)).toBe('a  b[break]c');
+    expect(text(first(page('<pre>a  b\tc\nd</pre>')).runs)).toBe(
+      'a\u00a0\u00a0b\u00a0\u00a0\u00a0\u00a0c[break]d',
+    );
   });
 
   test('turns headings into heading blocks with their sizes', () => {
     const h = first(page('<h2>Title</h2>')) as Block & { level?: number; runs: Run[] };
     expect(h.t).toBe('heading');
     expect(h.level).toBe(2);
-    expect(h.runs[0]).toEqual({ r: 'text', text: 'Title', marks: { size: 18, bold: true } });
+    expect(h.runs[0]).toEqual({ r: 'text', text: 'Title' });
+    expect(look(page('<h2>Title</h2>'))).toMatchObject({ size: 18, bold: true });
   });
 
   test('applies text-transform and colours', () => {
-    const p = first(page('<p style="text-transform: uppercase; color: rgb(255, 0, 0)">Hi</p>'));
-    expect(p.runs[0]).toEqual({ r: 'text', text: 'HI', marks: { color: '#ff0000' } });
+    const html = page(
+      '<p style="text-transform: uppercase; color: rgb(255, 0, 0)">Hi <b>x</b></p>',
+    );
+    expect(text(first(html).runs)).toBe('HI X');
+    expect(look(html)).toMatchObject({ color: '#ff0000' });
+    expect(first(html).runs[1]).toEqual({ r: 'text', text: 'X', marks: { bold: true } });
   });
 
   test('keeps safe links and drops script links', () => {
@@ -76,9 +103,7 @@ describe('text', () => {
 });
 
 describe('the cascade', () => {
-  const color = (body: string, css: string) =>
-    (first(page(body, `<style>${css}</style>`)).runs[0] as { marks?: { color?: string } }).marks
-      ?.color;
+  const color = (body: string, css: string) => look(page(body, `<style>${css}</style>`)).color;
 
   test('a more specific selector wins, then the later rule', () => {
     expect(color('<p class="a" id="b">x</p>', '#b { color: red } .a { color: blue }')).toBe(
@@ -103,9 +128,53 @@ describe('the cascade', () => {
 
   test('skips selectors it cannot match and names them', () => {
     const result = htmlToTemplate(
-      page('<p>x</p>', '<style>p:hover { color: red } a + p { color: blue }</style>'),
+      page('<p>x</p>', '<style>p:hover { color: red } p::before { color: blue }</style>'),
     );
-    expect(result.unsupported).toEqual(['selector PseudoClassSelector', 'selector combinator +']);
+    expect(result.unsupported).toEqual(['selector ::before', 'selector :hover']);
+  });
+
+  test('matches siblings, attributes and structural pseudo-classes', () => {
+    const css = (rule: string) => `${rule} { color: red }`;
+    const list = '<ul><li>a</li><li class="x" data-k="one two">b</li><li>c</li><li>d</li></ul>';
+    const reds = (rule: string) =>
+      [0, 1, 2, 3].map(
+        (i) => look(page(list, `<style>${css(rule)}</style>`), i).color === '#ff0000',
+      );
+    expect(reds('li:first-child')).toEqual([true, false, false, false]);
+    expect(reds('li:last-child')).toEqual([false, false, false, true]);
+    expect(reds('li:nth-child(odd)')).toEqual([true, false, true, false]);
+    expect(reds('li:nth-child(2n+2)')).toEqual([false, true, false, true]);
+    expect(reds('li:nth-last-child(2)')).toEqual([false, false, true, false]);
+    expect(reds('li + li')).toEqual([false, true, true, true]);
+    expect(reds('.x ~ li')).toEqual([false, false, true, true]);
+    expect(reds('[data-k~="two"]')).toEqual([false, true, false, false]);
+    expect(reds('li:not(.x)')).toEqual([true, false, true, true]);
+  });
+
+  test(':not counts the specificity of its argument', () => {
+    expect(color('<p class="q">x</p>', 'p:not(#b) { color: red } p.q { color: blue }')).toBe(
+      '#ff0000',
+    );
+  });
+
+  test('reads custom properties, global keywords, font and hsl', () => {
+    const css =
+      ':root { --brand: hsl(210, 100%, 50%) } div { color: green } p { color: var(--brand) }' +
+      ' p.i { color: inherit } p.u { color: unset } p.f { font: bold 15px/2 serif }';
+    expect(color('<p>x</p>', css)).toBe('#0080ff');
+    expect(color('<div><p class="i">x</p></div>', css)).toBe('#008000');
+    expect(color('<div><p class="u">x</p></div>', css)).toBe('#008000');
+    expect(color('<p>x</p>', 'p { color: var(--none) }')).toBe('#000000');
+    expect(look(page('<p class="f">x</p>', `<style>${css}</style>`))).toMatchObject({
+      size: 11.25,
+      bold: true,
+    });
+  });
+
+  test('stops selectors that take too long', () => {
+    const deep = `${'<div>'.repeat(60)}${'<p>x</p>'.repeat(2000)}`;
+    const css = `section ${'div '.repeat(14)}p { color: red }`;
+    expect(code(page(deep, `<style>${css}</style>`))).toBe('html.too_complex');
   });
 
   test('uses print media rules and the page rule', () => {
@@ -113,7 +182,7 @@ describe('the cascade', () => {
     const { template } = htmlToTemplate(page('<p>x</p>', `<style>${css}</style>`));
     expect(template.sections[0]?.page.size).toEqual({ width: 595.28, height: 419.53 });
     expect(template.sections[0]?.page.margins.top).toBe(78);
-    expect(color('<p>x</p>', '@media screen { p { color: red } }')).toBeUndefined();
+    expect(color('<p>x</p>', '@media screen { p { color: red } }')).toBe('#000000');
   });
 });
 
@@ -183,15 +252,6 @@ describe('blocks', () => {
 });
 
 describe('hostile input', () => {
-  const code = (html: string) => {
-    try {
-      htmlToTemplate(html);
-      return 'ok';
-    } catch (error) {
-      return error instanceof HtmlError ? error.code : String(error);
-    }
-  };
-
   test('refuses deep nesting fast', () => {
     const started = performance.now();
     expect(code(page('<div>'.repeat(100_000)))).toBe('html.too_deep');

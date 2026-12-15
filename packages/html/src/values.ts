@@ -163,6 +163,7 @@ export function color(value: string): string | 'transparent' | undefined {
   const open = text.indexOf('(');
   if (!text.endsWith(')') || open < 0) return undefined;
   const name = text.slice(0, open);
+  if (name === 'hsl' || name === 'hsla') return hsl(text.slice(open + 1, -1));
   if (name !== 'rgb' && name !== 'rgba') return undefined;
   const inner = text.slice(open + 1, -1);
   const parts = inner.includes(',')
@@ -184,6 +185,45 @@ export function color(value: string): string | 'transparent' | undefined {
     if (a !== 1) return undefined;
   }
   return `#${(channels as number[]).map(hexByte).join('')}`;
+}
+
+/** The channels of a colour function, with an optional alpha that must be 0 or 1. */
+function channels(inner: string): { parts: string[]; transparent: boolean } | undefined {
+  const parts = inner.includes(',')
+    ? commaList(inner)
+    : words(inner.split('/').join(' / ')).filter((p) => p !== '/');
+  if (parts.length < 3 || parts.length > 4) return undefined;
+  if (parts.length === 4) {
+    const alpha = dimension(parts[3] as string);
+    if (!alpha) return undefined;
+    const a = alpha.unit === '%' ? alpha.number / 100 : alpha.number;
+    if (a === 0) return { parts, transparent: true };
+    if (a !== 1) return undefined;
+  }
+  return { parts: parts.slice(0, 3), transparent: false };
+}
+
+function hsl(inner: string): string | 'transparent' | undefined {
+  const found = channels(inner);
+  if (!found) return undefined;
+  if (found.transparent) return 'transparent';
+  const [h, sat, light] = found.parts.map((p) => dimension(p));
+  if (!h || !sat || !light) return undefined;
+  if (h.unit !== '' && h.unit !== 'deg') return undefined;
+  if (sat.unit !== '%' || light.unit !== '%') return undefined;
+  const hue = (((h.number % 360) + 360) % 360) / 360;
+  const s = Math.min(1, Math.max(0, sat.number / 100));
+  const l = Math.min(1, Math.max(0, light.number / 100));
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const channel = (t0: number) => {
+    const t = t0 < 0 ? t0 + 1 : t0 > 1 ? t0 - 1 : t0;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  return `#${[hue + 1 / 3, hue, hue - 1 / 3].map((t) => hexByte(Math.round(channel(t) * 255 * 1e6) / 1e6)).join('')}`;
 }
 
 /** Expands a 1 to 4 value box shorthand into top, right, bottom, left. */

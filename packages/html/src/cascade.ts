@@ -1,13 +1,8 @@
 // The cascade: which declarations apply to an element, and the computed values we read from them.
-import {
-  type Declaration,
-  matches,
-  parseStyleAttribute,
-  parseStyleSheets,
-  type StyleSheet,
-} from './css';
+import { type Declaration, parseStyleAttribute, parseStyleSheets, type StyleSheet } from './css';
 import type { ElementNode } from './dom';
-import type { Report } from './report';
+import { LIMITS, type Report } from './report';
+import { type Budget, compare, matches } from './selectors';
 import { boxSides, color, length, ROOT_SIZE, words } from './values';
 
 /** The default style sheet: what a browser shows for unstyled HTML, kept to what we support. */
@@ -45,7 +40,8 @@ sup { vertical-align: super }
 sub { vertical-align: sub }
 small { font-size: smaller }
 big { font-size: larger }
-pre { white-space: pre }
+pre { white-space: pre; font-family: monospace }
+code, kbd, samp, tt { font-family: monospace }
 center { display: block; text-align: center }
 hr { border-top: 1px solid #808080; margin-top: 0.5em; margin-bottom: 0.5em }
 `;
@@ -87,6 +83,8 @@ export interface ComputedStyle {
   breakBefore?: 'page';
   breakAfter?: 'page';
   breakInside?: 'avoid';
+  /** Custom properties, inherited. */
+  vars: Map<string, string>;
 }
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
@@ -114,6 +112,7 @@ export function rootStyle(): ComputedStyle {
     flexDirection: 'row',
     justifyContent: 'normal',
     verticalAlign: 'top',
+    vars: new Map(),
   };
 }
 
@@ -141,12 +140,134 @@ function inherit(parent: ComputedStyle): ComputedStyle {
 /** Properties read without a value check, because any value is fine or they change nothing here. */
 const ACCEPTED = new Set(['box-sizing', 'border-collapse']);
 
+/** Custom properties kept per element. */
+const MAX_VARIABLES = 256;
+/** var() replacements in one value, so that variables cannot grow a value without end. */
+const MAX_SUBSTITUTIONS = 32;
+const MAX_VALUE = 10_000;
+
+/** Replaces var(--name) and var(--name, fallback); undefined when a variable is missing. */
+export function substitute(value: string, vars: Map<string, string>): string | undefined {
+  let out = value;
+  for (let i = 0; i < MAX_SUBSTITUTIONS; i += 1) {
+    const start = out.lastIndexOf('var(');
+    if (start < 0) return out;
+    let depth = 0;
+    let end = -1;
+    for (let j = start + 3; j < out.length; j += 1) {
+      if (out[j] === '(') depth += 1;
+      else if (out[j] === ')') {
+        depth -= 1;
+        if (depth === 0) {
+          end = j;
+          break;
+        }
+      }
+    }
+    if (end < 0) return undefined;
+    const inner = out.slice(start + 4, end);
+    const comma = inner.indexOf(',');
+    const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+    const fallback = comma < 0 ? undefined : inner.slice(comma + 1).trim();
+    const replacement = vars.get(name) ?? fallback;
+    if (replacement === undefined) return undefined;
+    out = out.slice(0, start) + replacement + out.slice(end + 1);
+    if (out.length > MAX_VALUE) return undefined;
+  }
+  return out.includes('var(') ? undefined : out;
+}
+
+const FONT_STYLES = new Set(['italic', 'oblique', 'normal']);
+const FONT_WEIGHTS = new Set(['bold', 'bolder', 'lighter', 'normal']);
+
+/** Expands the shorthands that set properties read elsewhere: `font`. */
+function expand(d: Declaration, report: Report): Declaration[] {
+  if (d.property !== 'font') return [d];
+  const parts = words(d.value);
+  const longhand = (property: string, value: string) => ({ ...d, property, value });
+  const out: Declaration[] = [];
+  let i = 0;
+  for (; i < parts.length; i += 1) {
+    const word = (parts[i] as string).toLowerCase();
+    const n = Number(word);
+    if (FONT_STYLES.has(word) && word !== 'normal') out.push(longhand('font-style', word));
+    else if (FONT_WEIGHTS.has(word) || (word !== '' && Number.isInteger(n) && n >= 1 && n <= 1000))
+      out.push(longhand('font-weight', word));
+    else if (word === 'normal' || word === 'small-caps') {
+      if (word === 'small-caps') report.add('value font-variant: small-caps');
+    } else break;
+  }
+  const size = parts[i];
+  if (size === undefined) {
+    report.add(`value font: ${d.value}`);
+    return [];
+  }
+  const [fontSize = '', lineHeight] = size.split('/');
+  out.push(longhand('font-size', fontSize));
+  let rest = parts.slice(i + 1);
+  if (lineHeight !== undefined && lineHeight !== '') out.push(longhand('line-height', lineHeight));
+  else if (rest[0] === '/' && rest[1]) {
+    out.push(longhand('line-height', rest[1]));
+    rest = rest.slice(2);
+  } else if (rest[0]?.startsWith('/')) {
+    out.push(longhand('line-height', rest[0].slice(1)));
+    rest = rest.slice(1);
+  }
+  if (rest.length > 0) out.push(longhand('font-family', rest.join(' ')));
+  return out;
+}
+
+/** The fields each property sets, for `inherit`, `initial` and `unset`. */
+const FIELDS: Record<string, string[]> = {
+  color: ['color'],
+  'font-size': ['fontSize'],
+  'font-weight': ['bold'],
+  'font-style': ['italic'],
+  'text-align': ['textAlign'],
+  'line-height': ['lineHeight'],
+  'letter-spacing': ['letterSpacing'],
+  'text-transform': ['textTransform'],
+  'white-space': ['whiteSpace'],
+  direction: ['direction'],
+  'list-style-type': ['listStyleType'],
+  'text-decoration': ['underline', 'strike'],
+  'text-decoration-line': ['underline', 'strike'],
+  'vertical-align': ['verticalAlign'],
+  'background-color': ['background'],
+  background: ['background'],
+  width: ['width'],
+  gap: ['gap'],
+  'column-gap': ['gap'],
+  display: ['display'],
+  ...Object.fromEntries(
+    ['margin', 'padding', 'border'].flatMap((box) => [
+      [box, [box]],
+      ...['top', 'right', 'bottom', 'left'].map((side) => [`${box}-${side}`, [box]]),
+    ]),
+  ),
+};
+
+const INHERITED = new Set<keyof ComputedStyle>([
+  'color',
+  'fontSize',
+  'bold',
+  'italic',
+  'textAlign',
+  'lineHeight',
+  'letterSpacing',
+  'textTransform',
+  'whiteSpace',
+  'direction',
+  'listStyleType',
+]);
+
 const BORDER_STYLES = new Set(['solid', 'none', 'hidden', 'dashed', 'dotted', 'double']);
 const LINE_WIDTHS: Record<string, number> = { thin: 0.75, medium: 2.25, thick: 3.75 };
 
 export class Cascade {
   private readonly author: StyleSheet;
   private readonly defaults: StyleSheet;
+  private readonly budget: Budget = { left: LIMITS.matchSteps };
 
   constructor(
     styleTexts: string[],
@@ -165,15 +286,11 @@ export class Cascade {
   private declarations(element: ElementNode): Declaration[] {
     const matched = (sheet: StyleSheet, origin: number) =>
       sheet.rules
-        .filter((rule) => matches(element, rule.selector))
+        .filter((rule) => matches(element, rule.selector, this.budget))
         .map((rule) => ({ rule, origin }));
     const ranked = [...matched(this.defaults, 0), ...matched(this.author, 1)].sort((a, b) => {
       if (a.origin !== b.origin) return a.origin - b.origin;
-      for (let i = 0; i < 3; i += 1) {
-        const diff = (a.rule.specificity[i] as number) - (b.rule.specificity[i] as number);
-        if (diff !== 0) return diff;
-      }
-      return a.rule.order - b.rule.order;
+      return compare(a.rule.specificity, b.rule.specificity) || a.rule.order - b.rule.order;
     });
     const normal: Declaration[] = [];
     const important: Declaration[] = [];
@@ -187,10 +304,33 @@ export class Cascade {
 
   compute(element: ElementNode, parent: ComputedStyle): ComputedStyle {
     const style = inherit(parent);
-    const declarations = this.declarations(element);
+    const declared = this.declarations(element);
+    // Custom properties first: they inherit, and other values read them through var().
+    style.vars = new Map(parent.vars);
+    for (const d of declared) {
+      if (d.property.startsWith('--')) {
+        if (style.vars.size < MAX_VARIABLES) style.vars.set(d.property, d.value);
+      }
+    }
+    const declarations = declared
+      .filter((d) => !d.property.startsWith('--'))
+      .flatMap((d) => {
+        const value = d.value.includes('var(') ? substitute(d.value, style.vars) : d.value;
+        if (value === undefined) {
+          this.report.add(`value ${d.property}: ${d.value}`);
+          return [];
+        }
+        return expand({ ...d, value }, this.report);
+      });
     // Font size first: lengths in `em` depend on it.
-    for (const d of declarations) if (d.property === 'font-size') this.fontSize(style, parent, d);
-    for (const d of declarations) if (d.property !== 'font-size') this.apply(style, d);
+    for (const d of declarations) {
+      if (d.property !== 'font-size') continue;
+      if (!this.keyword(style, parent, d)) this.fontSize(style, parent, d);
+    }
+    for (const d of declarations) {
+      if (d.property === 'font-size' || this.keyword(style, parent, d)) continue;
+      this.apply(style, d);
+    }
     if (element.attrs.has('align') && element.tag !== 'img') {
       this.apply(style, {
         property: 'text-align',
@@ -199,6 +339,29 @@ export class Cascade {
       });
     }
     return style;
+  }
+
+  /** `inherit`, `initial` and `unset`: true when the value was one of them. */
+  private keyword(style: ComputedStyle, parent: ComputedStyle, d: Declaration): boolean {
+    const value = d.value.toLowerCase();
+    if (value !== 'inherit' && value !== 'initial' && value !== 'unset') return false;
+    const fields = FIELDS[d.property];
+    if (!fields) {
+      this.report.add(`value ${d.property}: ${value}`);
+      return true;
+    }
+    const inherited = INHERITED.has(fields[0] as keyof ComputedStyle);
+    const from = value === 'inherit' || (value === 'unset' && inherited) ? parent : rootStyle();
+    const side = SIDES.findIndex((s) => d.property.endsWith(`-${s}`));
+    const target = style as unknown as Record<string, unknown>;
+    const source = from as unknown as Record<string, unknown>;
+    for (const field of fields) {
+      const copy = source[field];
+      if (Array.isArray(copy) && side >= 0) {
+        (target[field] as unknown[])[side] = copy[side];
+      } else target[field] = Array.isArray(copy) ? [...copy] : copy;
+    }
+    return true;
   }
 
   private skip(d: Declaration): void {
