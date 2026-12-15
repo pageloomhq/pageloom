@@ -104,8 +104,31 @@ const box = ([top, right, bottom, left]: number[]) => ({
   left: left ?? 0,
 });
 
+export interface HtmlOptions {
+  /**
+   * The asset ID of an image source other than `asset:<id>`, which names one directly. Sources it
+   * returns nothing for are reported and left out.
+   */
+  images?: (src: string) => string | undefined;
+}
+
+const ASSET_PREFIX = 'asset:';
+const isAssetId = (id: string) =>
+  id.length >= 1 &&
+  id.length <= 256 &&
+  Array.from(id).every(
+    (c) =>
+      (c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9') ||
+      c === '.' ||
+      c === '_' ||
+      c === '-',
+  );
+
 class Converter {
   readonly report = new Report();
+  constructor(private readonly options: HtmlOptions = {}) {}
   private readonly styles = new Map<ElementNode, ComputedStyle>();
   private readonly ids = new Set<string>();
   private counter = 0;
@@ -177,8 +200,13 @@ class Converter {
         out.push({ r: 'break' });
         continue;
       }
-      if (node.tag === 'img' || node.tag === 'svg') {
-        this.report.add(`element ${node.tag}`);
+      if (node.tag === 'svg') {
+        this.report.add('element svg');
+        continue;
+      }
+      if (node.tag === 'img') {
+        const run = this.imageRun(node);
+        if (run) out.push(run);
         continue;
       }
       let target = link;
@@ -312,6 +340,92 @@ class Converter {
     } as Block;
   }
 
+  // Images ---------------------------------------------------------------------------------
+
+  /** The asset an image element shows, or undefined after reporting why there is none. */
+  imageSource(img: ElementNode): { kind: 'asset'; assetId: string } | undefined {
+    const src = (img.attrs.get('src') ?? '').trim();
+    const id = src.startsWith(ASSET_PREFIX)
+      ? src.slice(ASSET_PREFIX.length)
+      : src
+        ? this.options.images?.(src)
+        : undefined;
+    if (id !== undefined && isAssetId(id)) return { kind: 'asset', assetId: id };
+    const colon = src.indexOf(':');
+    this.report.add(
+      src === ''
+        ? 'image without a source'
+        : `image source ${colon > 0 ? src.slice(0, colon + 1) : 'path'}`,
+    );
+    return undefined;
+  }
+
+  /** A length from a width or height attribute (pixels) or the matching CSS value. */
+  imageSize(img: ElementNode, name: 'width' | 'height'): number | undefined {
+    const css = this.style(img)[name];
+    if (typeof css === 'number') return round(css);
+    const attr = Number(img.attrs.get(name));
+    return Number.isFinite(attr) && attr > 0 ? round(attr * 0.75) : undefined;
+  }
+
+  imageRun(img: ElementNode): Run | undefined {
+    const source = this.imageSource(img);
+    if (!source) return undefined;
+    const height = this.imageSize(img, 'height');
+    if (height === undefined) {
+      this.report.add('inline image without a height');
+      return undefined;
+    }
+    return { r: 'image', source, height };
+  }
+
+  onlyImages(nodes: Node[]): boolean {
+    let images = 0;
+    for (const node of nodes) {
+      if (node.kind === 'text') {
+        if (collapseSpaces(node.text).trim() !== '') return false;
+      } else if (node.tag === 'img' && this.style(node).display !== 'none') images += 1;
+      else if (this.style(node).display !== 'none') return false;
+    }
+    return images > 0;
+  }
+
+  /** Images alone on their lines become image blocks, placed by the text alignment around them. */
+  imageBlocks(nodes: Node[], style: ComputedStyle): Item[] {
+    const items: Item[] = [];
+    for (const node of nodes) {
+      if (node.kind !== 'element' || node.tag !== 'img') continue;
+      const source = this.imageSource(node);
+      if (!source) continue;
+      const alt = node.attrs.get('alt');
+      const x = style.textAlign === 'justify' ? 'start' : style.textAlign;
+      const image = {
+        id: this.id('i', node),
+        t: 'image',
+        source,
+        align: { x, y: 'start' },
+        ...(alt && { alt }),
+      } as Block;
+      // A width makes the picture that wide (it is never set larger than its pixels).
+      const width = this.imageSize(node, 'width') ?? percentWidth(this.style(node));
+      // In a row of that width, with empty growing stacks beside it to centre it or set it at the end.
+      const spacer = () => ({ id: this.id('g'), t: 'stack', children: [] }) as unknown as Block;
+      const before = x === 'center' || x === 'end';
+      const after = x === 'center';
+      const block =
+        width === undefined
+          ? image
+          : ({
+              id: this.id('r'),
+              t: 'row',
+              children: [...(before ? [spacer()] : []), image, ...(after ? [spacer()] : [])],
+              widths: [...(before ? ['fill'] : []), width, ...(after ? ['fill'] : [])],
+            } as unknown as Block);
+      items.push({ block, margin: this.style(node).margin });
+    }
+    return items;
+  }
+
   // Block content --------------------------------------------------------------------------
 
   /** The blocks for the children of an element, with inline runs gathered into paragraphs. */
@@ -319,8 +433,11 @@ class Converter {
     const items: Item[] = [];
     let inline: Node[] = [];
     const flush = () => {
-      const block = this.paragraph(this.runs(inline, style), style);
-      if (block) items.push({ block, margin: [0, 0, 0, 0] });
+      if (this.onlyImages(inline)) items.push(...this.imageBlocks(inline, style));
+      else {
+        const block = this.paragraph(this.runs(inline, style), style);
+        if (block) items.push({ block, margin: [0, 0, 0, 0] });
+      }
       inline = [];
     };
     for (const child of element.children) {
@@ -350,6 +467,7 @@ class Converter {
     if (style.width !== undefined && style.display !== 'table') {
       this.report.add('property width (outside a row or table)');
     }
+    if (style.height !== undefined) this.report.add('property height (outside an image)');
     if (TABLE_DISPLAYS.has(style.display)) {
       this.report.add(`value display: ${style.display} (outside a table)`);
       return this.flow(element, style, listLevel);
@@ -365,6 +483,18 @@ class Converter {
 
     const level = HEADINGS[element.tag];
     const allInline = element.children.every((child) => !this.isBlockLevel(child));
+    if (allInline && this.onlyImages(element.children) && !hasBox(style)) {
+      const images = this.imageBlocks(element.children, style);
+      return images.map((item, i) => ({
+        block: i === 0 ? ({ ...item.block, ...flowOptions } as Block) : item.block,
+        margin: [
+          i === 0 ? margin[0] : 0,
+          margin[1],
+          i === images.length - 1 ? margin[2] : 0,
+          margin[3],
+        ],
+      }));
+    }
     if (allInline) {
       const paragraph = this.paragraph(this.runs(element.children, style), style, element, level);
       if (!hasBox(style)) return one(paragraph);
@@ -428,7 +558,9 @@ class Converter {
       if (childStyle.display === 'none') continue;
       const items = this.isBlockLevel(child)
         ? this.block(child, 0)
-        : [{ block: this.paragraph(this.runs([child], style), style), margin: [0, 0, 0, 0] }];
+        : this.onlyImages([child])
+          ? this.imageBlocks([child], style)
+          : [{ block: this.paragraph(this.runs([child], style), style), margin: [0, 0, 0, 0] }];
       const blocks = this.assemble(items.filter((i): i is Item => i.block !== undefined));
       const block =
         blocks.length === 1
@@ -720,6 +852,9 @@ class Converter {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+const percentWidth = (style: ComputedStyle): Width | undefined =>
+  typeof style.width === 'string' ? style.width : undefined;
+
 /** The text inside an element, as written. */
 function textOf(node: Node): string {
   return node.kind === 'text' ? node.text : node.children.map(textOf).join('');
@@ -786,8 +921,8 @@ function hoistFlow(top: Block, report: Report): Block {
 }
 
 /** Converts an HTML document to a template, listing what was skipped. */
-export function htmlToTemplate(html: string): HtmlResult {
-  const converter = new Converter();
+export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlResult {
+  const converter = new Converter(options);
   const { root, styles } = parseDocument(html, converter.report);
   converter.cascade = new Cascade(styles, converter.report);
   const body =

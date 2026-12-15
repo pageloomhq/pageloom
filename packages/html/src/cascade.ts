@@ -76,6 +76,8 @@ export interface ComputedStyle {
   background?: string;
   /** Points, or a percentage of the containing block. */
   width?: number | `${number}%`;
+  /** Points; read for images only. */
+  height?: number;
   gap: number;
   flexDirection: 'row' | 'column';
   /** Above 0, the item takes a share of the room left in its row. */
@@ -623,6 +625,13 @@ export class Cascade {
         if (found !== undefined && found >= 0) style.width = found;
         else if (value.endsWith('%') && Number.isFinite(Number(value.slice(0, -1))))
           style.width = `${Number(value.slice(0, -1))}%`;
+        else this.skip(d);
+        return;
+      }
+      case 'height': {
+        if (value === 'auto') return;
+        const found = length(value, { fontSize: style.fontSize });
+        if (found !== undefined && found > 0) style.height = found;
         else this.skip(d);
         return;
       }
