@@ -1,13 +1,13 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** 2.6c references (#73), 2.6d bookmarks / PDF outline (#74), CI change (#75); 2.5, 2.6a, 2.6b before (#69 to #71)
-- **State:** all on `main`, CI green. `golden` passes (55). CI: `bench` warns on time and fails only on hash or memory (ADR 0060);
-  four canvas shards (about 7 min each). 2.6 slices a to d done; e contents (`toc`) left. User checks unconfirmed: 1.6 phone scan;
-  1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf` in three readers; goldens `columns-resume`, `lists`, `captions` approved before the
-  user saw the images (the agent cannot read `tests/golden` snapshots)
-- **Next item:** 2.6e `toc` (headings, leader dots, page numbers through the 2.6c fixpoint, links) and the gate "update after edits"
-  (edit with core commands, re-render: numbers, references, outline, contents follow). Plan first.
+- **Last item worked on:** 2.6e contents (`toc`, #77, ADR 0081); before it 2.6a to 2.6d (#69 to #74). 2.6 is done.
+- **State:** all on `main`, CI green (repo made public on 2026-12-15 after private Actions minutes ran out). `golden` passes (56). CI: `bench`
+  warns on time, fails only on hash or memory (ADR 0060); four canvas shards (~7 min each). Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`,
+  1.9 `out/backgrounds.pdf` in three readers; goldens `columns-resume`, `lists`, `captions` approved unseen (`contents` shown to user)
+- **Next item:** back on the print-first track (`docs/design/print-first-track.md` step 4): HTML renderer N0 spike
+  (`docs/specs/html-to-pdf-plan.md`). Taffy already runs (ADR 0010); N0 adds parse5 8.1.1 and css-tree 3.2.1 to `packages/html`,
+  renders one corpus invoice end to end, compares litehtml and Blitz, decides on an interim engine, ADR 0082. 2.7 onward waits.
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
     a new level 1 heading does not clear level 2 and 3 running titles (`engine/src/render/document.ts:748`); `page.numbering.label` stays
@@ -33,8 +33,8 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden)
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits)
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
-  `.claude/settings.json`). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
+  `.claude/settings.json`). After each `/handoff`, run `/next-step` and start the item without waiting (user rule). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`
   (1.4.5); never chain a commit after lint with `;`; Read cannot open `out/`; ask before downloading
