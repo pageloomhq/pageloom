@@ -10,9 +10,15 @@ export const LIMITS = {
   depth: 64,
   /** Style rules across all style elements. */
   rules: 10_000,
+  /** Steps of selector matching for the whole document. */
+  matchSteps: 20_000_000,
 } as const;
 
-export type HtmlErrorCode = 'html.too_large' | 'html.too_deep' | 'html.invalid';
+export type HtmlErrorCode =
+  | 'html.too_large'
+  | 'html.too_deep'
+  | 'html.too_complex'
+  | 'html.invalid';
 
 export class HtmlError extends Error {
   constructor(

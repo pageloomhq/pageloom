@@ -7,6 +7,7 @@ import type {
   PageSetup,
   ParagraphFormat,
   Run,
+  Style,
   TableCell,
   TemplateDocument,
   Width,
@@ -109,6 +110,24 @@ class Converter {
   private readonly ids = new Set<string>();
   private counter = 0;
   pageBackground: string | undefined;
+  /** Named styles for paragraphs, by size, colour and weight, in order of first use. */
+  readonly namedStyles = new Map<string, { name: string; style: Style }>();
+
+  styleName(base: { size: number; color: string; bold: boolean }): string {
+    if (base.size === ROOT_SIZE && base.color === '#000000' && !base.bold) return BASE;
+    const key = `${base.size} ${base.color} ${base.bold}`;
+    const found = this.namedStyles.get(key);
+    if (found) return found.name;
+    const name = `${BASE}-${this.namedStyles.size + 1}`;
+    const style: Style = {
+      ...BASE_STYLE,
+      size: base.size,
+      ...(base.color !== '#000000' && { color: base.color }),
+      ...(base.bold && { bold: true }),
+    };
+    this.namedStyles.set(key, { name, style });
+    return name;
+  }
   cascade!: Cascade;
 
   id(prefix: string, element?: ElementNode): string {
@@ -183,7 +202,7 @@ class Converter {
   }
 
   textRuns(raw: string, style: ComputedStyle, link?: string): Run[] {
-    let text = style.whiteSpace === 'pre' ? raw : collapseSpaces(raw);
+    let text = style.whiteSpace === 'pre' ? preserveSpaces(raw) : collapseSpaces(raw);
     if (style.textTransform === 'uppercase') text = text.toUpperCase();
     else if (style.textTransform === 'lowercase') text = text.toLowerCase();
     else if (style.textTransform === 'capitalize') {
@@ -200,21 +219,20 @@ class Converter {
     // The built-in fonts have no italic faces yet.
     if (style.italic) this.report.add('value font-style: italic (no italic font)');
     const marks: Marks = {
-      ...(style.fontSize !== ROOT_SIZE && { size: Math.round(style.fontSize * 100) / 100 }),
-      ...(style.bold && { bold: true }),
+      size: round(style.fontSize),
+      bold: style.bold,
       ...(style.underline && { underline: true }),
       ...(style.strike && { strike: true }),
       ...(style.script && { script: style.script }),
-      ...(style.color !== '#000000' && { color: style.color }),
+      color: style.color,
       ...(style.letterSpacing !== 0 && { letterSpacing: style.letterSpacing }),
       ...(link && { link }),
     };
-    const hasMarks = Object.keys(marks).length > 0;
-    if (style.whiteSpace !== 'pre') return [{ r: 'text', text, ...(hasMarks && { marks }) }];
+    if (style.whiteSpace !== 'pre') return [{ r: 'text', text, marks }];
     const out: Run[] = [];
     text.split('\n').forEach((line, i) => {
       if (i > 0) out.push({ r: 'break' });
-      if (line) out.push({ r: 'text', text: line, ...(hasMarks && { marks }) });
+      if (line) out.push({ r: 'text', text: line, marks });
     });
     return out;
   }
@@ -271,12 +289,25 @@ class Converter {
     const trimmed = this.trim(runs);
     if (trimmed.length === 0 && !list) return undefined;
     const paragraph = { ...this.paragraphFormat(style), ...(list && { list }) };
+    // The paragraph's own size, colour and weight go in a named style, so that list markers follow
+    // them; runs keep only what differs.
+    const base = { size: round(style.fontSize), color: style.color, bold: style.bold };
+    const relative = trimmed.map((run) => {
+      if (run.r !== 'text' || !run.marks) return run;
+      const marks: Marks = { ...run.marks };
+      if (marks.size === base.size) delete marks.size;
+      if (marks.color === base.color) delete marks.color;
+      if (marks.bold === base.bold) delete marks.bold;
+      else if (marks.bold === false) marks.bold = false;
+      const { marks: _, ...rest } = run;
+      return Object.keys(marks).length > 0 ? { ...rest, marks } : rest;
+    });
     return {
       id: this.id(level ? 'h' : 'p', element),
       t: level ? 'heading' : 'paragraph',
       ...(level && { level }),
-      style: BASE,
-      runs: trimmed,
+      style: this.styleName(base),
+      runs: relative,
       ...(Object.keys(paragraph).length > 0 && { paragraph }),
     } as Block;
   }
@@ -334,8 +365,10 @@ class Converter {
 
     const level = HEADINGS[element.tag];
     const allInline = element.children.every((child) => !this.isBlockLevel(child));
-    if (allInline && !hasBox(style)) {
-      return one(this.paragraph(this.runs(element.children, style), style, element, level));
+    if (allInline) {
+      const paragraph = this.paragraph(this.runs(element.children, style), style, element, level);
+      if (!hasBox(style)) return one(paragraph);
+      return one(this.container('stack', element, style, paragraph ? [paragraph] : []));
     }
     if (level) this.report.add(`block content in ${element.tag}`);
     const children = this.assemble(this.flow(element, style, listLevel));
@@ -638,6 +671,66 @@ class Converter {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
+const NO_BREAK_SPACE = '\u00a0';
+const TAB_SIZE = 8;
+
+/** Preformatted text: spaces become no-break spaces, which are not collapsed, and tabs reach the next stop. */
+function preserveSpaces(text: string): string {
+  let out = '';
+  let column = 0;
+  for (const char of text) {
+    if (char === '\n') {
+      out += char;
+      column = 0;
+    } else if (char === '\t') {
+      const width = TAB_SIZE - (column % TAB_SIZE);
+      out += NO_BREAK_SPACE.repeat(width);
+      column += width;
+    } else if (char === '\r') {
+      // Dropped: line ends are newlines.
+    } else {
+      out += char === ' ' ? NO_BREAK_SPACE : char;
+      column += 1;
+    }
+  }
+  return out;
+}
+
+const FLOW_KEYS = ['breakBefore', 'breakAfter', 'keepTogether'] as const;
+
+/** The blocks directly inside a block, in order. */
+function inner(block: Block): Block[] {
+  if (block.t === 'stack' || block.t === 'row' || block.t === 'grid') return block.children;
+  if (block.t === 'table') return (block.rows ?? []).flat().flatMap((cell) => cell?.blocks ?? []);
+  return [];
+}
+
+/**
+ * Page break rules apply only to the blocks of the body. A rule on a block inside one moves to the
+ * outer block when it stands on its first edge (before) or last edge (after); other rules are reported.
+ */
+function hoistFlow(top: Block, report: Report): Block {
+  const out = top as Block & Record<string, unknown>;
+  const visit = (block: Block, first: boolean, last: boolean) => {
+    for (const [i, child] of inner(block).entries()) {
+      const record = child as Block & Record<string, unknown>;
+      const children = inner(block);
+      const isFirst = first && i === 0 && block.t !== 'row';
+      const isLast = last && i === children.length - 1 && block.t !== 'row';
+      for (const key of FLOW_KEYS) {
+        if (record[key] === undefined) continue;
+        if (key === 'breakBefore' && isFirst) out.breakBefore = record[key];
+        else if (key === 'breakAfter' && isLast) out.breakAfter = record[key];
+        else report.add(`page break rule inside a box (${key})`);
+        delete record[key];
+      }
+      visit(child, isFirst, isLast);
+    }
+  };
+  visit(top, true, true);
+  return out;
+}
+
 /** Converts an HTML document to a template, listing what was skipped. */
 export function htmlToTemplate(html: string): HtmlResult {
   const converter = new Converter();
@@ -648,7 +741,9 @@ export function htmlToTemplate(html: string): HtmlResult {
   const bodyStyle = converter.style(body);
   const background = bodyStyle.background ?? converter.style(root).background;
   converter.pageBackground = background;
-  const blocks = converter.assemble(converter.flow(body, bodyStyle));
+  const blocks = converter
+    .assemble(converter.flow(body, bodyStyle))
+    .map((block) => hoistFlow(block, converter.report));
   const page = converter.page();
   // The body's margins (8 px by default, as in browsers) add to the page margins.
   const [mt, mr, mb, ml] = bodyStyle.margin;
@@ -665,7 +760,10 @@ export function htmlToTemplate(html: string): HtmlResult {
     template: {
       formatVersion: 2,
       fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
-      styles: { [BASE]: BASE_STYLE },
+      styles: {
+        [BASE]: BASE_STYLE,
+        ...Object.fromEntries([...converter.namedStyles.values()].map((n) => [n.name, n.style])),
+      },
       sections: [
         {
           id: 'main',
@@ -676,4 +774,31 @@ export function htmlToTemplate(html: string): HtmlResult {
     },
     unsupported: converter.report.list(),
   };
+}
+
+/** An element's computed style, for checks against a browser. */
+export interface ElementStyle {
+  tag: string;
+  /** The element's place among the elements of the body, in document order, from 0. */
+  index: number;
+  style: ComputedStyle;
+}
+
+/** The computed style of every element in the body, in document order. */
+export function computedStyles(html: string): ElementStyle[] {
+  const converter = new Converter();
+  const { root, styles } = parseDocument(html, converter.report);
+  converter.cascade = new Cascade(styles, converter.report);
+  const body =
+    root.children.find((n): n is ElementNode => n.kind === 'element' && n.tag === 'body') ?? root;
+  const out: ElementStyle[] = [];
+  const walk = (element: ElementNode) => {
+    for (const child of element.children) {
+      if (child.kind !== 'element') continue;
+      out.push({ tag: child.tag, index: out.length, style: converter.style(child) });
+      walk(child);
+    }
+  };
+  walk(body);
+  return out;
 }
