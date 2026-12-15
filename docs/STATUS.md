@@ -1,13 +1,13 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** 2.6e contents (`toc`, #77, ADR 0081); before it 2.6a to 2.6d (#69 to #74). 2.6 is done.
-- **State:** all on `main`, CI green (repo made public on 2026-12-15 after private Actions minutes ran out). `golden` passes (56). CI: `bench`
-  warns on time, fails only on hash or memory (ADR 0060); four canvas shards (~7 min each). Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`,
-  1.9 `out/backgrounds.pdf` in three readers; goldens `columns-resume`, `lists`, `captions` approved unseen (`contents` shown to user)
-- **Next item:** back on the print-first track (`docs/design/print-first-track.md` step 4): HTML renderer N0 spike
-  (`docs/specs/html-to-pdf-plan.md`). Taffy already runs (ADR 0010); N0 adds parse5 8.1.1 and css-tree 3.2.1 to `packages/html`,
-  renders one corpus invoice end to end, compares litehtml and Blitz, decides on an interim engine, ADR 0082. 2.7 onward waits.
+- **Last item worked on:** HTML renderer N0 (#79, ADR 0082): `htmlToTemplate` in `packages/html` (parse5, css-tree parser,
+  cascade, HTML to v2 blocks); corpus `tests/corpus/html/invoice.html`, golden `html-invoice` (user approved). 2.6 done (#69 to #77).
+- **State:** all on `main` once #79 merges; CI green (repo public since 2026-12-15). `golden` 57. CI: `bench` warns on time, fails on hash
+  or memory (ADR 0060); four canvas shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens
+  `columns-resume`, `lists`, `captions` approved unseen
+- **Next item:** N1 parse and cascade (`docs/specs/html-to-pdf-plan.md`); then N2 to N4, PR.1 to PR.6. HTML gaps (ADR 0082): italics,
+  images, inline-block, `space-between`, `lang` (named-style `lang` not requested from fonts, `engine/src/resolve/fonts.ts:245`)
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
     a new level 1 heading does not clear level 2 and 3 running titles (`engine/src/render/document.ts:748`); `page.numbering.label` stays
@@ -33,7 +33,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits)
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). After each `/handoff`, run `/next-step` and start the item without waiting (user rule). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`
