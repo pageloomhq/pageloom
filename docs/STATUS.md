@@ -1,11 +1,11 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** PR.6c bundle (`build:print`, `check:print-release`; ADR 0100). PR.6b streaming (#96, ADR 0099); PR.6a CLI (#95); PR.5d Noto (#94); PR.4 (#90,
+- **Last item worked on:** PR.6d bundle types (ADR 0100). PR.6c bundle and release check (#97); PR.6b streaming (#96, ADR 0099); PR.6a CLI (#95); PR.4 (#90,
   ADR 0093); PR.3 headers and footers (#89, ADR 0092); PR.2 `createPrinter` (#88, ADR 0091); PR.1 (#87).
-- **State:** PR.5 done; PR.6 done once PR.6c merges: 0.1 beta ready to publish (needs the user's go; no .d.ts yet). CLI never fetches; no `--watch`. `maxPages` checked before any byte. Missing images left out, no placeholder box. Noto set lacks CJK, emoji, italics. `@page :blank` and named pages still reported (ADR 0095). `golden` 67 (`print-minutes`, `print-variants`). Fixed heights do not clip. No Letter-locale default; `timeoutMs` not enforced; `maxPages` after layout. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
+- **State:** PR.1–PR.6 done. 0.1 beta builds with types; user chose not to publish yet (ask before any npm publish). CLI never fetches; no `--watch`. `maxPages` checked before any byte. Missing images left out, no placeholder box. Noto set lacks CJK, emoji, italics. `@page :blank` and named pages still reported (ADR 0095). `golden` 67 (`print-minutes`, `print-variants`). Fixed heights do not clip. No Letter-locale default; `timeoutMs` not enforced; `maxPages` after layout. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
   shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens `columns-resume`, `lists`, `captions`
-- **Next item:** publish 0.1 beta on the user's go; then `/next-step` for the next track item (print-first-track.md). Gaps: type declarations, worker bundle. N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
+- **Next item:** PR.7 (0.2: navigation, templates, image add-on, compatibility, Docker, playground; print-first-track.md step 7). Gap: worker bundle. N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
   no radial gradients from CSS. Gaps: `tfoot` once only, absolute in a positioned box, italics, monospace, `lang` (`engine/src/resolve/fonts.ts:245`)
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);

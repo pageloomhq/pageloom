@@ -1,8 +1,9 @@
 // Builds @pageloom/print for npm into dist/print (adr/0100): the workspace packages bundled as ESM for Node
 // and Bun, third-party packages left as pinned dependencies, the Noto fonts and their licences copied in.
 // Usage: bun run scripts/build-print.ts [--pack]
-import { cp, mkdir, readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 
 const root = join(import.meta.dir, '..');
 const out = join(root, 'dist/print');
@@ -34,6 +35,84 @@ async function thirdParty(): Promise<Record<string, string>> {
   return Object.fromEntries(Object.entries(found).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** Every file under `dir`, recursively. */
+async function filesOf(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true, recursive: true });
+  return entries.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
+}
+
+/**
+ * Declarations of every bundled package under `types/<name>`, with `@pageloom/*` imports turned into
+ * relative ones and relative imports given their `.js` file, so Node16 and bundler resolution both read them.
+ */
+async function declarations(): Promise<void> {
+  const types = join(out, 'types');
+  await mkdir(join(out, '.tsconfig'), { recursive: true });
+  for (const name of WORKSPACE) {
+    // Only `src`: some packages also check folders such as `bench`, which are not shipped.
+    const config = join(out, '.tsconfig', `${name}.json`);
+    const src = join(root, 'packages', name, 'src');
+    await Bun.write(
+      config,
+      JSON.stringify({ extends: join(root, 'packages', name, 'tsconfig.json'), include: [src] }),
+    );
+    const tsc = Bun.spawnSync(
+      [
+        'bunx',
+        'tsc',
+        '-p',
+        config,
+        '--noEmit',
+        'false',
+        '--declaration',
+        '--emitDeclarationOnly',
+        '--outDir',
+        join(types, name),
+        '--rootDir',
+        join(root, 'packages', name, 'src'),
+      ],
+      { cwd: root, stdout: 'pipe', stderr: 'pipe' },
+    );
+    // Core's inferred TypeBox schemas cannot be named in declarations (TS4023); tsc still writes the
+    // files, and the release check type-checks a consumer against them.
+    if (!existsSync(join(types, name, 'index.d.ts'))) {
+      throw new Error(`tsc ${name}: ${tsc.stdout}${tsc.stderr}`);
+    }
+  }
+  const target = (from: string, path: string) => {
+    if (existsSync(`${path}.d.ts`)) return `${path}.js`;
+    if (existsSync(join(path, 'index.d.ts'))) return join(path, 'index.js');
+    return undefined;
+  };
+  const specifier = (from: string, path: string) => {
+    const found = relative(dirname(from), path).split('\\').join('/');
+    return found.startsWith('.') ? found : `./${found}`;
+  };
+  for (const file of await filesOf(types)) {
+    // Tests and test helpers are not part of the package.
+    if (file.endsWith('.test.d.ts') || file.includes('/testing/')) {
+      await rm(file);
+      continue;
+    }
+    if (!file.endsWith('.d.ts')) continue;
+    const text = await readFile(file, 'utf8');
+    const fixed = text.replace(/(from |import\()(['"])([^'"]+)\2/g, (whole, lead, quote, spec) => {
+      let path: string | undefined;
+      if (spec.startsWith('@pageloom/')) {
+        const [pkg, ...rest] = spec.slice('@pageloom/'.length).split('/');
+        path = target(file, join(types, pkg, rest.length > 0 ? rest.join('/') : 'index'));
+      } else if (spec.startsWith('.') && !spec.endsWith('.js') && !spec.endsWith('.json')) {
+        path = target(file, join(dirname(file), spec));
+      }
+      return path ? `${lead}${quote}${specifier(file, path)}${quote}` : whole;
+    });
+    if (fixed !== text) await writeFile(file, fixed);
+  }
+  await rm(join(out, '.tsconfig'), { recursive: true });
+  await Bun.write(join(out, 'index.d.ts'), "export * from './types/print/index.js';\n");
+  await Bun.write(join(out, 'server.d.ts'), "export * from './types/print/server.js';\n");
+}
+
 export async function buildPrint(): Promise<string> {
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
@@ -57,6 +136,8 @@ export async function buildPrint(): Promise<string> {
   const code = await Bun.file(cli).text();
   await Bun.write(cli, `#!/usr/bin/env node\n${code.replace(/^#!.*\n/, '')}`);
 
+  await declarations();
+
   const fonts = join(root, 'assets/fonts');
   await mkdir(join(out, 'fonts'));
   for (const file of await readdir(fonts)) {
@@ -73,7 +154,10 @@ export async function buildPrint(): Promise<string> {
         version: VERSION,
         description: 'HTML to PDF without a browser',
         type: 'module',
-        exports: { '.': './index.js', './server': './server.js' },
+        exports: {
+          '.': { types: './index.d.ts', default: './index.js' },
+          './server': { types: './server.d.ts', default: './server.js' },
+        },
         bin: { 'pageloom-print': './cli.js' },
         engines: { node: '>=22' },
         dependencies,

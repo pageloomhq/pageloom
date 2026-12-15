@@ -23,6 +23,11 @@ PR.6c: the print package must install and run from npm in a clean project, under
 
 ## Consequences
 
-- No type declarations in the bundle yet; no browser or worker bundle with embedded wasm yet.
+- Type declarations (added in PR.6d): each bundled package's declarations go under `types/<name>`, with
+  `@pageloom/*` imports made relative and relative imports given their `.js` file; `index.d.ts` and
+  `server.d.ts` re-export print's. Core's inferred TypeBox schema types cannot be named (TS4023) and are
+  written anyway. The release check type-checks a consumer with `nodenext` resolution, including one
+  `@ts-expect-error`, so `any` types would fail it.
+- No browser or worker bundle with embedded wasm yet.
 - The release check needs the npm registry, so it is not in CI; run it before publishing. Publishing to npm
   is a separate, explicit step.
