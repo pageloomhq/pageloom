@@ -675,3 +675,37 @@ describe('options from a caller', () => {
     expect(run.marks?.color ?? named?.color).toBe('#0000ff');
   });
 });
+
+describe('header and footer fields', () => {
+  test('class fields and {{name}} fields become page numbers or text, never HTML', () => {
+    const fields = {
+      classes: { pageNumber: 'page', totalPages: 'pages', title: 'title' },
+      value: (name: string) =>
+        name === 'page'
+          ? ({ kind: 'page', format: 'i' } as const)
+          : name === 'pages'
+            ? ({ kind: 'pages' } as const)
+            : name === 'title'
+              ? ({ kind: 'text', text: '<b>Q1</b>' } as const)
+              : undefined,
+    };
+    const { template, unsupported } = htmlToTemplate(
+      '<p><span class="title">x</span> · Page <span class="pageNumber"></span> of {{ pages }} {{nope}}</p>',
+      { fields },
+    );
+    const p = template.sections[0]?.body[0] as Block & { runs: Run[] };
+    expect(p.runs.map((r) => (r.r === 'text' ? r.text : r.r))).toEqual([
+      '<b>Q1</b>',
+      ' · Page ',
+      'pageNumber',
+      ' of ',
+      'pageCount',
+      ' {{nope}}',
+    ]);
+    expect(p.runs[2]).toEqual({ r: 'pageNumber', format: 'i' });
+    expect(unsupported).toEqual(['field nope']);
+    // Without fields, the same text stays as it is.
+    const plain = first('<p>{{page}}</p>');
+    expect(text(plain.runs)).toBe('{{page}}');
+  });
+});

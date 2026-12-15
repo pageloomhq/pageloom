@@ -74,7 +74,7 @@ describe('printing the body', () => {
   test('features not built yet warn, or fail where a file would be less safe than asked', async () => {
     const result = await printer.print({
       html: '<p>x</p>',
-      header: { html: 'Title' },
+      firstPage: { header: null },
       watermark: { text: 'DRAFT' },
       css: 'p { float: left }',
     });
@@ -104,5 +104,81 @@ describe('printing the body', () => {
     await expect(
       printer.print({ html: '<p>x</p>', resources: { fonts: [bytes] } }),
     ).rejects.toThrow('resources.fonts[0]: Needs a family name for now.');
+  });
+});
+
+/** The text drawn on each page, read back from the PDF with the engine's own glyph runs. */
+const words = async (options: Parameters<typeof printer.print>[0]) => {
+  const result = await printer.print(options);
+  return { result, raw: text(result.pdf) };
+};
+
+describe('headers and footers', () => {
+  const body = `<h1>Report</h1>${'<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>'.repeat(80)}`;
+
+  test('a footer with page numbers and a header with the title, each with its own CSS', async () => {
+    const { result } = await words({
+      html: `<style>p { color: #333333 }</style>${body}`,
+      header: {
+        html: '<div class="h"><span class="title"></span> · {{client}}</div>',
+        css: '.h { text-align: right }',
+      },
+      footer: { html: 'Page <span class="pageNumber"></span> of <span class="totalPages"></span>' },
+      metadata: { title: 'Quarterly report' },
+      variables: { client: 'Northwind' },
+    });
+    expect(result.pages).toBeGreaterThan(1);
+    expect(result.warnings).toEqual([]);
+  });
+
+  test('the template has them in every section, scoped and renamed apart from the body', async () => {
+    const { withRunning } = await import('./running');
+    const { resolveOptions } = await import('./options');
+    const { htmlToTemplate } = await import('@pageloom/html');
+    const options = {
+      html: '<p id="p1">Body</p>',
+      header: {
+        html: '<p id="p1">Page <span class="pageNumber"></span></p>',
+        distance: 20,
+        height: 50,
+      },
+      footer: null,
+    };
+    const resolved = resolveOptions(options);
+    const parsed = htmlToTemplate(
+      '<style>@page { @bottom-center { content: "x" } }</style><p id="p1">Body</p>',
+    );
+    expect(parsed.template.sections[0]?.footer).toBeDefined();
+    const fields = { classes: { pageNumber: 'page' }, value: () => ({ kind: 'page' }) as const };
+    const template = withRunning(parsed.template, resolved, options, { fields }, []);
+    const section = template.sections[0];
+    expect(section?.header?.default?.[0]).toMatchObject({
+      id: 'header-p1',
+      style: 'header-html-1',
+    });
+    expect(section?.footer).toBeUndefined();
+    expect(section?.page.headerDistance).toBe(20);
+    expect(section?.page.margins.top).toBe(70);
+    expect(template.styles?.['header-html-1']?.size).toBe(9);
+  });
+
+  test('values are text, never HTML; a missing one is empty and warned', async () => {
+    const { result } = await words({
+      html: '<p>x</p>',
+      header: { html: '{{title}} {{date:DD/MM/YYYY}} {{unknown}}' },
+      metadata: { title: '<b>x</b>' },
+      output: { createdAt: '2027-01-31T09:30:00Z' },
+    });
+    expect(result.warnings).toEqual([
+      { code: 'print.missing_value', message: '{{unknown}} has no value; it is left empty.' },
+    ]);
+  });
+
+  test('a header taller than its room warns', async () => {
+    const tall = '<div>a</div>'.repeat(8);
+    const auto = await printer.print({ html: '<p>x</p>', header: { html: tall } });
+    expect(auto.warnings.map((w) => w.code)).toEqual(['print.header_too_tall']);
+    const fixed = await printer.print({ html: '<p>x</p>', header: { html: tall, height: 20 } });
+    expect(fixed.warnings[0]?.message).toContain('overlaps the body');
   });
 });

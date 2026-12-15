@@ -139,7 +139,24 @@ export interface PageOverrides {
   margins?: { top?: number; right?: number; bottom?: number; left?: number };
 }
 
+/** What a header or footer field shows: text, inserted as text and never as HTML, or a page number. */
+export type FieldValue =
+  | { kind: 'text'; text: string }
+  | { kind: 'page' | 'pages'; format?: NumberStyle }
+  | { kind: 'runningTitle'; level: 1 | 2 | 3 };
+
+/**
+ * Fields of header and footer templates: an element with one of `classes` shows the field the class
+ * names in place of its content (`<span class="pageNumber"></span>`), and `{{name}}` in text shows
+ * the field `name`. A name `value` does not know stays as written and is reported.
+ */
+export interface Fields {
+  classes: Readonly<Record<string, string>>;
+  value(name: string): FieldValue | undefined;
+}
+
 export interface HtmlOptions {
+  fields?: Fields;
   /** Style sheets after the document's own, so they win where specificity is equal. */
   css?: readonly string[];
   page?: PageOverrides;
@@ -247,6 +264,11 @@ class Converter {
         out.push({ r: 'break' });
         continue;
       }
+      const field = this.classField(node);
+      if (field) {
+        out.push(...this.fieldRuns(field, style, link, highlight));
+        continue;
+      }
       if (node.tag === 'svg') {
         this.report.add('element svg');
         continue;
@@ -278,7 +300,51 @@ class Converter {
     return out;
   }
 
+  /** The field an element stands for by its class, when fields are given. */
+  classField(element: ElementNode): FieldValue | undefined {
+    const fields = this.options.fields;
+    if (!fields) return undefined;
+    for (const name of words(element.attrs.get('class') ?? '')) {
+      const field = fields.classes[name];
+      if (field === undefined) continue;
+      const value = fields.value(field);
+      if (value) return value;
+      this.report.add(`field ${field}`);
+    }
+    return undefined;
+  }
+
+  fieldRuns(field: FieldValue, style: ComputedStyle, link?: string, highlight?: string): Run[] {
+    if (field.kind === 'text') return this.plainRuns(field.text, style, link, highlight);
+    if (field.kind === 'runningTitle') return [{ r: 'runningTitle', level: field.level }];
+    const r = field.kind === 'page' ? 'pageNumber' : 'pageCount';
+    return [
+      { r, ...(field.format !== undefined && field.format !== '1' && { format: field.format }) },
+    ];
+  }
+
+  /** Text with `{{name}}` fields in it, when fields are given. */
   textRuns(raw: string, style: ComputedStyle, link?: string, highlight?: string): Run[] {
+    const fields = this.options.fields;
+    if (!fields || !raw.includes('{{')) return this.plainRuns(raw, style, link, highlight);
+    const out: Run[] = [];
+    let rest = raw;
+    for (;;) {
+      const open = rest.indexOf('{{');
+      const close = open < 0 ? -1 : rest.indexOf('}}', open + 2);
+      if (close < 0) break;
+      const name = rest.slice(open + 2, close).trim();
+      const value = fields.value(name);
+      if (!value) this.report.add(`field ${name}`);
+      out.push(...this.plainRuns(rest.slice(0, value ? open : close + 2), style, link, highlight));
+      if (value) out.push(...this.fieldRuns(value, style, link, highlight));
+      rest = rest.slice(close + 2);
+    }
+    out.push(...this.plainRuns(rest, style, link, highlight));
+    return out;
+  }
+
+  plainRuns(raw: string, style: ComputedStyle, link?: string, highlight?: string): Run[] {
     let text = style.whiteSpace === 'pre' ? preserveSpaces(raw) : collapseSpaces(raw);
     if (style.textTransform === 'uppercase') text = text.toUpperCase();
     else if (style.textTransform === 'lowercase') text = text.toLowerCase();
@@ -668,12 +734,17 @@ class Converter {
       const childStyle = this.style(child);
       if (childStyle.display === 'none' || this.outOfFlow(child) || this.takeRunning(child))
         continue;
-      const items =
-        this.isBlockLevel(child) || childStyle.display === 'inline-block'
-          ? this.block(child, 0, true)
-          : this.onlyImages([child])
-            ? this.imageBlocks([child], style)
-            : [{ block: this.paragraph(this.runs([child], style), style), margin: [0, 0, 0, 0] }];
+      // A flex item is a block of its own, inline or not, with its own text-align and box.
+      const items = this.onlyImages([child])
+        ? this.imageBlocks([child], style)
+        : this.classField(child)
+          ? [
+              {
+                block: this.paragraph(this.runs([child], style), childStyle),
+                margin: childStyle.margin,
+              },
+            ]
+          : this.block(child, 0, true);
       const blocks = this.assemble(items.filter((i): i is Item => i.block !== undefined));
       const block =
         blocks.length === 1

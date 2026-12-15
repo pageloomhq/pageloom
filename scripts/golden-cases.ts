@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import type { DisplayList } from '../packages/display-list/src/index';
 import { htmlToTemplate } from '../packages/html/src/index';
+import { type PrintOptions, printTemplate } from '../packages/print/src/index';
 import { allFontFiles, allFontOptions } from './all-fonts';
 import { readAssets, readPdfs } from './assets';
 import { drawingPage } from './drawing-doc';
@@ -104,6 +105,22 @@ const htmlCase = (file: string): GoldenCase => ({
   },
 });
 
+/** A print with the options given, laid out as `@pageloom/print` assembles it. */
+const printCase = (file: string, options: Omit<PrintOptions, 'html'>): GoldenCase => ({
+  name: `print-${file}`,
+  async build() {
+    const path = join(import.meta.dir, '../tests/corpus/print', `${file}.html`);
+    const { template } = printTemplate({ ...options, html: await Bun.file(path).text() });
+    const { displayLists, pdf, images } = await renderDocument(
+      await allFontOptions(),
+      template,
+      {},
+    );
+    const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
+    return { pages: displayLists, fonts, pdf, images };
+  },
+});
+
 const images: GoldenCase = {
   name: 'images',
   async build() {
@@ -175,6 +192,21 @@ export const CASES: GoldenCase[] = [
   htmlCase('report'),
   htmlCase('statement'),
   htmlCase('ticket'),
+  printCase('minutes', {
+    page: { size: 'A5', margins: { top: '22mm', right: '16mm', bottom: '20mm', left: '16mm' } },
+    header: {
+      html: '<div class="h"><span class="title"></span><span class="right">{{club}}</span></div>',
+      css: '.h { display: flex; color: #5b6472; border-bottom: 0.5pt solid #c9ced8; padding-bottom: 2pt } .h span { flex: 1 } .right { text-align: right }',
+      distance: '10mm',
+    },
+    footer: {
+      html: '<p class="f">Page <span class="pageNumber"></span> of <span class="totalPages"></span></p>',
+      css: '.f { text-align: center; margin: 0 }',
+      distance: '8mm',
+    },
+    metadata: { title: 'Annual meeting 2027' },
+    variables: { club: 'Harbour Lane Print Co-op' },
+  }),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),

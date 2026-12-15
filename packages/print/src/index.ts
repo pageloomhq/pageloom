@@ -26,4 +26,5 @@ export {
   type PrinterFont,
   type PrinterSetup,
   type PrintResult,
+  printTemplate,
 } from './printer';
