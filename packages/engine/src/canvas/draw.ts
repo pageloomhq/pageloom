@@ -19,6 +19,7 @@ export interface CanvasSurface<P> {
   restore(): void;
   translate(x: number, y: number): void;
   scale(x: number, y: number): void;
+  transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   fillRect(x: number, y: number, width: number, height: number): void;
   fill(path: P, rule?: 'nonzero' | 'evenodd'): void;
   stroke(path: P): void;
@@ -132,6 +133,9 @@ export function drawPage<P>(
         saved--;
       } else if (command.op === 'text') {
         text(command.run);
+      } else if (command.op === 'transform') {
+        const [a, b, c, d, e, f] = command.m;
+        surface.transform(a, b, c, d, e, f);
       } else if (command.op === 'clip') {
         surface.clip(createPath(svg(command.path)), command.path.rule ?? 'nonzero');
       } else if (command.op === 'opacity') {

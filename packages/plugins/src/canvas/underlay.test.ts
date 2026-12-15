@@ -66,7 +66,7 @@ describe('underlay and overlay', () => {
   });
 
   test('refuse what they cannot do, and blocks of unknown types also when hidden', async () => {
-    const turned = { frame: { x: 0, y: 0, w: 1, h: 1, rotation: 90 }, block: line('t') };
+    const turned = { frame: { x: 0, y: 0, w: 1, h: 1, rotation: 400 }, block: line('t') };
     const cases = [
       [{ underlay: [{ ...item(line('p')), pushDown: true }] }, 'underlay[0].pushDown'],
       [{ overlay: [turned] }, 'overlay[0].frame.rotation'],
@@ -84,6 +84,19 @@ describe('underlay and overlay', () => {
       children: [{ id: 'q', t: 'signature', field: 'x' }],
     };
     await expect(set({ underlay: [item(unknown as never as Block)] })).rejects.toThrow();
+  });
+
+  test('turn an item about its centre, with no links or anchors inside', async () => {
+    const turned = { frame: { x: 100, y: 200, w: 300, h: 40, rotation: -45 }, block: line('t') };
+    const result = await set({ overlay: [turned] });
+    const commands = result.displayLists[0]?.commands ?? [];
+    const at = commands.findIndex((c) => c.op === 'transform');
+    expect(commands[at - 1]).toEqual({ op: 'save' });
+    const m = (commands[at] as { m: [number, number, number, number, number, number] }).m;
+    expect(m.slice(0, 4)).toEqual([0.707107, -0.707107, 0.707107, 0.707107]);
+    // The centre (250, 220) stays where it is.
+    expect(m[0] * 250 + m[2] * 220 + m[4]).toBeCloseTo(250, 3);
+    expect(m[1] * 250 + m[3] * 220 + m[5]).toBeCloseTo(220, 3);
   });
 
   test('refuse rules on breaking between pages, which they would lose', async () => {

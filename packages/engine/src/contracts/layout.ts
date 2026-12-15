@@ -117,6 +117,12 @@ export interface LayoutBox<C = unknown> {
    * times any opacity it is already in (adr/0090).
    */
   opacity?: number;
+  /**
+   * Turns the box by `degrees`, clockwise as the page is read, about `centre` (from the box's top
+   * left): a frame's `rotation`, about the frame's centre. Links and anchors inside are left out, as the
+   * PDF places them in page space.
+   */
+  rotation?: { degrees: number; centre: { x: number; y: number } };
   /** Text content. */
   lines?: LineBox[];
   breaks: BreakOpportunity[];

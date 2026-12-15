@@ -223,6 +223,36 @@ describe('createPdfWriter', () => {
     );
   });
 
+  test('turns a transform into page space: what the list draws at (x, y) lands at (x, height − y)', async () => {
+    // A quarter turn clockwise about (5, 5), then a dot at (8, 5): it lands at (5, 8), so PDF y = 2.
+    const turn: DisplayCommand = { op: 'transform', m: [0, 1, -1, 0, 10, 0] };
+    const dot: DisplayCommand = {
+      op: 'path',
+      path: { segments: [['M', 8, 5]] },
+      fill: black,
+    };
+    const pdf = await write([sheet(10, 10, { op: 'save' }, turn, dot, { op: 'restore' })], {
+      tagged: false,
+    });
+    const content = latin1(dicts(pdf).find((o) => o.stream)?.stream as Uint8Array);
+    expect(content).toContain('0 -1 1 0 0 10 cm\n');
+    // The PDF matrix maps the written point (8, 10 − 5) to (5, 2).
+    const [a, b, c, d, e, f] = [0, -1, 1, 0, 0, 10];
+    expect([a * 8 + c * 5 + e, b * 8 + d * 5 + f]).toEqual([5, 2]);
+  });
+
+  test('refuses a link or anchor under a transform, and a matrix that cannot be undone', async () => {
+    const turn: DisplayCommand = { op: 'transform', m: [0, 1, -1, 0, 10, 0] };
+    const linked = sheet(10, 10, { op: 'save' }, turn, link('https://a.test'), { op: 'restore' });
+    await expect(write([linked])).rejects.toThrow('a link cannot stand under a transform');
+    const flat: DisplayCommand = { op: 'transform', m: [1, 0, 2, 0, 0, 0] };
+    await expect(write([sheet(10, 10, { op: 'save' }, flat, { op: 'restore' })])).rejects.toThrow(
+      'invertible',
+    );
+    const after = sheet(10, 10, { op: 'save' }, turn, { op: 'restore' }, link('https://a.test'));
+    await expect(write([after])).resolves.toBeDefined();
+  });
+
   test('fills with gradients as shading patterns, each defined once in the resources', async () => {
     const shaded = (fill: Paint): DisplayCommand => ({ ...rect, fill }) as DisplayCommand;
     const linear: Paint = {
@@ -463,7 +493,7 @@ describe('createPdfWriter', () => {
       line({ stroke: { paint: black, width: 1, dash: [0] } }),
       sheet(10, 10, { op: 'save' }),
       sheet(10, 10, { op: 'restore' }),
-      sheet(10, 10, { op: 'transform', m: [1, 0, 0, 1, 0, 0] }),
+      sheet(10, 10, { op: 'transform', m: [1, 0, 0, 1, Number.NaN, 0] }),
     ];
     for (const p of bad) await expect(writer.addPage(p)).rejects.toThrow();
     expect(chunks).toHaveLength(0);
