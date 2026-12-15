@@ -36,6 +36,7 @@ interface Part {
 function convert(
   part: ResolvedHeaderFooter,
   kind: Kind,
+  prefix: string,
   options: HtmlOptions,
   warnings: PrintWarning[],
 ): Part {
@@ -46,7 +47,6 @@ function convert(
   for (const item of unsupported) {
     warnings.push({ code: 'html.unsupported', message: `${kind}: ${item} is not supported.` });
   }
-  const prefix = `${kind}-`;
   const body = template.sections[0]?.body ?? [];
   const styles = Object.fromEntries(
     Object.entries(template.styles ?? {}).map(([name, style]) => [`${prefix}${name}`, style]),
@@ -58,63 +58,110 @@ function convert(
   };
 }
 
+/** Which pages a variant is for, its key in the template's set, and its option. */
+const VARIANTS = [
+  ['first', 'firstPage'],
+  ['even', 'evenPages'],
+  ['last', 'lastPage'],
+] as const;
+
 /**
- * Sets the header and footer of the options into every section, over any the document's `@page`
- * margin boxes made; `null` removes them. A fixed height keeps that much room between the distance
- * and the body; an automatic one lets the engine push the body down when the content needs it.
+ * Sets the headers and footers of the options into every section, over any the document's `@page`
+ * margin boxes made, with the first, even and last page variants (adr/0092, 0093); `null` removes one
+ * there. A fixed height keeps that much room between the distance and the body; an automatic one lets
+ * the engine push the body down when the content needs it. One distance holds for all variants.
  */
 export function withRunning(
   template: TemplateDocument,
   resolved: ResolvedOptions,
-  given: { header?: unknown; footer?: unknown },
+  given: {
+    header?: unknown;
+    footer?: unknown;
+    firstPage?: unknown;
+    evenPages?: unknown;
+    lastPage?: unknown;
+  },
   options: HtmlOptions,
   warnings: PrintWarning[],
 ): TemplateDocument {
   let styles = { ...(template.styles ?? {}) };
   let fonts = [...(template.fonts ?? [])];
-  const sets: Partial<Record<Kind, HeaderFooterSet | null>> = {};
-  const parts: Partial<Record<Kind, ResolvedHeaderFooter>> = {};
-  for (const kind of ['header', 'footer'] as const) {
-    if (given[kind] === undefined) continue;
-    const part = resolved[kind];
-    if (part === null) {
-      sets[kind] = null;
-      continue;
-    }
-    const converted = convert(part, kind, options, warnings);
+  const blocksOf = (part: ResolvedHeaderFooter, kind: Kind, prefix: string) => {
+    const converted = convert(part, kind, prefix, options, warnings);
     styles = { ...styles, ...converted.styles };
     for (const font of converted.fonts) {
       if (!fonts.some((known) => known.id === font.id)) fonts = [...fonts, font];
     }
-    sets[kind] = { default: converted.blocks };
-    parts[kind] = part;
+    return converted.blocks;
+  };
+
+  // What the options set: the default (or null), and each variant they name.
+  const sets: Partial<
+    Record<Kind, { default?: Block[] | null } & Omit<HeaderFooterSet, 'default'>>
+  > = {};
+  const parts: Partial<Record<Kind, ResolvedHeaderFooter[]>> = {};
+  for (const kind of ['header', 'footer'] as const) {
+    const set: NonNullable<(typeof sets)[Kind]> = {};
+    const found: ResolvedHeaderFooter[] = [];
+    if (given[kind] !== undefined) {
+      const part = resolved[kind];
+      set.default = part === null ? null : blocksOf(part, kind, `${kind}-`);
+      if (part) found.push(part);
+    }
+    for (const [key, option] of VARIANTS) {
+      const variant = resolved[option]?.[kind];
+      if (variant === undefined) continue;
+      set[key] = variant === null ? null : blocksOf(variant, kind, `${kind}-${key}-`);
+      if (variant) found.push(variant);
+    }
+    if (Object.keys(set).length > 0) sets[kind] = set;
+    parts[kind] = found;
+    const distances = new Set(found.map((part) => part.distance ?? ENGINE_DISTANCE));
+    if (distances.size > 1) {
+      warnings.push({
+        code: 'print.variant_distance',
+        message: `The ${kind} variants ask for different distances; the first one given is used.`,
+      });
+    }
   }
 
   const sections = template.sections.map((section) => {
     const { header: _header, footer: _footer, ...rest } = section;
     const page = { ...section.page };
     const margins = { ...page.margins };
+    const result: Partial<Record<Kind, HeaderFooterSet>> = {};
     for (const kind of ['header', 'footer'] as const) {
-      const part = parts[kind];
-      if (!part) continue;
-      const distance = part.distance ?? ENGINE_DISTANCE;
-      if (part.distance !== undefined) {
-        if (kind === 'header') page.headerDistance = part.distance;
-        else page.footerDistance = part.distance;
+      const found = parts[kind] ?? [];
+      const distance = found.find((part) => part.distance !== undefined)?.distance;
+      if (distance !== undefined) {
+        if (kind === 'header') page.headerDistance = distance;
+        else page.footerDistance = distance;
       }
       // A fixed height is room kept for it, whatever its content needs.
-      if (part.height !== 'auto') {
+      for (const part of found) {
+        if (part.height === 'auto') continue;
         const edge = kind === 'header' ? 'top' : 'bottom';
-        margins[edge] = Math.max(margins[edge] ?? 0, distance + part.height);
+        margins[edge] = Math.max(margins[edge] ?? 0, (distance ?? ENGINE_DISTANCE) + part.height);
       }
+      const set = sets[kind];
+      const own = section[kind];
+      // The options' default replaces the document's whole set; variants replace only their pages.
+      const base: HeaderFooterSet =
+        set?.default === undefined
+          ? { ...(own ?? {}) }
+          : set.default === null
+            ? {}
+            : { default: set.default };
+      for (const [key] of VARIANTS) {
+        if (set?.[key] !== undefined) base[key] = set[key];
+      }
+      if (Object.keys(base).length > 0) result[kind] = base;
     }
-    const header = sets.header === undefined ? section.header : sets.header;
-    const footer = sets.footer === undefined ? section.footer : sets.footer;
     return {
       ...rest,
       page: { ...page, margins },
-      ...(header && { header }),
-      ...(footer && { footer }),
+      ...(result.header && { header: result.header }),
+      ...(result.footer && { footer: result.footer }),
     } as typeof section;
   });
   return { ...template, styles, fonts, sections };

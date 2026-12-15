@@ -106,8 +106,12 @@ const htmlCase = (file: string): GoldenCase => ({
 });
 
 /** A print with the options given, laid out as `@pageloom/print` assembles it. */
-const printCase = (file: string, options: Omit<PrintOptions, 'html'>): GoldenCase => ({
-  name: `print-${file}`,
+const printCase = (
+  file: string,
+  options: Omit<PrintOptions, 'html'>,
+  name = `print-${file}`,
+): GoldenCase => ({
+  name,
   async build() {
     const path = join(import.meta.dir, '../tests/corpus/print', `${file}.html`);
     const { template } = printTemplate({ ...options, html: await Bun.file(path).text() });
@@ -207,6 +211,39 @@ export const CASES: GoldenCase[] = [
     metadata: { title: 'Annual meeting 2027' },
     variables: { club: 'Harbour Lane Print Co-op' },
   }),
+  printCase(
+    'minutes',
+    {
+      page: { size: 'A6', margins: { top: '16mm', right: '10mm', bottom: '16mm', left: '10mm' } },
+      css: 'body { font-size: 8.5pt } h1 { font-size: 13pt } h2 { font-size: 10pt } th, td { padding: 2pt 3pt }',
+      header: {
+        html: '<p class="h">{{club}} · <span class="title"></span></p>',
+        css: '.h { margin: 0; color: #5b6472; font-size: 7.5pt; text-align: right }',
+        distance: '6mm',
+      },
+      footer: {
+        html: '<p class="f">Page <span class="pageNumber"></span> of <span class="totalPages"></span></p>',
+        css: '.f { margin: 0; font-size: 7.5pt; text-align: right }',
+        distance: '6mm',
+      },
+      firstPage: { header: null },
+      evenPages: {
+        footer: {
+          html: '<p class="f">Page <span class="pageNumber"></span> of <span class="totalPages"></span></p>',
+          css: '.f { margin: 0; font-size: 7.5pt; text-align: left }',
+        },
+      },
+      lastPage: {
+        footer: {
+          html: '<p class="f">End of the minutes, page <span class="pageNumber"></span></p>',
+          css: '.f { margin: 0; font-size: 7.5pt; text-align: center; color: #1f3a93 }',
+        },
+      },
+      metadata: { title: 'Annual meeting 2027' },
+      variables: { club: 'Harbour Lane Print Co-op' },
+    },
+    'print-variants',
+  ),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),
