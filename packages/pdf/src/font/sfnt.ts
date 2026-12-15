@@ -92,6 +92,62 @@ function read(data: Uint8Array): FontInfo {
 }
 
 /** Name ID 6 from the Windows (UTF-16BE) records. */
+/** A Windows Unicode string of the name table, such as 1 (family) or 16 (typographic family). */
+function nameString(name: DataView | undefined, id: number): string | undefined {
+  if (!name) return undefined;
+  const strings = name.getUint16(4);
+  for (let i = 0; i < name.getUint16(2); i++) {
+    const record = 6 + i * 12;
+    if (name.getUint16(record) !== 3 || name.getUint16(record + 6) !== id) continue;
+    const length = name.getUint16(record + 8);
+    const offset = strings + name.getUint16(record + 10);
+    let out = '';
+    for (let j = 0; j + 1 < length; j += 2) out += String.fromCharCode(name.getUint16(offset + j));
+    if (out) return out;
+  }
+  return undefined;
+}
+
+export interface FontFaceInfo {
+  family: string;
+  weight: number;
+  style: 'normal' | 'italic';
+}
+
+/**
+ * What a font file says it is: its typographic family (or its family), its weight from OS/2 and
+ * whether it is italic. Reads TrueType and OpenType files alike; undefined if it says nothing.
+ */
+export function fontFace(data: Uint8Array): FontFaceInfo | undefined {
+  try {
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const tables = new Map<string, DataView>();
+    for (let i = 0; i < view.getUint16(4); i++) {
+      const record = 12 + i * 16;
+      const tag = String.fromCharCode(...[0, 1, 2, 3].map((j) => view.getUint8(record + j)));
+      const offset = view.getUint32(record + 8);
+      const length = view.getUint32(record + 12);
+      if (offset + length <= data.length) {
+        tables.set(tag, new DataView(data.buffer, data.byteOffset + offset, length));
+      }
+    }
+    const name = tables.get('name');
+    const family = nameString(name, 16) ?? nameString(name, 1);
+    if (!family) return undefined;
+    const os2 = tables.get('OS/2');
+    const weight = os2 ? os2.getUint16(4) : 400;
+    const italic = os2 ? (os2.getUint16(62) & 1) === 1 : false;
+    return {
+      family,
+      weight: weight >= 1 && weight <= 1000 ? weight : 400,
+      style: italic ? 'italic' : 'normal',
+    };
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+}
+
 function postScriptName(name: DataView | undefined): string | undefined {
   if (!name) return undefined;
   const strings = name.getUint16(4);

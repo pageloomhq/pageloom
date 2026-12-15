@@ -11,6 +11,7 @@ import {
   writeDocument,
 } from '@pageloom/engine';
 import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
+import { fontFace } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
 import {
@@ -108,13 +109,26 @@ const memoryFont = (font: PrinterFont, id: string): MemoryFont => ({
   data: font.data,
 });
 
+/** A font of the print; what the file says fills in what the option leaves out. */
 function ownFont(font: FontInput, i: number): MemoryFont {
   const path = `resources.fonts[${i}]`;
-  // Reading the family from the file itself comes with the font work of PR.5.
-  if (font instanceof Uint8Array || font.family === undefined) {
-    throw new PrintError('print.invalid_options', 'Needs a family name for now.', path);
+  const data = font instanceof Uint8Array ? font : font.data;
+  const given: Partial<Exclude<FontInput, Uint8Array>> = font instanceof Uint8Array ? {} : font;
+  const read =
+    given.family === undefined || given.weight === undefined ? fontFace(data) : undefined;
+  const family = given.family ?? read?.family;
+  if (family === undefined) {
+    throw new PrintError('print.invalid_options', 'The font file names no family; give one.', path);
   }
-  return memoryFont({ ...font, family: font.family }, `print-${i}`);
+  return memoryFont(
+    {
+      family,
+      weight: given.weight ?? read?.weight ?? 400,
+      style: given.style ?? read?.style ?? 'normal',
+      data,
+    },
+    `print-${i}`,
+  );
 }
 
 async function sha256(bytes: Uint8Array): Promise<string> {
@@ -170,12 +184,19 @@ function runningWarnings(
 }
 
 /** The template a print lays out, with the options resolved and the warnings so far. No fonts are read. */
-export function printTemplate(options: PrintOptions): {
+export function printTemplate(
+  options: PrintOptions,
+  /** Families the printer always has, which `font-family` may choose as well as the print's own. */
+  families: readonly string[] = [],
+): {
   resolved: ResolvedOptions;
   template: TemplateDocument;
   warnings: PrintWarning[];
+  /** The print's own fonts, named from their files where the options do not name them. */
+  fonts: MemoryFont[];
 } {
   const resolved = resolveOptions(options);
+  const fonts = resolved.resources.fonts.map(ownFont);
   const warnings = notYet(options, resolved);
   const htmlBytes = new TextEncoder().encode(resolved.html).length;
   if (htmlBytes > resolved.limits.maxHtmlBytes) {
@@ -189,6 +210,7 @@ export function printTemplate(options: PrintOptions): {
   const page = options.page ?? {};
   const htmlOptions: HtmlOptions = {
     css: resolved.css,
+    fonts: [...new Set([...families, ...fonts.map((font) => font.family)])],
     page: {
       ...(page.size !== undefined && { size: resolved.page.size }),
       ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),
@@ -218,7 +240,7 @@ export function printTemplate(options: PrintOptions): {
       message: `{{${name}}} has no value; it is left empty.`,
     });
   }
-  return { resolved, template, warnings };
+  return { resolved, template, warnings, fonts };
 }
 
 /** A printer with the subsetter and fonts every print shares, and caches kept between prints. */
@@ -236,11 +258,12 @@ export function createPrinter(setup: PrinterSetup): Printer {
   return {
     async print(options) {
       const started = now();
-      const { resolved, template, warnings } = printTemplate(options);
+      const families = shared.map((font) => font.family);
+      const { resolved, template, warnings, fonts: own } = printTemplate(options, families);
       const parse = now() - started;
 
       const images = Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data }));
-      const fonts = [...resolved.resources.fonts.map(ownFont), ...shared];
+      const fonts = [...own, ...shared];
       const { title, author, subject, keywords, creator, language } = resolved.metadata;
       const pdfOptions: PdfOptions = {
         plugins: builtinPlugins,
