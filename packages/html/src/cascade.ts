@@ -1,5 +1,11 @@
 // The cascade: which declarations apply to an element, and the computed values we read from them.
-import { type Declaration, parseStyleAttribute, parseStyleSheets, type StyleSheet } from './css';
+import {
+  type Declaration,
+  type MarginBox,
+  parseStyleAttribute,
+  parseStyleSheets,
+  type StyleSheet,
+} from './css';
 import type { ElementNode } from './dom';
 import { LIMITS, type Report } from './report';
 import { type Budget, compare, matches } from './selectors';
@@ -96,6 +102,8 @@ export interface ComputedStyle {
   /** `top`, `right`, `bottom` and `left`: points, a percentage of the containing block, or auto. */
   inset: [Inset, Inset, Inset, Inset];
   zIndex: number;
+  /** `position: running(name)`: the element leaves the flow to stand in page margin boxes. */
+  running?: string;
   /** Custom properties, inherited. */
   vars: Map<string, string>;
 }
@@ -340,6 +348,37 @@ export class Cascade {
     return this.author.firstPage;
   }
 
+  get marginBoxes(): MarginBox[] {
+    return this.author.marginBoxes;
+  }
+
+  /**
+   * The style of a margin box, which inherits from the root element. `content` is read by the caller;
+   * later declarations win, and important ones win over the rest.
+   */
+  marginStyle(declarations: Declaration[], root: ComputedStyle, align: ComputedStyle['textAlign']) {
+    const style = inherit(root);
+    style.display = 'block';
+    style.textAlign = align;
+    const ordered = [
+      ...declarations.filter((d) => !d.important),
+      ...declarations.filter((d) => d.important),
+    ].flatMap((d) => {
+      if (d.property === 'content') return [];
+      const value = d.value.includes('var(') ? substitute(d.value, root.vars) : d.value;
+      return value === undefined ? [] : expand({ ...d, value }, this.report);
+    });
+    for (const d of ordered) {
+      if (d.property === 'font-size' && !this.keyword(style, root, d))
+        this.fontSize(style, root, d);
+    }
+    for (const d of ordered) {
+      if (d.property === 'font-size' || this.keyword(style, root, d)) continue;
+      this.apply(style, d);
+    }
+    return style;
+  }
+
   /** The declarations that apply to an element, lowest priority first. */
   private declarations(element: ElementNode): Declaration[] {
     const matched = (sheet: StyleSheet, origin: number) =>
@@ -398,7 +437,7 @@ export class Cascade {
     }
     // Boxes out of the flow are blocks (CSS 2.1, 9.7).
     if (
-      (style.position === 'absolute' || style.position === 'fixed') &&
+      (style.position === 'absolute' || style.position === 'fixed' || style.running) &&
       (style.display === 'inline' || style.display === 'inline-block')
     ) {
       style.display = 'block';
@@ -766,7 +805,11 @@ export class Cascade {
         else this.skip(d);
         return;
       case 'position':
-        if (value === 'sticky') {
+        if (value.startsWith('running(') && value.endsWith(')')) {
+          const name = value.slice('running('.length, -1).trim();
+          if (name !== '' && name.length <= 64) style.running = name;
+          else this.skip(d);
+        } else if (value === 'sticky') {
           this.report.add('value position: sticky (as static)');
           style.position = 'static';
         } else if (['static', 'relative', 'absolute', 'fixed'].includes(value)) {
