@@ -1,6 +1,7 @@
 // The golden cases: the slice renders a template, and the spikes build their pages in code.
 import { join } from 'node:path';
 import type { DisplayList } from '../packages/display-list/src/index';
+import { htmlToTemplate } from '../packages/html/src/index';
 import { allFontFiles, allFontOptions } from './all-fonts';
 import { readAssets, readPdfs } from './assets';
 import { drawingPage } from './drawing-doc';
@@ -90,6 +91,19 @@ const folderCase = (
   },
 });
 
+/** A page of the HTML corpus, `tests/corpus/html/<file>.html`, through the HTML renderer. */
+const htmlCase = (file: string): GoldenCase => ({
+  name: `html-${file}`,
+  async build() {
+    const path = join(import.meta.dir, '../tests/corpus/html', `${file}.html`);
+    const { template } = htmlToTemplate(await Bun.file(path).text());
+    const options = await allFontOptions([], []);
+    const { displayLists, pdf, images } = await renderDocument(options, template, {});
+    const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
+    return { pages: displayLists, fonts, pdf, images };
+  },
+});
+
 const images: GoldenCase = {
   name: 'images',
   async build() {
@@ -152,6 +166,7 @@ export const CASES: GoldenCase[] = [
   folderCase('captions'),
   folderCase('references'),
   folderCase('contents'),
+  htmlCase('invoice'),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),

@@ -11,6 +11,11 @@
   },
   "dependencies": {
     "@pageloom/core": "workspace:*",
-    "@pageloom/engine": "workspace:*"
+    "@pageloom/engine": "workspace:*",
+    "css-tree": "3.2.1",
+    "parse5": "8.1.1"
+  },
+  "devDependencies": {
+    "@types/css-tree": "3.2.0"
   }
 }
