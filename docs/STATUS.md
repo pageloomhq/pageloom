@@ -1,11 +1,11 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** HTML N4a/N4b/N4c: dashed and dotted borders, highlights, linear gradients (ADR 0089); rounded corners and
-  opacity on containers and shapes (ADR 0090). Corpus: certificate, handbook, invoice, letter, notice, plans, report, statement, ticket.
-- **State:** N4 done, on `main` once the N4 PR merges. `golden` 65. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
+- **Last item worked on:** PR.1 `packages/print`: `resolveOptions` (all spec options checked with paths, defaults, lengths in points,
+  page ranges), `PrintError` codes. N4 done (#86; ADR 0089, 0090). HTML corpus: certificate … ticket, plans.
+- **State:** PR.1 done, on `main` once its PR merges. `golden` 65. No "Letter for Letter locales" default yet (no locale input). CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
   shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens `columns-resume`, `lists`, `captions`
-- **Next item:** PR.1 (`docs/specs/print-package.md`). N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
+- **Next item:** PR.2 body printing (`printHtml`: options → html template → engine → PDF). N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
   no radial gradients from CSS. Gaps: `tfoot` once only, absolute in a positioned box, italics, monospace, `lang` (`engine/src/resolve/fonts.ts:245`)
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
