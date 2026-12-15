@@ -13,7 +13,13 @@ import {
 import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
-import { type FontInput, type PrintOptions, type ResolvedOptions, resolveOptions } from './options';
+import {
+  type FontInput,
+  type PrintOptions,
+  type ResolvedHeaderFooter,
+  type ResolvedOptions,
+  resolveOptions,
+} from './options';
 import { fieldsOf } from './placeholders';
 import { ENGINE_DISTANCE, withRunning } from './running';
 
@@ -68,9 +74,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     if (asked) throw new PrintError('print.invalid_options', 'Not supported yet.', path);
   }
   const skipped = [
-    ['firstPage', given.firstPage],
-    ['evenPages', given.evenPages],
-    ['lastPage', given.lastPage],
     ['data', given.data],
     ['helpers', given.helpers],
     ['page.mirrorMargins', given.page?.mirrorMargins],
@@ -142,16 +145,21 @@ function runningWarnings(
   const margins = template.sections[0]?.page.margins;
   const warnings: PrintWarning[] = [];
   for (const kind of ['header', 'footer'] as const) {
-    const part = resolved[kind];
-    if (given[kind] === undefined || !part || !margins) continue;
+    const parts = [
+      given[kind] === undefined ? null : resolved[kind],
+      resolved.firstPage?.[kind],
+      resolved.evenPages?.[kind],
+      resolved.lastPage?.[kind],
+    ].filter((part): part is ResolvedHeaderFooter => part !== null && part !== undefined);
+    if (parts.length === 0 || !margins) continue;
     const tallest = Math.max(0, ...pages.map((page) => page[kind]?.height ?? 0));
-    const room =
-      part.height === 'auto'
-        ? (kind === 'header' ? margins.top : margins.bottom) - (part.distance ?? ENGINE_DISTANCE)
-        : part.height;
+    const distance = parts.find((part) => part.distance !== undefined)?.distance ?? ENGINE_DISTANCE;
+    const fixed = parts.every((part) => part.height !== 'auto');
+    const room = fixed
+      ? Math.max(...parts.map((part) => (part.height === 'auto' ? 0 : part.height)))
+      : (kind === 'header' ? margins.top : margins.bottom) - distance;
     if (tallest > room + 0.01) {
-      const what =
-        part.height === 'auto' ? 'pushes the body away from the edge' : 'overlaps the body';
+      const what = fixed ? 'overlaps the body' : 'pushes the body away from the edge';
       warnings.push({
         code: `print.${kind}_too_tall`,
         message: `The ${kind} is ${tallest.toFixed(1)}pt tall, more than the ${room.toFixed(1)}pt it has, so it ${what}.`,

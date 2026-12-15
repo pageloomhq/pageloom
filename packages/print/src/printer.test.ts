@@ -74,7 +74,7 @@ describe('printing the body', () => {
   test('features not built yet warn, or fail where a file would be less safe than asked', async () => {
     const result = await printer.print({
       html: '<p>x</p>',
-      firstPage: { header: null },
+      toc: { enabled: true },
       watermark: { text: 'DRAFT' },
       css: 'p { float: left }',
     });
@@ -180,5 +180,56 @@ describe('headers and footers', () => {
     expect(auto.warnings.map((w) => w.code)).toEqual(['print.header_too_tall']);
     const fixed = await printer.print({ html: '<p>x</p>', header: { html: tall, height: 20 } });
     expect(fixed.warnings[0]?.message).toContain('overlaps the body');
+  });
+});
+
+describe('variants', () => {
+  test('first, even and last pages take their own, null removes, the rest keep the default', async () => {
+    const { withRunning } = await import('./running');
+    const { resolveOptions } = await import('./options');
+    const { htmlToTemplate } = await import('@pageloom/html');
+    const options = {
+      html: '<p>x</p>',
+      header: { html: '<p>Default</p>' },
+      footer: { html: '<p>Foot</p>' },
+      firstPage: { header: null },
+      evenPages: { footer: { html: '<p>Even</p>' } },
+      lastPage: { footer: { html: '<p>Last</p>' } },
+    };
+    const resolved = resolveOptions(options);
+    const parsed = htmlToTemplate(options.html);
+    const section = withRunning(parsed.template, resolved, options, {}, []).sections[0];
+    const shown = (blocks: unknown) =>
+      (blocks as { runs: { text: string }[] }[] | null | undefined)?.[0]?.runs[0]?.text ?? blocks;
+    expect(shown(section?.header?.default)).toBe('Default');
+    expect(section?.header?.first).toBeNull();
+    expect(section?.header?.even).toBeUndefined();
+    expect(shown(section?.footer?.even)).toBe('Even');
+    expect(shown(section?.footer?.last)).toBe('Last');
+    expect((section?.footer?.last as { id: string }[] | undefined)?.[0]?.id).toStartWith(
+      'footer-last-',
+    );
+  });
+
+  test("a variant alone keeps the document's own margin boxes on other pages", async () => {
+    const { withRunning } = await import('./running');
+    const { resolveOptions } = await import('./options');
+    const { htmlToTemplate } = await import('@pageloom/html');
+    const html = '<style>@page { @bottom-center { content: counter(page) } }</style><p>x</p>';
+    const options = { html, firstPage: { footer: null } };
+    const parsed = htmlToTemplate(html);
+    const footer = withRunning(parsed.template, resolveOptions(options), options, {}, [])
+      .sections[0]?.footer;
+    expect(footer?.default).toEqual(parsed.template.sections[0]?.footer?.default);
+    expect(footer?.first).toBeNull();
+  });
+
+  test('variants print, and different distances warn', async () => {
+    const result = await printer.print({
+      html: '<p>x</p>'.repeat(3),
+      header: { html: 'Top', distance: 20 },
+      lastPage: { header: { html: 'End', distance: 30 } },
+    });
+    expect(result.warnings.map((w) => w.code)).toEqual(['print.variant_distance']);
   });
 });
