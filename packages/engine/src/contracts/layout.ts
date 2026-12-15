@@ -68,6 +68,8 @@ export interface LineBox {
   leaders?: LeaderLine[];
   /** Underlines and strikes, drawn over the runs (adr/0030). */
   decorations?: LeaderLine[];
+  /** Highlights: strokes as tall as the text, drawn under the runs (adr/0089). */
+  highlights?: LeaderLine[];
   /** UTF-16 offsets of the line within the box's text. */
   start: number;
   end: number;

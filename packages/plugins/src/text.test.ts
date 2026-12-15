@@ -310,7 +310,10 @@ describe('paragraph and heading', () => {
   });
 
   test('reject what they do not set yet', async () => {
-    const lit = paragraph([text('a', { highlight: '#ffff00' })], { id: 'p' });
-    await expect(render([lit])).rejects.toThrow('highlight');
+    const lit = paragraph(
+      [text('a', { outline: { width: 1, paint: { kind: 'solid', color: '#000000' } } } as never)],
+      { id: 'p' },
+    );
+    await expect(render([lit])).rejects.toThrow('outline');
   });
 });

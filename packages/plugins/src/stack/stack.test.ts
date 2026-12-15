@@ -38,6 +38,28 @@ describe('stack', () => {
     );
   });
 
+  test('fills its box with a linear gradient along its CSS angle', async () => {
+    const stops = [
+      { at: 0, color: '#ffffff' },
+      { at: 1, color: '#000000' },
+    ];
+    const background = { kind: 'linear', angle: 90, stops };
+    const { result, box } = await boxOf(stack([line('a')], { background }));
+    const fill = result.displayLists[0]?.commands.flatMap((c) =>
+      c.op === 'path' ? [c.fill] : [],
+    )[0];
+    const middle = (box?.y ?? 0) + (box?.height ?? 0) / 2;
+    expect(fill).toMatchObject({
+      kind: 'linear',
+      from: { x: 10, y: middle },
+      to: { x: 10 + (box?.width ?? 0), y: middle },
+      stops: [
+        { at: 0, color: [1, 1, 1] },
+        { at: 1, color: [0, 0, 0] },
+      ],
+    });
+  });
+
   test('holds conditions, repeats and components, each copy reading its item', async () => {
     const rows = [{ name: 'x' }, { name: 'y' }];
     const named = paragraph([field('name'), text(':'), field('$index')], { id: 'n' });

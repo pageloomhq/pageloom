@@ -223,6 +223,70 @@ describe('createPdfWriter', () => {
     );
   });
 
+  test('fills with gradients as shading patterns, each defined once in the resources', async () => {
+    const shaded = (fill: Paint): DisplayCommand => ({ ...rect, fill }) as DisplayCommand;
+    const linear: Paint = {
+      kind: 'linear',
+      from: { x: 10, y: 20 },
+      to: { x: 40, y: 20 },
+      stops: [
+        { at: 0.25, color: [1, 1, 1] },
+        { at: 0.5, color: [0, 0, 1] },
+        { at: 1, color: [1, 0, 0] },
+      ],
+    };
+    const radial: Paint = {
+      kind: 'radial',
+      center: { x: 25, y: 40 },
+      radius: 20,
+      stops: [
+        { at: 0, color: [0, 0, 0] },
+        { at: 1, color: [1, 1, 1] },
+      ],
+    };
+    const pdf = await write(
+      [sheet(200, 100, shaded(linear), shaded(radial)), sheet(200, 100, shaded(linear))],
+      { tagged: false },
+    );
+    const streams = dicts(pdf).filter((o) => o.stream);
+    const first = latin1(streams[0]?.stream as Uint8Array);
+    expect(first).toContain('/Pattern cs /G1 scn\n10 80 m');
+    expect(first).toContain('/Pattern cs /G2 scn\n');
+    expect(latin1(streams[1]?.stream as Uint8Array)).toContain('/Pattern cs /G1 scn\n');
+    const resources = dicts(pdf).find((o) => o.dict.includes('/Pattern <<'))?.dict ?? '';
+    expect(resources).toContain(
+      '/G1 << /PatternType 2 /Shading << /ShadingType 2 /Coords [10 80 40 80] /ColorSpace /DeviceRGB /Function << /FunctionType 3 /Domain [0 1] /Functions [',
+    );
+    expect(resources).toContain(
+      '/Bounds [0.25 0.5] /Encode [0 1 0 1 0 1] >> /Extend [true true] >> >>',
+    );
+    expect(resources).toContain(
+      '/G2 << /PatternType 2 /Shading << /ShadingType 3 /Coords [25 60 0 25 60 20] /ColorSpace /DeviceRGB /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 1 1] /N 1 >>',
+    );
+  });
+
+  test('refuses gradients it cannot draw', async () => {
+    const bad = (fill: Paint) => write([sheet(10, 10, { ...rect, fill } as DisplayCommand)]);
+    const stops = [
+      { at: 0, color: [0, 0, 0] as [number, number, number] },
+      { at: 1, color: [1, 1, 1] as [number, number, number] },
+    ];
+    const at = { x: 0, y: 0 };
+    await expect(bad({ kind: 'linear', from: at, to: at, stops })).rejects.toThrow('a length');
+    await expect(bad({ kind: 'radial', center: at, radius: 0, stops })).rejects.toThrow('radius');
+    await expect(
+      bad({ kind: 'linear', from: at, to: { x: 1, y: 0 }, stops: [...stops].reverse() }),
+    ).rejects.toThrow('in order');
+    await expect(
+      bad({
+        kind: 'linear',
+        from: at,
+        to: { x: 1, y: 0 },
+        stops: [{ ...stops[0], opacity: 0.5 } as never, stops[1] as never],
+      }),
+    ).rejects.toThrow('transparent');
+  });
+
   test('accepts tags without drawing them', async () => {
     const extra = sheet(10, 10, { op: 'beginTag', role: 'P' }, { op: 'endTag' });
     // Without a tree, tags change nothing in the file.

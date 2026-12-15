@@ -572,3 +572,40 @@ describe('drawing', () => {
     ]);
   });
 });
+
+describe('gradients', () => {
+  test('a linear gradient fills a box, with stops spread as in CSS', () => {
+    const [box] = blocks(
+      page(
+        '<div style="background: linear-gradient(90deg, #fff, rgb(0, 0, 255) 75%, red); padding: 4pt">a</div>' +
+          '<div style="background-image: linear-gradient(to top, #000, #fff)">b</div>',
+      ),
+    ) as (Block & { background: unknown })[];
+    expect(box?.background).toEqual({
+      kind: 'linear',
+      angle: 90,
+      stops: [
+        { at: 0, color: '#ffffff' },
+        { at: 0.75, color: '#0000ff' },
+        { at: 1, color: '#ff0000' },
+      ],
+    });
+    const { template, unsupported } = htmlToTemplate(
+      page(
+        '<div style="background: linear-gradient(to top right, #000, #111 , #222, #333 60%); height: 1pt">x</div>' +
+          '<div style="background: radial-gradient(#000, #fff)">y</div>',
+      ),
+    );
+    expect(validateTemplate(template).ok).toBe(true);
+    const corner = template.sections[0]?.body[0] as Block & {
+      background: { angle: number; stops: { at: number }[] };
+    };
+    expect(corner.background.angle).toBe(45);
+    expect(corner.background.stops.map((s) => s.at)).toEqual([0, 0.2, 0.4, 0.6]);
+    expect(unsupported).toEqual([
+      'linear-gradient to a corner (as 45 degree steps)',
+      'property height (outside an image or a positioned box)',
+      'value background: radial-gradient(...)',
+    ]);
+  });
+});

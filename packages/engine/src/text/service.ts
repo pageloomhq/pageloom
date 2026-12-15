@@ -78,7 +78,15 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
     let text = '';
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
-      const { color, lang, letterSpacing, hyphenate = false, underline, strike } = run.style;
+      const {
+        color,
+        lang,
+        letterSpacing,
+        hyphenate = false,
+        underline,
+        strike,
+        highlight,
+      } = run.style;
       const fonts = chain(run.style);
       const drawn = drawnAs(run.style, fonts[0], scale);
       const language = lang === undefined ? {} : { lang };
@@ -90,7 +98,11 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
         return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
       }
       const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
-      const strokes = { ...(underline && { underline }), ...(strike && { strike }) };
+      const strokes = {
+        ...(underline && { underline }),
+        ...(strike && { strike }),
+        ...(highlight && { highlight }),
+      };
       const link = run.link && { link: target(run.link) };
       return { end: text.length, ...used, ...language, ...strokes, ...link };
     });
@@ -168,6 +180,7 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
         const x = left + (inner - first - line.width) * share;
         const at = { x, y: baseline, color: own.color };
         const decorations: LeaderLine[] = [];
+        const highlights: LeaderLine[] = [];
         const found: LinkSpan[] = [];
         const pictures: InlinePlace[] = [];
         const where: { origin?: Uint32Array; runs: number[]; ends: number[] } = {
@@ -177,6 +190,7 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
         const runs = paragraph.place(line, {
           ...at,
           decorations,
+          highlights,
           links: found,
           images: pictures,
           map: where,
@@ -188,6 +202,7 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
           ...(pictures.length > 0 && { images: pictures }),
           ...(leaders.length > 0 && { leaders }),
           ...(decorations.length > 0 && { decorations }),
+          ...(highlights.length > 0 && { highlights }),
           ...(found.length > 0 && {
             // As high as the line, from its top.
             links: found.map(({ x, width, target }) => ({

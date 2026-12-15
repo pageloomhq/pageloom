@@ -1,12 +1,12 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** HTML N3b running headers and footers from `@page` margin boxes and running elements (ADR 0088); N3a break
-  rules (#84, ADR 0087). N0 to N2: ADR 0082 to 0086. Corpus: certificate, handbook, invoice, letter, notice, report, statement.
-- **State:** on `main` once the N3b PR merges. `golden` 63. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
+- **Last item worked on:** HTML N4a/N4b: dashed and dotted borders, highlights (engine), linear gradients in PDF writer, canvas and
+  containers (ADR 0089). N3 done (#84, #85; ADR 0087, 0088). Corpus: certificate, handbook, invoice, letter, notice, report, statement, ticket.
+- **State:** on `main` once the N4 PR merges. `golden` 64. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
   shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens `columns-resume`, `lists`, `captions`
-- **Next item:** N4 per `docs/specs/html-to-pdf-plan.md` (check it; N3 left: named pages, `:left`/`:right`, `tfoot` on every page).
-  Gaps: absolute in a positioned box, italics, monospace, `lang` (`engine/src/resolve/fonts.ts:245`), counters in `::after`
+- **Next item:** N4c rounded corners and opacity: needs a model change (container radius, block opacity); ask the user first. Then
+  PR.1. Gaps: `tfoot` once only, absolute in a positioned box, italics, monospace, `lang` (`engine/src/resolve/fonts.ts:245`)
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
     a new level 1 heading does not clear level 2 and 3 running titles (`engine/src/render/document.ts:748`); `page.numbering.label` stays
@@ -32,7 +32,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images; 0086 inline-block and positioning; 0087 HTML break rules; 0088 running headers
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images; 0086 inline-block and positioning; 0087 HTML break rules; 0088 running headers; 0089 gradients and highlights
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). After each `/handoff`, run `/next-step` and start the item without waiting (user rule). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`

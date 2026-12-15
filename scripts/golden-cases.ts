@@ -173,6 +173,7 @@ export const CASES: GoldenCase[] = [
   htmlCase('notice'),
   htmlCase('report'),
   htmlCase('statement'),
+  htmlCase('ticket'),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),

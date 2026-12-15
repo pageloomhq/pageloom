@@ -124,6 +124,8 @@ export interface Paragraph {
       y: number;
       color: Paint;
       decorations?: LeaderLine[];
+      /** Highlights, drawn under the text. */
+      highlights?: LeaderLine[];
       links?: LinkSpan[];
       /** The pictures of the line are added here. */
       images?: InlinePlace[];
@@ -505,7 +507,9 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const hyphenators: Hyphenators = new Map();
   const shapedHyphens: ShapedHyphens = new Map();
   const divides = styles.some((style) => style.hyphenate ?? hyphenate);
-  const marked = styles.some((style) => style.underline || style.strike || style.link);
+  const marked = styles.some(
+    (style) => style.underline || style.strike || style.link || style.highlight,
+  );
 
   const shapeSegment = ([from, to]: [number, number]): Segment => {
     const { text: normal, origin } = normalize(text, from, to);
@@ -548,8 +552,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     });
     const marksAt = (offset: number) => {
       const style = styles[styleAt(origin[offset] as number)] as ParagraphSpan;
-      const { underline = false, strike = false, link } = style;
-      return JSON.stringify([underline, strike, link]);
+      const { underline = false, strike = false, link, highlight } = style;
+      return JSON.stringify([underline, strike, link, highlight]);
     };
     /**
      * The first place inside a ligature where underline, strike or link changes before a letter
@@ -902,12 +906,12 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
 
   // Pieces are cut apart where what is drawn changes: the colour, the strokes with their font, and
   // where a link leads.
-  const paints = styles.map(({ color, underline, strike, link, fonts, inline }, i) =>
+  const paints = styles.map(({ color, underline, strike, link, fonts, inline, highlight }, i) =>
     // Each picture is a piece of its own.
     inline
       ? `picture ${i}`
-      : underline || strike || link
-        ? JSON.stringify([color, underline, strike, fonts[0]?.id, link])
+      : underline || strike || link || highlight
+        ? JSON.stringify([color, underline, strike, fonts[0]?.id, link, highlight])
         : color && JSON.stringify(color),
   );
 
@@ -1122,7 +1126,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color, decorations = [], links = [], images = [], map }) {
+    place(line, { x, y, color, decorations = [], highlights = [], links = [], images = [], map }) {
       /** Notes the stretch of a link, which may continue the one before. */
       const linked = ({ link }: ParagraphSpan, from: number, width: number) => {
         if (!link || width <= 0) return;
@@ -1137,7 +1141,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       const { segment, room, fields } = sourceOf(line);
       if (map) map.origin = originOf(segment);
       const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
-      const strokes: Strokes = { underlines: [], strikes: [] };
+      const strokes: Strokes = { underlines: [], strikes: [], highlights: [] };
       const runs = fields.flatMap((field, i) => {
         let pen = x + field.x;
         let drawn = shown(segment, field.from, field.to);
@@ -1205,6 +1209,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       for (const found of [skipInk(strokes.underlines, runs, byId), strokes.strikes]) {
         for (const stroke of found) decorations.push(stroke);
       }
+      for (const stroke of strokes.highlights) highlights.push(stroke);
       return runs;
     },
     leaders(line, { x, y, color }) {

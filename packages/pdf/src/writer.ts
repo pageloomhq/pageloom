@@ -117,6 +117,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const hashes = new WeakMap<Uint8Array, string>();
   // By name, which is made from the number as written, so that two never share one.
   const opacities = new Map<string, string>();
+  // Shading patterns by definition, named in the order of first use.
+  const patterns = new Map<string, string>();
 
   const tagged = resources.tagged !== false;
   const structure = createStructure();
@@ -175,6 +177,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     async addPage(page) {
       assertReady();
       // Everything that can reject the page happens before the first byte.
+      const pagePatterns = new Map(patterns);
       const drawn = pageContent(
         page,
         fonts,
@@ -182,6 +185,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         imageNames,
         tagged ? recordTags(structure.room()) : undefined,
         pageSlots,
+        pagePatterns,
       );
       if (drawn.tagged) structure.check(drawn.tagged);
       const { content, used: pageUse, annotations } = drawn;
@@ -278,6 +282,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         }
         for (const [slot, at] of pending) numbered.set(slot, at);
         for (const value of drawn.opacities) opacities.set(opacityName(value), formatNumber(value));
+        for (const [definition, name] of pagePatterns) patterns.set(definition, name);
         for (const [id, use] of pageUse) {
           const total = used.get(id);
           if (!total) {
@@ -352,6 +357,10 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
             .sort(([, a], [, b]) => Number(a) - Number(b))
             .map(([name, alpha]) => `/${name} << /ca ${alpha} /CA ${alpha} >>`);
           resourceDict += ` /ExtGState << ${states.join(' ')} >>`;
+        }
+        if (patterns.size > 0) {
+          const named = [...patterns].map(([definition, name]) => `/${name} ${definition}`);
+          resourceDict += ` /Pattern << ${named.join(' ')} >>`;
         }
         await writeObject(RESOURCES, { dict: resourceDict });
         await writeObject(PAGES, {

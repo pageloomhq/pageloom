@@ -9,6 +9,7 @@ import type {
   NumberStyle,
   PageItem,
   PageSetup,
+  Paint,
   ParagraphFormat,
   Run,
   Style,
@@ -105,7 +106,18 @@ function borderOf(style: ComputedStyle): Border | undefined {
 }
 
 const hasBox = (style: ComputedStyle) =>
-  style.padding.some((n) => n !== 0) || style.background !== undefined || borderOf(style);
+  style.padding.some((n) => n !== 0) ||
+  style.background !== undefined ||
+  style.gradient !== undefined ||
+  borderOf(style);
+
+/** A box's fill: its gradient, which covers the colour under it, or its colour. */
+const fillOf = (style: ComputedStyle): Paint | undefined =>
+  style.gradient
+    ? { kind: 'linear', angle: style.gradient.angle, stops: style.gradient.stops }
+    : style.background
+      ? { kind: 'solid', color: style.background }
+      : undefined;
 
 const box = ([top, right, bottom, left]: number[]) => ({
   top: top ?? 0,
@@ -244,6 +256,7 @@ class Converter {
         this.report.add(`block in inline ${node.tag}`);
       }
       // An inline box's background is drawn behind its text.
+      if (style.gradient) this.report.add('gradient behind inline text');
       out.push(...this.runs(node.children, style, target, style.background ?? highlight));
     }
     return out;
@@ -576,7 +589,7 @@ class Converter {
           ? children
           : [{ id: this.id('p'), t: 'paragraph', style: BASE, runs: [] } as Block],
       ...(style.padding.some((n) => n !== 0) && { padding: box(style.padding) }),
-      ...(style.background && { background: { kind: 'solid', color: style.background } }),
+      ...(fillOf(style) && { background: fillOf(style) }),
       ...(border && { border }),
       ...extra,
     } as Block;
@@ -947,7 +960,7 @@ class Converter {
         id,
         t: 'shape',
         kind: 'rect',
-        ...(style.background && { fill: { kind: 'solid', color: style.background } }),
+        ...(fillOf(style) && { fill: fillOf(style) }),
         ...(edge && { stroke: solid(edge) }),
       } as Block,
     };
@@ -1123,6 +1136,7 @@ class Converter {
     const [top, right, bottom, left] = edges;
     const background =
       style.background ?? (header ? (this.pageBackground ?? '#ffffff') : undefined);
+    if (style.gradient) this.report.add('gradient in a table cell');
     return {
       blocks,
       ...((style.verticalAlign === 'middle' || style.verticalAlign === 'bottom') && {
@@ -1169,7 +1183,7 @@ class Converter {
   page(): PageSetup {
     let size: PageSetup['size'] = 'A4';
     let landscape = false;
-    let margins = [DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN];
+    const margins = [DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN];
     for (const d of this.cascade.page) {
       const value = d.value.toLowerCase();
       if (d.property === 'size') {
@@ -1409,6 +1423,9 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     root.children.find((n): n is ElementNode => n.kind === 'element' && n.tag === 'body') ?? root;
   const bodyStyle = converter.style(body);
   const background = bodyStyle.background ?? converter.style(root).background;
+  if (bodyStyle.gradient || converter.style(root).gradient) {
+    converter.report.add('gradient behind the page');
+  }
   converter.pageBackground = background;
   const blocks = converter
     .assemble(converter.flow(body, bodyStyle))

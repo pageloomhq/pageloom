@@ -1,6 +1,6 @@
 // What `stack`, `row` and `grid` do alike: their padding, background and border.
 import type { Box, BuiltInBlock, Paint, Stroke } from '@pageloom/core';
-import type { Color } from '@pageloom/display-list';
+import type { Color, Paint as DrawnPaint } from '@pageloom/display-list';
 import {
   type DrawContext,
   type LayoutBox,
@@ -41,9 +41,7 @@ export function containerIssues(
 ): ValidationIssue[] {
   // A style on a container would not reach the blocks inside it, so it is not taken silently.
   const issues = unsupported(block, [...others, 'style', 'styleWhen'], path);
-  if (block.background && block.background.kind !== 'solid') {
-    issues.push(issue('render.unsupported', `${path}.background`, 'Only solid colours.'));
-  }
+  if (block.background) issues.push(...fillIssues(block.background, `${path}.background`));
   for (const [side, stroke] of Object.entries(block.border ?? {})) {
     issues.push(...strokeIssues(stroke, `${path}.border.${side}`));
   }
@@ -51,6 +49,46 @@ export function containerIssues(
 }
 
 /** Issues with a line that is drawn. */
+/** The most stops of a gradient, as the PDF writer takes them. */
+const MOST_STOPS = 64;
+
+/** A fill is a solid colour or a linear gradient (adr/0089). */
+export function fillIssues(paint: Paint, path: string): ValidationIssue[] {
+  if (paint.kind === 'solid') return [];
+  if (paint.kind !== 'linear') {
+    return [issue('render.unsupported', path, 'Only solid colours and linear gradients.')];
+  }
+  const { stops, angle } = paint;
+  const ordered = stops.every((stop, i) => stop.at >= (stops[i - 1]?.at ?? 0) && stop.at <= 1);
+  if (stops.length < 2 || stops.length > MOST_STOPS || !ordered || !Number.isFinite(angle)) {
+    const detail = `From 2 to ${MOST_STOPS} stops, in order from 0 to 1, and a finite angle.`;
+    return [issue('render.unsupported', path, detail)];
+  }
+  return [];
+}
+
+/**
+ * A fill as drawn over a box. A linear gradient runs at its angle as in CSS (degrees clockwise from
+ * the top, 180 runs downwards), through the box's centre, from corner to corner along that angle.
+ */
+export function drawnFill(paint: Paint, x: number, y: number, width: number, height: number) {
+  if (paint.kind !== 'linear') return solid(paint);
+  const radians = (paint.angle * Math.PI) / 180;
+  // Exact at right angles, where sine and cosine leave a trace of rounding.
+  const exact = (n: number) => Math.round(n * 1e12) / 1e12;
+  const dx = exact(Math.sin(radians));
+  const dy = exact(-Math.cos(radians));
+  const half = (Math.abs(width * dx) + Math.abs(height * dy)) / 2;
+  const cx = x + width / 2;
+  const cy = y + height / 2;
+  return {
+    kind: 'linear',
+    from: { x: cx - dx * half, y: cy - dy * half },
+    to: { x: cx + dx * half, y: cy + dy * half },
+    stops: paint.stops.map((stop) => ({ at: stop.at, color: colour(stop.color) })),
+  } satisfies DrawnPaint;
+}
+
 export function strokeIssues({ paint, dash = [] }: Stroke, path: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (paint.kind !== 'solid') {
@@ -101,7 +139,7 @@ export function drawDecoration(
           ['Z'],
         ],
       },
-      fill: solid(background),
+      fill: drawnFill(background, x, y, width, height),
     });
   }
   const sides = {

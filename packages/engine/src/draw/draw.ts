@@ -104,6 +104,7 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     if (decoration) emit({ op: 'endTag' });
     for (const line of target.lines ?? []) {
       const top = { x: origin.x, y: origin.y + line.y };
+      for (const drawn of line.highlights ?? []) emit(stroked(drawn, top));
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));

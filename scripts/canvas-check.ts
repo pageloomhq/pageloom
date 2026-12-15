@@ -129,9 +129,11 @@ export function changeGlyph(page: DisplayList, place: GlyphPlace, shift?: number
 /** The page with its filled paths, or else its text, in a slightly different colour. */
 export function tint(page: DisplayList): DisplayList {
   const copy = structuredClone(page);
+  const shift = (color: Color) =>
+    color.map((part) => (part > 0.5 ? part - TINT : part + TINT)) as Color;
   const change = (paint: Paint) => {
-    if (paint.kind !== 'solid') return;
-    paint.color = paint.color.map((part) => (part > 0.5 ? part - TINT : part + TINT)) as Color;
+    if (paint.kind === 'solid') paint.color = shift(paint.color);
+    else for (const stop of paint.stops) stop.color = shift(stop.color);
   };
   const fills = copy.commands.flatMap((c) => (c.op === 'path' && c.fill ? [c.fill] : []));
   // Runs may share one paint object, which must change once.

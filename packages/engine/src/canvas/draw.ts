@@ -1,6 +1,6 @@
 // The canvas backend: draws a display list without measuring or laying anything out. Glyphs are
 // filled from HarfBuzz outlines, so no font has to be installed where the canvas is.
-import type { Color, DisplayList, GlyphRun, PathData } from '@pageloom/display-list';
+import type { Color, DisplayList, GlyphRun, Paint, PathData } from '@pageloom/display-list';
 import { checkDisplayList, checkGlyph, solidColor } from '@pageloom/pdf';
 import { TextError } from '../text/error';
 import type { LoadedFont } from '../text/shape';
@@ -26,6 +26,19 @@ export interface CanvasSurface<P> {
   globalAlpha: number;
   imageSmoothingEnabled: boolean;
   drawImage(image: never, x: number, y: number, width: number, height: number): void;
+  createLinearGradient(x0: number, y0: number, x1: number, y1: number): CanvasGradientLike;
+  createRadialGradient(
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number,
+  ): CanvasGradientLike;
+}
+
+export interface CanvasGradientLike {
+  addColorStop(offset: number, color: string): void;
 }
 
 export interface DrawOptions<P> {
@@ -42,6 +55,24 @@ export interface DrawOptions<P> {
 }
 
 const css = (color: Color) => `rgb(${color.map((part) => Math.round(part * 255)).join(', ')})`;
+
+/** A fill as the canvas takes it; gradients in page space, as the PDF writer draws them. */
+function fillStyle<P>(surface: CanvasSurface<P>, paint: Paint): unknown {
+  if (paint.kind === 'solid') return css(solidColor(paint));
+  const gradient =
+    paint.kind === 'linear'
+      ? surface.createLinearGradient(paint.from.x, paint.from.y, paint.to.x, paint.to.y)
+      : surface.createRadialGradient(
+          paint.center.x,
+          paint.center.y,
+          0,
+          paint.center.x,
+          paint.center.y,
+          paint.radius,
+        );
+  for (const stop of paint.stops) gradient.addColorStop(stop.at, css(stop.color));
+  return gradient;
+}
 
 const svg = ({ segments }: PathData) => segments.map((segment) => segment.join(' ')).join(' ');
 
@@ -126,7 +157,7 @@ export function drawPage<P>(
         const { fill, stroke, path } = command;
         const shape = createPath(svg(path));
         if (fill) {
-          surface.fillStyle = css(solidColor(fill));
+          surface.fillStyle = fillStyle(surface, fill);
           surface.fill(shape, path.rule ?? 'nonzero');
         }
         if (stroke) {

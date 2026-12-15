@@ -1,7 +1,7 @@
 // A line, rectangle or ellipse that fills the canvas frame it stands in (adr/0042, adr/0044).
 import type { BuiltInBlock, Paint, Stroke } from '@pageloom/core';
 import { type BlockPlugin, renderError, type ValidationIssue } from '@pageloom/engine';
-import { drawnStroke, solid, strokeIssues } from '../shared/container';
+import { drawnFill, drawnStroke, fillIssues, strokeIssues } from '../shared/container';
 import { issue, unsupported } from '../shared/issues';
 import { outline, type ShapeKind } from './path';
 import { shapeSchema } from './schema';
@@ -28,9 +28,7 @@ export const shape: BlockPlugin<ShapeBlock, ShapeContent> = {
     }
     if (fill && kind === 'line') {
       issues.push(issue('render.unsupported', `${path}.fill`, 'A line has no inside to fill.'));
-    } else if (fill && fill.kind !== 'solid') {
-      issues.push(issue('render.unsupported', `${path}.fill`, 'Only solid colours.'));
-    }
+    } else if (fill) issues.push(...fillIssues(fill, `${path}.fill`));
     if (stroke) issues.push(...strokeIssues(stroke, `${path}.stroke`));
     return issues;
   },
@@ -67,7 +65,7 @@ export const shape: BlockPlugin<ShapeBlock, ShapeContent> = {
       op: 'path',
       // The line is centred on the outline, so half of it is outside the frame.
       path: { segments: outline(kind, origin.x, origin.y, width, height) },
-      ...(fill && { fill: solid(fill) }),
+      ...(fill && { fill: drawnFill(fill, origin.x, origin.y, width, height) }),
       ...(stroke && { stroke: drawnStroke(stroke) }),
     });
   },

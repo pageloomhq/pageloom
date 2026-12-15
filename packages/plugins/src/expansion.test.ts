@@ -129,8 +129,13 @@ describe('expansion', () => {
   test('says which rule of which block has a style that cannot be set', async () => {
     const styled = {
       ...build.paragraph('x', { id: 'x' }),
-      styleWhen: [{ when: 'false', style: { highlight: '#000000' } }],
+      styleWhen: [
+        {
+          when: 'false',
+          style: { outline: { width: 1, paint: { kind: 'solid', color: '#000000' } } },
+        },
+      ],
     } as never as Block;
-    await expect(render([styled])).rejects.toThrow('x.styleWhen[0].style.highlight');
+    await expect(render([styled])).rejects.toThrow('x.styleWhen[0].style.outline');
   });
 });

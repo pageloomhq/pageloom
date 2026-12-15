@@ -9,7 +9,7 @@ import {
 import type { ElementNode } from './dom';
 import { LIMITS, type Report } from './report';
 import { type Budget, compare, matches } from './selectors';
-import { boxSides, color, length, ROOT_SIZE, words } from './values';
+import { boxSides, color, type Gradient, length, linearGradient, ROOT_SIZE, words } from './values';
 
 /** The default style sheet: what a browser shows for unstyled HTML, kept to what we support. */
 const DEFAULT_CSS = `
@@ -83,6 +83,8 @@ export interface ComputedStyle {
   padding: [number, number, number, number];
   border: [Edge | undefined, Edge | undefined, Edge | undefined, Edge | undefined];
   background?: string;
+  /** A linear gradient over the background colour. */
+  gradient?: Gradient;
   /** Points, or a percentage of the containing block. */
   width?: number | `${number}%`;
   /** Points; read for images only. */
@@ -281,7 +283,8 @@ const FIELDS: Record<string, string[]> = {
   'text-decoration-line': ['underline', 'strike'],
   'vertical-align': ['verticalAlign'],
   'background-color': ['background'],
-  background: ['background'],
+  background: ['background', 'gradient'],
+  'background-image': ['gradient'],
   width: ['width'],
   gap: ['gap'],
   'column-gap': ['gap'],
@@ -731,6 +734,45 @@ export class Cascade {
         return;
       }
       case 'background':
+      case 'background-image': {
+        const parts = words(value);
+        const image = parts.find((part) => part.includes('gradient(') || part.startsWith('url('));
+        if (property === 'background-image' && value === 'none') {
+          delete style.gradient;
+          return;
+        }
+        if (image === undefined && property === 'background-image') {
+          this.skip(d);
+          return;
+        }
+        if (image !== undefined) {
+          const found = linearGradient(image);
+          if (!found) {
+            this.report.add(`value ${property}: ${image.slice(0, image.indexOf('(') + 1)}...)`);
+          } else {
+            if (found.corner) this.report.add('linear-gradient to a corner (as 45 degree steps)');
+            style.gradient = found.gradient;
+          }
+          if (property === 'background-image') return;
+          // The rest of the shorthand: a colour under the picture.
+          delete style.background;
+          const rest = parts.filter((part) => part !== image);
+          if (rest.length === 0) return;
+          const c = color(rest.join(' '));
+          if (c && c !== 'transparent') style.background = c;
+          else this.skip(d);
+          return;
+        }
+        delete style.gradient;
+        const c = color(value);
+        if (c === undefined) {
+          this.skip(d);
+          return;
+        }
+        if (c === 'transparent') delete style.background;
+        else style.background = c;
+        return;
+      }
       case 'background-color': {
         const c = color(value);
         if (c === undefined) {
