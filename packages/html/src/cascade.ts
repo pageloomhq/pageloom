@@ -13,9 +13,9 @@ head, script, style, title, meta, link { display: none }
 body { margin: 8px }
 li { display: list-item }
 table { display: table; box-sizing: border-box }
-thead { display: table-header-group }
+thead { display: table-header-group; break-inside: avoid }
 tbody { display: table-row-group }
-tfoot { display: table-footer-group }
+tfoot { display: table-footer-group; break-inside: avoid }
 tr { display: table-row }
 td, th { display: table-cell; padding: 1px; vertical-align: middle }
 th { font-weight: bold; text-align: center }
@@ -86,9 +86,12 @@ export interface ComputedStyle {
   verticalAlign: 'baseline' | 'top' | 'middle' | 'bottom';
   /** `box-sizing: border-box`: width and height include padding and borders. */
   borderBox: boolean;
-  breakBefore?: 'page';
-  breakAfter?: 'page';
+  breakBefore?: 'page' | 'oddPage' | 'evenPage' | 'avoid';
+  breakAfter?: 'page' | 'oddPage' | 'evenPage' | 'avoid';
   breakInside?: 'avoid';
+  /** Inherited: the fewest lines of a paragraph left at the foot and carried to the head of a page. */
+  orphans: number;
+  widows: number;
   position: 'static' | 'relative' | 'absolute' | 'fixed';
   /** `top`, `right`, `bottom` and `left`: points, a percentage of the containing block, or auto. */
   inset: [Inset, Inset, Inset, Inset];
@@ -129,6 +132,8 @@ export function rootStyle(): ComputedStyle {
     position: 'static',
     inset: [undefined, undefined, undefined, undefined],
     zIndex: 0,
+    orphans: 2,
+    widows: 2,
     vars: new Map(),
   };
 }
@@ -150,9 +155,23 @@ function inherit(parent: ComputedStyle): ComputedStyle {
     listStyleType: parent.listStyleType,
     underline: parent.underline,
     strike: parent.strike,
+    orphans: parent.orphans,
+    widows: parent.widows,
     display: 'inline',
   };
 }
+
+/** Break values, for left-to-right pages: the right page is the odd (recto) one. */
+const BREAKS: Record<string, ComputedStyle['breakBefore']> = {
+  always: 'page',
+  page: 'page',
+  right: 'oddPage',
+  recto: 'oddPage',
+  left: 'evenPage',
+  verso: 'evenPage',
+  avoid: 'avoid',
+  'avoid-page': 'avoid',
+};
 
 /** Properties read without a value check, because any value is fine or they change nothing here. */
 const ACCEPTED = new Set(['border-collapse']);
@@ -259,6 +278,12 @@ const FIELDS: Record<string, string[]> = {
   'flex-grow': ['flexGrow'],
   flex: ['flexGrow'],
   position: ['position'],
+  orphans: ['orphans'],
+  widows: ['widows'],
+  'break-before': ['breakBefore'],
+  'page-break-before': ['breakBefore'],
+  'break-after': ['breakAfter'],
+  'page-break-after': ['breakAfter'],
   'box-sizing': ['borderBox'],
   'z-index': ['zIndex'],
   top: ['inset'],
@@ -274,6 +299,8 @@ const FIELDS: Record<string, string[]> = {
 };
 
 const INHERITED = new Set<keyof ComputedStyle>([
+  'orphans',
+  'widows',
   'color',
   'fontSize',
   'bold',
@@ -306,6 +333,11 @@ export class Cascade {
   /** `@page` declarations, in order. */
   get page(): Declaration[] {
     return this.author.page;
+  }
+
+  /** `@page :first` declarations, in order. */
+  get firstPage(): Declaration[] {
+    return this.author.firstPage;
   }
 
   /** The declarations that apply to an element, lowest priority first. */
@@ -712,14 +744,22 @@ export class Cascade {
         return;
       case 'page-break-before':
       case 'break-before':
-        if (value === 'always' || value === 'page') style.breakBefore = 'page';
-        else if (value !== 'auto') this.skip(d);
-        return;
       case 'page-break-after':
-      case 'break-after':
-        if (value === 'always' || value === 'page') style.breakAfter = 'page';
-        else if (value !== 'auto') this.skip(d);
+      case 'break-after': {
+        const key = property.endsWith('before') ? 'breakBefore' : 'breakAfter';
+        const found = BREAKS[value];
+        if (found) style[key] = found;
+        else if (value === 'auto') delete style[key];
+        else this.skip(d);
         return;
+      }
+      case 'orphans':
+      case 'widows': {
+        const n = Number(value);
+        if (value !== '' && Number.isInteger(n) && n >= 1 && n <= 100) style[property] = n;
+        else this.skip(d);
+        return;
+      }
       case 'box-sizing':
         if (value === 'border-box' || value === 'content-box')
           style.borderBox = value === 'border-box';
@@ -755,7 +795,7 @@ export class Cascade {
       }
       case 'page-break-inside':
       case 'break-inside':
-        if (value === 'avoid') style.breakInside = 'avoid';
+        if (value === 'avoid' || value === 'avoid-page') style.breakInside = 'avoid';
         else if (value !== 'auto') this.skip(d);
         return;
       default:

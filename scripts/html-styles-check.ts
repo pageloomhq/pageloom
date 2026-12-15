@@ -31,6 +31,11 @@ const PROPERTIES = [
   'position',
   'z-index',
   'box-sizing',
+  'orphans',
+  'widows',
+  'break-before',
+  'break-after',
+  'break-inside',
   'top',
   'right',
   'bottom',
@@ -160,6 +165,22 @@ export function compare(ours: ComputedStyle, theirs: BrowserStyle): string[] {
   check('position', position === ours.position, ours.position);
   const zIndex = get('z-index');
   check('z-index', (zIndex === 'auto' ? 0 : Number(zIndex)) === ours.zIndex, ours.zIndex);
+  check('orphans', Number(get('orphans')) === ours.orphans, ours.orphans);
+  check('widows', Number(get('widows')) === ours.widows, ours.widows);
+  const breaks: Record<string, string> = { page: 'page', left: 'evenPage', right: 'oddPage' };
+  for (const [name, mine] of [
+    ['break-before', ours.breakBefore],
+    ['break-after', ours.breakAfter],
+  ] as const) {
+    const value = get(name);
+    const theirs = breaks[value] ?? (value.startsWith('avoid') ? 'avoid' : undefined);
+    check(name, theirs === mine, mine);
+  }
+  check(
+    'break-inside',
+    get('break-inside').startsWith('avoid') === (ours.breakInside === 'avoid'),
+    ours.breakInside,
+  );
   check('box-sizing', (get('box-sizing') === 'border-box') === ours.borderBox, ours.borderBox);
   return out;
 }
