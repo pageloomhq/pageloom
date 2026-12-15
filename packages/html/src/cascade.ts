@@ -12,7 +12,7 @@ p, h1, h2, h3, h4, h5, h6, ul, ol, li, table, blockquote, pre, hr, dl, dt, dd { 
 head, script, style, title, meta, link { display: none }
 body { margin: 8px }
 li { display: list-item }
-table { display: table }
+table { display: table; box-sizing: border-box }
 thead { display: table-header-group }
 tbody { display: table-row-group }
 tfoot { display: table-footer-group }
@@ -83,15 +83,23 @@ export interface ComputedStyle {
   /** Above 0, the item takes a share of the room left in its row. */
   flexGrow: number;
   justifyContent: string;
-  verticalAlign: 'top' | 'middle' | 'bottom';
+  verticalAlign: 'baseline' | 'top' | 'middle' | 'bottom';
+  /** `box-sizing: border-box`: width and height include padding and borders. */
+  borderBox: boolean;
   breakBefore?: 'page';
   breakAfter?: 'page';
   breakInside?: 'avoid';
+  position: 'static' | 'relative' | 'absolute' | 'fixed';
+  /** `top`, `right`, `bottom` and `left`: points, a percentage of the containing block, or auto. */
+  inset: [Inset, Inset, Inset, Inset];
+  zIndex: number;
   /** Custom properties, inherited. */
   vars: Map<string, string>;
 }
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+export type Inset = number | `${number}%` | undefined;
 
 export function rootStyle(): ComputedStyle {
   return {
@@ -116,7 +124,11 @@ export function rootStyle(): ComputedStyle {
     flexDirection: 'row',
     flexGrow: 0,
     justifyContent: 'normal',
-    verticalAlign: 'top',
+    verticalAlign: 'baseline',
+    borderBox: false,
+    position: 'static',
+    inset: [undefined, undefined, undefined, undefined],
+    zIndex: 0,
     vars: new Map(),
   };
 }
@@ -143,7 +155,7 @@ function inherit(parent: ComputedStyle): ComputedStyle {
 }
 
 /** Properties read without a value check, because any value is fine or they change nothing here. */
-const ACCEPTED = new Set(['box-sizing', 'border-collapse']);
+const ACCEPTED = new Set(['border-collapse']);
 
 /** Custom properties kept per element. */
 const MAX_VARIABLES = 256;
@@ -246,6 +258,13 @@ const FIELDS: Record<string, string[]> = {
   display: ['display'],
   'flex-grow': ['flexGrow'],
   flex: ['flexGrow'],
+  position: ['position'],
+  'box-sizing': ['borderBox'],
+  'z-index': ['zIndex'],
+  top: ['inset'],
+  right: ['inset'],
+  bottom: ['inset'],
+  left: ['inset'],
   ...Object.fromEntries(
     ['margin', 'padding', 'border'].flatMap((box) => [
       [box, [box]],
@@ -345,6 +364,13 @@ export class Cascade {
         important: false,
       });
     }
+    // Boxes out of the flow are blocks (CSS 2.1, 9.7).
+    if (
+      (style.position === 'absolute' || style.position === 'fixed') &&
+      (style.display === 'inline' || style.display === 'inline-block')
+    ) {
+      style.display = 'block';
+    }
     return style;
   }
 
@@ -359,7 +385,7 @@ export class Cascade {
     }
     const inherited = INHERITED.has(fields[0] as keyof ComputedStyle);
     const from = value === 'inherit' || (value === 'unset' && inherited) ? parent : rootStyle();
-    const side = SIDES.findIndex((s) => d.property.endsWith(`-${s}`));
+    const side = SIDES.findIndex((s) => d.property === s || d.property.endsWith(`-${s}`));
     const target = style as unknown as Record<string, unknown>;
     const source = from as unknown as Record<string, unknown>;
     for (const field of fields) {
@@ -535,9 +561,9 @@ export class Cascade {
       }
       case 'vertical-align':
         if (value === 'super' || value === 'sub') style.script = value;
-        else if (value === 'top' || value === 'bottom' || value === 'middle')
-          style.verticalAlign = value;
-        else if (value !== 'baseline') this.skip(d);
+        else if (['baseline', 'top', 'bottom', 'middle'].includes(value))
+          style.verticalAlign = value as ComputedStyle['verticalAlign'];
+        else this.skip(d);
         return;
       case 'margin':
         sides('margin');
@@ -694,6 +720,39 @@ export class Cascade {
         if (value === 'always' || value === 'page') style.breakAfter = 'page';
         else if (value !== 'auto') this.skip(d);
         return;
+      case 'box-sizing':
+        if (value === 'border-box' || value === 'content-box')
+          style.borderBox = value === 'border-box';
+        else this.skip(d);
+        return;
+      case 'position':
+        if (value === 'sticky') {
+          this.report.add('value position: sticky (as static)');
+          style.position = 'static';
+        } else if (['static', 'relative', 'absolute', 'fixed'].includes(value)) {
+          style.position = value as ComputedStyle['position'];
+        } else this.skip(d);
+        return;
+      case 'top':
+      case 'right':
+      case 'bottom':
+      case 'left': {
+        const index = (SIDES as readonly string[]).indexOf(property);
+        const found = len(value);
+        if (value === 'auto') style.inset[index] = undefined;
+        else if (found !== undefined) style.inset[index] = found;
+        else if (value.endsWith('%') && Number.isFinite(Number(value.slice(0, -1))))
+          style.inset[index] = `${Number(value.slice(0, -1))}%`;
+        else this.skip(d);
+        return;
+      }
+      case 'z-index': {
+        const n = Number(value);
+        if (value === 'auto') style.zIndex = 0;
+        else if (value !== '' && Number.isInteger(n)) style.zIndex = n;
+        else this.skip(d);
+        return;
+      }
       case 'page-break-inside':
       case 'break-inside':
         if (value === 'avoid') style.breakInside = 'avoid';

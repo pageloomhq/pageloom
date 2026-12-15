@@ -2,8 +2,10 @@
 import type {
   Block,
   Border,
+  Frame,
   ListStyle,
   Marks,
+  PageItem,
   PageSetup,
   ParagraphFormat,
   Run,
@@ -133,6 +135,8 @@ class Converter {
   private readonly ids = new Set<string>();
   private counter = 0;
   pageBackground: string | undefined;
+  /** Boxes out of the flow, in document order. */
+  readonly positioned: { style: ComputedStyle; block: Block; empty: boolean }[] = [];
   /** Named styles for paragraphs, by size, colour and weight, in order of first use. */
   readonly namedStyles = new Map<string, { name: string; style: Style }>();
 
@@ -174,6 +178,9 @@ class Converter {
     const parent = element.parent ? this.style(element.parent) : rootStyle();
     const style = this.cascade.compute(element, parent);
     this.styles.set(element, style);
+    if (style.position === 'relative' && style.inset.some((n) => n !== undefined && n !== 0)) {
+      this.report.add('value position: relative (offsets ignored)');
+    }
     return style;
   }
 
@@ -195,7 +202,9 @@ class Converter {
       }
       const style = this.style(node);
       if (style.display === 'none') continue;
-      if (style.display === 'inline-block') this.report.add('value display: inline-block');
+      if (style.display === 'inline-block') {
+        this.report.add('value display: inline-block (in a line of text)');
+      }
       if (node.tag === 'br') {
         out.push({ r: 'break' });
         continue;
@@ -433,7 +442,9 @@ class Converter {
     const items: Item[] = [];
     let inline: Node[] = [];
     const flush = () => {
-      if (this.onlyImages(inline)) items.push(...this.imageBlocks(inline, style));
+      const row = this.inlineBlocks(inline, style);
+      if (row) items.push(row);
+      else if (this.onlyImages(inline)) items.push(...this.imageBlocks(inline, style));
       else {
         const block = this.paragraph(this.runs(inline, style), style);
         if (block) items.push({ block, margin: [0, 0, 0, 0] });
@@ -445,6 +456,7 @@ class Converter {
         inline.push(child);
         continue;
       }
+      if (this.outOfFlow(child as ElementNode)) continue;
       flush();
       items.push(...this.block(child as ElementNode, listLevel));
     }
@@ -453,7 +465,7 @@ class Converter {
   }
 
   /** The items for one block-level element. */
-  block(element: ElementNode, listLevel: number): Item[] {
+  block(element: ElementNode, listLevel: number, sized = false): Item[] {
     const style = this.style(element);
     const margin = style.margin;
     const flowOptions = {
@@ -464,10 +476,12 @@ class Converter {
     const one = (block: Block | undefined): Item[] =>
       block ? [{ block: { ...block, ...flowOptions } as Block, margin }] : [];
 
-    if (style.width !== undefined && style.display !== 'table') {
+    if (!sized && style.width !== undefined && style.display !== 'table') {
       this.report.add('property width (outside a row or table)');
     }
-    if (style.height !== undefined) this.report.add('property height (outside an image)');
+    if (!sized && style.height !== undefined) {
+      this.report.add('property height (outside an image or a positioned box)');
+    }
     if (TABLE_DISPLAYS.has(style.display)) {
       this.report.add(`value display: ${style.display} (outside a table)`);
       return this.flow(element, style, listLevel);
@@ -494,6 +508,11 @@ class Converter {
           margin[3],
         ],
       }));
+    }
+    const row = allInline ? this.inlineBlocks(element.children, style) : undefined;
+    if (row) {
+      if (!hasBox(style)) return one(row.block);
+      return one(this.container('stack', element, style, [row.block]));
     }
     if (allInline) {
       const paragraph = this.paragraph(this.runs(element.children, style), style, element, level);
@@ -555,12 +574,13 @@ class Converter {
         continue;
       }
       const childStyle = this.style(child);
-      if (childStyle.display === 'none') continue;
-      const items = this.isBlockLevel(child)
-        ? this.block(child, 0)
-        : this.onlyImages([child])
-          ? this.imageBlocks([child], style)
-          : [{ block: this.paragraph(this.runs([child], style), style), margin: [0, 0, 0, 0] }];
+      if (childStyle.display === 'none' || this.outOfFlow(child)) continue;
+      const items =
+        this.isBlockLevel(child) || childStyle.display === 'inline-block'
+          ? this.block(child, 0, true)
+          : this.onlyImages([child])
+            ? this.imageBlocks([child], style)
+            : [{ block: this.paragraph(this.runs([child], style), style), margin: [0, 0, 0, 0] }];
       const blocks = this.assemble(items.filter((i): i is Item => i.block !== undefined));
       const block =
         blocks.length === 1
@@ -571,19 +591,10 @@ class Converter {
       if (!block) continue;
       children.push(block);
       // Items take their content's width unless they grow; growing items share the rest equally.
-      const w = childStyle.width;
       if (childStyle.flexGrow > 0 && childStyle.flexGrow !== 1) {
         this.report.add('value flex-grow (other than 0 or 1)');
       }
-      widths.push(
-        w !== undefined
-          ? typeof w === 'number'
-            ? round(w)
-            : w
-          : childStyle.flexGrow > 0
-            ? 'fill'
-            : 'auto',
-      );
+      widths.push(widthOf(childStyle) ?? (childStyle.flexGrow > 0 ? 'fill' : 'auto'));
     }
     // space-between, space-around and the end and center packings: empty growing items take the room.
     const justify = style.justifyContent;
@@ -608,6 +619,207 @@ class Converter {
       ...(widths.some((w) => w !== 'fill') && { widths }),
       ...(style.gap > 0 && { gap: style.gap }),
     });
+  }
+
+  /**
+   * Inline-block boxes with nothing but white space between them: a row of boxes as wide as their
+   * content or their `width`, packed by the parent's `text-align`.
+   */
+  inlineBlocks(nodes: Node[], style: ComputedStyle): Item | undefined {
+    const boxes = nodes.filter(
+      (n): n is ElementNode => n.kind === 'element' && this.style(n).display !== 'none',
+    );
+    if (boxes.length === 0) return undefined;
+    if (boxes.some((n) => this.style(n).display !== 'inline-block')) return undefined;
+    if (nodes.some((n) => n.kind === 'text' && collapseSpaces(n.text).trim() !== ''))
+      return undefined;
+    const children: Block[] = [];
+    const widths: Width[] = [];
+    for (const element of boxes) {
+      const boxStyle = this.style(element);
+      const blocks = this.assemble(this.block(element, 0, true));
+      if (blocks.length === 0) continue;
+      children.push(
+        blocks.length === 1
+          ? (blocks[0] as Block)
+          : ({ id: this.id('s'), t: 'stack', children: blocks } as Block),
+      );
+      widths.push(widthOf(boxStyle) ?? 'auto');
+      if (boxes.length > 1 && boxStyle.verticalAlign !== 'top') {
+        this.report.add(`value vertical-align: ${boxStyle.verticalAlign} (inline-block, as top)`);
+      }
+    }
+    if (children.length === 0) return undefined;
+    // The white space between boxes is drawn as one space of the parent's font.
+    const first = nodes.indexOf(boxes[0] as Node);
+    const last = nodes.indexOf(boxes.at(-1) as Node);
+    const spaced = nodes.slice(first, last).some((n) => n.kind === 'text' && n.text !== '');
+    const gap = spaced ? round(SPACE_ADVANCE * style.fontSize) : 0;
+    if (style.textAlign === 'center' || style.textAlign === 'end') {
+      const spacer = (): Block =>
+        ({ id: this.id('g'), t: 'stack', children: [] }) as unknown as Block;
+      children.unshift(spacer());
+      widths.unshift('fill');
+      if (style.textAlign === 'center') {
+        children.push(spacer());
+        widths.push('fill');
+      }
+    } else {
+      // Room left over stays at the end of the line.
+      children.push({ id: this.id('g'), t: 'stack', children: [] } as unknown as Block);
+      widths.push('fill');
+    }
+    const row = {
+      id: this.id('r'),
+      t: 'row',
+      children,
+      widths,
+      ...(gap > 0 && { gap }),
+    } as Block;
+    return { block: row, margin: [0, 0, 0, 0] };
+  }
+
+  /** The nearest positioned ancestor below the body, which holds an absolutely positioned box. */
+  positionedAncestor(element: ElementNode): boolean {
+    for (let at = element.parent; at; at = at.parent) {
+      if (at.tag === 'body' || at.tag === 'html') return false;
+      if (this.style(at).position !== 'static') return true;
+    }
+    return false;
+  }
+
+  /**
+   * Takes an absolutely positioned or fixed box out of the flow, to stand on the page once its size
+   * is known. Boxes that cannot be placed from what the converter knows stay in the flow.
+   */
+  outOfFlow(element: ElementNode): boolean {
+    const style = this.style(element);
+    if (style.position !== 'absolute' && style.position !== 'fixed') return false;
+    const [top, , bottom] = style.inset;
+    if (style.position === 'absolute' && this.positionedAncestor(element)) {
+      this.report.add('position: absolute inside a positioned box (kept in the flow)');
+      return false;
+    }
+    if (top === undefined && (bottom === undefined || style.height === undefined)) {
+      this.report.add(
+        `position: ${style.position} without top, or bottom and height (kept in the flow)`,
+      );
+      return false;
+    }
+    const items = this.block(element, 0, true).map((item) => ({
+      ...item,
+      margin: [0, 0, 0, 0] as Item['margin'],
+    }));
+    const blocks = this.assemble(items);
+    if (blocks.length === 0) return true;
+    const block =
+      blocks.length === 1
+        ? (blocks[0] as Block)
+        : ({ id: this.id('s'), t: 'stack', children: blocks } as Block);
+    const placed = hoistFlow(block, this.report) as Block & Record<string, unknown>;
+    for (const key of FLOW_KEYS) {
+      if (placed[key] === undefined) continue;
+      this.report.add(`page break rule on a positioned box (${key})`);
+      delete placed[key];
+    }
+    const empty =
+      textOf(element).trim() === '' && !element.children.some((n) => n.kind === 'element');
+    this.positioned.push({ style, block: placed, empty });
+    return true;
+  }
+
+  /**
+   * The positioned boxes as underlay (negative z-index) and overlay items. Their containing block is
+   * the page area: of the first page for `absolute`, of every page for `fixed`.
+   */
+  layers(area: Frame, body: ComputedStyle): { underlay: PageItem[]; overlay: PageItem[] } {
+    const underlay: PageItem[] = [];
+    const overlay: PageItem[] = [];
+    const sorted = [...this.positioned].sort((a, b) => a.style.zIndex - b.style.zIndex);
+    for (const { style, block, empty } of sorted) {
+      const [top, right, bottom, left] = style.inset.map((inset, i) =>
+        inset === undefined
+          ? undefined
+          : typeof inset === 'number'
+            ? inset
+            : (Number.parseFloat(inset) / 100) * (i % 2 === 0 ? area.h : area.w),
+      );
+      const [mt, mr, mb, ml] = style.margin;
+      const given = style.width;
+      const width =
+        given === undefined
+          ? undefined
+          : outerWidth(
+              style,
+              typeof given === 'number' ? given : (Number.parseFloat(given) / 100) * area.w,
+            );
+      const height = style.height === undefined ? undefined : outerHeight(style, style.height);
+      // Without left or right the box keeps its place in the flow across: the body's content edge.
+      const inside = (i: number) => (body.margin[i] ?? 0) + (body.padding[i] ?? 0);
+      const start = left ?? (right === undefined ? inside(3) : undefined);
+      const end = right ?? (left === undefined ? inside(1) : undefined);
+      const room = Math.max(0, area.w - (start ?? 0) - (end ?? 0) - ml - mr);
+      const w = width ?? room;
+      const x = start !== undefined ? area.x + start + ml : area.x + area.w - (end ?? 0) - mr - w;
+      const y =
+        top !== undefined
+          ? area.y + top + mt
+          : area.y + area.h - (bottom ?? 0) - mb - (height ?? 0);
+      const h = height ?? Math.max(1, area.y + area.h - y);
+      // A box without a width is as wide as its content (shrink to fit), against the side it names.
+      const stretched = width !== undefined || (start !== undefined && end !== undefined);
+      const spacer = () => ({ id: this.id('g'), t: 'stack', children: [] }) as unknown as Block;
+      const frame = { x: round(x), y: round(y), w: round(w), h: round(h) };
+      if (empty && stretched && height !== undefined) {
+        // An empty box of a set size, such as a frame around the page: a rectangle as big as the box.
+        const pages = style.position === 'fixed' ? 'all' : 'first';
+        const item = { ...this.rectangle(block.id, style, frame), pages } as PageItem;
+        (style.zIndex < 0 ? underlay : overlay).push(item);
+        continue;
+      }
+      const placed: Block = stretched
+        ? block
+        : ({
+            id: this.id('r'),
+            t: 'row',
+            children: start !== undefined ? [block, spacer()] : [spacer(), block],
+            widths: start !== undefined ? ['auto', 'fill'] : ['fill', 'auto'],
+          } as Block);
+      const item: PageItem = {
+        frame,
+        block: placed,
+        pages: style.position === 'fixed' ? 'all' : 'first',
+      };
+      (style.zIndex < 0 ? underlay : overlay).push(item);
+    }
+    return { underlay, overlay };
+  }
+
+  /** A rectangle filling a frame, its border drawn inside the frame as CSS draws it. */
+  rectangle(id: string, style: ComputedStyle, frame: Frame): { frame: Frame; block: Block } {
+    const edges = style.border.filter((edge): edge is Edge => edge !== undefined);
+    const same =
+      edges.length === 4 &&
+      edges.every((e) => e.width === edges[0]?.width && e.color === edges[0]?.color);
+    if (edges.length > 0 && !same)
+      this.report.add('border sides that differ on an empty positioned box');
+    const edge = same ? edges[0] : undefined;
+    const half = (edge?.width ?? 0) / 2;
+    return {
+      frame: {
+        x: round(frame.x + half),
+        y: round(frame.y + half),
+        w: round(frame.w - 2 * half),
+        h: round(frame.h - 2 * half),
+      },
+      block: {
+        id,
+        t: 'shape',
+        kind: 'rect',
+        ...(style.background && { fill: { kind: 'solid', color: style.background } }),
+        ...(edge && { stroke: solid(edge) }),
+      } as Block,
+    };
   }
 
   list(element: ElementNode, style: ComputedStyle, level: number): Item[] {
@@ -776,7 +988,9 @@ class Converter {
       style.background ?? (header ? (this.pageBackground ?? '#ffffff') : undefined);
     return {
       blocks,
-      ...(style.verticalAlign !== 'top' && { valign: style.verticalAlign }),
+      ...((style.verticalAlign === 'middle' || style.verticalAlign === 'bottom') && {
+        valign: style.verticalAlign,
+      }),
       ...(background && { background: { kind: 'solid', color: background } }),
       borders: { top, right, bottom, left } as Border,
     };
@@ -851,6 +1065,31 @@ class Converter {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/** The advance of a space in Noto Sans, in em. */
+const SPACE_ADVANCE = 0.26;
+
+/** A CSS width or height with the padding and borders that `content-box` leaves out of it. */
+function outerWidth(style: ComputedStyle, width: number): number {
+  if (style.borderBox) return width;
+  const [, pr, , pl] = style.padding;
+  const [, br, , bl] = style.border;
+  return width + pl + pr + (bl?.width ?? 0) + (br?.width ?? 0);
+}
+
+function outerHeight(style: ComputedStyle, height: number): number {
+  if (style.borderBox) return height;
+  const [pt, , pb] = style.padding;
+  const [bt, , bb] = style.border;
+  return height + pt + pb + (bt?.width ?? 0) + (bb?.width ?? 0);
+}
+
+/** The width of a box in a row: points with its padding and borders, or a percentage. */
+function widthOf(style: ComputedStyle): Width | undefined {
+  const w = style.width;
+  if (w === undefined) return undefined;
+  return typeof w === 'number' ? round(outerWidth(style, w)) : w;
+}
 
 const percentWidth = (style: ComputedStyle): Width | undefined =>
   typeof style.width === 'string' ? style.width : undefined;
@@ -934,8 +1173,27 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     .assemble(converter.flow(body, bodyStyle))
     .map((block) => hoistFlow(block, converter.report));
   const page = converter.page();
-  // The body's margins (8 px by default, as in browsers) add to the page margins.
-  const [mt, mr, mb, ml] = bodyStyle.margin;
+  const paper =
+    typeof page.size === 'object'
+      ? page.size
+      : (PAGE_SIZES[page.size.toLowerCase()] ?? PAGE_SIZES.a4);
+  const margins = page.margins as { top: number; right: number; bottom: number; left: number };
+  const { underlay, overlay } = converter.layers(
+    {
+      x: margins.left,
+      y: margins.top,
+      w: (paper?.width ?? 0) - margins.left - margins.right,
+      h: (paper?.height ?? 0) - margins.top - margins.bottom,
+    },
+    bodyStyle,
+  );
+  // The body's margins (8 px by default, as in browsers) and padding add to the page margins.
+  const [mt, mr, mb, ml] = bodyStyle.margin.map((n, i) => n + (bodyStyle.padding[i] ?? 0)) as [
+    number,
+    number,
+    number,
+    number,
+  ];
   page.margins = {
     top: round(page.margins.top + mt),
     right: round(page.margins.right + mr),
@@ -957,6 +1215,8 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
         {
           id: 'main',
           page: { ...page, ...(background && { background: { color: background } }) },
+          ...(underlay.length > 0 && { underlay }),
+          ...(overlay.length > 0 && { overlay }),
           body: blocks,
         },
       ],

@@ -331,3 +331,97 @@ describe('images', () => {
     expect(htmlToTemplate(html).unsupported).toEqual(['image source data:', 'image source https:']);
   });
 });
+
+describe('inline-block and positioning', () => {
+  const section = (html: string) => {
+    const { template, unsupported } = htmlToTemplate(html);
+    expect(validateTemplate(template).ok).toBe(true);
+    return { ...template.sections[0], unsupported } as Record<string, unknown> & {
+      body: Block[];
+      unsupported: string[];
+    };
+  };
+
+  test('inline-block boxes side by side become a row, with a space between them', () => {
+    const { body, unsupported } = section(
+      page(
+        '<div><div style="display:inline-block;width:100pt;padding:0 5pt">a</div>\n' +
+          '<span style="display:inline-block">b</span></div>',
+      ),
+    );
+    expect(body[0]).toMatchObject({ t: 'row', gap: 3.12, widths: [110, 'auto', 'fill'] });
+    expect(unsupported).toEqual(['value vertical-align: baseline (inline-block, as top)']);
+    const centred = section(
+      page(
+        '<div style="text-align:center"><span style="display:inline-block;vertical-align:top">a</span></div>',
+      ),
+    );
+    expect(centred.body[0]).toMatchObject({ t: 'row', widths: ['fill', 'auto', 'fill'] });
+    expect(centred.unsupported).toEqual([]);
+  });
+
+  test('an inline-block box in a line of text stays in the text', () => {
+    const { body, unsupported } = section(
+      page('<p>a <span style="display:inline-block">b</span> c</p>'),
+    );
+    expect(text((body[0] as Block & { runs: Run[] }).runs)).toBe('a b c');
+    expect(unsupported).toEqual(['value display: inline-block (in a line of text)']);
+  });
+
+  test('absolute boxes stand on the first page, fixed boxes on every page', () => {
+    const { body, overlay, underlay } = section(
+      page(
+        '<p>flow</p>' +
+          '<div style="position:absolute;top:10pt;left:20pt;width:100pt;height:30pt">a</div>' +
+          '<div style="position:fixed;bottom:0;right:0;height:20pt">b</div>' +
+          '<div style="position:absolute;top:0;left:0;z-index:-1">c</div>',
+        '<style>@page { size: A4; margin: 50pt }</style>',
+      ),
+    );
+    expect(body).toHaveLength(1);
+    expect(overlay).toMatchObject([
+      { frame: { x: 70, y: 60, w: 100, h: 30 }, pages: 'first' },
+      {
+        frame: { x: 50, y: 771.89, w: 495.28, h: 20 },
+        pages: 'all',
+        block: { t: 'row', widths: ['fill', 'auto'] },
+      },
+    ]);
+    expect(underlay).toMatchObject([
+      {
+        frame: { x: 50, y: 50, w: 495.28, h: 741.89 },
+        block: { t: 'row', widths: ['auto', 'fill'] },
+      },
+    ]);
+    // An empty box of a set size is a rectangle, its border inside the box.
+    const frame = section(
+      page(
+        '<div style="position:absolute;top:0;left:0;right:0;height:100pt;border:2pt solid red;background:#eee"></div>',
+        '<style>@page { margin: 10pt }</style>',
+      ),
+    );
+    expect(frame.overlay).toMatchObject([
+      {
+        frame: { x: 11, y: 11, w: 573.28, h: 102 },
+        block: { t: 'shape', kind: 'rect', fill: { color: '#eeeeee' }, stroke: { width: 2 } },
+      },
+    ]);
+  });
+
+  test('keeps boxes it cannot place in the flow, and says so', () => {
+    const { body, overlay, unsupported } = section(
+      page(
+        '<div style="position:relative"><span style="position:absolute;top:0">a</span></div>' +
+          '<div style="position:fixed;bottom:0">b</div>' +
+          '<p style="position:relative;top:2pt">c</p>',
+      ),
+    );
+    expect(overlay).toBeUndefined();
+    expect(body).toHaveLength(3);
+    expect(unsupported).toEqual([
+      'position: absolute inside a positioned box (kept in the flow)',
+      'position: fixed without top, or bottom and height (kept in the flow)',
+      'value position: relative (offsets ignored)',
+    ]);
+  });
+});
