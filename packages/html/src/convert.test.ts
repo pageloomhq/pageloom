@@ -652,3 +652,26 @@ describe('rounded corners and opacity', () => {
     expect(layer).toContain('"opacity":0.3');
   });
 });
+
+describe('options from a caller', () => {
+  test('page settings win over @page, and extra style sheets come last', () => {
+    const html = page(
+      '<p>a</p>',
+      '<style>@page { size: A5; margin: 10mm } p { color: red }</style>',
+    );
+    const { template } = htmlToTemplate(html, {
+      page: { size: 'B5', orientation: 'landscape', margins: { top: 50 } },
+      css: ['p { color: blue }'],
+    });
+    const setup = template.sections[0]?.page;
+    expect(setup?.size).toEqual({ width: 708.66, height: 498.9 });
+    // The body's own margin, 8px, is added to the page's.
+    expect(setup?.margins).toEqual({ top: 56, right: 34.35, bottom: 34.35, left: 34.35 });
+    expect(look(html, 0).color).toBe('#ff0000');
+    const restyled = htmlToTemplate(html, { css: ['p { color: blue }'] }).template;
+    const p = restyled.sections[0]?.body[0] as Block & { runs: Run[]; style?: string };
+    const run = p.runs[0] as { marks?: { color?: string } };
+    const named = restyled.styles?.[p.style ?? ''];
+    expect(run.marks?.color ?? named?.color).toBe('#0000ff');
+  });
+});

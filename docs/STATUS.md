@@ -1,11 +1,11 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** PR.1 `packages/print`: `resolveOptions` (all spec options checked with paths, defaults, lengths in points,
-  page ranges), `PrintError` codes. N4 done (#86; ADR 0089, 0090). HTML corpus: certificate … ticket, plans.
-- **State:** PR.1 done, on `main` once its PR merges. `golden` 65. No "Letter for Letter locales" default yet (no locale input). CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
+- **Last item worked on:** PR.2 `createPrinter({ subsetter, fonts }).print(options)` (ADR 0091): options → html (page overrides, extra
+  CSS) → engine → PDF; warnings for options not built. PR.1 `resolveOptions` (#87). N4 done (#86; ADR 0089, 0090).
+- **State:** PR.2 done, on `main` once its PR merges. `golden` 65. No Letter-locale default; `timeoutMs` not enforced; `maxPages` after layout. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
   shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens `columns-resume`, `lists`, `captions`
-- **Next item:** PR.2 body printing (`printHtml`: options → html template → engine → PDF). N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
+- **Next item:** PR.3 header and footer HTML (scoped CSS, heights, distance, placeholders). N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
   no radial gradients from CSS. Gaps: `tfoot` once only, absolute in a positioned box, italics, monospace, `lang` (`engine/src/resolve/fonts.ts:245`)
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
@@ -21,7 +21,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   - Formats (ADR 0028): `check:format` not in CI. Reviews owed: text C1, C2a, C2b, hyphenation (ADR 0025), fit D2. Text: no CJK justify,
     CFF, variable fonts, italics; huge RTL line crashes (`text/bidi.ts`); RTL cluster across fonts rejected (`text/itemize.ts:100`)
   - Not built: `address` (2.9); `cell` rejected (`engine/src/resolve/runs.ts:79`); pdfme import needs a size limit (ADR 0008); third-party blocks refused at render
-    (`engine/src/render/document.ts:403`); `checkRequires` not called at render (3.2). Print-first: `print` may not use `plugins` (PR.2)
+    (`engine/src/render/document.ts:403`); `checkRequires` not called at render (3.2). Print: plain `printHtml` waits for PR.6 bundling (ADR 0091)
 - **2.1 to 2.3:** engine page limits are a positive content area and 14,400 pt sides; `firstPageMargins` may not change width
   (`engine/src/resolve/page.ts:139`). Profile 2 (unreleased) holds `splitParagraphs` and `keepHeadingsWithNext`. Empty sections make no
   page, also in profile 1 (ADR 0063): confirm. A last page with no room holds only its header and footer (`last-page`). Linked sections
@@ -32,7 +32,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images; 0086 inline-block and positioning; 0087 HTML break rules; 0088 running headers; 0089 gradients and highlights; 0090 rounded corners and opacity
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images; 0086 inline-block and positioning; 0087 HTML break rules; 0088 running headers; 0089 gradients and highlights; 0090 rounded corners and opacity; 0091 printer and plugins
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). After each `/handoff`, run `/next-step` and start the item without waiting (user rule). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`

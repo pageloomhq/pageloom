@@ -111,6 +111,9 @@
       "name": "@pageloom/print",
       "dependencies": {
         "@pageloom/core": "workspace:*",
+        "@pageloom/engine": "workspace:*",
+        "@pageloom/html": "workspace:*",
+        "@pageloom/plugins": "workspace:*",
       },
     },
     "packages/sdk": {

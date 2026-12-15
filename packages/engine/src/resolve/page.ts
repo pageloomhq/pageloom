@@ -59,6 +59,9 @@ const SIZES: Partial<Record<string, Size>> = {
   Receipt80: { width: Math.round(80 * MM * 100) / 100, height: 14400 },
 };
 
+/** The portrait size of a named page, in points. */
+export const presetSize = (preset: string): Size | undefined => SIZES[preset];
+
 /** The largest side a PDF reader accepts (PDF 1.7, Annex C). */
 const MAX_SIDE = 14400;
 

@@ -10,6 +10,9 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
-    "@pageloom/core": "workspace:*"
+    "@pageloom/core": "workspace:*",
+    "@pageloom/engine": "workspace:*",
+    "@pageloom/html": "workspace:*",
+    "@pageloom/plugins": "workspace:*"
   }
 }

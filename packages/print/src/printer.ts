@@ -1,0 +1,258 @@
+// HTML to PDF: options → @pageloom/html → template → engine → PDF (adr/0091). No layout here.
+
+import {
+  createFontCache,
+  createMemoryResources,
+  type MemoryFont,
+  type PdfOptions,
+  RenderError,
+  writeDocument,
+} from '@pageloom/engine';
+import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
+import { builtinPlugins } from '@pageloom/plugins';
+import { PrintError, type PrintWarning } from './errors';
+import { type FontInput, type PrintOptions, type ResolvedOptions, resolveOptions } from './options';
+
+/** A font the printer always has, such as the faces of `@pageloom/print-fonts-noto`. */
+export interface PrinterFont {
+  family: string;
+  weight?: number;
+  style?: 'normal' | 'italic';
+  /** Scripts it stands in for when the chosen font lacks them, such as `Latn` or `Arab`. */
+  scripts?: MemoryFont['scripts'];
+  data: Uint8Array;
+}
+
+export interface PrinterSetup {
+  /** The content of `harfbuzzjs/dist/harfbuzz-subset.wasm`, which subsets fonts for the PDF. */
+  subsetter: Uint8Array;
+  /** Fonts for every print, before those a print brings itself. */
+  fonts?: readonly PrinterFont[];
+}
+
+export interface PrintResult {
+  pdf: Uint8Array;
+  pages: number;
+  warnings: PrintWarning[];
+  /** Milliseconds. Layout covers paginating; `paginate` is part of it. */
+  timings: { parse: number; layout: number; paginate: number; write: number };
+  /** SHA-256 of the PDF, in hex. */
+  hash: string;
+}
+
+export interface Printer {
+  print(options: PrintOptions): Promise<PrintResult>;
+}
+
+/** Parsed fonts kept between prints. */
+const FONT_CACHE_BYTES = 64 * 1024 * 1024;
+
+const now = () => globalThis.performance.now();
+
+/**
+ * Options this release does not carry out yet. Those that protect or certify a file fail rather than
+ * print without what was asked; the rest are left out with a warning.
+ */
+function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] {
+  const refused: [boolean, string][] = [
+    [resolved.output.password !== undefined, 'output.password'],
+    [resolved.output.signature !== undefined, 'output.signature'],
+    [resolved.output.pdfA !== false, 'output.pdfA'],
+    [resolved.page.ranges !== undefined, 'page.ranges'],
+  ];
+  for (const [asked, path] of refused) {
+    if (asked) throw new PrintError('print.invalid_options', 'Not supported yet.', path);
+  }
+  const skipped = [
+    ['header', given.header],
+    ['footer', given.footer],
+    ['firstPage', given.firstPage],
+    ['evenPages', given.evenPages],
+    ['lastPage', given.lastPage],
+    ['data', given.data],
+    ['helpers', given.helpers],
+    ['variables', given.variables],
+    ['baseUrl', given.baseUrl],
+    ['page.mirrorMargins', given.page?.mirrorMargins],
+    ['page.background', given.page?.background],
+    ['pageNumbers', given.pageNumbers],
+    ['toc', given.toc],
+    ['watermark', given.watermark],
+    ['prepend', given.prepend],
+    ['append', given.append],
+    ['resources.fetch', given.resources?.fetch],
+    ['resources.decoders', given.resources?.decoders],
+    ['images', given.images],
+    ['math', given.math],
+    ['output.compress', given.output?.compress],
+    ['output.viewer', given.output?.viewer],
+    ['debug', given.debug],
+  ] as const;
+  return skipped
+    .filter(([, value]) => value !== undefined)
+    .map(([path]) => ({
+      code: 'print.not_supported',
+      message: `${path} is not supported yet and is left out.`,
+    }));
+}
+
+const memoryFont = (font: PrinterFont, id: string): MemoryFont => ({
+  id,
+  family: font.family,
+  weight: font.weight ?? 400,
+  style: font.style ?? 'normal',
+  scripts: font.scripts ?? [],
+  data: font.data,
+});
+
+function ownFont(font: FontInput, i: number): MemoryFont {
+  const path = `resources.fonts[${i}]`;
+  // Reading the family from the file itself comes with the font work of PR.5.
+  if (font instanceof Uint8Array || font.family === undefined) {
+    throw new PrintError('print.invalid_options', 'Needs a family name for now.', path);
+  }
+  return memoryFont({ ...font, family: font.family }, `print-${i}`);
+}
+
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Errors of the engine and the HTML reader with a code of the spec keep it; the rest pass on as they are. */
+function translated(error: unknown): unknown {
+  const code =
+    error instanceof RenderError
+      ? error.errors[0]?.code
+      : error instanceof Error && 'code' in error
+        ? String(error.code)
+        : undefined;
+  const kept = ['render.page_limit', 'html.too_large', 'resource.font_missing'] as const;
+  const found = kept.find((known) => known === code);
+  return found && error instanceof Error ? new PrintError(found, error.message) : error;
+}
+
+/** A printer with the subsetter and fonts every print shares, and caches kept between prints. */
+export function createPrinter(setup: PrinterSetup): Printer {
+  if (!(setup.subsetter instanceof Uint8Array)) {
+    throw new PrintError(
+      'print.invalid_options',
+      'Must be the subsetter WebAssembly.',
+      'subsetter',
+    );
+  }
+  const shared = (setup.fonts ?? []).map((font, i) => memoryFont(font, `printer-${i}`));
+  const fontCache = createFontCache({ limit: FONT_CACHE_BYTES });
+
+  return {
+    async print(options) {
+      const started = now();
+      const resolved = resolveOptions(options);
+      const warnings = notYet(options, resolved);
+      const htmlBytes = new TextEncoder().encode(resolved.html).length;
+      if (htmlBytes > resolved.limits.maxHtmlBytes) {
+        throw new PrintError(
+          'html.too_large',
+          `The HTML is ${htmlBytes} bytes, over the limit of ${resolved.limits.maxHtmlBytes}.`,
+        );
+      }
+
+      // Options win over the document's @page rules, which win over the defaults (spec, section 3).
+      const page = options.page ?? {};
+      const htmlOptions: HtmlOptions = {
+        css: resolved.css,
+        page: {
+          ...(page.size !== undefined && { size: resolved.page.size }),
+          ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),
+          ...(page.margins !== undefined && { margins: resolved.page.margins }),
+        },
+      };
+      let parsed: ReturnType<typeof htmlToTemplate>;
+      try {
+        parsed = htmlToTemplate(resolved.html, htmlOptions);
+      } catch (error) {
+        throw translated(error);
+      }
+      for (const item of parsed.unsupported) {
+        warnings.push({ code: 'html.unsupported', message: `${item} is not supported.` });
+      }
+      const { template } = parsed;
+      const parse = now() - started;
+
+      const images = Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data }));
+      const fonts = [...resolved.resources.fonts.map(ownFont), ...shared];
+      const { title, author, subject, keywords, creator, language } = resolved.metadata;
+      const pdfOptions: PdfOptions = {
+        plugins: builtinPlugins,
+        resources: await createMemoryResources(fonts, images),
+        fontCache,
+        subsetter: setup.subsetter,
+        tagged: resolved.output.tagged,
+        clock: now,
+        ...(resolved.output.createdAt !== undefined && {
+          now: new Date(resolved.output.createdAt),
+        }),
+        metadata: {
+          ...(title !== undefined && { title }),
+          ...(author !== undefined && { author }),
+          ...(subject !== undefined && { subject }),
+          ...(keywords !== undefined && { keywords }),
+          ...(creator !== undefined && { creator }),
+          ...(language !== undefined && { language }),
+        },
+        ...(resolved.attachments.length > 0 && {
+          attachments: resolved.attachments.map(({ name, data, mime, relationship }) => ({
+            name,
+            data,
+            mime,
+            ...(relationship !== undefined && { relationship }),
+          })),
+        }),
+      };
+
+      const chunks: Uint8Array[] = [];
+      const writing = now();
+      let document: Awaited<ReturnType<typeof writeDocument>>;
+      try {
+        document = await writeDocument(
+          (chunk) => void chunks.push(chunk.slice()),
+          template,
+          {},
+          pdfOptions,
+        );
+      } catch (error) {
+        throw translated(error);
+      }
+      const pages = document.pages.length;
+      if (pages > resolved.limits.maxPages) {
+        throw new PrintError(
+          'render.page_limit',
+          `The document has ${pages} pages, over the limit of ${resolved.limits.maxPages}.`,
+        );
+      }
+      const pdf = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+      let at = 0;
+      for (const chunk of chunks) {
+        pdf.set(chunk, at);
+        at += chunk.length;
+      }
+      const stages = document.report.timings ?? {};
+      const layout = (stages.resolve ?? 0) + (stages.layout ?? 0) + (stages.paginate ?? 0);
+      for (const warning of document.warnings) {
+        warnings.push({ code: warning.code, message: warning.message });
+      }
+      return {
+        pdf,
+        pages,
+        warnings,
+        timings: {
+          parse,
+          layout,
+          paginate: stages.paginate ?? 0,
+          write: Math.max(0, now() - writing - layout),
+        },
+        hash: await sha256(pdf),
+      };
+    },
+  };
+}

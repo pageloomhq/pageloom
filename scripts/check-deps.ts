@@ -30,7 +30,7 @@ const ALLOWED: Record<string, string[]> = {
   engine: ['core', 'display-list', 'pdf'],
   plugins: ['core', 'display-list', 'engine'],
   html: ['core', 'engine'],
-  print: ['core', 'display-list', 'pdf', 'engine', 'html'],
+  print: ['core', 'display-list', 'pdf', 'engine', 'html', 'plugins'],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
