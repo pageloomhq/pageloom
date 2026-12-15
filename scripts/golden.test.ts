@@ -16,6 +16,7 @@ const MIXED = new Set([
   'page-breaks',
   'anchors',
   'receipt',
+  'html-certificate',
   'html-letter',
   'html-notice',
   'page-numbers',

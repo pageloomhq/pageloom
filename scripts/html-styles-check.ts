@@ -28,6 +28,13 @@ const PROPERTIES = [
   'background-color',
   'flex-direction',
   'column-gap',
+  'position',
+  'z-index',
+  'box-sizing',
+  'top',
+  'right',
+  'bottom',
+  'left',
   ...['top', 'right', 'bottom', 'left'].flatMap((side) => [
     `margin-${side}`,
     `padding-${side}`,
@@ -145,7 +152,15 @@ export function compare(ours: ComputedStyle, theirs: BrowserStyle): string[] {
     if (drawn && edge) {
       check(`border-${side}-color`, rgb(get(`border-${side}-color`)) === edge.color, edge.color);
     }
+    // A positioned box's auto and percentage offsets resolve to lengths in the browser.
+    const inset = ours.inset[i];
+    if (typeof inset === 'number') check(side, near(px(get(side)), inset), inset);
   });
+  const position = get('position') === 'sticky' ? 'static' : get('position');
+  check('position', position === ours.position, ours.position);
+  const zIndex = get('z-index');
+  check('z-index', (zIndex === 'auto' ? 0 : Number(zIndex)) === ours.zIndex, ours.zIndex);
+  check('box-sizing', (get('box-sizing') === 'border-box') === ours.borderBox, ours.borderBox);
   return out;
 }
 
