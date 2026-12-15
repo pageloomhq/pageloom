@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice INV-2041</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm }
+  body { font-family: "Noto Sans", sans-serif; font-size: 10pt; color: #1f2933; line-height: 1.4 }
+  .top { display: flex; justify-content: space-between; margin-bottom: 18pt }
+  .brand h1 { font-size: 22pt; margin: 0; color: #0b5cad }
+  .brand p { margin: 2pt 0 0; color: #52606d }
+  .meta { text-align: right }
+  .meta p { margin: 0 }
+  .meta .label { color: #52606d; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.5pt }
+  .parties { display: flex; gap: 24pt; margin-bottom: 16pt }
+  .party { padding: 8pt 10pt; background: #f5f7fa; border-left: 3pt solid #0b5cad }
+  .party h2 { font-size: 9pt; text-transform: uppercase; color: #52606d; margin: 0 0 4pt }
+  .party p { margin: 0 }
+  table.items { width: 100%; border-collapse: collapse }
+  .items th { background: #0b5cad; color: #ffffff; text-align: left; padding: 5pt 6pt; font-size: 9pt }
+  .items td { padding: 5pt 6pt; border-bottom: 0.75pt solid #d9e2ec }
+  .items .num { text-align: right }
+  .items tfoot td { border-bottom: none; font-weight: bold }
+  .items tfoot tr.total td { border-top: 1.5pt solid #1f2933; font-size: 12pt }
+  .notes { margin-top: 18pt }
+  .notes h3 { font-size: 10pt; margin: 0 0 4pt }
+  .notes ul { margin: 0; padding-left: 14pt }
+  .thanks { margin-top: 24pt; text-align: center; color: #52606d; font-style: italic }
+</style>
+</head>
+<body>
+  <div class="top">
+    <div class="brand">
+      <h1>Northwind Studio</h1>
+      <p>12 Harbour Lane, Kochi 682001<br>hello@northwind.example</p>
+    </div>
+    <div class="meta">
+      <p class="label">Invoice</p>
+      <p><strong>INV-2041</strong></p>
+      <p class="label">Issued</p>
+      <p>15 December 2026</p>
+      <p class="label">Due</p>
+      <p>14 January 2027</p>
+    </div>
+  </div>
+
+  <div class="parties">
+    <div class="party">
+      <h2>Billed to</h2>
+      <p><strong>Lakeside Books Pvt. Ltd.</strong></p>
+      <p>4 Market Road, Thrissur 680001</p>
+      <p>GSTIN 32ABCDE1234F1Z5</p>
+    </div>
+    <div class="party">
+      <h2>Payment</h2>
+      <p>Bank transfer to account 0012 3456 7890</p>
+      <p>IFSC NWST0000123</p>
+      <p>Reference <em>INV-2041</em></p>
+    </div>
+  </div>
+
+  <table class="items">
+    <thead>
+      <tr><th style="width: 50%">Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Brand identity workshop (two days)</td><td class="num">2</td><td class="num">18,000.00</td><td class="num">36,000.00</td></tr>
+      <tr><td>Logo design with three revisions</td><td class="num">1</td><td class="num">24,500.00</td><td class="num">24,500.00</td></tr>
+      <tr><td>Business card and letterhead layout</td><td class="num">1</td><td class="num">8,000.00</td><td class="num">8,000.00</td></tr>
+      <tr><td>Printed sample pack, 250 cards</td><td class="num">1</td><td class="num">3,250.00</td><td class="num">3,250.00</td></tr>
+    </tbody>
+    <tfoot>
+      <tr><td colspan="3" class="num">Subtotal</td><td class="num">71,750.00</td></tr>
+      <tr><td colspan="3" class="num">GST 18%</td><td class="num">12,915.00</td></tr>
+      <tr class="total"><td colspan="3" class="num">Total due (INR)</td><td class="num">84,665.00</td></tr>
+    </tfoot>
+  </table>
+
+  <div class="notes">
+    <h3>Notes</h3>
+    <ul>
+      <li>Payment is due within 30 days of the issue date.</li>
+      <li>Please quote the invoice number with your payment.</li>
+      <li>Source files are delivered once payment is received.</li>
+    </ul>
+  </div>
+
+  <p class="thanks">Thank you for working with us.</p>
+</body>
+</html>

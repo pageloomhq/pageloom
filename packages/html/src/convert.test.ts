@@ -1,0 +1,212 @@
+import { describe, expect, test } from 'bun:test';
+import { type Block, type Run, validateTemplate } from '@pageloom/core';
+import { HtmlError, htmlToTemplate, LIMITS } from './index';
+
+const page = (body: string, head = '') =>
+  `<!DOCTYPE html><html><head>${head}</head><body>${body}</body></html>`;
+const blocks = (html: string): Block[] => htmlToTemplate(html).template.sections[0]?.body ?? [];
+const first = (html: string) => blocks(html)[0] as Block & { runs: Run[]; paragraph?: object };
+const text = (runs: Run[]) => runs.map((r) => (r.r === 'text' ? r.text : `[${r.r}]`)).join('');
+
+describe('the invoice of the corpus', () => {
+  test('converts to a valid template and names what it skipped', async () => {
+    const html = await Bun.file(
+      `${import.meta.dir}/../../../tests/corpus/html/invoice.html`,
+    ).text();
+    const { template, unsupported } = htmlToTemplate(html);
+    expect(validateTemplate(template).ok).toBe(true);
+    expect(unsupported).toEqual([
+      'attribute lang',
+      'value font-style: italic (no italic font)',
+      'value justify-content: space-between (equal widths)',
+    ]);
+    expect(template.sections[0]?.page).toEqual({
+      size: { width: 595.28, height: 841.89 },
+      margins: { top: 57.02, right: 51.35, bottom: 57.02, left: 51.35 },
+    });
+  });
+
+  test('gives the same template every time', async () => {
+    const html = await Bun.file(
+      `${import.meta.dir}/../../../tests/corpus/html/invoice.html`,
+    ).text();
+    expect(JSON.stringify(htmlToTemplate(html))).toBe(JSON.stringify(htmlToTemplate(html)));
+  });
+});
+
+describe('text', () => {
+  test('collapses white space and trims the ends of a paragraph', () => {
+    const p = first(page('<p>\n  Hello   <b> big </b>\n world  </p>'));
+    expect(text(p.runs)).toBe('Hello big world');
+    expect(p.runs[1]).toEqual({ r: 'text', text: 'big ', marks: { bold: true } });
+  });
+
+  test('keeps line breaks and preformatted lines', () => {
+    expect(text(first(page('<p>one<br>two</p>')).runs)).toBe('one[break]two');
+    expect(text(first(page('<pre>a  b\nc</pre>')).runs)).toBe('a  b[break]c');
+  });
+
+  test('turns headings into heading blocks with their sizes', () => {
+    const h = first(page('<h2>Title</h2>')) as Block & { level?: number; runs: Run[] };
+    expect(h.t).toBe('heading');
+    expect(h.level).toBe(2);
+    expect(h.runs[0]).toEqual({ r: 'text', text: 'Title', marks: { size: 18, bold: true } });
+  });
+
+  test('applies text-transform and colours', () => {
+    const p = first(page('<p style="text-transform: uppercase; color: rgb(255, 0, 0)">Hi</p>'));
+    expect(p.runs[0]).toEqual({ r: 'text', text: 'HI', marks: { color: '#ff0000' } });
+  });
+
+  test('keeps safe links and drops script links', () => {
+    const { template, unsupported } = htmlToTemplate(
+      page('<p><a href="https://example.com">a</a> <a href="javascript:alert(1)">b</a></p>'),
+    );
+    const p = template.sections[0]?.body[0] as Block & { runs: Run[] };
+    expect(p.runs[0]).toMatchObject({ marks: { link: 'https://example.com' } });
+    expect(JSON.stringify(p.runs[2])).not.toContain('javascript');
+    expect(unsupported).toContain('link scheme');
+  });
+
+  test('never renders scripts, and says so', () => {
+    const result = htmlToTemplate(page('<p onclick="x()">a</p><script>document.write(1)</script>'));
+    expect(JSON.stringify(result.template)).not.toContain('document');
+    expect(result.unsupported).toEqual(['attribute on*', 'element script']);
+  });
+});
+
+describe('the cascade', () => {
+  const color = (body: string, css: string) =>
+    (first(page(body, `<style>${css}</style>`)).runs[0] as { marks?: { color?: string } }).marks
+      ?.color;
+
+  test('a more specific selector wins, then the later rule', () => {
+    expect(color('<p class="a" id="b">x</p>', '#b { color: red } .a { color: blue }')).toBe(
+      '#ff0000',
+    );
+    expect(color('<p class="a">x</p>', '.a { color: red } .a { color: blue }')).toBe('#0000ff');
+  });
+
+  test('the style attribute beats rules, and important beats it', () => {
+    expect(color('<p class="a" style="color: blue">x</p>', '.a { color: red }')).toBe('#0000ff');
+    expect(color('<p class="a" style="color: blue">x</p>', '.a { color: red !important }')).toBe(
+      '#ff0000',
+    );
+  });
+
+  test('matches descendant and child combinators', () => {
+    const css = 'div p { color: red } section > p { color: blue }';
+    expect(color('<div><span><p>x</p></span></div>', css)).toBe('#ff0000');
+    expect(color('<section><p>x</p></section>', css)).toBe('#0000ff');
+    expect(color('<section><div><p>x</p></div></section>', css)).toBe('#ff0000');
+  });
+
+  test('skips selectors it cannot match and names them', () => {
+    const result = htmlToTemplate(
+      page('<p>x</p>', '<style>p:hover { color: red } a + p { color: blue }</style>'),
+    );
+    expect(result.unsupported).toEqual(['selector PseudoClassSelector', 'selector combinator +']);
+  });
+
+  test('uses print media rules and the page rule', () => {
+    const css = '@page { size: A5 landscape; margin: 1in } @media print { p { color: red } }';
+    const { template } = htmlToTemplate(page('<p>x</p>', `<style>${css}</style>`));
+    expect(template.sections[0]?.page.size).toEqual({ width: 595.28, height: 419.53 });
+    expect(template.sections[0]?.page.margins.top).toBe(78);
+    expect(color('<p>x</p>', '@media screen { p { color: red } }')).toBeUndefined();
+  });
+});
+
+describe('blocks', () => {
+  test('collapses vertical margins between paragraphs', () => {
+    const [a, b] = blocks(page('<p>a</p><p>b</p>')) as (Block & { paragraph?: object })[];
+    expect(a?.paragraph).toMatchObject({ spaceBefore: 12, spaceAfter: 12 });
+    expect(b?.paragraph).toMatchObject({ spaceAfter: 12 });
+    expect(b?.paragraph).not.toHaveProperty('spaceBefore');
+  });
+
+  test('gives a box with padding, background and border its own stack', () => {
+    const [box] = blocks(
+      page(
+        '<div style="padding: 10pt; background: #eeeeee; border: 1pt solid #000"><p>x</p></div>',
+      ),
+    );
+    expect(box).toMatchObject({
+      t: 'stack',
+      padding: { top: 10, right: 10, bottom: 10, left: 10 },
+      background: { kind: 'solid', color: '#eeeeee' },
+      border: { top: { width: 1, paint: { kind: 'solid', color: '#000000' } } },
+    });
+  });
+
+  test('turns a flex container into a row', () => {
+    const [row] = blocks(
+      page(
+        '<div style="display: flex; gap: 6pt"><div style="width: 100pt">a</div><div>b</div></div>',
+      ),
+    );
+    expect(row).toMatchObject({ t: 'row', gap: 6, widths: [100, 'fill'] });
+  });
+
+  test('turns lists into list paragraphs with levels', () => {
+    const items = blocks(page('<ol start="3"><li>a<ul><li>b</li></ul></li><li>c</li></ol>'));
+    expect(items.map((b) => (b as { paragraph?: { list?: object } }).paragraph?.list)).toEqual([
+      { kind: 'number', level: 0, start: 3 },
+      { kind: 'bullet', level: 1 },
+      { kind: 'number', level: 0 },
+    ]);
+  });
+
+  test('places table cells with their spans', () => {
+    const [table] = blocks(
+      page(
+        '<table><thead><tr><th>a</th><th>b</th><th>c</th></tr></thead>' +
+          '<tr><td rowspan="2">d</td><td colspan="2">e</td></tr><tr><td>f</td><td>g</td></tr></table>',
+      ),
+    ) as (Block & { rows: unknown[][]; headerRows: number; columns: unknown[] })[];
+    expect(table?.headerRows).toBe(1);
+    expect(table?.columns).toHaveLength(3);
+    expect(table?.rows.map((row) => row.map((cell) => (cell === null ? null : 'cell')))).toEqual([
+      ['cell', 'cell', 'cell'],
+      ['cell', 'cell', null],
+      [null, 'cell', 'cell'],
+    ]);
+  });
+
+  test('every template it makes is valid', () => {
+    const html = page(
+      '<header><h1>T</h1></header><section><p>a <i>b</i></p><hr><table><tr><td></td></tr></table>' +
+        '<div style="display:flex"></div><ul><li></li></ul></section>',
+    );
+    expect(validateTemplate(htmlToTemplate(html).template).ok).toBe(true);
+  });
+});
+
+describe('hostile input', () => {
+  const code = (html: string) => {
+    try {
+      htmlToTemplate(html);
+      return 'ok';
+    } catch (error) {
+      return error instanceof HtmlError ? error.code : String(error);
+    }
+  };
+
+  test('refuses deep nesting fast', () => {
+    const started = performance.now();
+    expect(code(page('<div>'.repeat(100_000)))).toBe('html.too_deep');
+    expect(performance.now() - started).toBeLessThan(5_000);
+  });
+
+  test('refuses input over the limits', () => {
+    expect(code('x'.repeat(LIMITS.htmlChars + 1))).toBe('html.too_large');
+    expect(code(page('', `<style>${'p{}'.repeat(LIMITS.cssChars)}</style>`))).toBe(
+      'html.too_large',
+    );
+    expect(code(page('<b></b>'.repeat(LIMITS.elements + 1)))).toBe('html.too_large');
+  });
+
+  test('survives broken CSS and HTML', () => {
+    expect(code(page('<p style="color: ;;; {{">x</p><table><td>y', '<style>p { color'))).toBe('ok');
+  });
+});

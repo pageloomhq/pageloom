@@ -1,0 +1,505 @@
+// The cascade: which declarations apply to an element, and the computed values we read from them.
+import {
+  type Declaration,
+  matches,
+  parseStyleAttribute,
+  parseStyleSheets,
+  type StyleSheet,
+} from './css';
+import type { ElementNode } from './dom';
+import type { Report } from './report';
+import { boxSides, color, length, ROOT_SIZE, words } from './values';
+
+/** The default style sheet: what a browser shows for unstyled HTML, kept to what we support. */
+const DEFAULT_CSS = `
+html, body, div, section, article, main, header, footer, nav, aside, address, figure, figcaption,
+p, h1, h2, h3, h4, h5, h6, ul, ol, li, table, blockquote, pre, hr, dl, dt, dd { display: block }
+head, script, style, title, meta, link { display: none }
+body { margin: 8px }
+li { display: list-item }
+table { display: table }
+thead { display: table-header-group }
+tbody { display: table-row-group }
+tfoot { display: table-footer-group }
+tr { display: table-row }
+td, th { display: table-cell; padding: 1px; vertical-align: middle }
+th { font-weight: bold; text-align: center }
+p, ul, ol, blockquote, figure, dl, pre { margin-top: 1em; margin-bottom: 1em }
+blockquote, figure { margin-left: 40px; margin-right: 40px }
+dd { margin-left: 40px }
+ul, ol { padding-left: 40px }
+ol { list-style-type: decimal }
+ul { list-style-type: disc }
+h1 { font-size: 2em; margin-top: 0.67em; margin-bottom: 0.67em; font-weight: bold }
+h2 { font-size: 1.5em; margin-top: 0.83em; margin-bottom: 0.83em; font-weight: bold }
+h3 { font-size: 1.17em; margin-top: 1em; margin-bottom: 1em; font-weight: bold }
+h4 { margin-top: 1.33em; margin-bottom: 1.33em; font-weight: bold }
+h5 { font-size: 0.83em; margin-top: 1.67em; margin-bottom: 1.67em; font-weight: bold }
+h6 { font-size: 0.67em; margin-top: 2.33em; margin-bottom: 2.33em; font-weight: bold }
+b, strong, dt { font-weight: bold }
+i, em, cite, var, dfn, address { font-style: italic }
+u, ins { text-decoration: underline }
+s, strike, del { text-decoration: line-through }
+a { color: #0000ee; text-decoration: underline }
+sup { vertical-align: super }
+sub { vertical-align: sub }
+small { font-size: smaller }
+big { font-size: larger }
+pre { white-space: pre }
+center { display: block; text-align: center }
+hr { border-top: 1px solid #808080; margin-top: 0.5em; margin-bottom: 0.5em }
+`;
+
+export interface Edge {
+  width: number;
+  color: string;
+}
+
+export interface ComputedStyle {
+  display: string;
+  // Inherited.
+  color: string;
+  fontSize: number;
+  bold: boolean;
+  italic: boolean;
+  textAlign: 'start' | 'center' | 'end' | 'justify';
+  /** A multiple of the font size. */
+  lineHeight: number;
+  letterSpacing: number;
+  textTransform: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
+  whiteSpace: 'normal' | 'pre' | 'nowrap';
+  direction: 'ltr' | 'rtl';
+  listStyleType: string;
+  // Not inherited, except the decorations, which reach the text inside.
+  underline: boolean;
+  strike: boolean;
+  script?: 'super' | 'sub';
+  margin: [number, number, number, number];
+  padding: [number, number, number, number];
+  border: [Edge | undefined, Edge | undefined, Edge | undefined, Edge | undefined];
+  background?: string;
+  /** Points, or a percentage of the containing block. */
+  width?: number | `${number}%`;
+  gap: number;
+  flexDirection: 'row' | 'column';
+  justifyContent: string;
+  verticalAlign: 'top' | 'middle' | 'bottom';
+  breakBefore?: 'page';
+  breakAfter?: 'page';
+  breakInside?: 'avoid';
+}
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+export function rootStyle(): ComputedStyle {
+  return {
+    display: 'block',
+    color: '#000000',
+    fontSize: ROOT_SIZE,
+    bold: false,
+    italic: false,
+    textAlign: 'start',
+    lineHeight: 1.2,
+    letterSpacing: 0,
+    textTransform: 'none',
+    whiteSpace: 'normal',
+    direction: 'ltr',
+    listStyleType: 'disc',
+    underline: false,
+    strike: false,
+    margin: [0, 0, 0, 0],
+    padding: [0, 0, 0, 0],
+    border: [undefined, undefined, undefined, undefined],
+    gap: 0,
+    flexDirection: 'row',
+    justifyContent: 'normal',
+    verticalAlign: 'top',
+  };
+}
+
+/** Values a child takes from its parent before its own declarations apply. */
+function inherit(parent: ComputedStyle): ComputedStyle {
+  return {
+    ...rootStyle(),
+    color: parent.color,
+    fontSize: parent.fontSize,
+    bold: parent.bold,
+    italic: parent.italic,
+    textAlign: parent.textAlign,
+    lineHeight: parent.lineHeight,
+    letterSpacing: parent.letterSpacing,
+    textTransform: parent.textTransform,
+    whiteSpace: parent.whiteSpace,
+    direction: parent.direction,
+    listStyleType: parent.listStyleType,
+    underline: parent.underline,
+    strike: parent.strike,
+    display: 'inline',
+  };
+}
+
+/** Properties read without a value check, because any value is fine or they change nothing here. */
+const ACCEPTED = new Set(['box-sizing', 'border-collapse']);
+
+const BORDER_STYLES = new Set(['solid', 'none', 'hidden', 'dashed', 'dotted', 'double']);
+const LINE_WIDTHS: Record<string, number> = { thin: 0.75, medium: 2.25, thick: 3.75 };
+
+export class Cascade {
+  private readonly author: StyleSheet;
+  private readonly defaults: StyleSheet;
+
+  constructor(
+    styleTexts: string[],
+    private readonly report: Report,
+  ) {
+    this.author = parseStyleSheets(styleTexts, report);
+    this.defaults = parseStyleSheets([DEFAULT_CSS], report);
+  }
+
+  /** `@page` declarations, in order. */
+  get page(): Declaration[] {
+    return this.author.page;
+  }
+
+  /** The declarations that apply to an element, lowest priority first. */
+  private declarations(element: ElementNode): Declaration[] {
+    const matched = (sheet: StyleSheet, origin: number) =>
+      sheet.rules
+        .filter((rule) => matches(element, rule.selector))
+        .map((rule) => ({ rule, origin }));
+    const ranked = [...matched(this.defaults, 0), ...matched(this.author, 1)].sort((a, b) => {
+      if (a.origin !== b.origin) return a.origin - b.origin;
+      for (let i = 0; i < 3; i += 1) {
+        const diff = (a.rule.specificity[i] as number) - (b.rule.specificity[i] as number);
+        if (diff !== 0) return diff;
+      }
+      return a.rule.order - b.rule.order;
+    });
+    const normal: Declaration[] = [];
+    const important: Declaration[] = [];
+    const push = (d: Declaration, author: boolean) =>
+      (d.important && author ? important : normal).push(d);
+    for (const { rule, origin } of ranked) for (const d of rule.declarations) push(d, origin === 1);
+    const inline = element.attrs.get('style');
+    if (inline) for (const d of parseStyleAttribute(inline, this.report)) push(d, true);
+    return [...normal, ...important];
+  }
+
+  compute(element: ElementNode, parent: ComputedStyle): ComputedStyle {
+    const style = inherit(parent);
+    const declarations = this.declarations(element);
+    // Font size first: lengths in `em` depend on it.
+    for (const d of declarations) if (d.property === 'font-size') this.fontSize(style, parent, d);
+    for (const d of declarations) if (d.property !== 'font-size') this.apply(style, d);
+    if (element.attrs.has('align') && element.tag !== 'img') {
+      this.apply(style, {
+        property: 'text-align',
+        value: element.attrs.get('align') ?? '',
+        important: false,
+      });
+    }
+    return style;
+  }
+
+  private skip(d: Declaration): void {
+    this.report.add(`value ${d.property}: ${d.value}`);
+  }
+
+  private fontSize(style: ComputedStyle, parent: ComputedStyle, d: Declaration): void {
+    const keyword = d.value.toLowerCase();
+    const keywords: Record<string, number> = {
+      'xx-small': 7,
+      'x-small': 7.5,
+      small: 9.75,
+      medium: 12,
+      large: 13.5,
+      'x-large': 18,
+      'xx-large': 24,
+      smaller: parent.fontSize / 1.2,
+      larger: parent.fontSize * 1.2,
+    };
+    const size =
+      keywords[keyword] ??
+      length(d.value, { fontSize: parent.fontSize, percentOf: parent.fontSize });
+    if (size === undefined || size <= 0) this.skip(d);
+    else style.fontSize = size;
+  }
+
+  private edge(value: string, style: ComputedStyle): Edge | undefined | null {
+    let width = LINE_WIDTHS.medium as number;
+    let edgeColor = style.color;
+    let kind = 'none';
+    for (const word of words(value)) {
+      const w = word.toLowerCase();
+      if (BORDER_STYLES.has(w)) kind = w;
+      else if (LINE_WIDTHS[w] !== undefined) width = LINE_WIDTHS[w] as number;
+      else {
+        const asLength = length(word, { fontSize: style.fontSize });
+        const asColor = color(word);
+        if (asLength !== undefined) width = asLength;
+        else if (asColor !== undefined) edgeColor = asColor === 'transparent' ? '' : asColor;
+        else return null;
+      }
+    }
+    if (kind === 'none' || kind === 'hidden' || width <= 0 || edgeColor === '') return undefined;
+    if (kind !== 'solid') this.report.add(`value border-style: ${kind}`);
+    return { width, color: edgeColor };
+  }
+
+  private apply(style: ComputedStyle, d: Declaration): void {
+    const { property } = d;
+    const value = d.value.toLowerCase();
+    const len = (text: string, percentOf?: number) =>
+      length(text, { fontSize: style.fontSize, ...(percentOf !== undefined && { percentOf }) });
+    const sides = (prefix: 'margin' | 'padding') => {
+      const parts = words(value).map((part) => (part === 'auto' ? 0 : len(part)));
+      const box = boxSides(parts);
+      if (!box || box.some((n) => n === undefined)) {
+        this.skip(d);
+        return;
+      }
+      style[prefix] = box as [number, number, number, number];
+    };
+    const side = SIDES.findIndex((s) => property.endsWith(`-${s}`));
+
+    switch (property) {
+      case 'display': {
+        const known = ['block', 'inline', 'inline-block', 'none', 'flex', 'list-item', 'table'];
+        const table = [
+          'table-row',
+          'table-cell',
+          'table-header-group',
+          'table-row-group',
+          'table-footer-group',
+        ];
+        if (known.includes(value) || table.includes(value)) style.display = value;
+        else this.skip(d);
+        return;
+      }
+      case 'color': {
+        const c = color(value);
+        if (c && c !== 'transparent') style.color = c;
+        else this.skip(d);
+        return;
+      }
+      case 'font-weight': {
+        const n = Number(value);
+        if (value === 'bold' || value === 'bolder') style.bold = true;
+        else if (value === 'normal' || value === 'lighter') style.bold = false;
+        else if (Number.isFinite(n) && n >= 1 && n <= 1000) style.bold = n >= 600;
+        else this.skip(d);
+        return;
+      }
+      case 'font-style':
+        if (value === 'italic' || value === 'oblique') style.italic = true;
+        else if (value === 'normal') style.italic = false;
+        else this.skip(d);
+        return;
+      case 'text-align': {
+        const map: Record<string, ComputedStyle['textAlign']> = {
+          left: 'start',
+          start: 'start',
+          right: 'end',
+          end: 'end',
+          center: 'center',
+          justify: 'justify',
+        };
+        const found = map[value];
+        if (found) style.textAlign = found;
+        else this.skip(d);
+        return;
+      }
+      case 'line-height': {
+        const n = Number(value);
+        if (value === 'normal') style.lineHeight = 1.2;
+        else if (value !== '' && Number.isFinite(n) && n > 0) style.lineHeight = n;
+        else {
+          const l = len(value, style.fontSize);
+          if (l !== undefined && l > 0) style.lineHeight = l / style.fontSize;
+          else this.skip(d);
+        }
+        return;
+      }
+      case 'letter-spacing': {
+        const l = value === 'normal' ? 0 : len(value);
+        if (l !== undefined) style.letterSpacing = l;
+        else this.skip(d);
+        return;
+      }
+      case 'text-transform':
+        if (['none', 'uppercase', 'lowercase', 'capitalize'].includes(value))
+          style.textTransform = value as ComputedStyle['textTransform'];
+        else this.skip(d);
+        return;
+      case 'white-space':
+        if (value === 'normal' || value === 'nowrap') style.whiteSpace = value;
+        else if (value === 'pre' || value === 'pre-wrap' || value === 'pre-line')
+          style.whiteSpace = 'pre';
+        else this.skip(d);
+        if (value === 'nowrap' || value === 'pre-line') this.skip(d);
+        return;
+      case 'direction':
+        if (value === 'ltr' || value === 'rtl') style.direction = value;
+        else this.skip(d);
+        return;
+      case 'list-style':
+      case 'list-style-type': {
+        const kind = words(value).find((w) =>
+          ['disc', 'circle', 'square', 'decimal', 'none'].includes(w),
+        );
+        if (kind) style.listStyleType = kind;
+        else this.skip(d);
+        return;
+      }
+      case 'text-decoration':
+      case 'text-decoration-line': {
+        const parts = words(value);
+        if (parts.includes('none')) {
+          style.underline = false;
+          style.strike = false;
+        }
+        if (parts.includes('underline')) style.underline = true;
+        if (parts.includes('line-through')) style.strike = true;
+        if (parts.some((p) => !['none', 'underline', 'line-through'].includes(p))) this.skip(d);
+        return;
+      }
+      case 'vertical-align':
+        if (value === 'super' || value === 'sub') style.script = value;
+        else if (value === 'top' || value === 'bottom' || value === 'middle')
+          style.verticalAlign = value;
+        else if (value !== 'baseline') this.skip(d);
+        return;
+      case 'margin':
+        sides('margin');
+        return;
+      case 'padding':
+        sides('padding');
+        return;
+      case 'margin-top':
+      case 'margin-right':
+      case 'margin-bottom':
+      case 'margin-left':
+      case 'padding-top':
+      case 'padding-right':
+      case 'padding-bottom':
+      case 'padding-left': {
+        const l = value === 'auto' ? 0 : len(value);
+        if (l === undefined) {
+          this.skip(d);
+          return;
+        }
+        style[property.startsWith('margin') ? 'margin' : 'padding'][side] = l;
+        return;
+      }
+      case 'border': {
+        const e = this.edge(value, style);
+        if (e === null) {
+          this.skip(d);
+          return;
+        }
+        style.border = [e, e, e, e];
+        return;
+      }
+      case 'border-top':
+      case 'border-right':
+      case 'border-bottom':
+      case 'border-left': {
+        const e = this.edge(value, style);
+        if (e === null) {
+          this.skip(d);
+          return;
+        }
+        style.border[side] = e;
+        return;
+      }
+      case 'border-color':
+      case 'border-width':
+      case 'border-style': {
+        const parts = boxSides(words(value));
+        if (!parts) {
+          this.skip(d);
+          return;
+        }
+        SIDES.forEach((_, i) => {
+          const current = style.border[i];
+          const word = parts[i] as string;
+          if (property === 'border-style') {
+            const e = this.edge(word, style);
+            style.border[i] = e === null ? undefined : e && current ? { ...current } : e;
+          } else if (current) {
+            if (property === 'border-color') {
+              const c = color(word);
+              if (c && c !== 'transparent') current.color = c;
+            } else {
+              const w = LINE_WIDTHS[word] ?? len(word);
+              if (w !== undefined) current.width = w;
+            }
+          }
+        });
+        return;
+      }
+      case 'background':
+      case 'background-color': {
+        const c = color(value);
+        if (c === undefined) {
+          this.skip(d);
+          return;
+        }
+        if (c === 'transparent') delete style.background;
+        else style.background = c;
+        return;
+      }
+      case 'width': {
+        if (value === 'auto') return;
+        const found = length(value, { fontSize: style.fontSize });
+        if (found !== undefined && found >= 0) style.width = found;
+        else if (value.endsWith('%') && Number.isFinite(Number(value.slice(0, -1))))
+          style.width = `${Number(value.slice(0, -1))}%`;
+        else this.skip(d);
+        return;
+      }
+      case 'gap':
+      case 'column-gap': {
+        const l = len(words(value).at(-1) ?? '');
+        if (l === undefined) {
+          this.skip(d);
+          return;
+        }
+        style.gap = l;
+        return;
+      }
+      case 'font-family':
+        // Only the built-in Noto Sans is used for now.
+        if (!value.includes('sans-serif') && !value.includes('noto sans')) this.skip(d);
+        return;
+      case 'flex-direction':
+        if (value === 'row' || value === 'column') style.flexDirection = value;
+        else this.skip(d);
+        return;
+      case 'justify-content':
+        style.justifyContent = value;
+        if (!['normal', 'flex-start', 'start', 'space-between'].includes(value)) this.skip(d);
+        return;
+      case 'align-items':
+        if (!['normal', 'stretch', 'flex-start', 'start'].includes(value)) this.skip(d);
+        return;
+      case 'page-break-before':
+      case 'break-before':
+        if (value === 'always' || value === 'page') style.breakBefore = 'page';
+        else if (value !== 'auto') this.skip(d);
+        return;
+      case 'page-break-after':
+      case 'break-after':
+        if (value === 'always' || value === 'page') style.breakAfter = 'page';
+        else if (value !== 'auto') this.skip(d);
+        return;
+      case 'page-break-inside':
+      case 'break-inside':
+        if (value === 'avoid') style.breakInside = 'avoid';
+        else if (value !== 'auto') this.skip(d);
+        return;
+      default:
+        if (!ACCEPTED.has(property)) this.report.add(`property ${property}`);
+    }
+  }
+}

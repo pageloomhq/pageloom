@@ -1,0 +1,679 @@
+// HTML to template model v2: block elements become blocks, inline content becomes runs.
+import type {
+  Block,
+  Border,
+  ListStyle,
+  Marks,
+  PageSetup,
+  ParagraphFormat,
+  Run,
+  TableCell,
+  TemplateDocument,
+  Width,
+} from '@pageloom/core';
+import { Cascade, type ComputedStyle, type Edge, rootStyle } from './cascade';
+import { type ElementNode, type Node, parseDocument } from './dom';
+import { Report } from './report';
+import { boxSides, collapseSpaces, length, ROOT_SIZE, words } from './values';
+
+export interface HtmlResult {
+  template: TemplateDocument;
+  /** Skipped elements, properties, values and selectors, sorted, each once. */
+  unsupported: string[];
+}
+
+/** The template style every paragraph uses; runs carry what differs from it. */
+const BASE = 'html';
+/**
+ * The engine's line height is a multiple of the font's own line (ascent + descent + gap), CSS's a
+ * multiple of the font size. Noto Sans, the only built-in face used so far, has a line of 1.362 em.
+ */
+const NATURAL_LINE = 1.362;
+const lineHeightOf = (css: number) => Math.round((css / NATURAL_LINE) * 1000) / 1000;
+const BASE_STYLE = { size: ROOT_SIZE, lineHeight: lineHeightOf(1.2) };
+
+/** 2 cm, when no `@page` rule sets the margins. */
+const DEFAULT_MARGIN = 56.69;
+
+const PAGE_SIZES: Record<string, { width: number; height: number }> = {
+  a3: { width: 841.89, height: 1190.55 },
+  a4: { width: 595.28, height: 841.89 },
+  a5: { width: 419.53, height: 595.28 },
+  letter: { width: 612, height: 792 },
+  legal: { width: 612, height: 1008 },
+};
+
+const HEADINGS: Record<string, 1 | 2 | 3 | 4 | 5 | 6> = {
+  h1: 1,
+  h2: 2,
+  h3: 3,
+  h4: 4,
+  h5: 5,
+  h6: 6,
+};
+const LIST_LEVELS = 6;
+/** The space a table cell keeps inside its border (plugins/src/table/static.ts). */
+const CELL_PADDING = 4;
+const TABLE_DISPLAYS = new Set([
+  'table-row',
+  'table-cell',
+  'table-header-group',
+  'table-row-group',
+  'table-footer-group',
+]);
+
+/** A block and the CSS margins around it, which become spacing once its neighbours are known. */
+interface Item {
+  block: Block;
+  margin: [number, number, number, number];
+}
+
+const isValidId = (id: string) =>
+  id.length >= 1 &&
+  id.length <= 64 &&
+  Array.from(id).every(
+    (c) =>
+      (c >= 'a' && c <= 'z') ||
+      (c >= 'A' && c <= 'Z') ||
+      (c >= '0' && c <= '9') ||
+      c === '_' ||
+      c === '-',
+  );
+
+const solid = (edge: Edge) => ({ width: edge.width, paint: { kind: 'solid', color: edge.color } });
+
+function borderOf(style: ComputedStyle): Border | undefined {
+  const [top, right, bottom, left] = style.border;
+  const border: Border = {
+    ...(top && { top: solid(top) }),
+    ...(right && { right: solid(right) }),
+    ...(bottom && { bottom: solid(bottom) }),
+    ...(left && { left: solid(left) }),
+  } as Border;
+  return Object.keys(border).length > 0 ? border : undefined;
+}
+
+const hasBox = (style: ComputedStyle) =>
+  style.padding.some((n) => n !== 0) || style.background !== undefined || borderOf(style);
+
+const box = ([top, right, bottom, left]: number[]) => ({
+  top: top ?? 0,
+  right: right ?? 0,
+  bottom: bottom ?? 0,
+  left: left ?? 0,
+});
+
+class Converter {
+  readonly report = new Report();
+  private readonly styles = new Map<ElementNode, ComputedStyle>();
+  private readonly ids = new Set<string>();
+  private counter = 0;
+  pageBackground: string | undefined;
+  cascade!: Cascade;
+
+  id(prefix: string, element?: ElementNode): string {
+    const own = element?.id;
+    if (own && isValidId(own) && !this.ids.has(own)) {
+      this.ids.add(own);
+      return own;
+    }
+    let id: string;
+    do {
+      this.counter += 1;
+      id = `${prefix}${this.counter}`;
+    } while (this.ids.has(id));
+    this.ids.add(id);
+    return id;
+  }
+
+  style(element: ElementNode): ComputedStyle {
+    const found = this.styles.get(element);
+    if (found) return found;
+    const parent = element.parent ? this.style(element.parent) : rootStyle();
+    const style = this.cascade.compute(element, parent);
+    this.styles.set(element, style);
+    return style;
+  }
+
+  isBlockLevel(node: Node): boolean {
+    if (node.kind === 'text') return false;
+    const { display } = this.style(node);
+    return display !== 'inline' && display !== 'inline-block' && display !== 'none';
+  }
+
+  // Inline content -------------------------------------------------------------------------
+
+  /** Runs for inline nodes, with marks relative to the base style. */
+  runs(nodes: Node[], parent: ComputedStyle, link?: string): Run[] {
+    const out: Run[] = [];
+    for (const node of nodes) {
+      if (node.kind === 'text') {
+        out.push(...this.textRuns(node.text, parent, link));
+        continue;
+      }
+      const style = this.style(node);
+      if (style.display === 'none') continue;
+      if (style.display === 'inline-block') this.report.add('value display: inline-block');
+      if (node.tag === 'br') {
+        out.push({ r: 'break' });
+        continue;
+      }
+      if (node.tag === 'img' || node.tag === 'svg') {
+        this.report.add(`element ${node.tag}`);
+        continue;
+      }
+      let target = link;
+      if (node.tag === 'a') {
+        const href = (node.attrs.get('href') ?? '').trim();
+        const safe =
+          href.startsWith('https://') ||
+          href.startsWith('http://') ||
+          href.startsWith('mailto:') ||
+          (href.startsWith('#') && isValidId(href.slice(1)));
+        if (safe) target = href;
+        else if (href) this.report.add('link scheme');
+      }
+      if (this.isBlockLevel(node)) {
+        // A block inside inline content: keep its text in the line.
+        this.report.add(`block in inline ${node.tag}`);
+      }
+      out.push(...this.runs(node.children, style, target));
+    }
+    return out;
+  }
+
+  textRuns(raw: string, style: ComputedStyle, link?: string): Run[] {
+    let text = style.whiteSpace === 'pre' ? raw : collapseSpaces(raw);
+    if (style.textTransform === 'uppercase') text = text.toUpperCase();
+    else if (style.textTransform === 'lowercase') text = text.toLowerCase();
+    else if (style.textTransform === 'capitalize') {
+      let start = true;
+      text = Array.from(text)
+        .map((char) => {
+          const out = start ? char.toUpperCase() : char;
+          start = char === ' ' || char === '\n';
+          return out;
+        })
+        .join('');
+    }
+    if (text === '') return [];
+    // The built-in fonts have no italic faces yet.
+    if (style.italic) this.report.add('value font-style: italic (no italic font)');
+    const marks: Marks = {
+      ...(style.fontSize !== ROOT_SIZE && { size: Math.round(style.fontSize * 100) / 100 }),
+      ...(style.bold && { bold: true }),
+      ...(style.underline && { underline: true }),
+      ...(style.strike && { strike: true }),
+      ...(style.script && { script: style.script }),
+      ...(style.color !== '#000000' && { color: style.color }),
+      ...(style.letterSpacing !== 0 && { letterSpacing: style.letterSpacing }),
+      ...(link && { link }),
+    };
+    const hasMarks = Object.keys(marks).length > 0;
+    if (style.whiteSpace !== 'pre') return [{ r: 'text', text, ...(hasMarks && { marks }) }];
+    const out: Run[] = [];
+    text.split('\n').forEach((line, i) => {
+      if (i > 0) out.push({ r: 'break' });
+      if (line) out.push({ r: 'text', text: line, ...(hasMarks && { marks }) });
+    });
+    return out;
+  }
+
+  /** Drops spaces at the start and end of a paragraph and doubled spaces between runs. */
+  trim(runs: Run[]): Run[] {
+    const out: Run[] = [];
+    let spaceBefore = true;
+    for (const run of runs) {
+      if (run.r === 'break') {
+        const last = out.at(-1);
+        if (last?.r === 'text' && last.text.endsWith(' ')) last.text = last.text.slice(0, -1);
+        out.push(run);
+        spaceBefore = true;
+        continue;
+      }
+      if (run.r !== 'text') {
+        out.push(run);
+        spaceBefore = false;
+        continue;
+      }
+      let text = run.text;
+      if (spaceBefore && text.startsWith(' ')) text = text.slice(1);
+      if (text === '') continue;
+      out.push({ ...run, text });
+      spaceBefore = text.endsWith(' ');
+    }
+    const last = out.at(-1);
+    if (last?.r === 'text' && last.text.endsWith(' ')) {
+      last.text = last.text.slice(0, -1);
+      if (last.text === '') out.pop();
+    }
+    while (out.at(-1)?.r === 'break' && out.length > 0) out.pop();
+    return out.filter((run) => run.r !== 'text' || run.text !== '');
+  }
+
+  paragraphFormat(style: ComputedStyle): ParagraphFormat {
+    return {
+      ...(style.textAlign !== 'start' && { align: style.textAlign }),
+      ...(lineHeightOf(style.lineHeight) !== BASE_STYLE.lineHeight && {
+        lineHeight: lineHeightOf(style.lineHeight),
+      }),
+      ...(style.direction === 'rtl' && { direction: 'rtl' }),
+    };
+  }
+
+  paragraph(
+    runs: Run[],
+    style: ComputedStyle,
+    element?: ElementNode,
+    level?: 1 | 2 | 3 | 4 | 5 | 6,
+    list?: ListStyle,
+  ): Block | undefined {
+    const trimmed = this.trim(runs);
+    if (trimmed.length === 0 && !list) return undefined;
+    const paragraph = { ...this.paragraphFormat(style), ...(list && { list }) };
+    return {
+      id: this.id(level ? 'h' : 'p', element),
+      t: level ? 'heading' : 'paragraph',
+      ...(level && { level }),
+      style: BASE,
+      runs: trimmed,
+      ...(Object.keys(paragraph).length > 0 && { paragraph }),
+    } as Block;
+  }
+
+  // Block content --------------------------------------------------------------------------
+
+  /** The blocks for the children of an element, with inline runs gathered into paragraphs. */
+  flow(element: ElementNode, style: ComputedStyle, listLevel = 0): Item[] {
+    const items: Item[] = [];
+    let inline: Node[] = [];
+    const flush = () => {
+      const block = this.paragraph(this.runs(inline, style), style);
+      if (block) items.push({ block, margin: [0, 0, 0, 0] });
+      inline = [];
+    };
+    for (const child of element.children) {
+      if (!this.isBlockLevel(child)) {
+        inline.push(child);
+        continue;
+      }
+      flush();
+      items.push(...this.block(child as ElementNode, listLevel));
+    }
+    flush();
+    return items;
+  }
+
+  /** The items for one block-level element. */
+  block(element: ElementNode, listLevel: number): Item[] {
+    const style = this.style(element);
+    const margin = style.margin;
+    const flowOptions = {
+      ...(style.breakBefore && { breakBefore: style.breakBefore }),
+      ...(style.breakAfter && { breakAfter: style.breakAfter }),
+      ...(style.breakInside && { keepTogether: true }),
+    };
+    const one = (block: Block | undefined): Item[] =>
+      block ? [{ block: { ...block, ...flowOptions } as Block, margin }] : [];
+
+    if (style.width !== undefined && style.display !== 'table') {
+      this.report.add('property width (outside a row or table)');
+    }
+    if (TABLE_DISPLAYS.has(style.display)) {
+      this.report.add(`value display: ${style.display} (outside a table)`);
+      return this.flow(element, style, listLevel);
+    }
+    if (element.tag === 'hr') {
+      return one({ id: this.id('hr', element), t: 'horizontalRule' } as Block);
+    }
+    if (style.display === 'table') return one(this.table(element));
+    if (element.tag === 'ul' || element.tag === 'ol') {
+      return this.list(element, style, listLevel);
+    }
+    if (style.display === 'flex') return one(this.flex(element, style));
+
+    const level = HEADINGS[element.tag];
+    const allInline = element.children.every((child) => !this.isBlockLevel(child));
+    if (allInline && !hasBox(style)) {
+      return one(this.paragraph(this.runs(element.children, style), style, element, level));
+    }
+    if (level) this.report.add(`block content in ${element.tag}`);
+    const children = this.assemble(this.flow(element, style, listLevel));
+    if (!hasBox(style)) {
+      // No box of its own: its children stand in the parent's flow, with its margins outside them.
+      if (children.length === 0) return [];
+      return children.map((block, i) => ({
+        block: i === 0 ? ({ ...block, ...flowOptions } as Block) : block,
+        margin: [
+          i === 0 ? margin[0] : 0,
+          margin[1],
+          i === children.length - 1 ? margin[2] : 0,
+          margin[3],
+        ],
+      }));
+    }
+    return one(this.container('stack', element, style, children));
+  }
+
+  container(
+    t: 'stack' | 'row',
+    element: ElementNode,
+    style: ComputedStyle,
+    children: Block[],
+    extra: { widths?: Width[]; gap?: number } = {},
+  ): Block | undefined {
+    if (children.length === 0 && !hasBox(style)) return undefined;
+    const border = borderOf(style);
+    // A box's border sits inside its padding in our model, as in CSS with border-box.
+    return {
+      id: this.id(t === 'row' ? 'r' : 's', element),
+      t,
+      children:
+        children.length > 0
+          ? children
+          : [{ id: this.id('p'), t: 'paragraph', style: BASE, runs: [] } as Block],
+      ...(style.padding.some((n) => n !== 0) && { padding: box(style.padding) }),
+      ...(style.background && { background: { kind: 'solid', color: style.background } }),
+      ...(border && { border }),
+      ...extra,
+    } as Block;
+  }
+
+  flex(element: ElementNode, style: ComputedStyle): Block | undefined {
+    if (style.flexDirection === 'column') {
+      const children = this.assemble(this.flow(element, style));
+      return this.container('stack', element, style, children);
+    }
+    if (style.justifyContent === 'space-between') {
+      this.report.add('value justify-content: space-between (equal widths)');
+    }
+    const children: Block[] = [];
+    const widths: Width[] = [];
+    for (const child of element.children) {
+      if (child.kind === 'text') {
+        if (collapseSpaces(child.text).trim() !== '') this.report.add('text in a flex container');
+        continue;
+      }
+      const childStyle = this.style(child);
+      if (childStyle.display === 'none') continue;
+      const items = this.isBlockLevel(child)
+        ? this.block(child, 0)
+        : [{ block: this.paragraph(this.runs([child], style), style), margin: [0, 0, 0, 0] }];
+      const blocks = this.assemble(items.filter((i): i is Item => i.block !== undefined));
+      const block =
+        blocks.length === 1
+          ? blocks[0]
+          : blocks.length > 1
+            ? ({ id: this.id('s'), t: 'stack', children: blocks } as Block)
+            : undefined;
+      if (!block) continue;
+      children.push(block);
+      const w = childStyle.width;
+      widths.push(w === undefined ? 'fill' : typeof w === 'number' ? Math.round(w * 100) / 100 : w);
+    }
+    return this.container('row', element, style, children, {
+      ...(widths.some((w) => w !== 'fill') && { widths }),
+      ...(style.gap > 0 && { gap: style.gap }),
+    });
+  }
+
+  list(element: ElementNode, style: ComputedStyle, level: number): Item[] {
+    const ordered = element.tag === 'ol';
+    if (level >= LIST_LEVELS) this.report.add('lists nested deeper than 6');
+    const startAttr = Number(element.attrs.get('start'));
+    const items: Item[] = [];
+    let first = true;
+    for (const child of element.children) {
+      if (child.kind === 'text') continue;
+      const childStyle = this.style(child);
+      if (childStyle.display === 'none') continue;
+      if (child.tag !== 'li') {
+        items.push(...this.block(child, level));
+        continue;
+      }
+      const type = childStyle.listStyleType;
+      const kind = type === 'decimal' ? 'number' : 'bullet';
+      if (type === 'none' || type === 'circle' || type === 'square') {
+        this.report.add(`value list-style-type: ${type}`);
+      }
+      const list: ListStyle = {
+        kind: ordered && type !== 'disc' ? 'number' : kind,
+        level: Math.min(level, LIST_LEVELS - 1),
+        ...(first &&
+          ordered &&
+          Number.isInteger(startAttr) &&
+          startAttr >= 0 && { start: startAttr }),
+      };
+      first = false;
+      // The item's own text is the list paragraph; nested lists and blocks follow it.
+      const inline = child.children.filter((n) => !this.isBlockLevel(n));
+      const blocks = child.children.filter((n) => this.isBlockLevel(n)) as ElementNode[];
+      const block = this.paragraph(
+        this.runs(inline, childStyle),
+        childStyle,
+        child,
+        undefined,
+        list,
+      );
+      if (block) items.push({ block, margin: [0, 0, 0, 0] });
+      for (const nested of blocks) {
+        const nestedLevel = nested.tag === 'ul' || nested.tag === 'ol' ? level + 1 : level;
+        const nestedItems = this.block(nested, nestedLevel);
+        // Nested lists sit tight under their item.
+        if (nestedLevel > level) for (const item of nestedItems) item.margin = [0, 0, 0, 0];
+        items.push(...nestedItems);
+      }
+    }
+    if (items.length === 0) return [];
+    const [top, right, bottom, left] = style.margin;
+    const firstItem = items[0] as Item;
+    const lastItem = items.at(-1) as Item;
+    firstItem.margin = [Math.max(firstItem.margin[0], top), right, firstItem.margin[2], left];
+    lastItem.margin = [lastItem.margin[0], right, Math.max(lastItem.margin[2], bottom), left];
+    return items;
+  }
+
+  table(element: ElementNode): Block | undefined {
+    const groups: { rows: ElementNode[]; header: boolean; footer: boolean }[] = [];
+    for (const child of element.children) {
+      if (child.kind === 'text') continue;
+      const display = this.style(child).display;
+      if (display === 'table-row') groups.push({ rows: [child], header: false, footer: false });
+      else if (display.endsWith('-group')) {
+        groups.push({
+          rows: child.children.filter(
+            (n): n is ElementNode => n.kind === 'element' && this.style(n).display === 'table-row',
+          ),
+          header: display === 'table-header-group',
+          footer: display === 'table-footer-group',
+        });
+      } else if (child.tag === 'caption') this.report.add('element caption');
+      else if (display !== 'none') this.report.add(`element ${child.tag} in a table`);
+    }
+    // Header groups first and footer groups last, as browsers place them.
+    const ordered = [
+      ...groups.filter((g) => g.header),
+      ...groups.filter((g) => !g.header && !g.footer),
+      ...groups.filter((g) => g.footer),
+    ];
+    const headerRows = ordered.filter((g) => g.header).reduce((n, g) => n + g.rows.length, 0);
+    const rowElements = ordered.flatMap((g) => g.rows);
+    if (rowElements.length === 0) return undefined;
+
+    const grid: (TableCell | null | undefined)[][] = rowElements.map(() => []);
+    const widths: (Width | undefined)[] = [];
+    rowElements.forEach((tr, r) => {
+      let c = 0;
+      for (const td of tr.children) {
+        if (td.kind === 'text') continue;
+        const cellStyle = this.style(td);
+        if (cellStyle.display !== 'table-cell') continue;
+        const row = grid[r] as (TableCell | null | undefined)[];
+        while (row[c] !== undefined) c += 1;
+        const span = (name: string, most: number) => {
+          const n = Number(td.attrs.get(name) ?? '1');
+          return Number.isInteger(n) && n >= 1 ? Math.min(n, most) : 1;
+        };
+        const colspan = span('colspan', 1000);
+        const rowspan = span('rowspan', rowElements.length - r);
+        const cell = this.cell(td, cellStyle, r < headerRows);
+        if (colspan > 1) cell.colspan = colspan;
+        if (rowspan > 1) cell.rowspan = rowspan;
+        for (let dr = 0; dr < rowspan; dr += 1)
+          for (let dc = 0; dc < colspan; dc += 1)
+            (grid[r + dr] as (TableCell | null | undefined)[])[c + dc] = null;
+        row[c] = cell;
+        if (colspan === 1 && widths[c] === undefined && cellStyle.width !== undefined) {
+          const w = cellStyle.width;
+          widths[c] = typeof w === 'number' ? Math.round(w * 100) / 100 : w;
+        }
+        c += colspan;
+      }
+    });
+    const count = Math.max(...grid.map((row) => row.length));
+    const rows = grid.map((row) =>
+      Array.from({ length: count }, (_, i) => {
+        const cell = row[i];
+        return cell === undefined ? { blocks: [] } : cell;
+      }),
+    );
+    if (headerRows > 3) this.report.add('more than 3 header rows');
+    return {
+      id: this.id('t', element),
+      t: 'table',
+      columns: Array.from({ length: count }, (_, i) => ({ width: widths[i] ?? 'fill' })),
+      rows,
+      headerRows: Math.min(headerRows, 3),
+    } as Block;
+  }
+
+  cell(td: ElementNode, style: ComputedStyle, header: boolean): TableCell {
+    let blocks = this.assemble(this.flow(td, style));
+    // Table cells keep 4 pt of their own inside the border; CSS padding adds what is left.
+    if (style.padding.some((n) => n < CELL_PADDING)) this.report.add('cell padding under 4pt');
+    const extra = style.padding.map((n) => round(Math.max(0, n - CELL_PADDING)));
+    if (extra.some((n) => n > 0) && blocks.length > 0) {
+      blocks = [{ id: this.id('s'), t: 'stack', children: blocks, padding: box(extra) } as Block];
+    }
+    // Table cells have a thin border and header cells a shade unless told otherwise; HTML has neither.
+    const edges = style.border.map((edge) => solid(edge ?? { width: 0, color: '#000000' }));
+    const [top, right, bottom, left] = edges;
+    const background =
+      style.background ?? (header ? (this.pageBackground ?? '#ffffff') : undefined);
+    return {
+      blocks,
+      ...(style.verticalAlign !== 'top' && { valign: style.verticalAlign }),
+      ...(background && { background: { kind: 'solid', color: background } }),
+      borders: { top, right, bottom, left } as Border,
+    };
+  }
+
+  /** Turns margins into spacing: vertical margins between neighbours collapse to the larger. */
+  assemble(items: Item[]): Block[] {
+    return items.map((item, i) => {
+      const previous = items[i - 1];
+      const top = previous ? Math.max(0, item.margin[0] - previous.margin[2]) : item.margin[0];
+      const bottom = item.margin[2];
+      const [, right, , left] = item.margin;
+      const block = item.block as Block & { paragraph?: ParagraphFormat };
+      if (block.t === 'paragraph' || block.t === 'heading') {
+        const paragraph: ParagraphFormat = {
+          ...block.paragraph,
+          ...(top > 0 && { spaceBefore: round(top) }),
+          ...(bottom > 0 && { spaceAfter: round(bottom) }),
+        };
+        if (left > 0 || right > 0) {
+          paragraph.indent = {
+            ...paragraph.indent,
+            ...(left > 0 && { start: round(left) }),
+            ...(right > 0 && { end: round(right) }),
+          };
+        }
+        return (Object.keys(paragraph).length > 0 ? { ...block, paragraph } : block) as Block;
+      }
+      if (top <= 0 && bottom <= 0 && left <= 0 && right <= 0) return block;
+      return {
+        id: this.id('m'),
+        t: 'stack',
+        children: [block],
+        padding: box([top, right, bottom, left].map(round)),
+      } as Block;
+    });
+  }
+
+  page(): PageSetup {
+    let size: PageSetup['size'] = 'A4';
+    let landscape = false;
+    let margins = [DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN];
+    for (const d of this.cascade.page) {
+      const value = d.value.toLowerCase();
+      if (d.property === 'size') {
+        const parts = words(value);
+        const named = parts.find((p) => PAGE_SIZES[p]);
+        const lengths = parts
+          .map((p) => length(p, { fontSize: ROOT_SIZE }))
+          .filter((n): n is number => n !== undefined && n > 0);
+        landscape = parts.includes('landscape');
+        if (named) size = PAGE_SIZES[named] as { width: number; height: number };
+        else if (lengths.length === 2) size = { width: lengths[0], height: lengths[1] } as never;
+        else if (lengths.length === 1) size = { width: lengths[0], height: lengths[0] } as never;
+        else if (!parts.every((p) => p === 'landscape' || p === 'portrait' || p === 'auto'))
+          this.report.add(`value @page size: ${value}`);
+      } else if (d.property === 'margin') {
+        const sides = boxSides(words(value).map((p) => length(p, { fontSize: ROOT_SIZE })));
+        if (sides?.every((n) => n !== undefined && n >= 0)) margins = sides as number[];
+        else this.report.add(`value @page margin: ${value}`);
+      } else this.report.add(`property @page ${d.property}`);
+    }
+    if (typeof size === 'object' && landscape && size.width < size.height) {
+      size = { width: size.height, height: size.width };
+    }
+    return {
+      size:
+        typeof size === 'object' ? { width: round(size.width), height: round(size.height) } : size,
+      margins: box(margins.map(round)),
+    };
+  }
+}
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Converts an HTML document to a template, listing what was skipped. */
+export function htmlToTemplate(html: string): HtmlResult {
+  const converter = new Converter();
+  const { root, styles } = parseDocument(html, converter.report);
+  converter.cascade = new Cascade(styles, converter.report);
+  const body =
+    root.children.find((n): n is ElementNode => n.kind === 'element' && n.tag === 'body') ?? root;
+  const bodyStyle = converter.style(body);
+  const background = bodyStyle.background ?? converter.style(root).background;
+  converter.pageBackground = background;
+  const blocks = converter.assemble(converter.flow(body, bodyStyle));
+  const page = converter.page();
+  // The body's margins (8 px by default, as in browsers) add to the page margins.
+  const [mt, mr, mb, ml] = bodyStyle.margin;
+  page.margins = {
+    top: round(page.margins.top + mt),
+    right: round(page.margins.right + mr),
+    bottom: round(page.margins.bottom + mb),
+    left: round(page.margins.left + ml),
+  };
+  // The `lang` attribute is not passed on yet: a language on a named style is not requested from
+  // the fonts (engine/src/resolve/fonts.ts:245).
+  if (root.attrs.has('lang')) converter.report.add('attribute lang');
+  return {
+    template: {
+      formatVersion: 2,
+      fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+      styles: { [BASE]: BASE_STYLE },
+      sections: [
+        {
+          id: 'main',
+          page: { ...page, ...(background && { background: { color: background } }) },
+          body: blocks,
+        },
+      ],
+    },
+    unsupported: converter.report.list(),
+  };
+}
