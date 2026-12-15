@@ -60,6 +60,43 @@ describe('stack', () => {
     });
   });
 
+  test('rounds its background and draws a like border as one rounded line', async () => {
+    const edge = { width: 2, paint: grey };
+    const border = { top: edge, right: edge, bottom: edge, left: edge };
+    const block = stack([line('a')], { background: grey, border, cornerRadius: 6 });
+    const { result } = await boxOf(block);
+    const paths = (result.displayLists[0]?.commands ?? []).flatMap((c) =>
+      c.op === 'path' ? [c] : [],
+    );
+    expect(paths).toHaveLength(2);
+    const curves = (i: number) => paths[i]?.path.segments.filter(([kind]) => kind === 'C');
+    expect(curves(0)).toHaveLength(4);
+    expect(curves(1)).toHaveLength(4);
+    // The line is centred one point inside the edge, with its corner one point smaller.
+    expect(paths[1]?.path.segments[0]).toEqual(['M', 10 + 1 + 5, 10 + 1]);
+    const uneven = { ...border, left: { width: 4, paint: grey } };
+    await expect(render([stack([line('a')], { border: uneven, cornerRadius: 6 })])).rejects.toThrow(
+      'cornerRadius',
+    );
+  });
+
+  test('draws itself and what it holds at its opacity, times any opacity inside', async () => {
+    const inner = stack([line('a')], { opacity: 0.5 }, 'in');
+    const { result } = await boxOf(stack([inner], { background: grey, opacity: 0.8 }));
+    const commands = result.displayLists[0]?.commands ?? [];
+    const ops = commands.flatMap((c) => (['save', 'restore', 'opacity'].includes(c.op) ? [c] : []));
+    expect(ops).toEqual([
+      { op: 'save' },
+      { op: 'opacity', value: 0.8 },
+      { op: 'save' },
+      { op: 'opacity', value: 0.4 },
+      { op: 'restore' },
+      { op: 'restore' },
+    ]);
+    const text = commands.findIndex((c) => c.op === 'text');
+    expect(commands.findIndex((c) => c.op === 'opacity' && c.value === 0.4)).toBeLessThan(text);
+  });
+
   test('holds conditions, repeats and components, each copy reading its item', async () => {
     const rows = [{ name: 'x' }, { name: 'y' }];
     const named = paragraph([field('name'), text(':'), field('$index')], { id: 'n' });

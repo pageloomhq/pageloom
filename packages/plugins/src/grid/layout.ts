@@ -6,6 +6,7 @@ import {
   type ContainerBlock,
   type Decoration,
   decorationOf,
+  fadeOf,
   innerWidth,
 } from '../shared/container';
 import { laidOut } from '../shared/laid';
@@ -63,5 +64,6 @@ export function layout(block: ContainerBlock, ctx: LayoutContext, width: number)
     breaks: breaksOf(rows, padding.bottom),
     keep: {},
     source: { blockId: block.id, path: block.id },
+    ...fadeOf(block),
   };
 }

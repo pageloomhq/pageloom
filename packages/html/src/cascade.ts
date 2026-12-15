@@ -85,6 +85,10 @@ export interface ComputedStyle {
   background?: string;
   /** A linear gradient over the background colour. */
   gradient?: Gradient;
+  /** `border-radius` from the top-left corner clockwise: points or a percentage of the box. */
+  radius: [Corner, Corner, Corner, Corner];
+  /** Not inherited: a child is drawn inside its parent's opacity. */
+  opacity: number;
   /** Points, or a percentage of the containing block. */
   width?: number | `${number}%`;
   /** Points; read for images only. */
@@ -116,6 +120,7 @@ export interface ComputedStyle {
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
 export type Inset = number | `${number}%` | undefined;
+export type Corner = number | `${number}%`;
 
 export function rootStyle(): ComputedStyle {
   return {
@@ -145,6 +150,8 @@ export function rootStyle(): ComputedStyle {
     position: 'static',
     inset: [undefined, undefined, undefined, undefined],
     zIndex: 0,
+    radius: [0, 0, 0, 0],
+    opacity: 1,
     orphans: 2,
     widows: 2,
     vars: new Map(),
@@ -188,6 +195,14 @@ const BREAKS: Record<string, ComputedStyle['breakBefore']> = {
 
 /** Properties read without a value check, because any value is fine or they change nothing here. */
 const ACCEPTED = new Set(['border-collapse']);
+
+/** The corners' own radius properties, in the order of the shorthand's values. */
+const CORNERS = [
+  'border-top-left-radius',
+  'border-top-right-radius',
+  'border-bottom-right-radius',
+  'border-bottom-left-radius',
+];
 
 /** Custom properties kept per element. */
 const MAX_VARIABLES = 256;
@@ -300,6 +315,12 @@ const FIELDS: Record<string, string[]> = {
   'page-break-after': ['breakAfter'],
   'box-sizing': ['borderBox'],
   'z-index': ['zIndex'],
+  opacity: ['opacity'],
+  'border-radius': ['radius'],
+  'border-top-left-radius': ['radius'],
+  'border-top-right-radius': ['radius'],
+  'border-bottom-right-radius': ['radius'],
+  'border-bottom-left-radius': ['radius'],
   top: ['inset'],
   right: ['inset'],
   bottom: ['inset'],
@@ -671,7 +692,8 @@ export class Cascade {
           this.skip(d);
           return;
         }
-        style.border = [e, e, e, e];
+        // A side of its own each, which a longhand after this may change alone.
+        style.border = [0, 1, 2, 3].map(() => (e ? { ...e } : e)) as ComputedStyle['border'];
         return;
       }
       case 'border-top':
@@ -683,7 +705,10 @@ export class Cascade {
           this.skip(d);
           return;
         }
-        style.border[side] = e;
+        // A new list, as one copied by `inherit` may be the parent's.
+        style.border = style.border.map((edge, i) =>
+          i === side ? e : edge,
+        ) as ComputedStyle['border'];
         return;
       }
       case 'border-color':
@@ -709,6 +734,7 @@ export class Cascade {
           return;
         }
         const sides = one >= 0 ? [one] : [0, 1, 2, 3];
+        style.border = [...style.border] as ComputedStyle['border'];
         sides.forEach((i, at) => {
           const current = style.border[i];
           const word = parts[one >= 0 ? 0 : at] as string;
@@ -722,15 +748,56 @@ export class Cascade {
             const kept = current ? { width: current.width, color: current.color } : e;
             style.border[i] = e.style ? { ...kept, style: e.style } : kept;
           } else if (current) {
+            // Its own copy: the edge may be shared with another side or another element.
+            const own = { ...current };
+            style.border[i] = own;
             if (part === 'color') {
               const c = color(word);
-              if (c && c !== 'transparent') current.color = c;
+              if (c && c !== 'transparent') own.color = c;
             } else {
               const w = LINE_WIDTHS[word] ?? len(word);
-              if (w !== undefined) current.width = w;
+              if (w !== undefined) own.width = w;
             }
           }
         });
+        return;
+      }
+      case 'border-radius':
+      case 'border-top-left-radius':
+      case 'border-top-right-radius':
+      case 'border-bottom-right-radius':
+      case 'border-bottom-left-radius': {
+        const corner = (word: string): Corner | undefined => {
+          const found = len(word);
+          if (found !== undefined && found >= 0) return found;
+          const share = Number(word.slice(0, -1));
+          return word.endsWith('%') && share >= 0 ? `${share}%` : undefined;
+        };
+        // The horizontal radii: an elliptical corner, after `/` or as a second value, is round.
+        const slash = value.indexOf('/');
+        const across = words(slash < 0 ? value : value.slice(0, slash));
+        const one = CORNERS.indexOf(property);
+        if (slash >= 0 || (one >= 0 && across.length === 2)) {
+          this.report.add('elliptical corners (as round ones)');
+        }
+        const parts = one >= 0 ? across.slice(0, 1) : boxSides(across);
+        const found = parts?.map(corner);
+        if (!found || found.some((c) => c === undefined) || (one >= 0 && across.length > 2)) {
+          this.skip(d);
+          return;
+        }
+        // A new list, as one copied by `inherit` may be the parent's.
+        const radius = one >= 0 ? style.radius.map((c, i) => (i === one ? found[0] : c)) : found;
+        style.radius = radius as [Corner, Corner, Corner, Corner];
+        return;
+      }
+      case 'opacity': {
+        const share = value.endsWith('%') ? Number(value.slice(0, -1)) / 100 : Number(value);
+        if (value === '' || !Number.isFinite(share)) {
+          this.skip(d);
+          return;
+        }
+        style.opacity = Math.min(1, Math.max(0, share));
         return;
       }
       case 'background':
@@ -889,6 +956,7 @@ export class Cascade {
       case 'left': {
         const index = (SIDES as readonly string[]).indexOf(property);
         const found = len(value);
+        style.inset = [...style.inset] as ComputedStyle['inset'];
         if (value === 'auto') style.inset[index] = undefined;
         else if (found !== undefined) style.inset[index] = found;
         else if (value.endsWith('%') && Number.isFinite(Number(value.slice(0, -1))))

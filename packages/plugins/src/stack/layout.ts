@@ -5,6 +5,7 @@ import {
   type ContainerBlock,
   type Decoration,
   decorationOf,
+  fadeOf,
   innerWidth,
 } from '../shared/container';
 import { breaksBetween } from '../shared/divide';
@@ -43,5 +44,6 @@ export function layout(block: StackBlock, ctx: LayoutContext, width: number): St
     breaks: breaksBetween(children, padding.bottom),
     keep: {},
     source: { blockId: block.id, path: block.id },
+    ...fadeOf(block),
   };
 }

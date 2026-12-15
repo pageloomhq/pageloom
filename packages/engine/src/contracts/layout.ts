@@ -112,6 +112,11 @@ export interface LayoutBox<C = unknown> {
   /** For lines and atomic inline boxes. */
   baseline?: number;
   children: LayoutBox[];
+  /**
+   * Below 1, the box and everything in it are drawn at this opacity, each part on its own and
+   * times any opacity it is already in (adr/0090).
+   */
+  opacity?: number;
   /** Text content. */
   lines?: LineBox[];
   breaks: BreakOpportunity[];

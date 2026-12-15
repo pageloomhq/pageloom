@@ -189,6 +189,8 @@ export const block = union(
       padding: box,
       background: paintRef,
       border: withDefault(border, {}),
+      cornerRadius: pt,
+      opacity: ratio,
       columns: count,
       widths: list(width),
     },
@@ -241,7 +243,14 @@ export const block = union(
   ),
   object<Content<'shape'>>()(
     { id, t: literal('shape'), kind: oneOfStrings('line', 'rect', 'ellipse', 'path') },
-    { ...baseOptional, d: string, stroke: strokeRef, fill: paintRef },
+    {
+      ...baseOptional,
+      d: string,
+      stroke: strokeRef,
+      fill: paintRef,
+      cornerRadius: pt,
+      opacity: ratio,
+    },
   ),
   object<Content<'signature' | 'formField'>>()(
     { id, t: oneOfStrings('signature', 'formField'), field: nonEmpty },

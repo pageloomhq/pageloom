@@ -7,6 +7,7 @@ import {
   renderError,
   type ValidationIssue,
 } from '@pageloom/engine';
+import { rounded } from '../image/place';
 import { issue, unsupported } from './issues';
 
 export type ContainerBlock = Extract<BuiltInBlock, { t: 'stack' | 'row' | 'grid' }>;
@@ -18,13 +19,31 @@ export interface Decoration {
   padding: Box;
   background?: Paint;
   border?: Partial<Record<'top' | 'right' | 'bottom' | 'left', Stroke>>;
+  /** Of the background's and border's corners (adr/0090). */
+  radius?: number;
 }
 
-export const decorationOf = ({ padding, background, border }: ContainerBlock): Decoration => ({
+export const decorationOf = ({
+  padding,
+  background,
+  border,
+  cornerRadius,
+}: ContainerBlock): Decoration => ({
   padding: padding ?? NO_PADDING,
   ...(background && { background }),
   ...(border && { border }),
+  ...(cornerRadius !== undefined && cornerRadius > 0 && { radius: cornerRadius }),
 });
+
+/** A box drawn at an opacity below 1 says so to the engine, which draws it and its content so. */
+export const fadeOf = ({ opacity }: { opacity?: number }) =>
+  opacity !== undefined && opacity < 1 ? { opacity } : {};
+
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
+/** Two strokes that are drawn alike. */
+const alike = (a: Stroke | undefined, b: Stroke | undefined) =>
+  JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
 /** The width inside a container's padding. */
 export function innerWidth({ id, padding = NO_PADDING }: ContainerBlock, width: number): number {
@@ -44,6 +63,11 @@ export function containerIssues(
   if (block.background) issues.push(...fillIssues(block.background, `${path}.background`));
   for (const [side, stroke] of Object.entries(block.border ?? {})) {
     issues.push(...strokeIssues(stroke, `${path}.border.${side}`));
+  }
+  const border = block.border ?? {};
+  if ((block.cornerRadius ?? 0) > 0 && !SIDES.every((side) => alike(border[side], border.top))) {
+    const detail = 'Rounded corners take the same border on every side, or none.';
+    issues.push(issue('render.unsupported', `${path}.cornerRadius`, detail));
   }
   return issues;
 }
@@ -126,21 +150,27 @@ export function drawDecoration(
 ): void {
   if (!content) return;
   const { x, y } = origin;
-  const { background, border = {} } = content;
+  const { background, border = {}, radius = 0 } = content;
   if (background) {
     emit({
       op: 'path',
-      path: {
-        segments: [
-          ['M', x, y],
-          ['L', x + width, y],
-          ['L', x + width, y + height],
-          ['L', x, y + height],
-          ['Z'],
-        ],
-      },
+      path: { segments: rounded({ x, y, width, height }, radius) },
       fill: drawnFill(background, x, y, width, height),
     });
+  }
+  if (radius > 0) {
+    // The same line all round (checked with the block), centred just inside the box's edge.
+    const stroke = border.top;
+    const half = (stroke?.width ?? 0) / 2;
+    if (!stroke || !(stroke.width > 0) || stroke.width > Math.min(width, height) / 2) return;
+    const inside = { x: x + half, y: y + half, width: width - 2 * half, height: height - 2 * half };
+    const corner = Math.min(radius, width / 2, height / 2) - half;
+    emit({
+      op: 'path',
+      path: { segments: rounded(inside, Math.max(0, corner)) },
+      stroke: drawnStroke(stroke),
+    });
+    return;
   }
   const sides = {
     top: (inset: number) => [x, y + inset, x + width, y + inset],
@@ -148,7 +178,7 @@ export function drawDecoration(
     bottom: (inset: number) => [x, y + height - inset, x + width, y + height - inset],
     left: (inset: number) => [x + inset, y, x + inset, y + height],
   };
-  for (const side of ['top', 'right', 'bottom', 'left'] as const) {
+  for (const side of SIDES) {
     const stroke = border[side];
     // Across the box it runs along; a wider one would be painted outside it.
     const room = side === 'top' || side === 'bottom' ? height : width;

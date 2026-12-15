@@ -609,3 +609,46 @@ describe('gradients', () => {
     ]);
   });
 });
+
+describe('rounded corners and opacity', () => {
+  test('a box takes one corner radius and an opacity, which a list gets from a stack', () => {
+    const { template, unsupported } = htmlToTemplate(
+      page(
+        '<div style="background: #eee; border-radius: 6pt; opacity: 0.5">a</div>' +
+          '<ul style="opacity: 40%"><li>b</li></ul>' +
+          '<div style="border-radius: 2pt 4pt; border: 1pt solid; border-left-color: red">c</div>' +
+          '<div style="border-radius: 50%; background: #eee">d</div>' +
+          '<img src="asset:pic" style="border-radius: 3pt / 5pt; opacity: .25">',
+      ),
+    );
+    expect(validateTemplate(template).ok).toBe(true);
+    const [box, list, uneven, flowing, image] = (template.sections[0]?.body ?? []) as (Block &
+      Record<string, unknown>)[];
+    expect(box).toMatchObject({ t: 'stack', cornerRadius: 6, opacity: 0.5 });
+    // The list's margins stand around the stack that fades it.
+    expect((list?.children as Block[] | undefined)?.[0]).toMatchObject({
+      t: 'stack',
+      opacity: 0.4,
+    });
+    expect(uneven?.cornerRadius).toBeUndefined();
+    expect(flowing?.cornerRadius).toBeUndefined();
+    expect(image).toMatchObject({ t: 'image', cornerRadius: 3, opacity: 0.25 });
+    expect(unsupported).toEqual([
+      'corners with different radii (as the largest)',
+      'elliptical corners (as round ones)',
+      'percentage corner radius on a box in the flow',
+      'rounded corners with border sides that differ (as square corners)',
+    ]);
+  });
+
+  test('an empty positioned box becomes a rounded shape, its corner inside the border', () => {
+    const { template } = htmlToTemplate(
+      page(
+        '<div style="position: absolute; top: 0; left: 0; width: 40pt; height: 20pt; border: 2pt solid #000; border-radius: 50%; opacity: 0.3"></div>',
+      ),
+    );
+    const layer = JSON.stringify(template);
+    expect(layer).toContain('"cornerRadius":11');
+    expect(layer).toContain('"opacity":0.3');
+  });
+});

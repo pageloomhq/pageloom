@@ -171,6 +171,7 @@ export const CASES: GoldenCase[] = [
   htmlCase('invoice'),
   htmlCase('letter'),
   htmlCase('notice'),
+  htmlCase('plans'),
   htmlCase('report'),
   htmlCase('statement'),
   htmlCase('ticket'),

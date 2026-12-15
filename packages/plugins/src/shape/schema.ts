@@ -6,4 +6,6 @@ export const shapeSchema = Type.Object({
   d: Type.Optional(Type.String()),
   stroke: Type.Optional(Type.Object({})),
   fill: Type.Optional(Type.Object({})),
+  cornerRadius: Type.Optional(Type.Number({ minimum: 0 })),
+  opacity: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
 });

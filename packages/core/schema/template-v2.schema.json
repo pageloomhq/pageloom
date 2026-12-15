@@ -2514,6 +2514,16 @@
               },
               "default": {}
             },
+            "cornerRadius": {
+              "minimum": 0,
+              "x-unit": "pt",
+              "type": "number"
+            },
+            "opacity": {
+              "minimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
             "columns": {
               "minimum": 1,
               "type": "integer"
@@ -4459,6 +4469,16 @@
             },
             "fill": {
               "$ref": "#/$defs/Paint"
+            },
+            "cornerRadius": {
+              "minimum": 0,
+              "x-unit": "pt",
+              "type": "number"
+            },
+            "opacity": {
+              "minimum": 0,
+              "maximum": 1,
+              "type": "number"
             }
           }
         },
