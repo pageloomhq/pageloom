@@ -97,3 +97,13 @@ test('printHtml prints Thai with the built-in Noto fonts', async () => {
   const result = await printHtml({ html: '<p>Hello สวัสดี</p>' });
   expect(new TextDecoder('latin1').decode(result.pdf)).toContain('NotoSansThai');
 });
+
+test('printHtmlStream streams the same bytes as printHtml', async () => {
+  const { printHtmlStream } = await import('./server');
+  const whole = await printHtml({ html: '<p>Streamed</p>' });
+  const { stream, summary } = printHtmlStream({ html: '<p>Streamed</p>' });
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  expect(Buffer.concat(chunks)).toEqual(Buffer.from(whole.pdf));
+  expect((await summary).pages).toBe(1);
+});

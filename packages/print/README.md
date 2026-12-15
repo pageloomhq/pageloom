@@ -1,0 +1,79 @@
+# @pageloom/print
+
+HTML to PDF without a browser. The HTML is laid out by the Pageloom engine (TypeScript, HarfBuzz shaping),
+so the same input gives the same bytes every time. Status: 0.1 beta in progress (`docs/specs/print-package.md`).
+
+## Quick start (Bun or Node)
+
+```ts
+import { printHtml } from '@pageloom/print/server';
+
+const { pdf, pages, warnings } = await printHtml({
+  html: '<h1>Invoice INV-2041</h1><p>Total: 42.00</p>',
+  page: { size: 'A4', margins: { top: '30mm', right: '18mm', bottom: '22mm', left: '18mm' } },
+  footer: { html: 'Page <span class="pageNumber"></span> of <span class="totalPages"></span>' },
+  metadata: { title: 'Invoice INV-2041', language: 'en' },
+});
+```
+
+`printHtml` keeps one printer with its font caches between calls. The built-in fonts are Noto Sans (Latin,
+Greek, Cyrillic) with Noto fallbacks for Arabic, Hebrew, Indic, South-East Asian and other scripts, loaded only
+when a document uses them.
+
+## Command line
+
+```sh
+pageloom-print in.html -o out.pdf --size A5 --margin "30mm 18mm" --header h.html --footer f.html
+```
+
+Also `--options print.json` (flags win), `--css`, `--font`, `--asset name=file`, `--title`, `--lang`, `-q`.
+Exit codes: 0 printed, 1 the print failed (the error code is shown), 2 usage.
+
+## Streaming
+
+```ts
+import { printHtmlStream, printHtmlTo } from '@pageloom/print/server';
+
+const { stream, summary } = printHtmlStream({ html }); // a web ReadableStream, read at your pace
+await printHtmlTo({ html }, (chunk) => file.write(chunk)); // or any sink; return a promise to hold back
+```
+
+Nothing is sent until the document is laid out and within `limits.maxPages`, so a refused document never
+leaves a half-written file.
+
+## Any runtime (workers, browsers)
+
+The main entry has no `node:*` imports. Pass the subsetter and fonts yourself:
+
+```ts
+import { createPrinter } from '@pageloom/print';
+import { notoFonts } from '@pageloom/print-fonts-noto';
+
+const printer = createPrinter({
+  subsetter: wasmBytes, // harfbuzzjs/dist/harfbuzz-subset.wasm
+  fallbacks: notoFonts((file) => fetchFontBytes(file)),
+});
+const { pdf } = await printer.print({ html });
+```
+
+## What it supports
+
+- **Page setup:** `page.size`, `orientation`, `margins`, `mirrorMargins`; `@page` with size, margins,
+  `:first`, `:left`/`:right` and margin boxes (`counter(page)`, `counter(pages)`, `element()`).
+- **Headers and footers:** HTML with its own CSS; `pageNumber`, `totalPages`, `title`, `date`, `url` and
+  `{{name}}` fields; variants for the first, even and last pages (`null` removes one).
+- **CSS:** cascade and inheritance, flex and tables, borders, rounded corners, opacity, gradients, page
+  breaks, orphans and widows, `font-family` over the fonts you give.
+- **Images:** PNG and JPEG from `asset:<name>` (`resources.images`), base64 data URLs, and http(s) through
+  `resources.fetch` only. `file:` is never read.
+- **Output:** tagged PDF, bookmarks from headings, links, metadata and language, attachments.
+
+Options not built yet (`toc`, `watermark`, `data`, `prepend`/`append`, ...) are left out with a
+`print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
+never less protected than asked.
+
+## Errors and warnings
+
+Errors are `PrintError` with a stable `code` (`print.invalid_options`, `html.too_large`,
+`resource.image_missing`, `render.page_limit`, ...) and, for options, the `path` at fault. Problems that do not
+stop the print come back as `warnings`, including every unsupported CSS feature.

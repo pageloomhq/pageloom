@@ -195,5 +195,28 @@ describe('render report', () => {
       const { timings: _, ...rest } = timed.report;
       expect(JSON.stringify(rest)).toBe(JSON.stringify(plain.report));
     });
+
+    test('beforeWrite sees the laid-out pages before any byte, and can stop the write', async () => {
+      const chunks: Uint8Array[] = [];
+      let seen = -1;
+      const stopped = writeDocument(
+        (chunk) => void chunks.push(chunk),
+        template(paragraphs(3)),
+        {},
+        {
+          plugins: testPlugins,
+          resources,
+          subsetter,
+          beforeWrite: (document) => {
+            seen = document.pages.length;
+            expect(chunks).toHaveLength(0);
+            throw new Error('too many pages');
+          },
+        },
+      );
+      await expect(stopped).rejects.toThrow('too many pages');
+      expect(seen).toBe(1);
+      expect(chunks).toHaveLength(0);
+    });
   });
 });

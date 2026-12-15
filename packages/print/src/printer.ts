@@ -48,19 +48,43 @@ export interface PrinterSetup {
   fallbacks?: FontFallbacks;
 }
 
-export interface PrintResult {
-  pdf: Uint8Array;
+/** What a print reports once its last byte is written. */
+export interface PrintSummary {
   pages: number;
   warnings: PrintWarning[];
   /** Milliseconds. Layout covers paginating; `paginate` is part of it. */
   timings: { parse: number; layout: number; paginate: number; write: number };
+}
+
+export interface PrintResult extends PrintSummary {
+  pdf: Uint8Array;
   /** SHA-256 of the PDF, in hex. */
   hash: string;
 }
 
+/** Takes the PDF a piece at a time; a promise holds the print back until it settles. */
+export type PrintSink = (chunk: Uint8Array) => void | Promise<void>;
+
+/** A streamed print: the bytes, and the summary once they are all out. */
+export interface PrintStream {
+  stream: ReadableStream<Uint8Array>;
+  /** Settles when the print ends: rejects if it fails, or if the reader cancels before its end. */
+  summary: Promise<PrintSummary>;
+}
+
 export interface Printer {
   print(options: PrintOptions): Promise<PrintResult>;
+  /**
+   * Writes the PDF to `sink` as pages are written, so memory stays flat. Nothing reaches the sink
+   * until the document is laid out and within its limits. Chunks are only valid during the call.
+   */
+  printTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary>;
+  /** The PDF as a web stream, read at the reader's pace. */
+  printStream(options: PrintOptions): PrintStream;
 }
+
+/** Chunks a stream holds before the print waits for its reader. */
+const STREAM_CHUNKS = 16;
 
 /** Parsed fonts kept between prints. */
 const FONT_CACHE_BYTES = 64 * 1024 * 1024;
@@ -277,112 +301,166 @@ export function createPrinter(setup: PrinterSetup): Printer {
   const { fallbacks } = setup;
   const loadFallback = fallbacks && fallbackLoader(fallbacks);
 
-  return {
-    async print(options) {
-      const started = now();
-      const families = [
-        ...new Set([
-          ...shared.map((font) => font.family),
-          ...(setup.fallbacks?.faces.map((face) => face.family) ?? []),
-        ]),
-      ];
-      let printed = printTemplate(options, families);
-      if (printed.remote.length > 0) {
-        // Remote images load between two passes: the first lists them, the second uses them.
-        const fetchWarnings: PrintWarning[] = [];
-        const fetched = await fetchImages(
-          printed.remote,
-          printed.resolved.resources.fetch,
-          printed.resolved.limits.strictResources,
-          fetchWarnings,
-        );
-        printed = printTemplate(options, families, fetched);
-        printed.warnings.push(...fetchWarnings);
-      }
-      const { resolved, template, warnings, fonts: own } = printed;
-      const parse = now() - started;
+  async function printTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary> {
+    const started = now();
+    const families = [
+      ...new Set([
+        ...shared.map((font) => font.family),
+        ...(setup.fallbacks?.faces.map((face) => face.family) ?? []),
+      ]),
+    ];
+    let printed = printTemplate(options, families);
+    if (printed.remote.length > 0) {
+      // Remote images load between two passes: the first lists them, the second uses them.
+      const fetchWarnings: PrintWarning[] = [];
+      const fetched = await fetchImages(
+        printed.remote,
+        printed.resolved.resources.fetch,
+        printed.resolved.limits.strictResources,
+        fetchWarnings,
+      );
+      printed = printTemplate(options, families, fetched);
+      printed.warnings.push(...fetchWarnings);
+    }
+    const { resolved, template, warnings, fonts: own } = printed;
+    const parse = now() - started;
 
-      const images = [
-        ...Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data })),
-        ...printed.images,
-      ];
-      const fonts = [...own, ...shared];
-      const { title, author, subject, keywords, creator, language } = resolved.metadata;
-      const pdfOptions: PdfOptions = {
-        plugins: builtinPlugins,
-        resources:
-          fallbacks && loadFallback
-            ? withFallbacks(await createMemoryResources(fonts, images), fallbacks, loadFallback)
-            : await createMemoryResources(fonts, images),
-        fontCache,
-        subsetter: setup.subsetter,
-        tagged: resolved.output.tagged,
-        clock: now,
-        ...(resolved.output.createdAt !== undefined && {
-          now: new Date(resolved.output.createdAt),
-        }),
-        metadata: {
-          ...(title !== undefined && { title }),
-          ...(author !== undefined && { author }),
-          ...(subject !== undefined && { subject }),
-          ...(keywords !== undefined && { keywords }),
-          ...(creator !== undefined && { creator }),
-          ...(language !== undefined && { language }),
+    const images = [
+      ...Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data })),
+      ...printed.images,
+    ];
+    const fonts = [...own, ...shared];
+    const { title, author, subject, keywords, creator, language } = resolved.metadata;
+    const pdfOptions: PdfOptions = {
+      plugins: builtinPlugins,
+      resources:
+        fallbacks && loadFallback
+          ? withFallbacks(await createMemoryResources(fonts, images), fallbacks, loadFallback)
+          : await createMemoryResources(fonts, images),
+      fontCache,
+      subsetter: setup.subsetter,
+      tagged: resolved.output.tagged,
+      clock: now,
+      ...(resolved.output.createdAt !== undefined && {
+        now: new Date(resolved.output.createdAt),
+      }),
+      metadata: {
+        ...(title !== undefined && { title }),
+        ...(author !== undefined && { author }),
+        ...(subject !== undefined && { subject }),
+        ...(keywords !== undefined && { keywords }),
+        ...(creator !== undefined && { creator }),
+        ...(language !== undefined && { language }),
+      },
+      ...(resolved.attachments.length > 0 && {
+        attachments: resolved.attachments.map(({ name, data, mime, relationship }) => ({
+          name,
+          data,
+          mime,
+          ...(relationship !== undefined && { relationship }),
+        })),
+      }),
+    };
+
+    const writing = now();
+    let document: Awaited<ReturnType<typeof writeDocument>>;
+    try {
+      document = await writeDocument(
+        sink,
+        template,
+        {},
+        {
+          ...pdfOptions,
+          beforeWrite: ({ pages }) => {
+            if (pages.length > resolved.limits.maxPages) {
+              throw new PrintError(
+                'render.page_limit',
+                `The document has ${pages.length} pages, over the limit of ${resolved.limits.maxPages}.`,
+              );
+            }
+          },
         },
-        ...(resolved.attachments.length > 0 && {
-          attachments: resolved.attachments.map(({ name, data, mime, relationship }) => ({
-            name,
-            data,
-            mime,
-            ...(relationship !== undefined && { relationship }),
-          })),
-        }),
-      };
+      );
+    } catch (error) {
+      throw error instanceof PrintError ? error : translated(error);
+    }
+    const pages = document.pages.length;
+    warnings.push(...runningWarnings(document.pages, template, resolved, options));
+    const stages = document.report.timings ?? {};
+    const layout = (stages.resolve ?? 0) + (stages.layout ?? 0) + (stages.paginate ?? 0);
+    for (const warning of document.warnings) {
+      warnings.push({ code: warning.code, message: warning.message });
+    }
+    return {
+      pages,
+      warnings,
+      timings: {
+        parse,
+        layout,
+        paginate: stages.paginate ?? 0,
+        write: Math.max(0, now() - writing - layout),
+      },
+    };
+  }
 
+  return {
+    printTo,
+    async print(options) {
       const chunks: Uint8Array[] = [];
-      const writing = now();
-      let document: Awaited<ReturnType<typeof writeDocument>>;
-      try {
-        document = await writeDocument(
-          (chunk) => void chunks.push(chunk.slice()),
-          template,
-          {},
-          pdfOptions,
-        );
-      } catch (error) {
-        throw translated(error);
-      }
-      const pages = document.pages.length;
-      warnings.push(...runningWarnings(document.pages, template, resolved, options));
-      if (pages > resolved.limits.maxPages) {
-        throw new PrintError(
-          'render.page_limit',
-          `The document has ${pages} pages, over the limit of ${resolved.limits.maxPages}.`,
-        );
-      }
+      const summary = await printTo(options, (chunk) => void chunks.push(chunk.slice()));
       const pdf = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
       let at = 0;
       for (const chunk of chunks) {
         pdf.set(chunk, at);
         at += chunk.length;
       }
-      const stages = document.report.timings ?? {};
-      const layout = (stages.resolve ?? 0) + (stages.layout ?? 0) + (stages.paginate ?? 0);
-      for (const warning of document.warnings) {
-        warnings.push({ code: warning.code, message: warning.message });
-      }
-      return {
-        pdf,
-        pages,
-        warnings,
-        timings: {
-          parse,
-          layout,
-          paginate: stages.paginate ?? 0,
-          write: Math.max(0, now() - writing - layout),
+      return { ...summary, pdf, hash: await sha256(pdf) };
+    },
+    printStream(options) {
+      let resume: (() => void) | undefined;
+      let cancelled: unknown;
+      let settle!: { resolve: (s: PrintSummary) => void; reject: (e: unknown) => void };
+      const summary = new Promise<PrintSummary>((resolve, reject) => {
+        settle = { resolve, reject };
+      });
+      // Read or not, a failed print must not be an unhandled rejection.
+      summary.catch(() => {});
+      const stream = new ReadableStream<Uint8Array>(
+        {
+          start(controller) {
+            printTo(options, async (chunk) => {
+              if (cancelled !== undefined)
+                throw new PrintError('print.cancelled', 'The reader cancelled.');
+              controller.enqueue(chunk.slice());
+              while ((controller.desiredSize ?? 1) <= 0 && cancelled === undefined) {
+                await new Promise<void>((wake) => {
+                  resume = wake;
+                });
+              }
+            }).then(
+              (done) => {
+                if (cancelled === undefined) controller.close();
+                settle.resolve(done);
+              },
+              (error) => {
+                if (cancelled === undefined) controller.error(error);
+                settle.reject(error);
+              },
+            );
+          },
+          pull() {
+            resume?.();
+            resume = undefined;
+          },
+          cancel(reason) {
+            cancelled = reason ?? 'cancelled';
+            resume?.();
+            resume = undefined;
+          },
         },
-        hash: await sha256(pdf),
-      };
+        { highWaterMark: STREAM_CHUNKS },
+      );
+      return { stream, summary };
     },
   };
 }

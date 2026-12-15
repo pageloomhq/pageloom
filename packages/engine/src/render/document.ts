@@ -1048,6 +1048,11 @@ export interface PdfOptions extends RenderOptions {
   tagged?: boolean;
   /** Files to carry inside the PDF, as they are (adr/0052). */
   attachments?: PdfAttachment[];
+  /**
+   * Called once the document is laid out, before the first byte goes to the sink; throwing stops
+   * the write. Hosts that stream use it to refuse a document (too many pages) before sending any of it.
+   */
+  beforeWrite?: (document: LaidOutDocument) => void | Promise<void>;
 }
 
 /** Writes the document to `sink` as it goes. */
@@ -1058,6 +1063,7 @@ export async function writeDocument(
   options: PdfOptions,
 ): Promise<LaidOutDocument> {
   const document = await layoutDocument(template, data, options);
+  await options.beforeWrite?.(document);
   const writeStart = options.clock?.() ?? 0;
   const { fonts, images } = document;
   const { now, metadata } = options;
