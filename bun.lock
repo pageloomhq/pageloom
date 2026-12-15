@@ -107,6 +107,12 @@
         "zxing-wasm": "3.1.7",
       },
     },
+    "packages/print": {
+      "name": "@pageloom/print",
+      "dependencies": {
+        "@pageloom/core": "workspace:*",
+      },
+    },
     "packages/sdk": {
       "name": "@pageloom/sdk",
     },
@@ -178,6 +184,8 @@
     "@pageloom/pdf": ["@pageloom/pdf@workspace:packages/pdf"],
 
     "@pageloom/plugins": ["@pageloom/plugins@workspace:packages/plugins"],
+
+    "@pageloom/print": ["@pageloom/print@workspace:packages/print"],
 
     "@pageloom/sdk": ["@pageloom/sdk@workspace:packages/sdk"],
 
