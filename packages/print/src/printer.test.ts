@@ -317,3 +317,45 @@ describe('fallback fonts', () => {
     expect(loaded).toHaveLength(3);
   });
 });
+
+describe('streaming', () => {
+  const html = `<table>${rows(400)}</table>`;
+  const join = (chunks: Uint8Array[]): Uint8Array => {
+    const all = new Uint8Array(chunks.reduce((sum, c) => sum + c.length, 0));
+    let at = 0;
+    for (const c of chunks) {
+      all.set(c, at);
+      at += c.length;
+    }
+    return all;
+  };
+
+  test('printTo and printStream give the bytes print gives', async () => {
+    const whole = await printer.print({ html });
+    const sunk: Uint8Array[] = [];
+    const summary = await printer.printTo({ html }, (chunk) => void sunk.push(chunk.slice()));
+    expect(sunk.length).toBeGreaterThan(1);
+    expect(join(sunk)).toEqual(whole.pdf);
+    expect(summary.pages).toBe(whole.pages);
+    const { stream, summary: streamed } = printer.printStream({ html });
+    const read: Uint8Array[] = [];
+    for await (const chunk of stream) read.push(chunk);
+    expect(join(read)).toEqual(whole.pdf);
+    expect((await streamed).pages).toBe(whole.pages);
+  });
+
+  test('a document over the page limit sends nothing', async () => {
+    const sunk: Uint8Array[] = [];
+    const failed = printer.printTo({ html, limits: { maxPages: 2 } }, (c) => void sunk.push(c));
+    await expect(failed).rejects.toMatchObject({ code: 'render.page_limit' });
+    expect(sunk).toHaveLength(0);
+  });
+
+  test('a reader that stops early stops the print', async () => {
+    const { stream, summary } = printer.printStream({ html: `<table>${rows(3000)}</table>` });
+    const reader = stream.getReader();
+    await reader.read();
+    await reader.cancel();
+    await expect(summary).rejects.toMatchObject({ code: 'print.cancelled' });
+  });
+});

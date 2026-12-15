@@ -2,6 +2,7 @@
 
 export type PrintErrorCode =
   | 'print.invalid_options'
+  | 'print.cancelled'
   | 'html.too_large'
   | 'html.parse_error'
   | 'resource.font_missing'

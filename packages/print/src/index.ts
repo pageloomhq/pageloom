@@ -28,5 +28,8 @@ export {
   type PrinterFont,
   type PrinterSetup,
   type PrintResult,
+  type PrintSink,
+  type PrintStream,
+  type PrintSummary,
   printTemplate,
 } from './printer';

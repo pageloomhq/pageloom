@@ -4,7 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
 import type { PrintOptions } from './options';
-import { createPrinter, type Printer, type PrintResult } from './printer';
+import {
+  createPrinter,
+  type Printer,
+  type PrintResult,
+  type PrintSink,
+  type PrintStream,
+  type PrintSummary,
+} from './printer';
 
 let shared: Promise<Printer> | undefined;
 
@@ -25,4 +32,33 @@ export function defaultPrinter(): Promise<Printer> {
 /** Prints HTML to PDF with the built-in Noto fonts. */
 export async function printHtml(options: PrintOptions): Promise<PrintResult> {
   return (await defaultPrinter()).print(options);
+}
+
+/** Prints HTML to `sink` as pages are written, with flat memory. */
+export async function printHtmlTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary> {
+  return (await defaultPrinter()).printTo(options, sink);
+}
+
+/** Prints HTML as a web stream; the summary settles when the stream ends. */
+export function printHtmlStream(options: PrintOptions): PrintStream {
+  let summary!: Promise<PrintSummary>;
+  const ready = defaultPrinter().then((printer) => {
+    const printed = printer.printStream(options);
+    summary = printed.summary;
+    return printed;
+  });
+  const reader = ready.then(({ stream }) => stream.getReader());
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await (await reader).read();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    async cancel(reason) {
+      await (await reader).cancel(reason);
+    },
+  });
+  const settled = ready.then(() => summary);
+  settled.catch(() => {});
+  return { stream, summary: settled };
 }
