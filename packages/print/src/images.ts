@@ -1,0 +1,173 @@
+// Image sources of a print: data URLs decoded here, http(s) through the caller's `fetch` (spec, section 5).
+// `asset:<name>` sources are read by the HTML reader itself and need nothing from here.
+
+import { PrintError, type PrintWarning } from './errors';
+
+export interface ImageAsset {
+  id: string;
+  data: Uint8Array;
+}
+
+/** Sources of the print's images: what the HTML reader asks, and the images found for it. */
+export interface ImageSources {
+  /** The HTML reader's `images` option: the asset ID of a source, or undefined to leave it out. */
+  lookup: (src: string) => string | undefined;
+  /** Images found from data URLs and fetches, by asset ID. */
+  images: ImageAsset[];
+  /** Remote URLs the HTML asked for that have no bytes yet, in order. */
+  remote: string[];
+}
+
+/** The most bytes one remote or data-URL image may have. */
+export const MOST_IMAGE_BYTES = 50_000_000;
+/** The most remote images one print fetches. */
+export const MOST_FETCHES = 500;
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG = [0xff, 0xd8, 0xff];
+
+/** Whether the bytes are a format the core embeds: PNG or JPEG. */
+export const knownFormat = (data: Uint8Array) =>
+  [PNG, JPEG].some((magic) => magic.every((byte, i) => data[i] === byte));
+
+/** The bytes of a base64 data URL, or a reason it has none. */
+export function dataUrl(src: string): Uint8Array | string {
+  const comma = src.indexOf(',');
+  if (comma < 0) return 'a data URL without a comma';
+  const head = src.slice('data:'.length, comma).toLowerCase();
+  const params = head.split(';').map((part) => part.trim());
+  if (!params.includes('base64')) return 'a data URL that is not base64';
+  // Whitespace is allowed inside base64 in HTML attributes; `atob` takes none.
+  let payload = '';
+  for (const char of src.slice(comma + 1)) {
+    if (char !== ' ' && char !== '\n' && char !== '\r' && char !== '\t') payload += char;
+  }
+  if (payload.length > Math.ceil((MOST_IMAGE_BYTES * 4) / 3) + 4)
+    return 'a data URL over the size limit';
+  let binary: string;
+  try {
+    binary = globalThis.atob(payload);
+  } catch {
+    return 'a data URL with damaged base64';
+  }
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/** The absolute http(s) URL a source names, or undefined for any other source. */
+export function remoteUrl(src: string, baseUrl: string | undefined): string | undefined {
+  let url: URL;
+  try {
+    url = baseUrl === undefined ? new URL(src) : new URL(src, baseUrl);
+  } catch {
+    return undefined;
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined;
+}
+
+const short = (src: string) => (src.length > 80 ? `${src.slice(0, 77)}...` : src);
+
+/**
+ * Reads image sources for the HTML reader. Data URLs are decoded once each; remote URLs take the bytes
+ * in `fetched` and are listed in `remote` otherwise. A source that gives no image warns, or fails the
+ * print when `strict`.
+ */
+export function imageSources(options: {
+  baseUrl?: string;
+  fetched: ReadonlyMap<string, Uint8Array>;
+  /** Asset IDs the caller's own images already use. */
+  taken: ReadonlySet<string>;
+  strict: boolean;
+  warnings: PrintWarning[];
+}): ImageSources {
+  const ids = new Map<string, string | undefined>();
+  const images: ImageAsset[] = [];
+  const remote: string[] = [];
+  let next = 0;
+  const problem = (
+    code: 'resource.image_missing' | 'resource.image_unsupported',
+    message: string,
+  ) => {
+    if (options.strict) throw new PrintError(code, message);
+    options.warnings.push({ code, message });
+  };
+  const add = (src: string, data: Uint8Array, prefix: string): string | undefined => {
+    if (!knownFormat(data)) {
+      problem(
+        'resource.image_unsupported',
+        `${short(src)} is not a PNG or JPEG image; it is left out.`,
+      );
+      return undefined;
+    }
+    let id: string;
+    do {
+      next += 1;
+      id = `${prefix}-${next}`;
+    } while (options.taken.has(id));
+    images.push({ id, data });
+    return id;
+  };
+  const lookup = (src: string): string | undefined => {
+    if (ids.has(src)) return ids.get(src);
+    let id: string | undefined;
+    if (src.slice(0, 5).toLowerCase() === 'data:') {
+      const data = dataUrl(src);
+      if (typeof data === 'string') {
+        problem('resource.image_unsupported', `The image is ${data}; it is left out.`);
+      } else {
+        id = add(src, data, 'data');
+      }
+    } else {
+      const url = remoteUrl(src, options.baseUrl);
+      if (url !== undefined) {
+        const data = options.fetched.get(url);
+        if (ids.has(url)) id = ids.get(url);
+        else if (data !== undefined) id = add(src, data, 'url');
+        else if (!remote.includes(url)) remote.push(url);
+        if (data !== undefined) ids.set(url, id);
+      }
+    }
+    ids.set(src, id);
+    return id;
+  };
+  return { lookup, images, remote };
+}
+
+/**
+ * Fetches remote images through the caller's `fetch`, at most `MOST_FETCHES`, each in turn so the
+ * order of requests is the same every time. A failed fetch warns, or fails the print when `strict`.
+ */
+export async function fetchImages(
+  urls: readonly string[],
+  fetch: ((url: string) => Promise<Uint8Array>) | undefined,
+  strict: boolean,
+  warnings: PrintWarning[],
+): Promise<Map<string, Uint8Array>> {
+  const fetched = new Map<string, Uint8Array>();
+  const missing = (url: string, why: string) => {
+    const message = `The image ${short(url)} ${why}; it is left out.`;
+    if (strict) throw new PrintError('resource.image_missing', message);
+    warnings.push({ code: 'resource.image_missing', message });
+  };
+  for (const [i, url] of urls.entries()) {
+    if (fetch === undefined) {
+      missing(url, 'needs resources.fetch to load');
+      continue;
+    }
+    if (i >= MOST_FETCHES) {
+      missing(url, `is past the limit of ${MOST_FETCHES} remote images`);
+      continue;
+    }
+    try {
+      const data = await fetch(url);
+      if (!(data instanceof Uint8Array)) missing(url, 'was not fetched as bytes');
+      else if (data.length > MOST_IMAGE_BYTES) missing(url, 'is over the size limit');
+      else fetched.set(url, data);
+    } catch (error) {
+      if (error instanceof PrintError) throw error;
+      missing(url, 'could not be fetched');
+    }
+  }
+  return fetched;
+}
