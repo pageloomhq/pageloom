@@ -244,6 +244,20 @@ export const CASES: GoldenCase[] = [
     },
     'print-variants',
   ),
+  printCase(
+    'minutes',
+    {
+      page: { size: 'A6', margins: { top: '14mm', right: '10mm', bottom: '14mm', left: '10mm' } },
+      css: 'body { font-size: 8.5pt } h1 { font-size: 13pt } h2 { font-size: 10pt } th, td { padding: 2pt 3pt }',
+      toc: { enabled: true, levels: [1, 2], title: 'Contents' },
+      footer: {
+        html: '<p class="f">Page <span class="pageNumber"></span></p>',
+        css: '.f { margin: 0; font-size: 7.5pt; text-align: center }',
+        distance: '6mm',
+      },
+    },
+    'print-toc',
+  ),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),

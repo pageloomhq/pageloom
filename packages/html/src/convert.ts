@@ -170,6 +170,13 @@ export interface HtmlOptions {
    * returns nothing for are reported and left out.
    */
   images?: (src: string) => string | undefined;
+  /** Heading levels (1 to 6) that become PDF bookmarks; none by default. Empty headings never do. */
+  bookmarks?: readonly number[];
+  /**
+   * A table of contents of the headings of `levels`, with page numbers: at the start of the body, or
+   * in place of each `<div data-toc>` (`marker`). `title`, if given, is a paragraph above it.
+   */
+  toc?: { levels: readonly number[]; title?: string; position: 'start' | 'marker' };
 }
 
 const ASSET_PREFIX = 'asset:';
@@ -439,6 +446,59 @@ class Converter {
     };
   }
 
+  /** Set once a `data-toc` marker has taken the table of contents. */
+  tocPlaced = false;
+
+  /** The table of contents' blocks: its title, if any, then the list. */
+  tocItems(style: ComputedStyle): Block[] {
+    const toc = this.options.toc;
+    if (!toc) return [];
+    // The title is set larger and bold, the lines in the text's own size, with a line's gap after.
+    const size = style.fontSize;
+    const heading = toc.title?.trim()
+      ? this.paragraph([{ r: 'text', text: toc.title.trim() }], {
+          ...style,
+          fontSize: round(size * 1.4),
+          bold: true,
+        })
+      : undefined;
+    const title =
+      heading &&
+      ({
+        ...heading,
+        paragraph: {
+          ...(heading as { paragraph?: object }).paragraph,
+          spaceAfter: round(size * 0.6),
+        },
+      } as Block);
+    // The engine sets the entries in a style named `toc`, when there is one: the text's size and colour.
+    // Entries get at least 1.5 lines of room, so that a contents list reads as a list.
+    this.namedStyles.set('toc', {
+      name: 'toc',
+      style: {
+        ...BASE_STYLE,
+        size: round(size),
+        lineHeight: lineHeightOf(Math.max(style.lineHeight, 1.5)),
+        ...(style.color !== '#000000' && { color: style.color }),
+      },
+    });
+    const list = { id: this.id('toc'), t: 'toc', levels: [...toc.levels] } as Block;
+    // A contents list must stand in the body itself, so the gap after it is an empty box.
+    const gap = {
+      id: this.id('s'),
+      t: 'stack',
+      children: [],
+      padding: box([round(size * 1.5), 0, 0, 0]),
+    } as Block;
+    return title ? [title, list, gap] : [list, gap];
+  }
+
+  /** Whether a heading of `level` with these runs gets a bookmark: the level is asked for, and it has text. */
+  bookmarked(level: number, runs: readonly Run[]): boolean {
+    if (!this.options.bookmarks?.includes(level)) return false;
+    return runs.some((run) => run.r === 'text' && run.text.trim() !== '');
+  }
+
   paragraph(
     runs: Run[],
     style: ComputedStyle,
@@ -466,6 +526,7 @@ class Converter {
       id: this.id(level ? 'h' : 'p', element),
       t: level ? 'heading' : 'paragraph',
       ...(level && { level }),
+      ...(level && this.bookmarked(level, trimmed) && { bookmark: true }),
       style: this.styleName(base),
       runs: relative,
       ...(Object.keys(paragraph).length > 0 && { paragraph }),
@@ -620,6 +681,10 @@ class Converter {
     if (TABLE_DISPLAYS.has(style.display)) {
       this.report.add(`value display: ${style.display} (outside a table)`);
       return this.flow(element, style, listLevel);
+    }
+    if (this.options.toc?.position === 'marker' && element.attrs.has('data-toc')) {
+      this.tocPlaced = true;
+      return this.tocItems(style).map((block) => ({ block, margin }));
     }
     if (element.tag === 'hr') {
       return this.faded(one({ id: this.id('hr', element), t: 'horizontalRule' } as Block), style);
@@ -1605,6 +1670,11 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
   const blocks = converter
     .assemble(converter.flow(body, bodyStyle))
     .map((block) => hoistFlow(block, converter.report));
+  const toc = options.toc;
+  if (toc?.position === 'start') blocks.unshift(...converter.tocItems(bodyStyle));
+  if (toc?.position === 'marker' && !converter.tocPlaced) {
+    converter.report.add('table of contents marker <div data-toc> (none in the document)');
+  }
   const page = converter.page();
   const paper =
     typeof page.size === 'object' ? page.size : (presetSize(page.size) ?? PAGE_SIZES.a4);

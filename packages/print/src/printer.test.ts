@@ -75,7 +75,7 @@ describe('printing the body', () => {
   test('features not built yet warn, or fail where a file would be less safe than asked', async () => {
     const result = await printer.print({
       html: '<p>x</p>',
-      toc: { enabled: true },
+      prepend: [],
       watermark: { text: 'DRAFT' },
       css: 'p { float: left }',
     });
@@ -124,6 +124,43 @@ describe('printing the body', () => {
       'html.unsupported',
       'resource.image_missing',
     ]);
+  });
+
+  test('headings become bookmarks, as many levels as asked; header headings never do', async () => {
+    const html = '<h1>Intro</h1><h2>Scope</h2><h3>Detail</h3>';
+    const count = (pdf: Uint8Array) => text(pdf).split('/Title <').length - 1;
+    const plain = await printer.print({ html, header: { html: '<h1>Running</h1>' } });
+    expect(text(plain.pdf)).toContain('/Outlines');
+    expect(count(plain.pdf)).toBe(3);
+    const fewer = await printer.print({ html, bookmarks: { levels: [1] } });
+    expect(count(fewer.pdf)).toBe(1);
+    const none = await printer.print({ html, bookmarks: false });
+    expect(text(none.pdf)).not.toContain('/Outlines');
+  });
+
+  test('a table of contents lists the headings with their pages, at the start or a marker', async () => {
+    const chapters = Array.from(
+      { length: 3 },
+      (_, i) => `<h1 style="break-before: page">Chapter ${i + 1}</h1><p>Text</p>`,
+    ).join('');
+    const atStart = await printer.print({
+      html: chapters,
+      toc: { enabled: true, levels: [1], title: 'Contents' },
+    });
+    expect(atStart.pages).toBe(4);
+    expect(atStart.warnings.filter((w) => w.code !== 'html.unsupported')).toEqual([]);
+    const marked = await printer.print({
+      html: `<p>Before</p><div data-toc></div>${chapters}`,
+      toc: { enabled: true, position: 'marker' },
+    });
+    expect(marked.pages).toBe(4);
+    const missing = await printer.print({
+      html: chapters,
+      toc: { enabled: true, position: 'marker' },
+    });
+    expect(missing.warnings.map((w) => w.message)).toContain(
+      'table of contents marker <div data-toc> (none in the document) is not supported.',
+    );
   });
 
   test('limits: HTML bytes and pages', async () => {

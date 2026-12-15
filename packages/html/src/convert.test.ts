@@ -494,6 +494,20 @@ describe('pagination', () => {
   });
 });
 
+describe('bookmarks', () => {
+  test('headings of the asked levels with text become bookmarks', () => {
+    const { template } = htmlToTemplate(
+      '<h1>One</h1><h2>Two</h2><h3>Three</h3><h2> </h2><h2><img src="asset:x" style="height: 9pt"></h2>',
+      { bookmarks: [1, 2] },
+    );
+    const body = template.sections[0]?.body as (Block & { bookmark?: boolean })[];
+    expect(body.map((b) => b.bookmark === true)).toEqual([true, true, false, false]);
+    expect(validateTemplate(template).ok).toBe(true);
+    const none = htmlToTemplate('<h1>One</h1>').template.sections[0]?.body as Block[];
+    expect('bookmark' in (none[0] as object)).toBe(false);
+  });
+});
+
 describe('running headers and footers', () => {
   const sectionOf = (head: string, body = '<p>a</p>') => {
     const { template, unsupported } = htmlToTemplate(page(body, head));
