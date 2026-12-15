@@ -1,4 +1,4 @@
-// @pageloom/print: HTML to PDF (docs/specs/print-package.md). PR.1: options, defaults, lengths and errors.
+// @pageloom/print: HTML to PDF (docs/specs/print-package.md).
 export { PrintError, type PrintErrorCode, type PrintWarning } from './errors';
 export {
   type Box,
@@ -20,3 +20,10 @@ export {
   type SignerFn,
   type Variant,
 } from './options';
+export {
+  createPrinter,
+  type Printer,
+  type PrinterFont,
+  type PrinterSetup,
+  type PrintResult,
+} from './printer';

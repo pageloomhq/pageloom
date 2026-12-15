@@ -38,6 +38,7 @@ export { assetOf } from './resolve/asset';
 export { textOf } from './resolve/data';
 export { checkFormat, formatValue } from './resolve/format-value';
 export type { OutlineEntry } from './resolve/outline';
+export { presetSize } from './resolve/page';
 export {
   createMemoryResources,
   type MemoryFont,

@@ -8,6 +8,7 @@ import type {
   Marks,
   NumberStyle,
   PageItem,
+  PagePreset,
   PageSetup,
   Paint,
   ParagraphFormat,
@@ -17,6 +18,7 @@ import type {
   TemplateDocument,
   Width,
 } from '@pageloom/core';
+import { presetSize } from '@pageloom/engine';
 import { Cascade, type ComputedStyle, type Edge, rootStyle } from './cascade';
 import { type ElementNode, type Node, parseDocument } from './dom';
 import { Report } from './report';
@@ -130,7 +132,17 @@ const box = ([top, right, bottom, left]: number[]) => ({
   left: left ?? 0,
 });
 
+/** Page settings that win over the document's `@page` rules, as print options do. */
+export interface PageOverrides {
+  size?: PagePreset | { width: number; height: number };
+  orientation?: 'portrait' | 'landscape';
+  margins?: { top?: number; right?: number; bottom?: number; left?: number };
+}
+
 export interface HtmlOptions {
+  /** Style sheets after the document's own, so they win where specificity is equal. */
+  css?: readonly string[];
+  page?: PageOverrides;
   /**
    * The asset ID of an image source other than `asset:<id>`, which names one directly. Sources it
    * returns nothing for are reported and left out.
@@ -1259,7 +1271,23 @@ class Converter {
     if (first[1] !== margins[1] || first[3] !== margins[3]) {
       this.report.add('@page :first margin left or right');
     }
+    const forced = this.options.page ?? {};
+    if (forced.size !== undefined) {
+      size = typeof forced.size === 'object' ? forced.size : (presetSize(forced.size) ?? size);
+    }
+    if (forced.orientation !== undefined) landscape = forced.orientation === 'landscape';
+    ['top', 'right', 'bottom', 'left'].forEach((side, i) => {
+      const given = forced.margins?.[side as 'top'];
+      if (given !== undefined) {
+        // The first page's margins follow, unless `@page :first` set its own.
+        if (first[i] === margins[i]) first[i] = given;
+        margins[i] = given;
+      }
+    });
     if (typeof size === 'object' && landscape && size.width < size.height) {
+      size = { width: size.height, height: size.width };
+    }
+    if (typeof size === 'object' && forced.orientation === 'portrait' && size.width > size.height) {
       size = { width: size.height, height: size.width };
     }
     const firstPageMargins = {
@@ -1469,7 +1497,7 @@ function hoistFlow(top: Block, report: Report): Block {
 export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlResult {
   const converter = new Converter(options);
   const { root, styles } = parseDocument(html, converter.report);
-  converter.cascade = new Cascade(styles, converter.report);
+  converter.cascade = new Cascade([...styles, ...(options.css ?? [])], converter.report);
   const body =
     root.children.find((n): n is ElementNode => n.kind === 'element' && n.tag === 'body') ?? root;
   const bodyStyle = converter.style(body);
@@ -1483,9 +1511,7 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     .map((block) => hoistFlow(block, converter.report));
   const page = converter.page();
   const paper =
-    typeof page.size === 'object'
-      ? page.size
-      : (PAGE_SIZES[page.size.toLowerCase()] ?? PAGE_SIZES.a4);
+    typeof page.size === 'object' ? page.size : (presetSize(page.size) ?? PAGE_SIZES.a4);
   const margins = page.margins as { top: number; right: number; bottom: number; left: number };
   const areaOf = (m: typeof margins): Frame => ({
     x: m.left,

@@ -5,5 +5,6 @@ export {
   type HtmlOptions,
   type HtmlResult,
   htmlToTemplate,
+  type PageOverrides,
 } from './convert';
 export { HtmlError, type HtmlErrorCode, LIMITS } from './report';
