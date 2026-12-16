@@ -149,7 +149,7 @@ type DisplayCommand =
   | { op: 'link'; rect: Rect; target: { url: string } | { blockId: string } }
   | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string } | { op: 'endTag' }
   | { op: 'anchor'; blockId: string; x: number; y: number }; // destinations for links and bookmarks
-interface DisplayList { pageSize: Size; commands: DisplayCommand[]; resources: { fonts: string[]; images: string[]; pdfPages?: string[] } }
+interface DisplayList { pageSize: Size; print?: { bleed: number; marks: 'none' | 'crop' }; commands: DisplayCommand[]; resources: { fonts: string[]; images: string[]; pdfPages?: string[] } }
 ```
 
 Rules: positions in points, top-left origin (the PDF writer converts); no layout information beyond final
@@ -167,7 +167,7 @@ type Paint =
   | { kind: 'radial'; center: Point; radius: number; stops: ColorStop[] };
 ```
 
-The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 3 (the current one; `pdfPage` came with 3). The binary form starts with a magic number and a version; adding or
+The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 4 (the current one; `pdfPage` came with 3, `print` with 4: bleed and crop marks, adr/0129). The binary form starts with a magic number and a version; adding or
 reordering commands or fields raises the version. The decoder rejects anything that is not a whole list with
 values in range. Neither direction checks that saves, groups and tags are balanced.
 

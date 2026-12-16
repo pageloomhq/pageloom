@@ -168,8 +168,21 @@ export type DisplayCommand =
   | { op: 'anchor'; blockId: string; x: number; y: number };
 
 /** One page. */
+/** The most bleed a page may have: an inch. */
+export const MAX_BLEED = 72;
+
+/** Room printed outside the page, to be cut off (adr/0129). The page itself is the trim box. */
+export interface PrintMarks {
+  /** How far paint runs past each edge, in points. */
+  bleed: number;
+  /** `crop`: lines at the corners, outside the bleed, where the sheet is cut. */
+  marks: 'none' | 'crop';
+}
+
 export interface DisplayList {
   pageSize: Size;
+  /** Left out for a page without bleed or marks. */
+  print?: PrintMarks;
   commands: DisplayCommand[];
   /**
    * The fonts, images and PDF pages the commands refer to. `pdfPages` is left out where there are none, so

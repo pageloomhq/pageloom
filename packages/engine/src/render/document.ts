@@ -972,6 +972,7 @@ export async function layoutDocument(
         const onPage: RunningPage = { numbers, titles: { ...current } };
         const { number } = numbers[setup.numbering];
         page.numbering = { number, label: String(number), scope: setup.numbering };
+        if (setup.print) page.print = setup.print;
         const { background } = setup;
         if (
           background &&

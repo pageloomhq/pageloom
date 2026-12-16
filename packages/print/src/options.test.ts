@@ -82,6 +82,16 @@ describe('options', () => {
     });
   });
 
+  test('bleed is a length up to an inch; crop marks a flag (adr/0129)', () => {
+    const page = resolveOptions({
+      html: '<p>Hi</p>',
+      page: { bleed: '3mm', cropMarks: true },
+    }).page;
+    expect(page.bleed).toBeCloseTo(8.504, 3);
+    expect(page.cropMarks).toBe(true);
+    expect(() => resolveOptions({ html: '<p>Hi</p>', page: { bleed: '2in' } })).toThrow('1 inch');
+  });
+
   test('the example of the spec resolves, lengths in points', () => {
     const logo = new Uint8Array([1, 2]);
     const resolved = resolveOptions({

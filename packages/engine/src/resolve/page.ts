@@ -1,6 +1,6 @@
 // A section's page setup in points. Item 2.1 adds the remaining options.
 import type { Box, PdfPageRef, Section } from '@pageloom/core';
-import type { Size } from '@pageloom/display-list';
+import { MAX_BLEED, type PrintMarks, type Size } from '@pageloom/display-list';
 import { renderError } from '../render/error';
 
 const MM = 72 / 25.4;
@@ -78,14 +78,19 @@ export interface PageGeometry {
   continuous: boolean;
   headerDistance: number;
   footerDistance: number;
+  /** Bleed and crop marks, printed outside the page (adr/0129). */
+  print?: PrintMarks;
   /** A page of an uploaded PDF under the content (adr/0054). */
   background?: { pdf: PdfPageRef; perPage: 'all' | 'first' | 'rest' };
 }
 
 export function pageGeometry({ page }: Section, path: string): PageGeometry {
-  for (const key of ['bleed', 'cropMarks'] as const) {
-    if (page[key]) throw renderError('render.unsupported', `${path}.page.${key}`);
+  const bleed = page.bleed ?? 0;
+  if (!(bleed >= 0 && bleed <= MAX_BLEED)) {
+    throw renderError('render.unsupported', `${path}.page.bleed`, 'Bleed may be 72 pt at most.');
   }
+  const print: PrintMarks | undefined =
+    bleed > 0 || page.cropMarks ? { bleed, marks: page.cropMarks ? 'crop' : 'none' } : undefined;
   const found = typeof page.size === 'string' ? SIZES[page.size] : page.size;
   if (!found) throw renderError('render.unsupported', `${path}.page.size`);
   const continuous = page.continuous === true || /^Receipt/.test(String(page.size));
@@ -150,7 +155,11 @@ export function pageGeometry({ page }: Section, path: string): PageGeometry {
     continuous,
     headerDistance,
     footerDistance,
+    ...(print && { print }),
   };
+  if (print && continuous) {
+    throw renderError('render.unsupported', `${path}.page.bleed`, 'A roll has no bleed or marks.');
+  }
   const { background } = page;
   if (!background) return base;
   // Only a PDF page is drawn so far.

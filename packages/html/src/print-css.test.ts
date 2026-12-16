@@ -97,3 +97,35 @@ describe('generated content', () => {
     expect(unsupported).toEqual(['value content: counter(item)']);
   });
 });
+
+describe('bleed and marks (adr/0129)', () => {
+  const pageOf = (css: string, options = {}) => {
+    const { template, unsupported } = htmlToTemplate(
+      `<style>${css}</style><p>x</p>`,
+      options as never,
+    );
+    return { page: template.sections[0]?.page, unsupported };
+  };
+
+  test('@page bleed and marks: crop set the page; auto bleed is 6 pt with marks', () => {
+    expect(pageOf('@page { bleed: 3mm; marks: crop }').page).toMatchObject({
+      bleed: 8.5,
+      cropMarks: true,
+    });
+    expect(pageOf('@page { marks: crop }').page).toMatchObject({ bleed: 6, cropMarks: true });
+    const none = pageOf('@page { bleed: auto }').page;
+    expect(none?.bleed).toBeUndefined();
+    expect(none?.cropMarks).toBeUndefined();
+  });
+
+  test('cross marks and too much bleed are reported; options win over the CSS', () => {
+    expect(pageOf('@page { marks: crop cross }').unsupported).toEqual([
+      'value @page marks: crop cross',
+    ]);
+    expect(pageOf('@page { bleed: 2in }').unsupported).toEqual(['value @page bleed: 2in']);
+    const forced = pageOf('@page { bleed: 3mm; marks: crop }', {
+      page: { bleed: 0, cropMarks: false },
+    }).page;
+    expect([forced?.bleed, forced?.cropMarks]).toEqual([undefined, undefined]);
+  });
+});

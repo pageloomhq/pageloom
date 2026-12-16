@@ -24,6 +24,8 @@ export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
       --size <size>       A4, Letter, ... or "<width> <height>" such as "210mm 297mm"
       --landscape         turn the page
       --margin <m>        CSS shorthand: "20mm", "30mm 18mm", up to four lengths
+      --bleed <length>    print past each edge, to be cut off, such as "3mm"
+      --crop-marks        lines at the corners where the sheet is cut
       --header <file>     header HTML
       --footer <file>     footer HTML
       --css <file>        extra style sheet (repeatable)
@@ -235,6 +237,8 @@ function parse(args: readonly string[]) {
       size: { type: 'string' },
       landscape: { type: 'boolean' },
       margin: { type: 'string' },
+      bleed: { type: 'string' },
+      'crop-marks': { type: 'boolean' },
       header: { type: 'string' },
       footer: { type: 'string' },
       css: { type: 'string', multiple: true },
@@ -301,6 +305,8 @@ async function optionsOf(
   if (values.size !== undefined) page.size = sizeFlag(values.size);
   if (values.landscape) page.orientation = 'landscape';
   if (values.margin !== undefined) page.margins = marginFlag(values.margin);
+  if (values.bleed !== undefined) page.bleed = values.bleed as Length;
+  if (values['crop-marks']) page.cropMarks = true;
   const assets: Record<string, Uint8Array> = { ...base.resources?.images };
   for (const asset of values.asset ?? []) {
     const equals = asset.indexOf('=');

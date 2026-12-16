@@ -24,6 +24,7 @@ const MIXED = new Set([
   'print-emoji',
   'print-css-v2',
   'print-footnotes',
+  'print-bleed',
   'footnotes',
   'print-minutes',
   'print-variants',
@@ -50,8 +51,11 @@ test('an independent reader opens every case with pages of the size asked for, a
     for (const [index, page] of pages.entries()) {
       // Every case is A4 but those that choose their sizes.
       const asked = MIXED.has(golden.name) ? lists[index]?.pageSize : A4;
-      expect(page.size.width).toBeCloseTo(asked?.width ?? 0, 1);
-      expect(page.size.height).toBeCloseTo(asked?.height ?? 0, 1);
+      // Bleed and crop marks lie outside the page, on the sheet the reader shows (adr/0129).
+      const print = lists[index]?.print;
+      const out = print ? 2 * (print.bleed + (print.marks === 'crop' ? 18 : 0)) : 0;
+      expect(page.size.width).toBeCloseTo((asked?.width ?? 0) + out, 1);
+      expect(page.size.height).toBeCloseTo((asked?.height ?? 0) + out, 1);
       expect(page.data.some((value) => value < 128)).toBe(true);
     }
   }

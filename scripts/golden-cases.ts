@@ -224,6 +224,7 @@ export const CASES: GoldenCase[] = [
   printCase('css-v2', {}),
   printCase('emoji', {}),
   printCase('footnotes', {}),
+  printCase('bleed', {}),
   printCase('math', { page: { size: 'A4', margins: '20mm' } }),
   printCase('mathml', { page: { size: 'A4', margins: '20mm' } }),
   printCase('minutes', {
@@ -338,6 +339,7 @@ export const CASES: GoldenCase[] = [
 /** Compared between canvas and PDF only; they have no approved snapshots. */
 // The canvas shows a grey sheet where another PDF is (adr/0054), so a background is not compared.
 export const CANVAS_CASES: GoldenCase[] = [
-  ...CASES.filter(({ name }) => name !== 'backgrounds'),
+  // The canvas shows the trim box, without the bleed and marks a printer gets (adr/0129).
+  ...CASES.filter(({ name }) => name !== 'backgrounds' && name !== 'print-bleed'),
   goldenCase('drawing', async (resources) => drawingPage(resources.fonts)),
 ];

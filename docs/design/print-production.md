@@ -1,6 +1,6 @@
 # Bleed, crop marks and CMYK (PR.14, proposal)
 
-Status: proposed, for the user's review (adr/0129, adr/0130). Nothing here is built yet.
+Status: accepted. Bleed and crop marks are built (adr/0129); CMYK is next (adr/0130).
 
 ## What the user gets
 

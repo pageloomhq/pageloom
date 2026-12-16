@@ -24,18 +24,20 @@ import {
   type DisplayList,
   type GlyphRun,
   type LinkTarget,
+  MAX_BLEED,
   type Matrix,
   type Paint,
   type PathData,
   type PathSegment,
   type Point,
+  type PrintMarks,
   type Rect,
   type Size,
   STRUCTURE_ROLES,
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -241,6 +243,9 @@ const displayCommand = union<DisplayCommand, Op>(
 
 const displayList = struct<DisplayList>({
   pageSize: size,
+  print: optional(
+    struct<PrintMarks>({ bleed: number(0, MAX_BLEED), marks: oneOf(['none', 'crop'] as const) }),
+  ),
   commands: list(displayCommand),
   resources: struct<DisplayList['resources']>({
     fonts: list(string),
