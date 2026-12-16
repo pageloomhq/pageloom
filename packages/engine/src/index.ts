@@ -21,6 +21,8 @@ export {
   generatePdf,
   type LaidOutDocument,
   layoutDocument,
+  type MergeOptions,
+  mergePdfFiles,
   type PdfOptions,
   type RenderOptions,
   type WrittenDocument,

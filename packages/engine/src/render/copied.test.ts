@@ -6,7 +6,7 @@ import { createPdfWriter, parsePdf } from '@pageloom/pdf';
 import { copiedPages } from '../resources/copied-pages';
 import { createMemoryResources } from '../resources/memory';
 import { testPlugins } from '../testing/plugins';
-import { generatePdf, type PdfOptions, writeDocument } from './document';
+import { generatePdf, mergePdfFiles, type PdfOptions, writeDocument } from './document';
 import { RenderError } from './error';
 
 const assets = join(import.meta.dir, '../../../../assets/fonts');
@@ -205,5 +205,43 @@ describe('a copied file that cannot be used', () => {
     expect(() => copiedPages({ before: [cover] }, new Set(), { ...most, totalBytes: 10 })).toThrow(
       RenderError,
     );
+  });
+});
+
+describe('merging files', () => {
+  test('writes their pages only, in order, the same bytes each time', async () => {
+    const merge = async () => {
+      const chunks: Uint8Array[] = [];
+      const { pages } = await mergePdfFiles(
+        (chunk) => void chunks.push(chunk.slice()),
+        [back, cover],
+        {
+          subsetter,
+          now: new Date('2027-01-31T00:00:00Z'),
+        },
+      );
+      return { pages, pdf: new Uint8Array(await new Blob(chunks).arrayBuffer()) };
+    };
+    const first = await merge();
+    expect(first.pages).toBe(3);
+    const doc = parsePdf(first.pdf);
+    expect([1, 2, 3].map((n) => doc.page(n).height)).toEqual([
+      a4.height,
+      a4.height,
+      landscape.height,
+    ]);
+    expect((await merge()).pdf).toEqual(first.pdf);
+  });
+
+  test('refuses nothing to merge, and a bad file before any byte', async () => {
+    let written = 0;
+    const sink = (chunk: Uint8Array) => {
+      written += chunk.length;
+    };
+    await expect(mergePdfFiles(sink, [], { subsetter })).rejects.toBeInstanceOf(RenderError);
+    await expect(mergePdfFiles(sink, [back, external], { subsetter })).rejects.toMatchObject({
+      errors: [{ code: 'pdf.corrupt', path: 'copied.before[1]' }],
+    });
+    expect(written).toBe(0);
   });
 });

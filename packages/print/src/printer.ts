@@ -5,6 +5,7 @@ import {
   createFontCache,
   createMemoryResources,
   type MemoryFont,
+  mergePdfFiles,
   type Page,
   type PdfOptions,
   RenderError,
@@ -73,8 +74,26 @@ export interface PrintStream {
   summary: Promise<PrintSummary>;
 }
 
+/** What `merge` takes besides the files: the new file's metadata and date. */
+export interface MergeOptions {
+  metadata?: PrintOptions['metadata'];
+  output?: { createdAt?: string | Date };
+}
+
+export interface MergeResult {
+  pdf: Uint8Array;
+  pages: number;
+  /** SHA-256 of the PDF, in hex. */
+  hash: string;
+}
+
 export interface Printer {
   print(options: PrintOptions): Promise<PrintResult>;
+  /**
+   * One PDF of the pages of `files`, in order, copied as they are: no re-rendering, no header or
+   * footer (adr/0104). Links, bookmarks, form fields and tags of the files are not kept.
+   */
+  merge(files: readonly Uint8Array[], options?: MergeOptions): Promise<MergeResult>;
   /**
    * Writes the PDF to `sink` as pages are written, so memory stays flat. Nothing reaches the sink
    * until the document is laid out and within its limits. Chunks are only valid during the call.
@@ -422,6 +441,62 @@ export function createPrinter(setup: PrinterSetup): Printer {
 
   return {
     printTo,
+    async merge(files, options = {}) {
+      if (!Array.isArray(files) || files.length === 0) {
+        throw new PrintError('print.invalid_options', 'Give at least one PDF.', 'files');
+      }
+      for (const [i, file] of files.entries()) {
+        if (!(file instanceof Uint8Array)) {
+          throw new PrintError(
+            'print.invalid_options',
+            'Must be the bytes of a PDF.',
+            `files[${i}]`,
+          );
+        }
+      }
+      // The same checks as a print's, so the same metadata and dates are accepted.
+      const resolved = resolveOptions({
+        html: '',
+        ...(options.metadata !== undefined && { metadata: options.metadata }),
+        ...(options.output?.createdAt !== undefined && {
+          output: { createdAt: options.output.createdAt },
+        }),
+      });
+      const { title, author, subject, keywords, creator, language } = resolved.metadata;
+      const chunks: Uint8Array[] = [];
+      let pages: number;
+      try {
+        ({ pages } = await mergePdfFiles((chunk) => void chunks.push(chunk.slice()), files, {
+          subsetter: setup.subsetter,
+          ...(resolved.output.createdAt !== undefined && {
+            now: new Date(resolved.output.createdAt),
+          }),
+          metadata: {
+            ...(title !== undefined && { title }),
+            ...(author !== undefined && { author }),
+            ...(subject !== undefined && { subject }),
+            ...(keywords !== undefined && { keywords }),
+            ...(creator !== undefined && { creator }),
+            ...(language !== undefined && { language }),
+          },
+        }));
+      } catch (error) {
+        // A file that cannot be copied is a bad argument, named by its place in `files`.
+        const first = error instanceof RenderError ? error.errors[0] : undefined;
+        if (first?.path?.startsWith('copied.before')) {
+          const path = first.path.replace('copied.before', 'files');
+          throw new PrintError('print.invalid_options', `${first.code}: ${first.message}`, path);
+        }
+        throw error;
+      }
+      const pdf = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+      let at = 0;
+      for (const chunk of chunks) {
+        pdf.set(chunk, at);
+        at += chunk.length;
+      }
+      return { pdf, pages, hash: await sha256(pdf) };
+    },
     async print(options) {
       const chunks: Uint8Array[] = [];
       const summary = await printTo(options, (chunk) => void chunks.push(chunk.slice()));

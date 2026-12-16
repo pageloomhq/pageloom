@@ -116,6 +116,32 @@ describe('printing the body', () => {
     await expect(over).rejects.toMatchObject({ code: 'render.page_limit' });
   });
 
+  test('merge joins printed PDFs, in order, as they are', async () => {
+    const a5 = (await printer.print({ html: '<h1>One</h1>', page: { size: 'A5' } })).pdf;
+    const long = await printer.print({ html: `<table>${rows(80)}</table>` });
+    const options = { metadata: { title: 'Both' }, output: { createdAt: '2027-01-31' } };
+    const merged = await printer.merge([a5, long.pdf], options);
+    expect(merged.pages).toBe(1 + long.pages);
+    expect(mediaBox(merged.pdf)).toEqual([0, 0, 419.53, 595.28]);
+    expect(text(merged.pdf)).toContain('/Title');
+    expect(text(merged.pdf)).not.toContain('/StructTreeRoot');
+    expect((await printer.merge([a5, long.pdf], options)).hash).toBe(merged.hash);
+    expect(merged.hash).toHaveLength(64);
+  });
+
+  test('merge refuses no files, what is not bytes, and a file that is not a PDF', async () => {
+    const one = (await printer.print({ html: '<p>x</p>' })).pdf;
+    await expect(printer.merge([])).rejects.toMatchObject({ path: 'files' });
+    await expect(printer.merge([one, 'x' as never])).rejects.toMatchObject({ path: 'files[1]' });
+    await expect(printer.merge([one, new TextEncoder().encode('no')])).rejects.toMatchObject({
+      code: 'print.invalid_options',
+      path: 'files[1]',
+    });
+    await expect(
+      printer.merge([one], { output: { createdAt: 'yesterday' } }),
+    ).rejects.toMatchObject({ code: 'print.invalid_options', path: 'output.createdAt' });
+  });
+
   test('mirrored margins swap left and right on even pages', async () => {
     const page = { margins: { left: '30mm', right: '10mm' } } as const;
     const html = `<table>${rows(80)}</table>`;
