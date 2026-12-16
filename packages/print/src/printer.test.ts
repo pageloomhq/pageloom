@@ -79,9 +79,26 @@ describe('printing the body', () => {
       css: 'p { float: left }',
     });
     expect(result.warnings.map((w) => w.code)).toEqual(['print.not_supported', 'html.unsupported']);
-    await expect(
-      printer.print({ html: '<p>x</p>', output: { password: { owner: 'secret' } } }),
-    ).rejects.toThrow('output.password: Not supported yet.');
+    await expect(printer.print({ html: '<p>x</p>', output: { pdfA: '2b' } })).rejects.toThrow(
+      'output.pdfA: Not supported yet.',
+    );
+  });
+
+  test('a password encrypts the file with AES-256 and random keys', async () => {
+    const options = {
+      html: '<h1>Plans</h1><p>Private</p>',
+      metadata: { title: 'Plans' },
+      output: { password: { user: 'u', owner: 'o', permissions: ['print' as const] } },
+    };
+    const first = await printer.print(options);
+    const pdf = text(first.pdf);
+    expect(pdf).toContain('/Filter /Standard /V 5 /R 6');
+    expect(pdf).toContain(`/P ${0xfffffac4 | 0}`);
+    expect(pdf).toContain('/ExtensionLevel 8');
+    expect(pdf).not.toContain('<FEFF0050006C0061006E0073>');
+    expect(first.warnings).toEqual([]);
+    const second = await printer.print(options);
+    expect(Buffer.from(second.pdf).equals(Buffer.from(first.pdf))).toBe(false);
   });
 
   test('prepend and append copy whole pages of other PDFs, as they are', async () => {
