@@ -2,6 +2,13 @@ import type { DisplayList } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import { type FontSlot, type FontUse, nameHex, opacityName, pageContent } from './content';
 import { createEmbedder, type EmbeddedPage } from './embed';
+import {
+  checkEncryption,
+  createEncryptor,
+  type Encryptor,
+  encryptStrings,
+  type PdfEncryption,
+} from './encrypt';
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
@@ -16,7 +23,7 @@ import {
   textString,
   xmpPacket,
 } from './metadata';
-import { encodeObject, type ObjectBody } from './object';
+import { compressed, encodeObject, type ObjectBody } from './object';
 import { checkOutline, outlineObjects, type PdfOutlineItem } from './outline';
 import { type PdfDocument, parsePdf } from './parse';
 import { createStructure, recordTags } from './structure';
@@ -46,6 +53,8 @@ export interface PdfResources {
   attachments?: PdfAttachment[];
   /** The bookmarks a reader shows beside the pages, in order (adr/0080). */
   outline?: PdfOutlineItem[];
+  /** Passwords and permissions: every string and stream is encrypted with AES-256 (adr/0122). */
+  encryption?: PdfEncryption;
 }
 
 export interface PdfWriter {
@@ -130,6 +139,10 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   // A copy of the list, which is checked again at the end: the caller may change what it holds.
   const attachments = [...(resources.attachments ?? [])];
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
+  if (resources.encryption) checkEncryption(resources.encryption);
+  // Made on the first write: the keys come from the platform's random source, or the seed.
+  const given = resources.encryption;
+  let encryptor: Promise<Encryptor> | undefined;
 
   const used = new Map<string, FontUse>();
   const pages: number[] = [];
@@ -149,11 +162,16 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     await sink(chunk);
   }
 
-  async function writeObject(id: number, body: ObjectBody): Promise<void> {
+  async function writeObject(id: number, body: ObjectBody, plain = false): Promise<void> {
     if (length === 0) await emit(HEADER.slice());
     if (length > MAX_OFFSET) throw new PdfError('document is too large');
+    let written = body;
+    if (given && !plain) {
+      encryptor ??= createEncryptor(given);
+      written = await encryptBody(body, await encryptor);
+    }
     offsets[id] = length;
-    for (const chunk of encodeObject(id, body)) await emit(chunk);
+    for (const chunk of encodeObject(id, written)) await emit(chunk);
   }
 
   async function run(task: () => Promise<void>, after: 'ready' | 'finished'): Promise<void> {
@@ -440,8 +458,17 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),
           // Print at the size on the page, and show the title where the reader has a title bar.
           `/ViewerPreferences << /PrintScaling /None${metadata.title !== undefined ? ' /DisplayDocTitle true' : ''} >>`,
+          // AESV3 in a 1.7 file: Adobe's extension level 8 (adr/0122).
+          ...(given ? ['/Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 8 >> >>'] : []),
         ].join(' ');
         await writeObject(CATALOG, { dict: `${catalog}${names}${associated}` });
+        let encrypt = '';
+        if (given) {
+          encryptor ??= createEncryptor(given);
+          const at = nextId++;
+          await writeObject(at, { dict: (await encryptor).dict }, true);
+          encrypt = ` /Encrypt ${reference(at)}`;
+        }
 
         // The file ID is the hash of the chunk hashes, so the file is never held in memory.
         const all = new Uint8Array(digests.length * 32);
@@ -453,9 +480,17 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           (_, i) => `${String(offsets[i + 1]).padStart(10, '0')} 00000 n \n`,
         );
         const xref = `xref\n0 ${nextId}\n0000000000 65535 f \n${table.join('')}`;
-        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /Info ${reference(info)} /ID [<${fileId}> <${fileId}>] >>\n`;
+        const trailer = `trailer\n<< /Size ${nextId} /Root ${reference(CATALOG)} /Info ${reference(info)}${encrypt} /ID [<${fileId}> <${fileId}>] >>\n`;
         await emit(new TextEncoder().encode(`${xref}${trailer}startxref\n${length}\n%%EOF\n`));
       }, 'finished');
     },
   };
+}
+
+/** An object with its strings and stream encrypted; the stream is compressed first, as it would be. */
+async function encryptBody(body: ObjectBody, encryptor: Encryptor): Promise<ObjectBody> {
+  const dict = await encryptStrings(body.dict, encryptor);
+  if (!body.stream) return { dict };
+  const data = body.filter ? body.stream : compressed(body.stream);
+  return { dict, stream: await encryptor.encrypt(data), filter: body.filter ?? 'FlateDecode' };
 }

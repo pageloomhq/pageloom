@@ -146,7 +146,6 @@ const withoutToc = ({ toc: _, ...rest }: HtmlOptions): HtmlOptions => rest;
  */
 function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] {
   const refused: [boolean, string][] = [
-    [resolved.output.password !== undefined, 'output.password'],
     [resolved.output.signature !== undefined, 'output.signature'],
     [resolved.output.pdfA !== false, 'output.pdfA'],
     [resolved.page.ranges !== undefined, 'page.ranges'],
@@ -523,6 +522,16 @@ export function createPrinter(setup: PrinterSetup): Printer {
       }),
       // Their pages are copied as they are: no header, footer, watermark or page number (adr/0103).
       copied: { before: resolved.prepend, after: resolved.append },
+      // Random keys for each file, so encrypted output is not byte-identical (adr/0122).
+      ...(resolved.output.password && {
+        encryption: {
+          ...(resolved.output.password.user !== undefined && {
+            userPassword: resolved.output.password.user,
+          }),
+          ownerPassword: resolved.output.password.owner,
+          permissions: resolved.output.password.permissions,
+        },
+      }),
     };
     return { started, parse, resolved, template, warnings, pdfOptions };
   }

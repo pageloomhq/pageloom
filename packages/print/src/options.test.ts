@@ -158,6 +158,9 @@ describe('options', () => {
     expect(refused({ html: '', output: { password: { owner: '' } } })).toBe(
       'print.invalid_options output.password.owner',
     );
+    expect(refused({ html: '', output: { password: { owner: 'a', user: 'b\n' } } })).toBe(
+      'print.invalid_options output.password.user',
+    );
     expect(refused({ html: '', output: { createdAt: 'yesterday' } })).toBe(
       'print.invalid_options output.createdAt',
     );

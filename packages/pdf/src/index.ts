@@ -7,6 +7,7 @@ export {
 } from './attachments';
 export * from './check';
 export { BackgroundError } from './embed';
+export { type PdfEncryption, type PdfPermission, permissionBits } from './encrypt';
 export { PdfError } from './error';
 export { type Embedding, embeddingPermission } from './font/permission';
 export { type FontFaceInfo, fontFace } from './font/sfnt';

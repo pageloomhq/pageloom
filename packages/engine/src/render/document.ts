@@ -18,6 +18,7 @@ import {
   createPdfWriter,
   ImageError,
   type PdfAttachment,
+  type PdfEncryption,
   type PdfMetadata,
   type PdfSink,
 } from '@pageloom/pdf';
@@ -1080,6 +1081,11 @@ export interface PdfOptions extends RenderOptions {
   /** Files to carry inside the PDF, as they are (adr/0052). */
   attachments?: PdfAttachment[];
   /**
+   * Passwords and permissions (AES-256). The keys are random, so the bytes differ from file to file
+   * unless `seed` is given, for tests (adr/0122).
+   */
+  encryption?: PdfEncryption;
+  /**
    * Called once the document is laid out, before the first byte goes to the sink; throwing stops
    * the write. Hosts that stream use it to refuse a document (too many pages) before sending any of it.
    */
@@ -1125,6 +1131,7 @@ export async function writeDocument(
       metadata: { ...metadata, ...dates },
       ...(options.tagged !== undefined && { tagged: options.tagged }),
       ...(options.attachments && { attachments: options.attachments }),
+      ...(options.encryption && { encryption: options.encryption }),
       ...(document.outline.length > 0 && {
         outline: document.outline.map(({ title, level, blockId }) => ({
           title,
@@ -1178,6 +1185,8 @@ export interface MergeOptions {
   metadata?: Omit<PdfMetadata, 'created' | 'modified'>;
   /** The generation time; the engine never reads the clock (adr/0048). */
   now?: Date;
+  /** Passwords and permissions for the merged file (adr/0122). */
+  encryption?: PdfEncryption;
 }
 
 /**
@@ -1202,6 +1211,7 @@ export async function mergePdfFiles(
       metadata: { ...options.metadata, ...dates },
       // Every page is an artifact: a structure tree would hold nothing.
       tagged: false,
+      ...(options.encryption && { encryption: options.encryption }),
     });
   } catch (error) {
     if (!(error instanceof BackgroundError)) throw error;

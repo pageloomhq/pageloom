@@ -576,6 +576,13 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     const user = optional(found, 'user', path, string);
     const owner = string(found.owner, join(path, 'owner'));
     if (owner === '') fail(join(path, 'owner'), 'Must not be empty.');
+    for (const [name, value] of [
+      ['user', user],
+      ['owner', owner],
+    ] as const) {
+      const control = [...(value ?? '')].some((c) => c < ' ' || c === '\u007f');
+      if (control) fail(join(path, name), 'Must not hold control characters.');
+    }
     return {
       ...(user !== undefined && { user }),
       owner,
