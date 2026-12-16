@@ -32,6 +32,7 @@ jobs:
       - run: bun run browser:install --with-deps
       - run: bun run check:identity
       - run: bun run check:html-styles
+      - run: bun run check:preview
       - run: bun run build
       - run: bun run check:size
       - run: bun run bench

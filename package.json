@@ -31,6 +31,7 @@
     "check:canvas": "bun run scripts/canvas-check.ts",
     "check:identity": "bun run scripts/identity-check.ts",
     "check:html-styles": "bun run scripts/html-styles-check.ts",
+    "check:preview": "bun run scripts/preview-check.ts",
     "check:format": "bun run scripts/format-check.ts",
     "browser:install": "bun run --cwd packages/testing playwright-core install --only-shell chromium"
   },

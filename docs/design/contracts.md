@@ -23,9 +23,10 @@ Template JSON + Data JSON
 | `@pageloom/engine` | `core`, `display-list`, `pdf` | `plugins` implementations, React, DOM |
 | `@pageloom/plugins` | `core`, `display-list`, `engine` (plugin API types) | React (except `panel.tsx`) |
 | `@pageloom/html` | `core`, `engine` | React, DOM |
-| `@pageloom/print` | `core`, `display-list`, `pdf`, `engine`, `html`, `plugins` (adr/0091); `print-fonts-noto` from `src/server.ts` and `src/cli.ts` only (adr/0098) | React, DOM; `node:*`/`bun:*` outside `src/cli.ts` and `src/server.ts` |
+| `@pageloom/print` | `core`, `display-list`, `pdf`, `engine`, `html`, `plugins` (adr/0091); `print-fonts-noto` from `src/server.ts` and `src/cli.ts` only (adr/0098) | React, DOM; `node:*`/`bun:*` outside its server files (`src/cli.ts`, `src/server.ts`, `src/default-printer.ts`, `src/pool.ts`, `src/worker.ts`, `src/http.ts`; adr/0110, adr/0111) |
 | `@pageloom/print-fonts-noto` | none (adr/0097) | React, DOM; `node:*`/`bun:*` outside `src/server.ts` |
 | `@pageloom/print-images` | none (adr/0108) | React, DOM; `node:*`/`bun:*` outside `src/server.ts` |
+| `@pageloom/print-preview` | `display-list`, `engine`, `pdf`, `print` (adr/0112) | React; `node:*`/`bun:*`. Browser only: DOM and canvas |
 | `@pageloom/designer` | `core`, `engine`, `plugins`, `display-list`, `ui` | `db` |
 
 The engine knows plugins only through the registry it is given at start-up; it never imports them.

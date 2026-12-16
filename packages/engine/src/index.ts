@@ -1,5 +1,12 @@
 // The engine's public API (docs/design/engine.md, "Public API"; adr/0056). Everything a host or a plugin
 // may use is exported here; `internal.ts` holds the rest, with no promise that it stays.
+
+// The canvas backend, for previews that match the PDF (adr/0112).
+export {
+  type CanvasSurface,
+  type DrawOptions as CanvasDrawOptions,
+  drawPage as drawCanvasPage,
+} from './canvas/draw';
 export * from './contracts';
 export {
   type CaretRect,
@@ -53,4 +60,5 @@ export {
 export { firstStrong } from './text/bidi';
 export { createFontCache, type FontCache } from './text/font-cache';
 export { createLayoutCache, type LayoutCache, type LayoutCacheStats } from './text/layout-cache';
+export { type LoadedFont, loadFont } from './text/shape';
 export { engineVersion } from './version';

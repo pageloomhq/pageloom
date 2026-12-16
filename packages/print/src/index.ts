@@ -31,6 +31,7 @@ export {
   type Printer,
   type PrinterFont,
   type PrinterSetup,
+  type PrintLayout,
   type PrintResult,
   type PrintSink,
   type PrintStream,

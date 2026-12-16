@@ -171,7 +171,7 @@ function handlerOf(options: PrintServerOptions) {
       const { pdf, ...rest } = result;
       return json({ ...rest, pdf: base64(pdf) });
     }
-    return new Response(result.pdf, {
+    return new Response(result.pdf as Uint8Array<ArrayBuffer>, {
       headers: {
         'content-type': 'application/pdf',
         'content-length': String(result.pdf.length),
