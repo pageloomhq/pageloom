@@ -47,6 +47,7 @@ const PRINT_SERVER = new Set([
   'src/default-printer.ts',
   'src/pool.ts',
   'src/worker.ts',
+  'src/http.ts',
 ]);
 
 const PORTABLE = new Set([
