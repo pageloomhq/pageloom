@@ -1,0 +1,17 @@
+[
+  {
+    "file": "puppeteer-receipt.html",
+    "options": {
+      "format": "A4",
+      "printBackground": true,
+      "margin": { "top": "2cm", "right": "1.5cm", "bottom": "2cm", "left": "1.5cm" },
+      "displayHeaderFooter": true,
+      "headerTemplate": "<div style=\"font-size:8px;width:100%;text-align:right\"><span class=\"title\"></span></div>",
+      "footerTemplate": "<div style=\"font-size:8px;width:100%;text-align:center\">Page <span class=\"pageNumber\"></span> of <span class=\"totalPages\"></span></div>"
+    }
+  },
+  {
+    "file": "puppeteer-receipt.html",
+    "options": { "format": "Letter", "landscape": true, "scale": 0.8, "pageRanges": "1" }
+  }
+]

@@ -22,6 +22,8 @@
     "bench:text": "bun run scripts/bench-text.ts",
     "bench:corpus": "bun run scripts/bench-corpus.ts",
     "check:bench": "bun run scripts/bench-corpus.ts --check",
+    "conformance": "bun run scripts/conformance.ts",
+    "check:conformance": "bun run scripts/conformance.ts --check",
     "check:deps": "bun run scripts/check-deps.ts",
     "check:size": "bun run scripts/check-size.ts",
     "build:print": "bun run scripts/build-print.ts",
