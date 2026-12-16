@@ -211,8 +211,12 @@ interface LayoutContext extends MeasureContext {
 type ResourceRequest =
   | { kind: 'image'; source: ImageSource } | { kind: 'pdfPage'; ref: PdfPageRef }
   | { kind: 'text'; text: string; style?: string | Style }               // every string it will set
-  | { kind: 'symbol'; value: string };                                  // every value it will encode (adr/0045)
+  | { kind: 'symbol'; value: string }                                   // every value it will encode (adr/0045)
+  | { kind: 'math' };                                                   // a formula: loads the math font (adr/0117)
 ```
+
+`PreparedResources.math()` gives the math font after a `math` request. A text run may carry a `formula` (LaTeX
+and mode) in place of its one character `\uFFFC`; the text service lays it out on the baseline (adr/0117).
 
 Before calling a plugin, the engine replaces `field`, `pageNumber`, `pageCount`, `now` and `break` runs with text runs (page
 numbers anew for each page of running content, with provisional numbers when finding its height). A custom

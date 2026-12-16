@@ -9,6 +9,7 @@ const FILES = [
   ['latin', 'Noto Sans', 'NotoSans-Regular.ttf', 'Latn'],
   ['devanagari', 'Noto Sans Devanagari', 'NotoSansDevanagari-Regular.ttf', 'Deva'],
   ['arabic', 'Noto Sans Arabic', 'NotoSansArabic-Regular.ttf', 'Arab'],
+  ['math', 'Noto Sans Math', 'NotoSansMath-Regular.ttf', 'Zmth'],
 ] as const;
 
 export const resources = await createMemoryResources(

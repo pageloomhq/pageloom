@@ -67,6 +67,8 @@ function replace(run: Run, context: RunValues, path: string): Run {
     if (!context.reference) throw renderError('render.unsupported', path, 'References.');
     return context.reference(run, path);
   }
+  // A formula is laid out by the text service, with the math font (adr/0117).
+  if (run.r === 'formula') return run;
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };
   throw renderError('render.unsupported', path, `"${run.r}" runs.`);

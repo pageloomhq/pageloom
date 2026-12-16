@@ -1,0 +1,159 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "main",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "title",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Formulas in a document"
+            }
+          ]
+        },
+        {
+          "id": "p1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "The roots of "
+            },
+            {
+              "r": "formula",
+              "mode": "math",
+              "latex": "ax^2+bx+c=0"
+            },
+            {
+              "r": "text",
+              "text": " are given by the quadratic formula, which every student meets:"
+            }
+          ]
+        },
+        {
+          "id": "f1",
+          "t": "formula",
+          "mode": "math",
+          "latex": "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}",
+          "display": "block"
+        },
+        {
+          "id": "p2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A circle of radius "
+            },
+            {
+              "r": "formula",
+              "mode": "math",
+              "latex": "r"
+            },
+            {
+              "r": "text",
+              "text": " has area "
+            },
+            {
+              "r": "formula",
+              "mode": "math",
+              "latex": "\\pi r^2"
+            },
+            {
+              "r": "text",
+              "text": ", and the series "
+            },
+            {
+              "r": "formula",
+              "mode": "math",
+              "latex": "\\sum_{n=1}^{\\infty}\\frac{1}{n^2}=\\frac{\\pi^2}{6}"
+            },
+            {
+              "r": "text",
+              "text": " sits inside the line, which grows to make room for it."
+            }
+          ]
+        },
+        {
+          "id": "f2",
+          "t": "formula",
+          "mode": "math",
+          "latex": "\\int_0^1 x^2\\,dx=\\frac{1}{3}",
+          "display": "block"
+        },
+        {
+          "id": "p3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Water is "
+            },
+            {
+              "r": "formula",
+              "mode": "chem",
+              "latex": "H2O"
+            },
+            {
+              "r": "text",
+              "text": " and sulfate is "
+            },
+            {
+              "r": "formula",
+              "mode": "chem",
+              "latex": "SO4^2-"
+            },
+            {
+              "r": "text",
+              "text": ". Burning methane:"
+            }
+          ]
+        },
+        {
+          "id": "f3",
+          "t": "formula",
+          "mode": "chem",
+          "latex": "CH4 + 2O2 -> CO2 + 2H2O",
+          "display": "block"
+        },
+        {
+          "id": "p4",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A matrix in display: "
+            }
+          ]
+        },
+        {
+          "id": "f4",
+          "t": "formula",
+          "mode": "math",
+          "latex": "A=\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}",
+          "display": "block"
+        }
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

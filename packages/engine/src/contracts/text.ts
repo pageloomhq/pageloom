@@ -1,5 +1,5 @@
 // What plugins use to set text: they never load fonts or shape glyphs themselves.
-import type { ParagraphFormat, VerticalAlign } from '@pageloom/core';
+import type { FormulaMode, ParagraphFormat, VerticalAlign } from '@pageloom/core';
 import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { LineBox } from './layout';
 
@@ -38,6 +38,12 @@ export interface ResolvedStyle {
   fallback?: readonly string[];
 }
 
+/** A formula in a line, in LaTeX; `chem` text is the inside of `\ce{…}`. */
+export interface InlineFormula {
+  latex: string;
+  mode: FormulaMode;
+}
+
 /** A picture set in the text, in points, standing for the one character of its run's text. */
 export interface InlineImage {
   assetId: string;
@@ -50,7 +56,17 @@ export interface TextContent {
    * A run with an `image` has `\uFFFC` as its text. The picture stands on the baseline, may be
    * broken at either side and never inside, and is drawn as a picture, not as a glyph.
    */
-  runs: { text: string; style: ResolvedStyle; link?: LinkTarget; image?: InlineImage }[];
+  runs: {
+    text: string;
+    style: ResolvedStyle;
+    link?: LinkTarget;
+    image?: InlineImage;
+    /**
+     * A formula in place of the run's one character, `\uFFFC`, on the text baseline at the run's
+     * size; it is never broken inside (adr/0117).
+     */
+    formula?: InlineFormula;
+  }[];
   /** The paragraph's settings. */
   style: ResolvedStyle;
 }

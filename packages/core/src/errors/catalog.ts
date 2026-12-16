@@ -91,6 +91,7 @@ export const ERROR_CODES = {
   'resource.font_preview_only':
     'A font allows embedding only for viewing and printing the document.',
   'resource.font_whole': 'A font may not be subset, so the document holds all of it.',
+  'math.parse_error': 'A formula cannot be read.',
   'image.not_found': 'An image is not available.',
   'image.unsupported': 'This kind of image is not supported.',
   'image.corrupt': 'An image file is damaged and cannot be read.',

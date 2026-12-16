@@ -77,6 +77,7 @@ const context: LayoutContext = {
       data: new Uint8Array(),
     }),
     pdfPage: () => ({}) as never,
+    math: () => ({}) as never,
   },
   measureChildren: () => ({ min: 0, max: 0 }),
   layoutChildren: () => [],

@@ -1,0 +1,104 @@
+// A formula on its own line (adr/0117): laid out in display style with the math font, centred, and never
+// divided between pages. Formulas in a sentence are runs, which the text service sets.
+import type { BuiltInBlock } from '@pageloom/core';
+import type { Paint } from '@pageloom/display-list';
+import {
+  type BlockPlugin,
+  formulaProblem,
+  layoutFormula,
+  type MathBox,
+  mathCommands,
+  renderError,
+} from '@pageloom/engine';
+import { issue, unsupported } from '../shared/issues';
+import { formulaSchema } from './schema';
+
+export type FormulaBlock = Extract<BuiltInBlock, { t: 'formula' }>;
+
+export interface FormulaContent {
+  box: MathBox;
+  fontId: string;
+  color: Paint;
+  /** From the box's left to the formula's, and from its top to the baseline. */
+  x: number;
+  baseline: number;
+}
+
+/** Room above and below where the style sets none, in points. */
+export const SPACE = 6;
+/** A formula wider than its room is set smaller, down to this share of its size. */
+export const LEAST_SCALE = 0.5;
+
+const display = (block: FormulaBlock) => ({ latex: block.latex, mode: block.mode });
+
+export const formula: BlockPlugin<FormulaBlock, FormulaContent> = {
+  apiVersion: 1,
+  type: 'formula',
+  version: 1,
+  schema: formulaSchema,
+  defaults: { mode: 'math', latex: '', display: 'block' },
+  validate(block, { path }) {
+    const problem = formulaProblem(block.latex, block.mode);
+    return [
+      ...(problem
+        ? [
+            issue(
+              'math.parse_error',
+              `${path}.latex`,
+              `${problem.message} (at ${problem.position})`,
+            ),
+          ]
+        : []),
+      ...unsupported(block, ['numbered'], path),
+    ];
+  },
+  dataPaths: () => [],
+  resources: () => [{ kind: 'math' }],
+  measure(block, { resources, style }) {
+    const box = layoutFormula(resources.math(), display(block), style.size, 'display', block.id);
+    return { min: box.width, max: box.width };
+  },
+  layout(block, { resources, style }, width) {
+    const font = resources.math();
+    const { size, color, spaceBefore = SPACE, spaceAfter = SPACE } = style;
+    let box = layoutFormula(font, display(block), size, 'display', block.id);
+    if (box.width > width && width > 0) {
+      // Smaller to fit, as far as it stays readable.
+      const scale = width / box.width;
+      if (scale < LEAST_SCALE) {
+        throw renderError('render.text', block.id, 'The formula is far wider than its room.');
+      }
+      box = layoutFormula(font, display(block), size * scale, 'display', block.id);
+    }
+    const height = spaceBefore + box.ascent + box.descent + spaceAfter;
+    return {
+      id: block.id,
+      type: 'formula',
+      kind: 'atomic',
+      x: 0,
+      y: 0,
+      width,
+      height,
+      content: {
+        box,
+        fontId: font.id,
+        color,
+        x: Math.max(0, (width - box.width) / 2),
+        baseline: spaceBefore + box.ascent,
+      },
+      children: [],
+      breaks: [],
+      keep: {},
+      source: { blockId: block.id, path: block.id },
+    };
+  },
+  draw({ content }, { origin, emit }) {
+    if (!content) return;
+    const { box, fontId, color } = content;
+    const at = { fontId, color, x: origin.x + content.x, baseline: origin.y + content.baseline };
+    for (const command of mathCommands(box, at)) emit(command);
+  },
+  tags: () => 'Formula',
+  // Read out as its LaTeX until spoken math comes (PR.11d).
+  alt: (block) => block.latex,
+};

@@ -53,6 +53,7 @@ import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
 import { checkFrames, inFrames } from '../resolve/frames';
 import { numberLists } from '../resolve/lists';
+import { loadMathFont } from '../resolve/math-font';
 import { type OutlineEntry, outlineOf } from '../resolve/outline';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
 import { indexBlocks, plain, referenceText } from '../resolve/refs';
@@ -517,6 +518,8 @@ export async function layoutDocument(
   const needs: TextNeed[] = [];
   let characters = 0;
   let symbols = 0;
+  // The first block that sets a formula, for which the math font is loaded.
+  let mathFirst: string | undefined;
   const images = createDocumentImages();
   let symbolBytes = 0;
   const collect = (block: Block) => {
@@ -543,6 +546,10 @@ export async function layoutDocument(
         if (symbols > MOST_SYMBOLS || symbolBytes > MOST_SYMBOL_BYTES) {
           throw renderError('render.symbol_limit', block.id);
         }
+        continue;
+      }
+      if (request.kind === 'math') {
+        mathFirst ??= block.id;
         continue;
       }
       if (request.kind === 'image') {
@@ -637,7 +644,18 @@ export async function layoutDocument(
     }
   }
   const fonts = await loadFonts(template, resources, needs, fontCache);
-  const text = createTextService(fonts.chain, layoutCache);
+  const math =
+    mathFirst === undefined ? undefined : await loadMathFont(resources, fontCache, mathFirst);
+  const mathOf = () => {
+    if (!math) throw renderError('resource.font_missing', undefined, 'No formula asked for one.');
+    return math.font;
+  };
+  // The files the writer embeds: the math font's too, once.
+  const fontFiles =
+    math && !fonts.data.some((file) => file.id === math.file.id)
+      ? [...fonts.data, math.file]
+      : fonts.data;
+  const text = createTextService(fonts.chain, layoutCache, math && mathOf);
   // Text that was shrunk to fit its box, by block: the smallest scale it was laid out at.
   const shrunk = new Map<string, number>();
   // Text taller than its box, by block: the most it was, in points.
@@ -664,6 +682,7 @@ export async function layoutDocument(
   const prepared: PreparedResources = {
     image: images.image,
     pdfPage: pdfPages.page,
+    math: mathOf,
   };
 
   // The blocks as their plugins saw them, and the context each was laid out in.
@@ -1014,9 +1033,9 @@ export async function layoutDocument(
       characters,
       images: files.length,
       pdfPages: pdfPages.files().length,
-      fonts: fonts.data.length,
+      fonts: fontFiles.length,
     },
-    fonts: fonts.data,
+    fonts: fontFiles,
     warnings: [...lintWarnings, ...contentsWarnings, ...fonts.warnings],
     shrunk,
     overflowed,
@@ -1033,7 +1052,7 @@ export async function layoutDocument(
     displayLists,
     outline,
     trace,
-    fonts: fonts.data,
+    fonts: fontFiles,
     images: files,
     pdfPages: pdfPages.files(),
     warnings: [...contentsWarnings, ...fonts.warnings],

@@ -279,7 +279,7 @@
     "family": "Noto Sans Math",
     "weight": 400,
     "style": "normal",
-    "scripts": ["Zsym"],
+    "scripts": ["Zsym", "Zmth"],
     "release": "NotoSansMath-v3.000",
     "source": "https://github.com/notofonts/math",
     "license": "NotoSansMath-OFL.txt",

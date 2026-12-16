@@ -229,7 +229,7 @@ export const NOTO_FACES: readonly NotoFace[] = [
     family: 'Noto Sans Math',
     weight: 400,
     style: 'normal',
-    scripts: ['Zsym'],
+    scripts: ['Zsym', 'Zmth'],
     sha256: 'd51afd5739c7ba6c44fcab35a88160e25dfb69a2d4ad0bd99533f8d894af1f96',
   },
 ];

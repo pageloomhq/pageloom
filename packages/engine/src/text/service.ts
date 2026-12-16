@@ -2,6 +2,8 @@
 import type { LinkTarget } from '@pageloom/display-list';
 import type { LeaderLine, LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
+import type { MathFont } from '../math/font';
+import { layoutFormula } from '../math/formula';
 import { renderError } from '../render/error';
 import { firstStrong } from './bidi';
 import { TextError } from './error';
@@ -65,7 +67,12 @@ const tabStops = ({ tabStops = [] }: ResolvedStyle) =>
 /** The fonts for a style: its own first, then the fallbacks. */
 export type FontChain = (style: ResolvedStyle) => readonly LoadedFont[];
 
-export function createTextService(chain: FontChain, cache?: LayoutCache): TextService {
+export function createTextService(
+  chain: FontChain,
+  cache?: LayoutCache,
+  /** The math font, for text with formulas in it (adr/0117). */
+  math?: () => MathFont,
+): TextService {
   const prepare = ({ runs, style }: TextContent, scale = 1) => {
     const written = runs.filter((run) => run.text !== '');
     // Empty text is set in the style of its first run.
@@ -90,6 +97,19 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
       const fonts = chain(run.style);
       const drawn = drawnAs(run.style, fonts[0], scale);
       const language = lang === undefined ? {} : { lang };
+      if (run.formula) {
+        if (run.text !== '\uFFFC') throw new TextError('a formula stands for one character');
+        if (!math) throw new TextError('formulas need a math font');
+        const font = math();
+        const box = layoutFormula(font, run.formula, drawn.size, 'text');
+        const inline = {
+          width: box.width,
+          height: box.ascent,
+          depth: box.descent,
+          formula: { box, fontId: font.id },
+        };
+        return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
+      }
       if (run.image) {
         // One character stands for the picture, which has no marks of its own.
         if (run.text !== '\uFFFC') throw new TextError('a picture stands for one character');
@@ -221,14 +241,22 @@ export function createTextService(chain: FontChain, cache?: LayoutCache): TextSe
       return { lines, height: total, ...(scale < 1 && { scale }) };
     },
   };
-  return cache ? remembered(service, chain, cache) : service;
+  return cache ? remembered(service, chain, cache, math) : service;
 }
 
 /** The service, answering from `cache` what it has been asked before (adr/0058). */
-function remembered(service: TextService, chain: FontChain, cache: LayoutCache): TextService {
+function remembered(
+  service: TextService,
+  chain: FontChain,
+  cache: LayoutCache,
+  math?: () => MathFont,
+): TextService {
+  // Formulas are laid out in the math font, which the key names where there are any.
+  const withMath = (key: string, content: TextContent) =>
+    content.runs.some((run) => run.formula) ? `${key}\n${math?.().id ?? ''}` : key;
   return {
     measure(content) {
-      const key = textKey('measure', content, chain);
+      const key = withMath(textKey('measure', content, chain), content);
       const found = cache.find(key) as { min: number; max: number } | undefined;
       if (found) return { ...found };
       const made = service.measure(content);
@@ -236,7 +264,7 @@ function remembered(service: TextService, chain: FontChain, cache: LayoutCache):
       return made;
     },
     layout(content, width, box) {
-      const key = textKey('layout', content, chain, width, box);
+      const key = withMath(textKey('layout', content, chain, width, box), content);
       const found = cache.find(key) as ReturnType<TextService['layout']> | undefined;
       if (found) return { ...found, lines: copyLines(found.lines) };
       const made = service.layout(content, width, box);
