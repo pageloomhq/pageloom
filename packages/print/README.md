@@ -133,6 +133,9 @@ const { pdf } = await printer.print({ html });
 - **Bleed and crop marks:** `@page { bleed: 3mm; marks: crop }`, or `page.bleed` and `page.cropMarks`
   (CLI `--bleed 3mm --crop-marks`), print colour that reaches the page edge 3 mm past it and draw cut lines
   at the corners. The PDF's TrimBox is the page; layout does not change.
+- **CMYK:** `device-cmyk(0 20% 100% 10%)` in CSS stays CMYK in the PDF. `output.color: 'cmyk'` (CLI
+  `--cmyk`) writes every colour and PNG picture as printer inks, converted without colour management;
+  CMYK JPEGs are kept as they are. Not with PDF/A.
 - **Fast web view:** `output.linearized: true` (CLI `--linearize`) writes a linearized file, so a browser
   shows the first page before the rest arrives. Not with a password or a signature yet.
 

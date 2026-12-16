@@ -1,6 +1,6 @@
 // What `stack`, `row` and `grid` do alike: their padding, background and border.
 import type { Box, BuiltInBlock, Paint, Stroke } from '@pageloom/core';
-import type { Color, Paint as DrawnPaint } from '@pageloom/display-list';
+import { type Color, type Paint as DrawnPaint, parseColor } from '@pageloom/display-list';
 import {
   type DrawContext,
   type LayoutBox,
@@ -125,9 +125,8 @@ export function strokeIssues({ paint, dash = [] }: Stroke, path: string): Valida
   return issues;
 }
 
-/** `#rrggbb`, which the template's schema has checked, as parts from 0 to 1. */
-const colour = (value: string): Color =>
-  [1, 3, 5].map((at) => Number.parseInt(value.slice(at, at + 2), 16) / 255) as Color;
+/** `#rrggbb` or `cmyk(…)`, which the template's schema has checked, as parts from 0 to 1. */
+const colour = (value: string): Color => parseColor(value) ?? [0, 0, 0];
 
 export const solid = (paint: Paint) => {
   // Other paints are refused when the block is checked.

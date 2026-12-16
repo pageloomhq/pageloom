@@ -37,7 +37,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -48,7 +48,22 @@ const fraction = number(0, 1);
 const point = struct<Point>({ x: coordinate, y: coordinate });
 const size = struct<Size>({ width: length, height: length });
 const rect = struct<Rect>({ x: coordinate, y: coordinate, width: length, height: length });
-const color = tuple<Color>(fraction, fraction, fraction);
+// RGB or CMYK: the count of parts first (adr/0130).
+const rgb = tuple<[number, number, number]>(fraction, fraction, fraction);
+const cmyk = tuple<[number, number, number, number]>(fraction, fraction, fraction, fraction);
+const color: Codec<Color> = {
+  min: 1 + rgb.min,
+  write(out, value) {
+    check(Array.isArray(value) && (value.length === 3 || value.length === 4), 'not a colour');
+    out.u8(value.length);
+    (value.length === 3 ? rgb : cmyk).write(out, value as never);
+  },
+  read(from) {
+    const parts = from.u8();
+    check(parts === 3 || parts === 4, 'not a colour');
+    return parts === 3 ? rgb.read(from) : cmyk.read(from);
+  },
+};
 const stop = struct<ColorStop>({ at: fraction, color, opacity: optional(fraction) });
 
 type PaintKind = Paint['kind'];

@@ -1,5 +1,14 @@
 // Turns display commands into page operators. It converts coordinates and never moves anything.
-import type { DisplayList, GlyphRun, Paint, PathData, Stroke } from '@pageloom/display-list';
+import {
+  type Color,
+  type DisplayList,
+  type GlyphRun,
+  type Paint,
+  type PathData,
+  type Stroke,
+  toCmyk,
+  toRgb,
+} from '@pageloom/display-list';
 import { checkDisplayList, checkGlyph, glyphTexts, solidColor } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
@@ -64,9 +73,18 @@ function pathOperators({ segments }: PathData, height: number): string {
 const CAPS = { butt: 0, round: 1, square: 2 };
 const JOINS = { miter: 0, round: 1, bevel: 2 };
 
-function strokeOperators({ paint, width, dash = [], cap = 'butt', join = 'miter' }: Stroke) {
+/** The colour operator for a fill (`rg`, `k`) or a stroke (`RG`, `K`), by how many parts it has. */
+const colorOperator = (color: Color, stroke: boolean) => {
+  const operator = color.length === 4 ? 'k' : 'rg';
+  return `${numbers(...color)} ${stroke ? operator.toUpperCase() : operator}`;
+};
+
+function strokeOperators(
+  { paint, width, dash = [], cap = 'butt', join = 'miter' }: Stroke,
+  ink: (color: Color) => Color,
+) {
   const state = `${numbers(width)} w ${CAPS[cap]} J ${JOINS[join]} j [${numbers(...dash)}] 0 d`;
-  return `${numbers(...solidColor(paint))} RG\n${state}\n`;
+  return `${colorOperator(ink(solidColor(paint)), true)}\n${state}\n`;
 }
 
 /** A string's UTF-8 bytes in hex, which sort as the bytes do. */
@@ -78,8 +96,17 @@ export const nameHex = (text: string) =>
  * turned upside down like every other coordinate. Stops before the first and after the last colour
  * repeat their colour, as `Extend` does past the ends.
  */
-export function shadingPattern(paint: Exclude<Paint, { kind: 'solid' }>, height: number): string {
-  const stops = [...paint.stops];
+export function shadingPattern(
+  paint: Exclude<Paint, { kind: 'solid' }>,
+  height: number,
+  ink: (color: Color) => Color = (color) => color,
+): string {
+  // One colour space for the whole gradient: CMYK if any stop is in it (adr/0130).
+  const inCmyk = paint.stops.some((stop) => ink(stop.color).length === 4);
+  const stops = paint.stops.map((stop) => {
+    const color = ink(stop.color);
+    return { ...stop, color: inCmyk ? toCmyk(color) : toRgb(color) };
+  });
   const first = stops[0] as (typeof stops)[number];
   const last = stops[stops.length - 1] as (typeof stops)[number];
   if (first.at > 0) stops.unshift({ ...first, at: 0 });
@@ -99,7 +126,7 @@ export function shadingPattern(paint: Exclude<Paint, { kind: 'solid' }>, height:
     paint.kind === 'linear'
       ? `/ShadingType 2 /Coords [${numbers(paint.from.x, height - paint.from.y, paint.to.x, height - paint.to.y)}]`
       : `/ShadingType 3 /Coords [${numbers(paint.center.x, height - paint.center.y, 0, paint.center.x, height - paint.center.y, paint.radius)}]`;
-  return `<< /PatternType 2 /Shading << ${coords} /ColorSpace /DeviceRGB /Function ${fn} /Extend [true true] >> >>`;
+  return `<< /PatternType 2 /Shading << ${coords} /ColorSpace /Device${inCmyk ? 'CMYK' : 'RGB'} /Function ${fn} /Extend [true true] >> >>`;
 }
 
 /** The name of the graphics state that sets an opacity, which is made from the value. */
@@ -118,7 +145,11 @@ export function pageContent(
   pdfPages: ReadonlyMap<string, { name: string; width: number; height: number }> = new Map(),
   /** The resource name of each shading pattern, by its definition; new ones are added in order. */
   patterns: Map<string, string> = new Map(),
+  /** `cmyk` turns every colour into inks, without colour management (adr/0130). */
+  space: 'rgb' | 'cmyk' = 'rgb',
 ): {
+  /** Whether a colour was written as CMYK. */
+  cmyk: boolean;
   content: string;
   used: Map<string, FontUse>;
   annotations: string[];
@@ -135,6 +166,12 @@ export function pageContent(
 } {
   checkDisplayList(list);
   const { height } = list.pageSize;
+  let cmyk = false;
+  const ink = (color: Color): Color => {
+    const out = space === 'cmyk' ? toCmyk(color) : color;
+    if (out.length === 4) cmyk = true;
+    return out;
+  };
   const used = new Map<string, FontUse>();
   let content = '';
   const annotations: string[] = [];
@@ -160,7 +197,7 @@ export function pageContent(
       use = { glyphs: new Set(), unicode: new Map(), fallback: new Map() };
       used.set(run.fontId, use);
     }
-    content += `${numbers(...solidColor(run.color))} rg\nBT\n/${font.name} ${formatNumber(run.size)} Tf\n`;
+    content += `${colorOperator(ink(solidColor(run.color)), false)}\nBT\n/${font.name} ${formatNumber(run.size)} Tf\n`;
 
     // One TJ array per baseline. The pen follows the numbers as written, so rounding never adds up.
     const unit = Number(formatNumber(run.size)) / 1000;
@@ -244,9 +281,9 @@ export function pageContent(
 
   const paint = (path: PathData, fill: Paint | undefined, stroke: Stroke | undefined) => {
     const evenOdd = path.rule === 'evenodd' ? '*' : '';
-    if (fill?.kind === 'solid') content += `${numbers(...solidColor(fill))} rg\n`;
+    if (fill?.kind === 'solid') content += `${colorOperator(ink(solidColor(fill)), false)}\n`;
     else if (fill) {
-      const definition = shadingPattern(fill, height);
+      const definition = shadingPattern(fill, height, ink);
       let name = patterns.get(definition);
       if (name === undefined) {
         name = `G${patterns.size + 1}`;
@@ -259,7 +296,7 @@ export function pageContent(
     const apart = fill !== undefined && stroke !== undefined && alpha < 1;
     if (apart) content += `${pathOperators(path, height)}f${evenOdd}\n`;
     // The stroke settings must not reach later commands.
-    if (stroke) content += `q\n${strokeOperators(stroke)}`;
+    if (stroke) content += `q\n${strokeOperators(stroke, ink)}`;
     const operator = !stroke ? `f${evenOdd}` : fill && !apart ? `B${evenOdd}` : 'S';
     content += `${pathOperators(path, height)}${operator}\n`;
     if (stroke) content += 'Q\n';
@@ -330,6 +367,7 @@ export function pageContent(
     }
   }
   return {
+    cmyk,
     content,
     used,
     annotations,

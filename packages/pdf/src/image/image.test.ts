@@ -237,7 +237,7 @@ describe('imageInfo', () => {
   });
 
   test('refuses the JPEGs a PDF cannot hold as they are', () => {
-    expect(() => imageInfo(jpeg(0xc0, 8, 4))).toThrow('CMYK');
+    expect(() => imageInfo(jpeg(0xc0, 8, 2))).toThrow('other colour channels');
     expect(() => imageInfo(jpeg(0xc3, 8, 3))).toThrow('unusual');
     expect(() => imageInfo(jpeg(0xc9, 8, 3))).toThrow('unusual');
     expect(() => imageInfo(jpeg(0xc0, 12, 3))).toThrow('more than 8 bits');

@@ -1138,6 +1138,8 @@ export interface PdfOptions extends RenderOptions {
   encryption?: PdfEncryption;
   /** A PDF/A-2b or 3b file: sRGB output intent and identification (adr/0123). */
   pdfA?: '2b' | '3b';
+  /** `cmyk`: every colour and picture as inks, without colour management (adr/0130). */
+  color?: 'rgb' | 'cmyk';
   /**
    * Called once the document is laid out, before the first byte goes to the sink; throwing stops
    * the write. Hosts that stream use it to refuse a document (too many pages) before sending any of it.
@@ -1186,6 +1188,7 @@ export async function writeDocument(
       ...(options.attachments && { attachments: options.attachments }),
       ...(options.encryption && { encryption: options.encryption }),
       ...(options.pdfA && { pdfA: options.pdfA }),
+      ...(options.color && { color: options.color }),
       ...(document.outline.length > 0 && {
         outline: document.outline.map(({ title, level, blockId }) => ({
           title,

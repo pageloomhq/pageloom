@@ -164,6 +164,7 @@ export function color(value: string): string | 'transparent' | undefined {
   if (!text.endsWith(')') || open < 0) return undefined;
   const name = text.slice(0, open);
   if (name === 'hsl' || name === 'hsla') return hsl(text.slice(open + 1, -1));
+  if (name === 'device-cmyk') return deviceCmyk(text.slice(open + 1, -1));
   if (name !== 'rgb' && name !== 'rgba') return undefined;
   const inner = text.slice(open + 1, -1);
   const parts = inner.includes(',')
@@ -335,4 +336,30 @@ export function linearGradient(value: string): { gradient: Gradient; corner: boo
     },
     corner,
   };
+}
+
+/**
+ * `device-cmyk(c m y k)` (CSS Color 5), each a number from 0 to 1 or a percentage, as `cmyk(…)`, which
+ * stays CMYK in the PDF (adr/0130). Only an opaque or fully clear alpha is read.
+ */
+function deviceCmyk(inner: string): string | 'transparent' | undefined {
+  const parts = inner.includes(',')
+    ? commaList(inner)
+    : words(inner.split('/').join(' / ')).filter((p) => p !== '/');
+  if (parts.length < 4 || parts.length > 5) return undefined;
+  const inks = parts.slice(0, 4).map((part) => {
+    const found = dimension(part);
+    if (!found || (found.unit !== '' && found.unit !== '%')) return undefined;
+    const value = found.unit === '%' ? found.number / 100 : found.number;
+    return Math.min(1, Math.max(0, value));
+  });
+  if (inks.some((ink) => ink === undefined)) return undefined;
+  if (parts.length === 5) {
+    const alpha = dimension(parts[4] as string);
+    const value = alpha && (alpha.unit === '%' ? alpha.number / 100 : alpha.number);
+    if (value === 0) return 'transparent';
+    if (value !== 1) return undefined;
+  }
+  const text = (ink: number) => String(Math.round(ink * 10000) / 10000);
+  return `cmyk(${(inks as number[]).map(text).join(' ')})`;
 }

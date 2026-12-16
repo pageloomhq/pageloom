@@ -129,3 +129,19 @@ describe('bleed and marks (adr/0129)', () => {
     expect([forced?.bleed, forced?.cropMarks]).toEqual([undefined, undefined]);
   });
 });
+
+describe('device-cmyk() (adr/0130)', () => {
+  test('stays CMYK, in numbers or percentages; other alphas are not read', () => {
+    const { body, template, unsupported } = convert(
+      'p { color: device-cmyk(0 20% 1 0.1) } div { background: device-cmyk(0, 0, 0, 1) }',
+      '<div><p>x</p></div>',
+    );
+    expect(JSON.stringify(template)).toContain('"color":"cmyk(0 0.2 1 0.1)"');
+    expect(JSON.stringify(body)).toContain('"color":"cmyk(0 0 0 1)"');
+    expect(unsupported).toEqual([]);
+    expect(convert('p { color: device-cmyk(0 0 0 1 / 50%) }', '<p>x</p>').unsupported).toEqual([
+      'value color: device-cmyk(0 0 0 1 / 50%)',
+    ]);
+    expect(validateTemplate(template).ok).toBe(true);
+  });
+});

@@ -37,6 +37,7 @@ export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
       --title <text>      document title
       --lang <tag>        document language, such as en
       --linearize         fast web view: the first page shows before the rest of the file arrives
+      --cmyk              every colour and picture as printer inks (no colour management)
       --sign-cert <file>  sign with this certificate (DER or PEM; a PEM chain may follow it)
       --sign-key <file>   the certificate's private key (PKCS #8, PKCS #1 or SEC 1; DER or PEM)
       --sign-reason <text>  the reason the signature gives
@@ -250,6 +251,7 @@ function parse(args: readonly string[]) {
       title: { type: 'string' },
       lang: { type: 'string' },
       linearize: { type: 'boolean' },
+      cmyk: { type: 'boolean' },
       'sign-cert': { type: 'string' },
       'sign-key': { type: 'string' },
       'sign-reason': { type: 'string' },
@@ -354,10 +356,11 @@ async function optionsOf(
         ...(values.lang !== undefined && { language: values.lang }),
       },
     }),
-    ...((values['sign-cert'] !== undefined || values.linearize) && {
+    ...((values['sign-cert'] !== undefined || values.linearize || values.cmyk) && {
       output: {
         ...base.output,
         ...(values.linearize && { linearized: true }),
+        ...(values.cmyk && { color: 'cmyk' as const }),
         ...(values['sign-cert'] !== undefined && {
           signature: {
             certificate: await io.read(values['sign-cert']),

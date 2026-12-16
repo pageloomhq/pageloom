@@ -3,7 +3,9 @@
 
 export const PATTERNS = {
   id: '^[A-Za-z0-9_-]{1,64}$',
-  color: '^#[0-9A-Fa-f]{6}$',
+  // `#rrggbb`, or `cmyk(c m y k)` with parts from 0 to 1 in up to four decimals (adr/0130).
+  color:
+    '^(#[0-9A-Fa-f]{6}|cmyk\\((0|1|0?\\.[0-9]{1,4}|1\\.0{1,4})( (0|1|0?\\.[0-9]{1,4}|1\\.0{1,4})){3}\\))$',
   percent: '^[0-9]{1,3}(\\.[0-9]{1,2})?%$',
   httpsUrl: '^https://',
   pluginType: '^x-[a-z0-9-]+/[a-z0-9-]+$',
@@ -27,6 +29,22 @@ function isPercent(value: string): boolean {
   return fraction === undefined || consistsOf(fraction, DIGITS, 1, 2);
 }
 
+/** A CMYK part: 0, 1, 1.0, or a fraction such as 0.25 or .5. */
+function isInk(value: string): boolean {
+  const [whole = '', fraction, ...rest] = value.split('.');
+  if (rest.length > 0) return false;
+  if (fraction === undefined) return whole === '0' || whole === '1';
+  if (!consistsOf(fraction, DIGITS, 1, 4)) return false;
+  return whole === '' || whole === '0' || (whole === '1' && consistsOf(fraction, '0'));
+}
+
+function isColor(value: string): boolean {
+  if (value.startsWith('#')) return consistsOf(value.slice(1), `${DIGITS}abcdefABCDEF`, 6, 6);
+  if (!value.startsWith('cmyk(') || !value.endsWith(')')) return false;
+  const parts = value.slice(5, -1).split(' ');
+  return parts.length === 4 && parts.every(isInk);
+}
+
 function isPluginType(value: string): boolean {
   if (!value.startsWith('x-')) return false;
   const [vendor = '', name = '', ...rest] = value.slice(2).split('/');
@@ -36,8 +54,7 @@ function isPluginType(value: string): boolean {
 
 export const PATTERN_CHECKS: Record<string, (value: string) => boolean> = {
   [PATTERNS.id]: (v) => consistsOf(v, `${UPPER}${LOWER}${DIGITS}_-`, 1, 64),
-  [PATTERNS.color]: (v) =>
-    v.startsWith('#') && consistsOf(v.slice(1), `${DIGITS}abcdefABCDEF`, 6, 6),
+  [PATTERNS.color]: isColor,
   [PATTERNS.percent]: isPercent,
   [PATTERNS.httpsUrl]: (v) => v.startsWith('https://'),
   [PATTERNS.pluginType]: isPluginType,

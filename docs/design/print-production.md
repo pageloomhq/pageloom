@@ -1,6 +1,6 @@
 # Bleed, crop marks and CMYK (PR.14, proposal)
 
-Status: accepted. Bleed and crop marks are built (adr/0129); CMYK is next (adr/0130).
+Status: accepted and built: bleed and crop marks (adr/0129), CMYK (adr/0130). Differences are in the ADRs.
 
 ## What the user gets
 

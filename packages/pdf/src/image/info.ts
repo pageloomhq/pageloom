@@ -7,8 +7,10 @@ export interface ImageInfo {
   /** In pixels. */
   width: number;
   height: number;
-  /** 1 for greyscale and 3 for colour, not counting transparency. */
-  channels: 1 | 3;
+  /** 1 for greyscale, 3 for colour and 4 for a CMYK JPEG, not counting transparency. */
+  channels: 1 | 3 | 4;
+  /** A CMYK JPEG from Adobe's software, which stores its inks inverted. */
+  inverted?: boolean;
 }
 
 // The limits of the image design, section 4.1.
@@ -39,6 +41,7 @@ function jpegInfo(data: Uint8Array): ImageInfo {
   // The quantisation tables defined, and those the components of the frame name.
   const tables = new Set<number>();
   let named: number[] = [];
+  let adobe = false;
   while (at + 1 < data.length) {
     if (data[at] !== 0xff) throw corrupt();
     const marker = data[at + 1] as number;
@@ -55,6 +58,10 @@ function jpegInfo(data: Uint8Array): ImageInfo {
     }
     const length = word(data, at + 2);
     if (length < 2 || at + 2 + length > data.length) throw corrupt();
+    // Adobe's segment, which marks inverted inks in a CMYK JPEG.
+    if (marker === 0xee && length >= 7) {
+      adobe = String.fromCharCode(...data.subarray(at + 4, at + 9)) === 'Adobe';
+    }
     // Quantisation tables: one or several, each of 64 values of one or two bytes.
     if (marker === 0xdb) {
       let table = at + 4;
@@ -71,8 +78,8 @@ function jpegInfo(data: Uint8Array): ImageInfo {
       if (marker > 0xc2) throw new ImageError('unsupported', 'a JPEG of an unusual kind');
       const channels = data[at + 9];
       if (data[at + 4] !== 8) throw new ImageError('unsupported', 'a JPEG of more than 8 bits');
-      if (channels !== 1 && channels !== 3) {
-        throw new ImageError('unsupported', 'a CMYK JPEG, which is to be converted first');
+      if (channels !== 1 && channels !== 3 && channels !== 4) {
+        throw new ImageError('unsupported', 'a JPEG with other colour channels');
       }
       if (found || length !== 8 + 3 * channels) throw corrupt();
       named = Array.from({ length: channels }, (_, i) => {
@@ -91,7 +98,7 @@ function jpegInfo(data: Uint8Array): ImageInfo {
       let end = data.length - 2;
       while (end > at && !(data[end] === 0xff && data[end + 1] === 0xd9)) end -= 1;
       if (!found || end <= at || !named.every((table) => tables.has(table))) throw corrupt();
-      return found;
+      return found.channels === 4 && adobe ? { ...found, inverted: true } : found;
     }
     at += 2 + length;
   }

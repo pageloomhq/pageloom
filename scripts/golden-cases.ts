@@ -225,6 +225,7 @@ export const CASES: GoldenCase[] = [
   printCase('emoji', {}),
   printCase('footnotes', {}),
   printCase('bleed', {}),
+  printCase('cmyk', { output: { color: 'cmyk' } }),
   printCase('math', { page: { size: 'A4', margins: '20mm' } }),
   printCase('mathml', { page: { size: 'A4', margins: '20mm' } }),
   printCase('minutes', {
@@ -340,6 +341,7 @@ export const CASES: GoldenCase[] = [
 // The canvas shows a grey sheet where another PDF is (adr/0054), so a background is not compared.
 export const CANVAS_CASES: GoldenCase[] = [
   // The canvas shows the trim box, without the bleed and marks a printer gets (adr/0129).
-  ...CASES.filter(({ name }) => name !== 'backgrounds' && name !== 'print-bleed'),
+  // It shows inks by the plain conversion, where a reader uses a colour profile (adr/0130).
+  ...CASES.filter(({ name }) => !['backgrounds', 'print-bleed', 'print-cmyk'].includes(name)),
   goldenCase('drawing', async (resources) => drawingPage(resources.fonts)),
 ];
