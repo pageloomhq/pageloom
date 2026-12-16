@@ -14,6 +14,7 @@ https://claude.ai/artifact/QoJvgLQuR1yFTvstfC8xFk
 | `data.md` | Data shapes, binding, expressions, data schema, validation, form-fill pages |
 | `engine.md` | Engine pipeline, WebAssembly use, text, PDF output, the 19 components, public API, the 5 guarantees, speed risks and fixes |
 | `pagination.md` | Flow, headers and footers, tables across pages, keep rules, anchors, page formats and margins |
+| `footnotes.md` | Footnotes: the run, HTML `float: footnote`, numbering, placement at the page foot, tagging (PR.13a) |
 | `editor.md` | Document and design modes, rich text (Google Docs level), formula editor, browser performance budgets |
 | `tables-lists.md` | Table model and editing (merges, resizing, header rows repeated by default), tables across pages, nested lists |
 | `fonts.md` | Font sources, behaviour in PDFs, browser loading, fonts in JSON |

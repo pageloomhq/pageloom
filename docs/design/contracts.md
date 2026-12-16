@@ -101,6 +101,7 @@ interface PaginateContext {
   firstPage: number;
   record(decision: BreakDecision): void;                               // the pagination trace
   split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox]; // by the box's plugin
+  notes?: { ids: ReadonlySet<string>; rule?: string };                 // footnote boxes and their rule (adr/0128)
 }
 type PageNumbers = Record<'document' | 'section' | 'record', { number: number; count: number }>;
 interface RunningBox { height: number; layout(numbers: PageNumbers): LayoutBox; }

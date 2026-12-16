@@ -124,9 +124,12 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     }
     // A block's plugin says what its box is; a box made for no block says so itself.
     const alt = tagged && plugin && own ? plugin.alt?.(own) : undefined;
+    // A footnote's paragraph is a note, whatever its plugin says (adr/0128).
     const ownTag =
       tagged && plugin && own
-        ? { role: plugin.tags(own), ...(alt !== undefined && { alt }) }
+        ? target.tag?.role === 'Note'
+          ? target.tag
+          : { role: plugin.tags(own), ...(alt !== undefined && { alt }) }
         : undefined;
     const tag = ownTag ?? (tagged ? target.tag : undefined);
     if (tag) emit({ op: 'beginTag', ...tag });

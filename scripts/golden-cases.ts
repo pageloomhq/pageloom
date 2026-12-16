@@ -211,6 +211,7 @@ export const CASES: GoldenCase[] = [
   folderCase('captions'),
   folderCase('references'),
   folderCase('contents'),
+  folderCase('footnotes'),
   htmlCase('certificate'),
   htmlCase('handbook'),
   htmlCase('invoice'),
@@ -222,6 +223,7 @@ export const CASES: GoldenCase[] = [
   htmlCase('ticket'),
   printCase('css-v2', {}),
   printCase('emoji', {}),
+  printCase('footnotes', {}),
   printCase('math', { page: { size: 'A4', margins: '20mm' } }),
   printCase('mathml', { page: { size: 'A4', margins: '20mm' } }),
   printCase('minutes', {

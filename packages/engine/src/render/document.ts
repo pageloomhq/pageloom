@@ -52,6 +52,7 @@ import { type Captioned, newCounters, numberCaptions } from '../resolve/captions
 import { fillContents } from '../resolve/contents';
 import { branches, createExpansion, type HeldBy } from '../resolve/expand';
 import { type DocumentFonts, loadFonts, type TextNeed } from '../resolve/fonts';
+import { NOTE_SIZE, type Note, numberByPage, takeFootnotes } from '../resolve/footnotes';
 import { checkFrames, inFrames } from '../resolve/frames';
 import { numberLists } from '../resolve/lists';
 import { loadMathFont } from '../resolve/math-font';
@@ -243,6 +244,8 @@ interface PreparedSection {
   footer: Running;
   underlay: PageItem[];
   overlay: PageItem[];
+  /** The IDs of the footnote paragraphs at the end of the body, and of the rule above them (adr/0128). */
+  notes?: { ids: Set<string>; rule: string };
 }
 
 /** The items of an underlay or overlay, which stand on every page where their frames say. */
@@ -394,6 +397,20 @@ export async function layoutDocument(
       values: expansion.valuesOf(block.id),
       linkTarget: (target) => expansion.linkTarget(block.id, target),
       reference: (run, path) => {
+        const note = notes.get(run.target);
+        if (note) {
+          // The number in the text leads to the note; the note's own number leads back (adr/0128).
+          const call = run.show === 'number';
+          return {
+            r: 'text',
+            text: note.label,
+            marks: {
+              script: 'super',
+              link: `#${call ? run.target : note.call}`,
+              ...(!call && !notesStyled && { size: NOTE_SIZE }),
+            },
+          };
+        }
         const target = expansion.linkTarget(block.id, run.target);
         if (!bodyBlocks().get(target)) {
           throw renderError(
@@ -510,16 +527,30 @@ export async function layoutDocument(
       warnings: contentsWarnings,
     },
   );
-  const sections = written.map(
-    (section, at): PreparedSection => ({
+  // Footnotes leave the flow as paragraphs after the body, set at the foot of their pages (adr/0128).
+  const notes = new Map<string, Note>();
+  const notesStyled = template.styles?.footnote !== undefined;
+  const sections = written.map((section, at): PreparedSection => {
+    const listed = numberLists(filledBodies[at] as Block[], heldBy);
+    const taken = takeFootnotes(listed, heldBy, section.section.footnotes, {
+      found: notes,
+      counted: notes.size,
+      styled: notesStyled,
+    });
+    const rule = `${section.section.id}.footnotes`;
+    const hasNotes = taken.notes.length > 0;
+    return {
       ...section,
-      body: numberLists(filledBodies[at] as Block[], heldBy),
+      body: hasNotes
+        ? [...taken.body, { id: rule, t: 'horizontalRule' } as Block, ...taken.notes]
+        : taken.body,
       header: shownRunning(section.header),
       footer: shownRunning(section.footer),
       underlay: shownFramed(section.underlay),
       overlay: shownFramed(section.overlay),
-    }),
-  );
+      ...(hasNotes && { notes: { ids: new Set(taken.notes.map((note) => note.id)), rule } }),
+    };
+  });
 
   // Everything is checked and loaded before anything is measured.
   const needs: TextNeed[] = [];
@@ -808,7 +839,16 @@ export async function layoutDocument(
     const results: { setup: SectionSetup; pages: Page[]; layers: Layers }[] = [];
     let pageCount = 0;
     const lastSection = sections.at(-1)?.section;
-    for (const { section, geometry, body, header, footer, underlay, overlay } of sections) {
+    for (const {
+      section,
+      geometry,
+      body,
+      header,
+      footer,
+      underlay,
+      overlay,
+      notes: noted,
+    } of sections) {
       const { size, margins } = geometry;
       const width = size.width - margins.left - margins.right;
 
@@ -869,7 +909,14 @@ export async function layoutDocument(
         ? stack(
             body.map((block) => filled(block)),
             width,
-          ).boxes.map((box) => ({ ...box, y: 0 }))
+          ).boxes.map((box) =>
+            // The rule above the notes is a third of the width (adr/0128).
+            box.id === noted?.rule
+              ? { ...box, y: 0, width: width / 3 }
+              : noted?.ids.has(box.id)
+                ? { ...box, y: 0, tag: { role: 'Note' as const } }
+                : { ...box, y: 0 },
+          )
         : [];
       pageRoom = undefined;
       lap('layout', layoutStart);
@@ -888,6 +935,7 @@ export async function layoutDocument(
               record: (decision) => trace.push(decision),
               adjust: (found) => kept.push(found),
               split: splitBox,
+              ...(noted && { notes: noted }),
             });
       lap('paginate', paginateStart);
       pageCount += pages.length;
@@ -998,11 +1046,13 @@ export async function layoutDocument(
     pageDigits = String(pass.results.reduce((sum, result) => sum + result.pages.length, 0)).length;
     const unsettled = [...shownPages].find(([id, number]) => stands.get(id) !== number);
     pageOf = stands;
-    if (!unsettled) break;
+    // Notes numbered by page take their numbers from where the last pass put them (adr/0128).
+    const renumbered = numberByPage(notes, stands);
+    if (!unsettled && !renumbered) break;
     if (tries === MOST_PASSES + 1) {
       throw renderError(
         'render.unsupported',
-        unsettled[0],
+        unsettled?.[0],
         'The page numbers of references do not settle.',
       );
     }

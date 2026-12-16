@@ -296,7 +296,7 @@ function breakForLast(
 function breakAll(
   tree: readonly LayoutBox[],
   section: SectionSetup,
-  { firstPage, split }: PaginateContext,
+  { firstPage, split, notes }: PaginateContext,
   decided: BreakDecision[],
   kept: KeepIgnored[],
   near?: { from: number; room: 'last' | 'both' },
@@ -304,6 +304,7 @@ function breakAll(
   const ctx = {
     firstPage,
     split,
+    notes,
     record: (decision: BreakDecision) => decided.push(decision),
     adjust: (found: KeepIgnored) => kept.push(found),
   };
@@ -320,7 +321,144 @@ function breakAll(
   let area = areaOf(0);
   let cursor = area.top;
 
+  // Footnotes (adr/0128): taken out of the flow, and set at the foot of the page that shows their
+  // number, under a rule. A note too long for its page goes on at the foot of the next.
+  const noteBoxes = new Map<string, LayoutBox>();
+  let rule: LayoutBox | undefined;
+  const flow = tree.filter((box) => {
+    if (notes?.ids.has(box.id)) noteBoxes.set(box.id, box);
+    else if (notes?.rule !== undefined && box.id === notes.rule) rule = box;
+    else return true;
+    return false;
+  });
+  const ruleHeight = rule?.height ?? 0;
+  let foot: { box: LayoutBox; continues: boolean; continued: boolean }[] = [];
+  // The rests of divided notes, which go on at the next foot.
+  const tails = new WeakSet<LayoutBox>();
+  let footHeight = 0;
+  /** Notes, or their rests, that wait for the next page, in order. */
+  let carried: LayoutBox[] = [];
+  const callsOf = new WeakMap<LayoutBox, { y: number; id: string }[]>();
+  /** The notes whose numbers a box shows, with where the line of each ends. */
+  const callsIn = (box: LayoutBox): { y: number; id: string }[] => {
+    if (noteBoxes.size === 0) return [];
+    let found = callsOf.get(box);
+    if (found) return found;
+    const calls: { y: number; id: string }[] = [];
+    const walk = (inner: LayoutBox, dy: number) => {
+      for (const line of inner.lines ?? []) {
+        for (const { target } of line.links ?? []) {
+          if ('blockId' in target && noteBoxes.has(target.blockId)) {
+            calls.push({ y: dy + line.y + line.height, id: target.blockId });
+          }
+        }
+      }
+      for (const child of inner.children) walk(child, dy + child.y);
+    };
+    walk(box, 0);
+    found = calls.filter((call, i) => calls.findIndex((c) => c.id === call.id) === i);
+    callsOf.set(box, found);
+    return found;
+  };
+  /** The room the notes of `calls` take at the foot of this page. */
+  // The last note may be divided, so only its first lines need to share the page with its call.
+  const footNeed = (calls: readonly { id: string }[]): number => {
+    const notes = calls.flatMap(({ id }) => {
+      const note = noteBoxes.get(id);
+      return note && !placedNotes.has(id) ? [note] : [];
+    });
+    if (notes.length === 0) return 0;
+    const last = notes[notes.length - 1] as LayoutBox;
+    let height = notes.slice(0, -1).reduce((sum, note) => sum + note.height, 0) + headOf(last);
+    // Behind a waiting note, a new note waits too, so its call needs no room here.
+    if (carried.length > 0) height = 0;
+    return height > 0 && foot.length === 0 ? height + ruleHeight : height;
+  };
+  /** The least of a note that may stand on a page: its first lines, as many as its orphans. */
+  const headOf = (note: LayoutBox): number => {
+    const lines = note.lines ?? [];
+    const orphans = Math.max(1, note.keep.orphans ?? 1);
+    if (lines.length <= orphans + Math.max(1, note.keep.widows ?? 1)) return note.height;
+    const line = lines[orphans - 1] as { y: number; height: number };
+    return Math.min(note.height, line.y + line.height);
+  };
+  const placedNotes = new Set<string>();
+  /**
+   * Sets a note at the foot of this page. One that does not fit is divided, with at least its first
+   * lines here, or goes whole to the next page if none fit.
+   */
+  const addNote = (note: LayoutBox, most = Number.POSITIVE_INFINITY) => {
+    const rest = Math.min(
+      most,
+      area.bottom - cursor - footHeight - (foot.length === 0 ? ruleHeight : 0),
+    );
+    if (note.height <= rest + SLACK) {
+      if (foot.length === 0) footHeight += ruleHeight;
+      foot.push({ box: note, continues: false, continued: tails.has(note) });
+      footHeight += note.height;
+      return;
+    }
+    const at = rest > 0 ? chooseBreak(note, rest, true, false) : undefined;
+    if (at) {
+      const [head, tail] = ctx.split(note, at);
+      if (head.height <= rest + SLACK && tail.height < note.height) {
+        if (foot.length === 0) footHeight += ruleHeight;
+        foot.push({ box: head, continues: true, continued: tails.has(note) });
+        footHeight += head.height;
+        tails.add(tail);
+        carried.push(tail);
+        return;
+      }
+    }
+    if (content.length === 0 && foot.length === 0) {
+      throw renderError('render.block_too_tall', note.id, 'A footnote does not fit a page.');
+    }
+    ctx.record({ page: ctx.firstPage + pages.length, boxId: note.id, reason: 'overflow' });
+    carried.push(note);
+  };
+  const addNotes = (calls: readonly { id: string }[]) => {
+    for (const { id } of calls) {
+      const note = noteBoxes.get(id);
+      if (!note || placedNotes.has(id)) continue;
+      placedNotes.add(id);
+      // Notes keep their order: none goes before one that waits.
+      if (carried.length > 0) carried.push(note);
+      else addNote(note);
+    }
+  };
+  /** The rest of a note from the page before, first at the foot of this one. */
+  // While text is still to come, the rest of a note takes at most half the page, so the text goes on.
+  let flowing = true;
+  const startFoot = () => {
+    const waiting = carried;
+    carried = [];
+    const most = flowing ? (area.bottom - area.top) / 2 - footHeight : Number.POSITIVE_INFINITY;
+    for (const note of waiting) {
+      if (carried.length > 0) carried.push(note);
+      else addNote(note, most);
+    }
+  };
+
   const endPage = () => {
+    if (foot.length > 0) {
+      const left = pageMargins(section, pages.length, ctx.firstPage).left;
+      // On a roll the notes follow the text; on a page they stand at its foot.
+      let y = section.continuous ? cursor : area.bottom - footHeight;
+      if (rule) {
+        // Above the rest of a note from the page before, the rule runs the full width.
+        const margins = pageMargins(section, pages.length, ctx.firstPage);
+        const width = foot[0]?.continued ? size.width - margins.left - margins.right : rule.width;
+        content.push({ box: { ...rule, x: left + rule.x, y, width }, continues: false });
+        y += rule.height;
+      }
+      for (const { box, continues } of foot) {
+        content.push({ box: { ...box, x: left + box.x, y }, continues });
+        y += box.height;
+      }
+      if (section.continuous) cursor = y;
+      foot = [];
+      footHeight = 0;
+    }
     const index = ctx.firstPage + pages.length;
     const number = index + 1;
     pages.push({
@@ -336,6 +474,7 @@ function breakAll(
     content = [];
     area = areaOf(pages.length);
     cursor = area.top;
+    startFoot();
   };
   const breakPage = (boxId: string, reason: BreakReason, at?: BreakOpportunity) => {
     ctx.record({ page: ctx.firstPage + pages.length, boxId, reason, ...(at && { at }) });
@@ -373,7 +512,7 @@ function breakAll(
   /** Boxes anchored to the foot of the last page, which wait for it. */
   const atLast: LayoutBox[] = [];
 
-  for (const [position, first] of tree.entries()) {
+  for (const [position, first] of flow.entries()) {
     checkKeep(first);
     // A roll has no foot of a page to anchor to.
     const anchor = section.continuous ? undefined : first.keep.anchor;
@@ -426,7 +565,8 @@ function breakAll(
     let box = first;
     let continued = false;
     for (;;) {
-      const room = area.bottom - cursor - repeatHeight(continued ? box.repeat : undefined);
+      const room =
+        area.bottom - footHeight - cursor - repeatHeight(continued ? box.repeat : undefined);
       // A box that keeps with the next goes to a new page if that would not follow it. Nothing is
       // moved from the top of a page, which would not help.
       if (
@@ -434,7 +574,7 @@ function breakAll(
         !continued &&
         content.length > 0 &&
         box.height <= room + SLACK &&
-        roomWith(tree, position) > room + SLACK
+        roomWith(flow, position) > room + SLACK
       ) {
         breakPage(box.id, 'keep-with-next');
         continue;
@@ -444,18 +584,39 @@ function breakAll(
         !continued &&
         content.length === 0 &&
         box.height <= room + SLACK &&
-        roomWith(tree, position) > room + SLACK
+        roomWith(flow, position) > room + SLACK
       ) {
         // At the top of a page, so moving it would not help.
         ignored(box, 'keepWithNext');
       }
-      if (box.height <= room + SLACK) {
+      const calls = callsIn(box);
+      if (box.height + footNeed(calls) <= room + SLACK) {
         place(box, continued, false);
+        addNotes(calls);
         break;
       }
-      const empty = content.length === 0;
+      const empty = content.length === 0 && foot.length === 0;
       const whole = box.keep.keepTogether === true || box.keep.allowSplit === false;
-      let at = whole ? undefined : chooseBreak(box, room, true, empty);
+      // A break leaves room for the notes of the lines above it.
+      const withNotes = (minimum: boolean, top: boolean): BreakOpportunity | undefined => {
+        let within = room;
+        for (let tries = 0; tries < 16; tries++) {
+          const found = chooseBreak(box, within, minimum, top);
+          if (!found) return undefined;
+          const need = footNeed(calls.filter(({ y }) => y <= found.at + SLACK));
+          if (found.at + need <= room + SLACK) return found;
+          if (room - need >= within - SLACK) return undefined;
+          within = room - need;
+        }
+        return undefined;
+      };
+      let at = whole ? undefined : withNotes(true, empty);
+      if (!at && empty && box.height <= room + SLACK && calls.length > 0) {
+        // Its notes are too long for the page: it stands here, and they go on at the next foot.
+        place(box, continued, false);
+        addNotes(calls);
+        break;
+      }
       if (!at && empty) {
         // A later page may have more room, with a smaller header or footer.
         const next = areaOf(pages.length + 1);
@@ -481,11 +642,15 @@ function breakAll(
           throw renderError('render.block_too_tall', box.id, 'The split made no progress.');
         }
         place(head, continued, true);
+        addNotes(callsIn(head));
         breakPage(box.id, 'overflow', at);
         box = tail;
         continued = true;
       } else if (empty) {
         throw renderError('render.block_too_tall', box.id);
+      } else if (content.length === 0) {
+        // Only the rest of a note stands on this page: the box starts on the next.
+        breakPage(box.id, 'overflow');
       } else if (whole) {
         breakPage(box.id, 'keep-together');
       } else {
@@ -499,21 +664,24 @@ function breakAll(
   if (atLast.length > 0) {
     // They stand together at the foot of the last page, on a new one if there is no room.
     const total = atLast.reduce((sum, box) => sum + box.height, 0);
-    if (total > area.bottom - cursor + SLACK) {
+    if (total > area.bottom - footHeight - cursor + SLACK) {
       if (content.length > 0) breakPage(atLast[0]?.id ?? '', 'overflow');
-      if (total > area.bottom - cursor + SLACK) {
+      if (total > area.bottom - footHeight - cursor + SLACK) {
         const detail = 'What is anchored to the foot of the last page does not fit one page.';
         throw renderError('render.block_too_tall', atLast[0]?.id, detail);
       }
     }
     const left = pageMargins(section, pages.length, ctx.firstPage).left;
-    let y = area.bottom - total;
+    let y = area.bottom - footHeight - total;
     for (const box of atLast) {
       content.push({ box: { ...box, x: left + box.x, y }, continues: false });
       y += box.height;
     }
     cursor = area.bottom;
   }
-  if (content.length > 0 || pages.length === 0) endPage();
+  flowing = false;
+  if (content.length > 0 || foot.length > 0 || pages.length === 0) endPage();
+  // The rest of a note goes on, on pages of its own.
+  while (carried.length > 0 || foot.length > 0) endPage();
   return pages;
 }

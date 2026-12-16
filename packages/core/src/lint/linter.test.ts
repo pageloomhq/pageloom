@@ -67,6 +67,21 @@ describe('images', () => {
   });
 });
 
+describe('footnotes', () => {
+  test('stand in the body, never inside another footnote', () => {
+    const note = (runs: object[] = []) => ({ r: 'footnote', runs });
+    const body = [text('a', { runs: [note([note()])] }), text('b', { runs: [note()] })];
+    const input = template(body) as { sections: { header?: object }[] };
+    (input.sections[0] as { header?: object }).header = {
+      default: [text('h', { runs: [note()] })],
+    };
+    expect(found(input)).toEqual([
+      { code: 'lint.footnote_place', path: 'sections[0].body[0].runs[0].runs[0]' },
+      { code: 'lint.footnote_place', path: 'sections[0].header.default[0].runs[0]' },
+    ]);
+  });
+});
+
 describe('unique IDs', () => {
   const duplicate = (path: string) => ({ code: 'lint.duplicate_id' as const, path });
 

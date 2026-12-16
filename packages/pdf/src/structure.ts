@@ -200,9 +200,15 @@ export function createStructure(): Structure {
       const leaves = leavesFor(pages);
       const base = first + 3 + leaves;
       const idOf = (node: number) => (node < 0 ? document : base + node);
+      // A note has an ID (PDF/UA), found through the ID tree (adr/0128). Padded, so the names sort.
+      const noteId = (i: number) => `(note${String(i).padStart(7, '0')})`;
+      const notes = [...nodes.entries()].filter(([, node]) => node.role === 'Note');
+      const ids = notes.length
+        ? ` /IDTree << /Names [${notes.map(([i]) => `${noteId(i)} ${ref(base + i)}`).join(' ')}] >>`
+        : '';
       await put(
         root,
-        `/Type /StructTreeRoot /K ${ref(document)} /ParentTree ${ref(tree)} /ParentTreeNextKey ${pages}`,
+        `/Type /StructTreeRoot /K ${ref(document)} /ParentTree ${ref(tree)} /ParentTreeNextKey ${pages}${ids}`,
       );
       await put(
         document,
@@ -237,6 +243,7 @@ export function createStructure(): Structure {
           `/P ${ref(idOf(node.parent))}`,
           `/Pg ${ref(node.page)}`,
           `/K [${kids.join(' ')}]`,
+          ...(node.role === 'Note' ? [`/ID ${noteId(i)}`] : []),
           ...(node.alt !== undefined ? [`/Alt ${textString(node.alt)}`] : []),
           ...(node.lang !== undefined ? [`/Lang ${textString(node.lang)}`] : []),
           ...(node.scope !== undefined

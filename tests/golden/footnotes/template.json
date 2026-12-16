@@ -1,0 +1,328 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "s1",
+      "page": {
+        "size": "A5",
+        "margins": {
+          "top": 42,
+          "right": 36,
+          "bottom": 42,
+          "left": 36
+        }
+      },
+      "footnotes": {
+        "numbering": "page",
+        "format": "*"
+      },
+      "body": [
+        {
+          "id": "h1",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Notes numbered by page"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Symbols count again on each page, as in many books."
+            },
+            {
+              "r": "footnote",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "The first note on the page takes an asterisk."
+                }
+              ]
+            },
+            {
+              "r": "text",
+              "text": " More text follows the mark."
+            }
+          ]
+        },
+        {
+          "id": "a2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A second claim on the same page."
+            },
+            {
+              "r": "footnote",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "The second note takes a dagger."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "f0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "f1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "f2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "f3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "f4",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "f5",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "f6",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "a3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This claim stands on the next page."
+            },
+            {
+              "r": "footnote",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Its note starts the count again with an asterisk."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "m0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "m1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "m2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "m3",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "a4",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "A long note goes on at the foot of the next page when it does not fit."
+            },
+            {
+              "r": "footnote",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. This note is long on purpose, so that it has to go on at the foot of the next page. It ends here."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g0",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "g1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        },
+        {
+          "id": "g2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. Every paragraph here is set in the body style, so the page fills and the notes have to share the room at its foot. "
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "page": {
+        "size": "A5",
+        "margins": {
+          "top": 42,
+          "right": 36,
+          "bottom": 42,
+          "left": 36
+        }
+      },
+      "footnotes": {
+        "numbering": "document"
+      },
+      "body": [
+        {
+          "id": "h2",
+          "t": "heading",
+          "level": 1,
+          "runs": [
+            {
+              "r": "text",
+              "text": "Notes numbered through the document"
+            }
+          ]
+        },
+        {
+          "id": "b1",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "This section counts its notes in digits."
+            },
+            {
+              "r": "footnote",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Digits restart in this section unless it asks for document numbering; this one does."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "And so the next note shows its place in the whole document."
+            },
+            {
+              "r": "footnote",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "A note in a second section."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "linkToPrevious": true
+    }
+  ],
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}
