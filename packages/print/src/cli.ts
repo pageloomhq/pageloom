@@ -34,6 +34,9 @@ export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
       --append <file>     PDF whose pages go last, as they are (repeatable)
       --title <text>      document title
       --lang <tag>        document language, such as en
+      --sign-cert <file>  sign with this certificate (DER or PEM; a PEM chain may follow it)
+      --sign-key <file>   the certificate's private key (PKCS #8, PKCS #1 or SEC 1; DER or PEM)
+      --sign-reason <text>  the reason the signature gives
   -q, --quiet             no warnings on stderr
   -h, --help              this help
 `;
@@ -241,6 +244,9 @@ function parse(args: readonly string[]) {
       append: { type: 'string', multiple: true },
       title: { type: 'string' },
       lang: { type: 'string' },
+      'sign-cert': { type: 'string' },
+      'sign-key': { type: 'string' },
+      'sign-reason': { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -311,6 +317,13 @@ async function optionsOf(
       throw new UsageError(`--data ${path}: ${(error as Error).message}`);
     }
   };
+  const signing = [values['sign-cert'], values['sign-key']];
+  if (signing.some((v) => v !== undefined) && signing.some((v) => v === undefined)) {
+    throw new UsageError('--sign-cert and --sign-key go together');
+  }
+  if (values['sign-reason'] !== undefined && values['sign-cert'] === undefined) {
+    throw new UsageError('--sign-reason needs --sign-cert and --sign-key');
+  }
   const files = (paths: string[] | undefined) =>
     Promise.all((paths ?? []).map((path) => io.read(path)));
   return {
@@ -331,6 +344,16 @@ async function optionsOf(
         ...base.metadata,
         ...(values.title !== undefined && { title: values.title }),
         ...(values.lang !== undefined && { language: values.lang }),
+      },
+    }),
+    ...(values['sign-cert'] !== undefined && {
+      output: {
+        ...base.output,
+        signature: {
+          certificate: await io.read(values['sign-cert']),
+          key: await io.read(values['sign-key'] as string),
+          ...(values['sign-reason'] !== undefined && { reason: values['sign-reason'] }),
+        },
       },
     }),
   };

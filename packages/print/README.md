@@ -120,6 +120,13 @@ const { pdf } = await printer.print({ html });
   without the owner password. Keys are random for each file, so two encrypted prints of the same input differ.
   From the command line, put the passwords in `--options print.json` rather than in a flag.
 
+- **Signatures:** `output.signature: { certificate, key, reason? }` signs the file (PAdES, an invisible
+  signature field). `certificate` is DER or PEM (a PEM may carry the chain); `key` is a private key (PKCS #8,
+  PKCS #1 or SEC 1, DER or PEM) or a function that signs a SHA-256 digest, for an HSM or cloud KMS. RSA and
+  ECDSA (P-256, P-384, P-521). For a trusted time, `timestamp: (request) => Promise<response>` sends the
+  RFC 3161 request to your timestamp authority. The signing time is `output.createdAt`. Not with a password
+  yet. CLI: `--sign-cert cert.pem --sign-key key.pem --sign-reason "Approved"`.
+
 - **PDF/A:** `output.pdfA: '2b'` or `'3b'` adds an sRGB output intent and the PDF/A identification. It
   can't be combined with a password or with `prepend`/`append`. 2b takes no attachments; 3b takes any.
 
@@ -127,7 +134,7 @@ const { pdf } = await printer.print({ html });
   `@pageloom/print-images`.
 
 Options not built yet (`images`, the `amountInWords` helper, ...) are left out with a
-`print.not_supported` warning. `signature` and `page.ranges` fail instead, so a file is
+`print.not_supported` warning. `page.ranges` fails instead, so a file is
 never less protected than asked.
 
 ## Moving from Puppeteer or wkhtmltopdf

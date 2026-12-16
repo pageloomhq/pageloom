@@ -143,6 +143,26 @@ describe('runCli', () => {
     expect(await runCli(['wkhtmltopdf', '-s', 'A4'], none.io)).toBe(2);
   });
 
+  test('--sign-cert, --sign-key and --sign-reason ask for a signature', async () => {
+    const { io, asked } = harness(
+      { 'in.html': '<p>x</p>', 'c.pem': 'C', 'k.pem': 'K' },
+      async () => {
+        throw new Error('not printed');
+      },
+    );
+    await runCli(
+      ['in.html', '--sign-cert', 'c.pem', '--sign-key', 'k.pem', '--sign-reason', 'Ok'],
+      io,
+    );
+    const signature = asked()?.output?.signature;
+    expect(new TextDecoder().decode(signature?.certificate)).toBe('C');
+    expect(new TextDecoder().decode(signature?.key as Uint8Array)).toBe('K');
+    expect(signature?.reason).toBe('Ok');
+    const half = harness({ 'in.html': '<p>x</p>', 'c.pem': 'C' });
+    expect(await runCli(['in.html', '--sign-cert', 'c.pem'], half.io)).toBe(2);
+    expect(await runCli(['in.html', '--sign-reason', 'Ok'], half.io)).toBe(2);
+  });
+
   test('usage errors exit 2, print errors exit 1 with their code', async () => {
     const none = harness({});
     expect(await runCli([], none.io)).toBe(2);

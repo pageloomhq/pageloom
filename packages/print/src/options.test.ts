@@ -161,6 +161,16 @@ describe('options', () => {
     expect(refused({ html: '', output: { password: { owner: 'a', user: 'b\n' } } })).toBe(
       'print.invalid_options output.password.user',
     );
+    const signature = { certificate: new Uint8Array(1), key: new Uint8Array(1) };
+    expect(refused({ html: '', output: { signature, password: { owner: 'o' } } })).toBe(
+      'print.invalid_options output.signature',
+    );
+    expect(
+      refused({ html: '', output: { signature: { ...signature, timestampUrl: 'https://tsa' } } }),
+    ).toBe('print.invalid_options output.signature.timestampUrl');
+    expect(refused({ html: '', output: { signature: { ...signature, timestamp: 'x' } } })).toBe(
+      'print.invalid_options output.signature.timestamp',
+    );
     expect(refused({ html: '', output: { createdAt: 'yesterday' } })).toBe(
       'print.invalid_options output.createdAt',
     );

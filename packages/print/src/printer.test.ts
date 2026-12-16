@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PrintError } from './errors';
 import type { FallbackFace, FontFallbacks } from './fallbacks';
 import { createPrinter, type PrinterFont } from './printer';
+import { testSigner } from './test-signer';
 
 const assets = join(import.meta.dir, '../../../assets/fonts');
 const font = async (file: string, weight = 400): Promise<PrinterFont> => ({
@@ -117,6 +118,41 @@ describe('printing the body', () => {
     expect(first.warnings).toEqual([]);
     const second = await printer.print(options);
     expect(Buffer.from(second.pdf).equals(Buffer.from(first.pdf))).toBe(false);
+  });
+
+  test('a signature signs the finished file: PAdES with an invisible field on page 1', async () => {
+    const signer = await testSigner('rsa');
+    const options = {
+      html: '<h1>Contract</h1><p>Agreed.</p>',
+      output: {
+        createdAt: '2027-01-31',
+        signature: { certificate: signer.certificate, key: signer.key, reason: 'Agreed' },
+      },
+    };
+    const first = await printer.print(options);
+    const pdf = text(first.pdf);
+    expect(pdf).toContain('/SubFilter /ETSI.CAdES.detached /M <FEFF');
+    expect(pdf).toContain('/AcroForm << /Fields [');
+    expect(first.warnings).toEqual([]);
+    // RSA signatures are deterministic, so a signed file is too.
+    expect((await printer.print(options)).pdf).toEqual(first.pdf);
+    const chunks: Uint8Array[] = [];
+    await printer.printTo(options, (chunk) => void chunks.push(chunk.slice()));
+    expect(Buffer.concat(chunks).equals(Buffer.from(first.pdf))).toBe(true);
+  });
+
+  test('a key that does not fit the certificate is a bad option; a failing signer fails', async () => {
+    const a = await testSigner('ec');
+    const b = await testSigner('ec');
+    const failure = (key: Uint8Array | (() => Uint8Array)) =>
+      printer
+        .print({ html: '<p>x</p>', output: { signature: { certificate: a.certificate, key } } })
+        .catch((error: PrintError) => `${error.code} ${error.path ?? ''}`);
+    expect(await failure(b.key)).toBe('print.invalid_options output.signature.key');
+    expect(await failure(new Uint8Array([1, 2]))).toBe(
+      'print.invalid_options output.signature.key',
+    );
+    expect(await failure(() => new Uint8Array(64))).toBe('output.signature_failed ');
   });
 
   test('prepend and append copy whole pages of other PDFs, as they are', async () => {
