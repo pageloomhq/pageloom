@@ -23,6 +23,14 @@
     "apps/docs": {
       "name": "@pageloom/docs",
     },
+    "apps/playground": {
+      "name": "@pageloom/playground",
+      "dependencies": {
+        "@pageloom/print": "workspace:*",
+        "@pageloom/print-fonts-noto": "workspace:*",
+        "@pageloom/print-preview": "workspace:*",
+      },
+    },
     "apps/worker": {
       "name": "@pageloom/worker",
       "dependencies": {
@@ -217,6 +225,8 @@
     "@pageloom/html": ["@pageloom/html@workspace:packages/html"],
 
     "@pageloom/pdf": ["@pageloom/pdf@workspace:packages/pdf"],
+
+    "@pageloom/playground": ["@pageloom/playground@workspace:apps/playground"],
 
     "@pageloom/plugins": ["@pageloom/plugins@workspace:packages/plugins"],
 

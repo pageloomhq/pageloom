@@ -1,0 +1,14 @@
+{
+  "name": "@pageloom/playground",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@pageloom/print": "workspace:*",
+    "@pageloom/print-fonts-noto": "workspace:*",
+    "@pageloom/print-preview": "workspace:*"
+  }
+}

@@ -33,6 +33,7 @@ jobs:
       - run: bun run check:identity
       - run: bun run check:html-styles
       - run: bun run check:preview
+      - run: bun run check:playground
       - run: bun run build
       - run: bun run check:size
       - run: bun run bench
