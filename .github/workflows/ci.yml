@@ -54,6 +54,18 @@ jobs:
       - run: bun run browser:install --with-deps
       - run: bun run check:canvas --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
+  # The Docker print server image builds, starts and prints (adr/0111).
+  print-server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: docker/print-server/smoke.sh
+
   # Times depend on the runner, so a time over its budget is a warning on the run and does not fail it. What does
   # fail it is what is the same on every machine: a changed output hash, memory over its budget, a missing
   # budget or baseline (adr/0060).

@@ -9,11 +9,14 @@ import { parseArgs } from 'node:util';
 import { fromPuppeteerOptions, type PuppeteerPdfOptions } from './compat/puppeteer';
 import { fromWkhtmltopdfArgs } from './compat/wkhtmltopdf';
 import { PrintError, type PrintWarning } from './errors';
+import { createPrintServer } from './http';
 import type { FontInput, Length, Margins, PrintOptions } from './options';
 import { printHtml } from './server';
 
 export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
        pageloom-print wkhtmltopdf [wkhtmltopdf flags] <in.html> <out.pdf>
+       pageloom-print serve [--port 3000] [--host 127.0.0.1] [--workers n]
+         (HTTP server; set PAGELOOM_PRINT_TOKEN to require a bearer token)
 
   -o, --output <file>     PDF to write (default: the input with .pdf)
       --options <file>    print options as JSON; flags win over it
@@ -87,6 +90,7 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 /** Runs the CLI; the exit code: 0 printed, 1 the print failed, 2 a usage error. */
 export async function runCli(args: readonly string[], io: CliIo = nodeIo): Promise<number> {
   if (args[0] === 'wkhtmltopdf') return runWkhtmltopdf(args.slice(1), io);
+  if (args[0] === 'serve') return runServe(args.slice(1), io);
   let parsed: ReturnType<typeof parse>;
   try {
     parsed = parse(args);
@@ -140,6 +144,56 @@ async function printed(
     io.err(`error ${code}${(error as Error).message}\n`);
     return 1;
   }
+}
+
+/** `pageloom-print serve`: the HTTP print server (adr/0111), until SIGINT or SIGTERM. */
+async function runServe(args: readonly string[], io: CliIo): Promise<number> {
+  let values: { port?: string; host?: string; workers?: string };
+  try {
+    ({ values } = parseArgs({
+      args: [...args],
+      strict: true,
+      options: {
+        port: { type: 'string' },
+        host: { type: 'string' },
+        workers: { type: 'string' },
+      },
+    }));
+  } catch (error) {
+    io.err(`${(error as Error).message}\n\n${USAGE}`);
+    return 2;
+  }
+  const port = Number(values.port ?? process.env.PORT ?? '3000');
+  const workers = values.workers === undefined ? undefined : Number(values.workers);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    io.err('--port takes a whole number from 0 to 65535\n');
+    return 2;
+  }
+  const token = process.env.PAGELOOM_PRINT_TOKEN || undefined;
+  let server: ReturnType<typeof createPrintServer>;
+  try {
+    server = createPrintServer({
+      ...(workers === undefined ? {} : { workers }),
+      ...(token === undefined ? {} : { token }),
+    });
+  } catch (error) {
+    io.err(`${(error as Error).message}\n`);
+    return 2;
+  }
+  const host = values.host ?? '127.0.0.1';
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, resolve);
+  });
+  const address = server.address();
+  const shown = typeof address === 'object' && address ? address.port : port;
+  io.out(`pageloom-print serving on http://${host}:${shown}${token ? ' (token required)' : ''}\n`);
+  await new Promise<void>((resolve) => {
+    const stop = () => server.close(() => resolve());
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+  return 0;
 }
 
 /** `pageloom-print wkhtmltopdf [its flags] in.html out.pdf`: wkhtmltopdf's command line (adr/0109). */

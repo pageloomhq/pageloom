@@ -53,6 +53,19 @@ Jobs print on worker threads, each with its own fonts loaded once; the bytes mat
 server, `createPrintPool({ size })` keeps the workers; call `close()` when done. Jobs with `helpers` or an
 image `fetch` print on the calling thread, since functions cannot cross to a worker.
 
+## HTTP server and Docker
+
+```sh
+PAGELOOM_PRINT_TOKEN=change-me bunx @pageloom/print serve --port 3000
+curl -H 'authorization: Bearer change-me' -H 'content-type: text/html' --data '<h1>Hi</h1>' \
+  http://127.0.0.1:3000/v1/print -o hi.pdf
+```
+
+`POST /v1/print` takes JSON print options (or bare HTML) and returns the PDF; `GET /health`, `GET /metrics`
+and `GET /openapi.json` are there too. In code, `createPrintServer({ token })` returns a `node:http` server and
+`createPrintHandler()` a `Request → Response` handler for `Bun.serve` or Deno. `docker/print-server` in the
+repository builds the same server as an image.
+
 ## Any runtime (workers, browsers)
 
 The main entry has no `node:*` imports. Pass the subsetter and fonts yourself:

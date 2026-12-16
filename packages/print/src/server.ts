@@ -14,6 +14,12 @@ import type {
 
 export { defaultPrinter } from './default-printer';
 export {
+  createPrintHandler,
+  createPrintServer,
+  type PrintHandler,
+  type PrintServerOptions,
+} from './http';
+export {
   createPrintPool,
   type PrintManyOptions,
   type PrintManyResult,
