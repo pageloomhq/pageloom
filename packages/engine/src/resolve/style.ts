@@ -1,7 +1,7 @@
 // Turns named styles and marks into the values text is set with. Only what the slice draws is
 // accepted: anything else is reported rather than left out.
 import type { Style, TemplateDocument } from '@pageloom/core';
-import type { Color } from '@pageloom/display-list';
+import { type Color, parseColor } from '@pageloom/display-list';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
 
@@ -29,10 +29,10 @@ const SUPPORTED = new Set<string>([
   'fallback',
 ]);
 
-function parseColor(value: string, path: string): Color {
-  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value);
-  if (!hex) throw renderError('render.unsupported', path, `The colour "${value}".`);
-  return [1, 2, 3].map((i) => Number.parseInt(hex[i] as string, 16) / 255) as Color;
+function colorOf(value: string, path: string): Color {
+  const found = parseColor(value);
+  if (!found) throw renderError('render.unsupported', path, `The colour "${value}".`);
+  return found;
 }
 
 // As many as word processors take. Every tab on a line looks through them.
@@ -103,7 +103,7 @@ export function resolveStyle(
     italic: found.italic ?? base.italic,
     size: found.size ?? base.size,
     color: found.color
-      ? { kind: 'solid', color: parseColor(found.color, `${path}.color`) }
+      ? { kind: 'solid', color: colorOf(found.color, `${path}.color`) }
       : base.color,
     lineHeight: found.lineHeight ?? base.lineHeight,
     letterSpacing: found.letterSpacing ?? base.letterSpacing,
@@ -119,7 +119,7 @@ export function resolveStyle(
     ...(found.underline !== undefined && { underline: found.underline }),
     ...(found.strike !== undefined && { strike: found.strike }),
     ...(found.highlight !== undefined && {
-      highlight: { kind: 'solid', color: parseColor(found.highlight, `${path}.highlight`) },
+      highlight: { kind: 'solid', color: colorOf(found.highlight, `${path}.highlight`) },
     }),
     ...(found.script !== undefined && { script: found.script }),
   };

@@ -25,6 +25,7 @@ const MIXED = new Set([
   'print-css-v2',
   'print-footnotes',
   'print-bleed',
+  'print-cmyk',
   'footnotes',
   'print-minutes',
   'print-variants',

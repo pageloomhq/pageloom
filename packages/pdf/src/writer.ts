@@ -1,3 +1,4 @@
+/// <reference path="./jpeg-js.d.ts" />
 import type { DisplayList } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import { type FontSlot, type FontUse, nameHex, opacityName, pageContent } from './content';
@@ -16,6 +17,7 @@ import { sha256 } from './hash';
 import { srgbProfile } from './icc';
 import { imageObjects } from './image/embed';
 import { ImageError } from './image/error';
+import { imageInfo, MOST_PIXELS } from './image/info';
 import {
   type CheckedMetadata,
   checkMetadata,
@@ -61,6 +63,11 @@ export interface PdfResources {
    * Encryption, pages of other PDFs and, for 2b, attachments are refused (adr/0123).
    */
   pdfA?: '2b' | '3b';
+  /**
+   * `cmyk` writes every colour and picture as inks (DeviceCMYK), converted without colour management.
+   * Refused with `pdfA`, whose output intent is sRGB, as are CMYK colours on their own (adr/0130).
+   */
+  color?: 'rgb' | 'cmyk';
 }
 
 export interface PdfWriter {
@@ -178,6 +185,11 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
   if (resources.encryption) checkEncryption(resources.encryption);
   const pdfA = resources.pdfA;
+  const space = resources.color ?? 'rgb';
+  if (space !== 'rgb' && space !== 'cmyk') throw new PdfError(`unknown colour output: ${space}`);
+  if (space === 'cmyk' && pdfA !== undefined) {
+    throw new PdfError('PDF/A here has an sRGB output intent, so CMYK output is refused');
+  }
   if (pdfA !== undefined) {
     if (pdfA !== '2b' && pdfA !== '3b') throw new PdfError(`unknown PDF/A level: ${pdfA}`);
     if (resources.encryption) throw new PdfError('a PDF/A file cannot be encrypted');
@@ -254,7 +266,11 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         tagged ? recordTags(structure.room()) : undefined,
         pageSlots,
         pagePatterns,
+        space,
       );
+      if (drawn.cmyk && pdfA !== undefined) {
+        throw new PdfError('PDF/A here has an sRGB output intent, so CMYK colours are refused');
+      }
       if (drawn.tagged) structure.check(drawn.tagged);
       const { content, used: pageUse, annotations } = drawn;
       const here = new Set(drawn.anchors.map(({ name }) => name));
@@ -278,7 +294,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       const fresh: { name: string; hash: string; objects: ReturnType<typeof imageObjects> }[] = [];
       const first = new Map<string, number>();
       let next = nextId;
+      // In CMYK output an RGB JPEG is decoded to be converted; the decoder loads only then.
+      let decodeJpeg: ((data: Uint8Array) => Uint8Array) | undefined;
       const prepare = async () => {
+        const jpeg = drawn.shown.some((id) => {
+          const found = images.get(id);
+          return found !== undefined && imageInfo(found.data).format === 'jpeg';
+        });
+        if (space === 'cmyk' && jpeg) decodeJpeg = await jpegDecoder();
         for (const id of drawn.shown) {
           const { name, data } = images.get(id) as { name: string; data: Uint8Array };
           if (written.has(name)) continue;
@@ -296,7 +319,12 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           const at = next;
           let objects: ReturnType<typeof imageObjects>;
           try {
-            objects = imageObjects(data, (i) => reference(at + i));
+            if (pdfA !== undefined && imageInfo(data).channels === 4) {
+              throw new PdfError(
+                'PDF/A here has an sRGB output intent, so CMYK pictures are refused',
+              );
+            }
+            objects = imageObjects(data, (i) => reference(at + i), space, decodeJpeg);
           } catch (error) {
             // Says which of the images it was, apart from the message.
             if (error instanceof ImageError) error.image = id;
@@ -564,4 +592,23 @@ async function encryptBody(body: ObjectBody, encryptor: Encryptor): Promise<Obje
   if (!body.stream) return { dict };
   const data = body.filter ? body.stream : compressed(body.stream);
   return { dict, stream: await encryptor.encrypt(data), filter: body.filter ?? 'FlateDecode' };
+}
+
+/** RGB samples of a JPEG, within the image limits (adr/0046, adr/0130). */
+async function jpegDecoder(): Promise<(data: Uint8Array) => Uint8Array> {
+  const { default: decode } = await import('jpeg-js/lib/decoder.js');
+  return (data) => {
+    let decoded: Uint8Array;
+    try {
+      decoded = decode(data, {
+        useTArray: true,
+        formatAsRGBA: false,
+        maxResolutionInMP: MOST_PIXELS / 1_000_000,
+        maxMemoryUsageInMB: 1024,
+      }).data;
+    } catch {
+      throw new ImageError('corrupt', 'a JPEG could not be decoded');
+    }
+    return decoded;
+  };
 }

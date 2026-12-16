@@ -42,7 +42,10 @@ export function solidColor(paint: Paint): Color {
     throw new PdfError('transparent paint is not supported yet');
   }
   const { color } = paint;
-  if (color.length !== 3 || !color.every((part) => part >= 0 && part <= 1)) {
+  if (
+    (color.length !== 3 && color.length !== 4) ||
+    !color.every((part) => part >= 0 && part <= 1)
+  ) {
     throw new PdfError('colour components must be from 0 to 1');
   }
   return color;

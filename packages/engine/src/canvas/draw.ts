@@ -1,6 +1,13 @@
 // The canvas backend: draws a display list without measuring or laying anything out. Glyphs are
 // filled from HarfBuzz outlines, so no font has to be installed where the canvas is.
-import type { Color, DisplayList, GlyphRun, Paint, PathData } from '@pageloom/display-list';
+import {
+  type Color,
+  type DisplayList,
+  type GlyphRun,
+  type Paint,
+  type PathData,
+  toRgb,
+} from '@pageloom/display-list';
 import { checkDisplayList, checkGlyph, solidColor } from '@pageloom/pdf';
 import { TextError } from '../text/error';
 import type { LoadedFont } from '../text/shape';
@@ -55,7 +62,11 @@ export interface DrawOptions<P> {
   images?: ReadonlyMap<string, unknown>;
 }
 
-const css = (color: Color) => `rgb(${color.map((part) => Math.round(part * 255)).join(', ')})`;
+// Inks are shown as the plain conversion gives them, as the PDF reader does without a profile (adr/0130).
+const css = (color: Color) =>
+  `rgb(${toRgb(color)
+    .map((part) => Math.round(part * 255))
+    .join(', ')})`;
 
 /** A fill as the canvas takes it; gradients in page space, as the PDF writer draws them. */
 function fillStyle<P>(surface: CanvasSurface<P>, paint: Paint): unknown {

@@ -12,6 +12,7 @@
   "dependencies": {
     "@pageloom/display-list": "workspace:*",
     "fflate": "0.8.3",
-    "harfbuzzjs": "1.6.4"
+    "harfbuzzjs": "1.6.4",
+    "jpeg-js": "0.4.4"
   }
 }

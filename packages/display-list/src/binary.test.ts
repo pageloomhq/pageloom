@@ -188,7 +188,7 @@ const hex = (bytes: Uint8Array) =>
 const at = { x: 1, y: 2 };
 const stopsOf = [
   { at: 0, color: [0, 0, 0] as [number, number, number] },
-  { at: 1, color: [1, 1, 1] as [number, number, number], opacity: 0.5 },
+  { at: 1, color: [0, 0.2, 1, 0.1] as [number, number, number, number], opacity: 0.5 },
 ];
 const linear: Paint = { kind: 'linear', from: at, to: { x: 3, y: 4 }, stops: stopsOf };
 const radial: Paint = { kind: 'radial', center: at, radius: 5, stops: stopsOf };
@@ -325,9 +325,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 4, then the page width and height as 64-bit floats.
+    // "PLDL", version 5, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0400000000000059400000000000004940',
+      '504c444c0500000000000059400000000000004940',
     );
   });
 
@@ -337,7 +337,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '937647d44c7b8c9ef1df15eb74c85087b3869ba644196defd7ad17d80c434ac6',
+      '2467edaac3729026b862a1b28902eac8582864addc064da9af7a9cbb6c810ca7',
     );
   });
 
@@ -352,7 +352,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 5 : b)))).toThrow('version: 5');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 6 : b)))).toThrow('version: 6');
   });
 
   test.each([
@@ -400,6 +400,10 @@ describe('binary form', () => {
         path: { segments: [] },
         fill: { kind: 'solid', color: [2, 0, 0] },
       }),
+    ],
+    [
+      'a colour of two parts',
+      page({ op: 'path', path: { segments: [] }, fill: { kind: 'solid', color: [0, 0] as never } }),
     ],
     ['a short path segment', page({ op: 'clip', path: { segments: [['L', 1] as never] } })],
     ['a size of zero', page({ op: 'text', run: { ...sampleRun, size: 0 } })],

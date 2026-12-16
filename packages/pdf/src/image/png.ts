@@ -151,7 +151,9 @@ function unfilter(row: Uint8Array, above: Uint8Array, filter: number, step: numb
 }
 
 export function decodePng(file: Uint8Array): Samples {
-  const { width, height, channels } = imageInfo(file);
+  const { width, height, channels: found } = imageInfo(file);
+  // A PNG holds grey or colour; only a JPEG holds inks.
+  const channels = found === 3 ? 3 : 1;
   checkSize(width, height);
   const { depth, type, interlaced, palette, transparency, data } = chunksOf(file);
   const samples = SAMPLES.get(type) as number;

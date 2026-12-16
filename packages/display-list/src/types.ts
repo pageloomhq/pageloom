@@ -20,8 +20,13 @@ export type Rect = Point & Size;
  */
 export type Matrix = [number, number, number, number, number, number];
 
-/** Red, green and blue from 0 to 1, sRGB. */
-export type Color = [number, number, number];
+/**
+ * Red, green and blue from 0 to 1, sRGB; or cyan, magenta, yellow and black from 0 to 1, as the printer
+ * reads them (DeviceCMYK, adr/0130).
+ */
+export type Color = Rgb | Cmyk;
+export type Rgb = [number, number, number];
+export type Cmyk = [number, number, number, number];
 
 export interface ColorStop {
   /** Place along the gradient, from 0 to 1. */

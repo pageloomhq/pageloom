@@ -92,6 +92,15 @@ describe('options', () => {
     expect(() => resolveOptions({ html: '<p>Hi</p>', page: { bleed: '2in' } })).toThrow('1 inch');
   });
 
+  test('output colour is rgb or cmyk, and cmyk is not PDF/A (adr/0130)', () => {
+    expect(resolveOptions({ html: 'x' }).output.color).toBe('rgb');
+    expect(resolveOptions({ html: 'x', output: { color: 'cmyk' } }).output.color).toBe('cmyk');
+    expect(() => resolveOptions({ html: 'x', output: { color: 'cmyk', pdfA: '2b' } })).toThrow(
+      'Not allowed with output.pdfA',
+    );
+    expect(() => resolveOptions({ html: 'x', output: { color: 'gray' } })).toThrow(PrintError);
+  });
+
   test('the example of the spec resolves, lengths in points', () => {
     const logo = new Uint8Array([1, 2]);
     const resolved = resolveOptions({

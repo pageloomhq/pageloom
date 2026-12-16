@@ -167,7 +167,7 @@ type Paint =
   | { kind: 'radial'; center: Point; radius: number; stops: ColorStop[] };
 ```
 
-The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 4 (the current one; `pdfPage` came with 3, `print` with 4: bleed and crop marks, adr/0129). The binary form starts with a magic number and a version; adding or
+The glyphs of a cluster are next to each other in a run. Pattern fills are not in format version 5 (the current one; `pdfPage` came with 3, `print` with 4: bleed and crop marks, adr/0129; CMYK colours with 5, adr/0130). A `Color` is `[r, g, b]` or `[c, m, y, k]`. The binary form starts with a magic number and a version; adding or
 reordering commands or fields raises the version. The decoder rejects anything that is not a whole list with
 values in range. Neither direction checks that saves, groups and tags are balanced.
 

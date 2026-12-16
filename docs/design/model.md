@@ -77,6 +77,7 @@ export type Run =
   | { r: 'runningTitle'; level: 1 | 2 | 3 }
   | { r: 'ref'; target: string; show: 'number' | 'title' | 'page' }  // cross-reference
   | { r: 'footnote'; runs: Run[] }                                  // note at the page foot (adr/0128)
+// Colours are `#rrggbb` or `cmyk(c m y k)` with parts from 0 to 1 (adr/0130).
   | { r: 'now'; format: Format; timeZone?: string }                 // generation time (passed in, never the clock)
   | { r: 'image'; source: ImageSource; height: number }
   | { r: 'break' };

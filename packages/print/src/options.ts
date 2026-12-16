@@ -111,6 +111,11 @@ export interface PrintOptions {
   output?: {
     tagged?: boolean;
     pdfA?: false | '2b' | '3b';
+    /**
+     * `cmyk` writes every colour and picture as printer inks, converted without colour management.
+     * Not with `pdfA`. CMYK colours from CSS `device-cmyk()` stay CMYK either way (adr/0130).
+     */
+    color?: 'rgb' | 'cmyk';
     compress?: boolean;
     /** Linearized ("fast web view"): the first page shows before the rest arrives (adr/0127). */
     linearized?: boolean;
@@ -212,6 +217,7 @@ export interface ResolvedOptions {
   output: {
     tagged: boolean;
     pdfA: false | '2b' | '3b';
+    color: 'rgb' | 'cmyk';
     compress: boolean;
     linearized: boolean;
     password?: { user?: string; owner: string; permissions: Permission[] };
@@ -587,6 +593,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
   const output = record(given.output ?? {}, 'output', [
     'tagged',
     'pdfA',
+    'color',
     'compress',
     'linearized',
     'password',
@@ -660,6 +667,10 @@ export function resolveOptions(input: unknown): ResolvedOptions {
       ? false
       : oneOf(output.pdfA, 'output.pdfA', ['2b', '3b'] as const);
   const linearized = optional(output, 'linearized', 'output', boolean) ?? false;
+  const color =
+    optional(output, 'color', 'output', (v, p) => oneOf(v, p, ['rgb', 'cmyk'] as const)) ?? 'rgb';
+  // PDF/A here has an sRGB output intent; a CMYK one needs a profile we do not ship (adr/0130).
+  if (color === 'cmyk' && pdfA !== false) fail('output.color', 'Not allowed with output.pdfA.');
   // A linearized file is rewritten whole; an encrypted or signed one would need its keys (adr/0127).
   if (linearized && password !== undefined) {
     fail('output.linearized', 'Not allowed with output.password yet.');
@@ -763,6 +774,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     output: {
       tagged: flag(output, 'tagged', 'output', true),
       pdfA,
+      color,
       compress: flag(output, 'compress', 'output', true),
       linearized,
       ...(password !== undefined && { password }),
