@@ -22,6 +22,7 @@ export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
       --css <file>        extra style sheet (repeatable)
       --font <file>       TrueType or OpenType font (repeatable)
       --asset <name=file> image for src="asset:name" (repeatable)
+      --data <file>       JSON data for {{}} templates in the HTML, header and footer
       --prepend <file>    PDF whose pages go first, as they are (repeatable)
       --append <file>     PDF whose pages go last, as they are (repeatable)
       --title <text>      document title
@@ -136,6 +137,7 @@ function parse(args: readonly string[]) {
       css: { type: 'string', multiple: true },
       font: { type: 'string', multiple: true },
       asset: { type: 'string', multiple: true },
+      data: { type: 'string' },
       prepend: { type: 'string', multiple: true },
       append: { type: 'string', multiple: true },
       title: { type: 'string' },
@@ -175,6 +177,13 @@ async function optionsOf(input: string, values: Values, io: CliIo): Promise<Prin
   const css = [...[base.css ?? []].flat()];
   for (const sheet of values.css ?? []) css.push(text(await io.read(sheet)));
   const html = (path: string) => io.read(path).then(text);
+  const json = async (path: string) => {
+    try {
+      return JSON.parse(text(await io.read(path)));
+    } catch (error) {
+      throw new UsageError(`--data ${path}: ${(error as Error).message}`);
+    }
+  };
   const files = (paths: string[] | undefined) =>
     Promise.all((paths ?? []).map((path) => io.read(path)));
   return {
@@ -187,6 +196,7 @@ async function optionsOf(input: string, values: Values, io: CliIo): Promise<Prin
     ...((fonts.length > 0 || Object.keys(assets).length > 0) && {
       resources: { ...base.resources, fonts, images: assets },
     }),
+    ...(values.data !== undefined && { data: await json(values.data) }),
     ...(values.prepend !== undefined && { prepend: await files(values.prepend) }),
     ...(values.append !== undefined && { append: await files(values.append) }),
     ...((values.title !== undefined || values.lang !== undefined) && {

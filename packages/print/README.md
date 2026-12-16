@@ -71,7 +71,11 @@ const { pdf } = await printer.print({ html });
   (`--prepend`/`--append` in the CLI). `printer.merge(files)` and the server's `mergePdfs(files)` join
   several PDFs into one the same way.
 
-Options not built yet (`data`, `helpers`, ...) are left out with a
+- **Data templates:** with `data`, `{{path}}`, `{{{html}}}`, `{{#each}}`, `{{#if}}` and helpers
+  (`formatCurrency total "EUR"`, `formatNumber`, `formatDate`, `upper`, `lower`, your own `helpers`) in the
+  body, header and footer. Expressions use Pageloom's safe evaluator; no JavaScript runs. CLI: `--data`.
+
+Options not built yet (`math`, `images`, `amountInWords`/`qr`/`barcode` helpers, ...) are left out with a
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
 never less protected than asked.
 

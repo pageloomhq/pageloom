@@ -84,6 +84,17 @@ describe('runCli', () => {
     expect(decode(asked()?.append)).toEqual(['C']);
   });
 
+  test('--data reads JSON for the templates', async () => {
+    const { io, out } = harness({
+      'in.html': '<p>{{name}}</p>',
+      'd.json': '{"name":"Ann"}',
+      'bad.json': '{',
+    });
+    expect(await runCli(['in.html', '--data', 'd.json'], io)).toBe(0);
+    expect(out).toEqual(['in.pdf: 1 page\n']);
+    expect(await runCli(['in.html', '--data', 'bad.json'], io)).toBe(2);
+  });
+
   test('usage errors exit 2, print errors exit 1 with their code', async () => {
     const none = harness({});
     expect(await runCli([], none.io)).toBe(2);
