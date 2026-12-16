@@ -8,6 +8,7 @@ import {
 import { barcode } from './barcode';
 import { canvas } from './canvas';
 import { columns } from './columns';
+import { formula } from './formula';
 import { grid } from './grid';
 import { heading } from './heading';
 import { horizontalRule } from './horizontal-rule';
@@ -37,6 +38,7 @@ export const PLUGIN_LIST = [
   qr,
   barcode,
   image,
+  formula,
   pageBreak,
 ] as unknown as BlockPlugin<StoredBlock>[];
 

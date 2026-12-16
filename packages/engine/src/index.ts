@@ -17,6 +17,16 @@ export {
   type TextIndex,
   type TextPosition,
 } from './edit';
+// Formulas, for the formula block and hosts that preview one (adr/0117).
+export {
+  formulaLatex,
+  formulaProblem,
+  layoutFormula,
+  type MathBox,
+  type MathDrawOptions,
+  type MathFont,
+  mathCommands,
+} from './math/index';
 export {
   LATEST_PROFILE,
   PROFILES,
@@ -47,6 +57,7 @@ export {
 export { assetOf } from './resolve/asset';
 export { textOf } from './resolve/data';
 export { checkFormat, formatValue } from './resolve/format-value';
+export { MATH_SCRIPT } from './resolve/math-font';
 export type { OutlineEntry } from './resolve/outline';
 export { presetSize } from './resolve/page';
 export { type CopiedFiles, MOST_COPIED } from './resources/copied-pages';

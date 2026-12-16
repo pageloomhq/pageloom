@@ -1,6 +1,7 @@
 // Fonts, images and PDF pages come only through this interface: the engine never fetches
 // (docs/design/contracts.md, section 6).
 import type { FontRef, ImageSource, PdfPageRef, Style } from '@pageloom/core';
+import type { MathFont } from '../math/font';
 import type { FontData } from '../text/shape';
 
 /** Which face of a font family is wanted. */
@@ -45,12 +46,19 @@ export type ResourceRequest =
    * A value the plugin will encode, such as that of a QR code. Nothing is loaded: the engine counts
    * them before anything is encoded, as encoding takes long (adr/0045).
    */
-  | { kind: 'symbol'; value: string };
+  | { kind: 'symbol'; value: string }
+  /**
+   * A formula the plugin will set: the engine loads the math font, the first fallback for the
+   * script `Zmth` with an OpenType MATH table (adr/0117).
+   */
+  | { kind: 'math' };
 
 /** The resources already loaded. A resource that was not requested throws a catalog error. */
 export interface PreparedResources {
   image(source: ImageSource): PreparedImage;
   pdfPage(ref: PdfPageRef): PdfPageData;
+  /** The math font, where a `math` request was made. */
+  math(): MathFont;
 }
 
 /**

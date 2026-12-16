@@ -191,6 +191,7 @@ export const CASES: GoldenCase[] = [
   folderCase('linear-barcodes'),
   folderCase('image-blocks'),
   folderCase('inline-images'),
+  folderCase('formulas'),
   folderCase('backgrounds'),
   folderCase('page-sizes'),
   folderCase('page-margins'),

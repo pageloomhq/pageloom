@@ -22,6 +22,7 @@ const STAGES: Partial<Record<string, ValidationStage>> = {
   image: 'resources',
   pdf: 'resources',
   expr: 'expressions',
+  math: 'template',
 };
 
 export function renderError(code: ErrorCode, path?: string, detail?: string): RenderError {

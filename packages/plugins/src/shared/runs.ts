@@ -1,5 +1,6 @@
 import type { Marks, Run } from '@pageloom/core';
 import {
+  formulaProblem,
   type MeasureContext,
   type ResolvedStyle,
   type ResourceRequest,
@@ -10,7 +11,7 @@ import {
 /** The runs of a block that show something: the engine has already turned fields into text. */
 function shownRuns(runs: readonly Run[], path: string) {
   return runs.map((run) => {
-    if (run.r !== 'text' && run.r !== 'image') {
+    if (run.r !== 'text' && run.r !== 'image' && run.r !== 'formula') {
       throw renderError('render.unsupported', path, `"${run.r}" runs.`);
     }
     return run;
@@ -54,6 +55,16 @@ export function textContent(
   }
   return {
     runs: shown.map((run) => {
+      if (run.r === 'formula') {
+        // Checked here as well, since a run's text can come from a component or an import.
+        const problem = formulaProblem(run.latex, run.mode);
+        if (problem) {
+          const detail = `${problem.message} (at ${problem.position})`;
+          throw renderError('math.parse_error', path, detail);
+        }
+        // One character stands for it, as for a picture (adr/0117).
+        return { text: '\uFFFC', style, formula: { latex: run.latex, mode: run.mode } };
+      }
       if (run.r === 'image') {
         const { assetId, width, height } = resources.image(run.source);
         const wide = (run.height * width) / height;
@@ -84,6 +95,7 @@ export const textRequests = (runs: readonly Run[], path: string): ResourceReques
   { kind: 'text', text: '' },
   ...shownRuns(runs, path).map((run): ResourceRequest => {
     if (run.r === 'image') return { kind: 'image', source: run.source };
+    if (run.r === 'formula') return { kind: 'math' };
     const { style } = parted(run.marks);
     return { kind: 'text', text: run.text, ...(style && { style }) };
   }),

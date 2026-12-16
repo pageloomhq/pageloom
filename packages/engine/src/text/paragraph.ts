@@ -6,6 +6,8 @@
 // shaped and ordered by itself.
 import type { GlyphRun, LinkTarget, Paint } from '@pageloom/display-list';
 import type { LeaderLine } from '../contracts/layout';
+import { mathRuns } from '../math/draw';
+import type { MathBox } from '../math/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
 import { type Decorated, decorate, type Strokes } from './decorations';
@@ -67,9 +69,16 @@ export interface ParagraphSpan extends Decorated {
   color?: Paint;
   /**
    * A picture of this size in place of the part's one character, standing on the baseline
-   * (adr/0047). The part has no spacing, underline or link of its own.
+   * (adr/0047), or a formula reaching `depth` below it (adr/0117). The part has no spacing,
+   * underline or link of its own.
    */
-  inline?: { width: number; height: number; image: string };
+  inline?: {
+    width: number;
+    height: number;
+    depth?: number;
+    image?: string;
+    formula?: { box: MathBox; fontId: string };
+  };
 }
 
 /** A picture of a line, placed: x from the line's left, y from its top. */
@@ -166,7 +175,7 @@ interface Shaping {
   letterSpacing: number;
   rise: number;
   base: number;
-  inline: { width: number; height: number } | undefined;
+  inline: { width: number; height: number; depth: number } | undefined;
 }
 
 interface ShapedRun extends Shaping {
@@ -489,7 +498,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
   const shapings: Shaping[] = [];
   const shaping = styles.map(
     ({ size, lang, letterSpacing = 0, rise = 0, base = size, inline: picture }) => {
-      const inline = picture && { width: picture.width, height: picture.height };
+      const inline = picture && {
+        width: picture.width,
+        height: picture.height,
+        depth: picture.depth ?? 0,
+      };
       const key = JSON.stringify([size, lang, letterSpacing, rise, base, inline]);
       const settings = { size, lang, letterSpacing, rise, base, inline };
       const number = numbers.get(key) ?? shapings.push(settings) - 1;
@@ -994,7 +1007,10 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     for (let i = first; i < last; i++) {
       const run = segment.runs[i] as ShapedRun;
       // A picture stands on the baseline, with the room above it that it needs.
-      if (run.inline) above = Math.max(above, run.inline.height - ascent * size);
+      if (run.inline) {
+        above = Math.max(above, run.inline.height + run.rise - ascent * size);
+        below = Math.max(below, run.inline.depth - run.rise - descent * size);
+      }
       if (run.rise === 0) continue;
       above = Math.max(above, run.rise + ascent * (run.size - size));
       below = Math.max(below, descent * (run.size - size) - run.rise);
@@ -1170,7 +1186,24 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             });
             linked(piece.style, pen, placed.width);
             const { inline } = piece.style;
-            if (inline) {
+            if (inline?.formula) {
+              // Its own glyph runs from the math font, and its rules as strokes.
+              const { box, fontId } = inline.formula;
+              const at = { fontId, x: pen, baseline: y - piece.rise };
+              const drawn = mathRuns(box, { ...at, color: piece.style.color ?? color });
+              for (const rule of drawn.rules) {
+                const middle = rule.y + rule.height / 2;
+                const stroke = { paint: piece.style.color ?? color, width: rule.height };
+                strokes.strikes.push({ x: rule.x, y: middle, length: rule.width, stroke });
+              }
+              pen += placed.width;
+              for (const _ of drawn.runs) {
+                map?.runs.push(piece.run.start);
+                map?.ends.push(pen);
+              }
+              return drawn.runs;
+            }
+            if (inline?.image !== undefined) {
               // Drawn as a picture, so that no glyph is written for it.
               const { image: assetId, width, height } = inline;
               images.push({ assetId, x: pen, y: y - piece.rise - height, width, height });
