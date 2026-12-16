@@ -6,6 +6,8 @@ import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
 import type { PrintOptions } from './options';
 import {
   createPrinter,
+  type MergeOptions,
+  type MergeResult,
   type Printer,
   type PrintResult,
   type PrintSink,
@@ -32,6 +34,14 @@ export function defaultPrinter(): Promise<Printer> {
 /** Prints HTML to PDF with the built-in Noto fonts. */
 export async function printHtml(options: PrintOptions): Promise<PrintResult> {
   return (await defaultPrinter()).print(options);
+}
+
+/** One PDF of the pages of `files`, in order, copied as they are (adr/0104). */
+export async function mergePdfs(
+  files: readonly Uint8Array[],
+  options?: MergeOptions,
+): Promise<MergeResult> {
+  return (await defaultPrinter()).merge(files, options);
 }
 
 /** Prints HTML to `sink` as pages are written, with flat memory. */

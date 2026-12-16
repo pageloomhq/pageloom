@@ -111,6 +111,13 @@ test('printHtml prints Thai with the built-in Noto fonts', async () => {
   expect(new TextDecoder('latin1').decode(result.pdf)).toContain('NotoSansThai');
 });
 
+test('mergePdfs joins printed files with the default printer', async () => {
+  const { mergePdfs } = await import('./server');
+  const one = await printHtml({ html: '<p>One</p>' });
+  const merged = await mergePdfs([one.pdf, one.pdf]);
+  expect(merged.pages).toBe(2);
+});
+
 test('printHtmlStream streams the same bytes as printHtml', async () => {
   const { printHtmlStream } = await import('./server');
   const whole = await printHtml({ html: '<p>Streamed</p>' });

@@ -24,6 +24,8 @@ export {
 } from './options';
 export {
   createPrinter,
+  type MergeOptions,
+  type MergeResult,
   type Printer,
   type PrinterFont,
   type PrinterSetup,

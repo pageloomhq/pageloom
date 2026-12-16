@@ -68,7 +68,8 @@ const { pdf } = await printer.print({ html });
   `resources.fetch` only. `file:` is never read.
 - **Output:** tagged PDF, bookmarks from headings, a table of contents, links, metadata and language,
   attachments, a text watermark, and `prepend`/`append`: whole pages of other PDFs copied as they are
-  (`--prepend`/`--append` in the CLI).
+  (`--prepend`/`--append` in the CLI). `printer.merge(files)` and the server's `mergePdfs(files)` join
+  several PDFs into one the same way.
 
 Options not built yet (`data`, `helpers`, image watermarks, ...) are left out with a
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is

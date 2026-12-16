@@ -1144,3 +1144,44 @@ export async function generatePdf(
   }
   return file;
 }
+
+export interface MergeOptions {
+  /** The content of `harfbuzzjs/dist/harfbuzz-subset.wasm`. */
+  subsetter: Uint8Array;
+  metadata?: Omit<PdfMetadata, 'created' | 'modified'>;
+  /** The generation time; the engine never reads the clock (adr/0048). */
+  now?: Date;
+}
+
+/**
+ * Writes the pages of `files`, in order, as they are: one new file with no pages of its own (adr/0104).
+ * Every file is read, and every page copied, before the first byte goes to the sink.
+ */
+export async function mergePdfFiles(
+  sink: PdfSink,
+  files: readonly Uint8Array[],
+  options: MergeOptions,
+): Promise<{ pages: number }> {
+  const copied = copiedPages({ before: files }, new Set());
+  if (copied.before.length === 0)
+    throw renderError('pdf.no_page', 'copied.before', 'Nothing to merge.');
+  const dates = options.now ? { created: options.now, modified: options.now } : {};
+  let writer: ReturnType<typeof createPdfWriter>;
+  try {
+    writer = createPdfWriter(sink, {
+      fonts: [],
+      pdfPages: copied.files.map(({ id, data, page }) => ({ id, data, page })),
+      subsetter: options.subsetter,
+      metadata: { ...options.metadata, ...dates },
+      // Every page is an artifact: a structure tree would hold nothing.
+      tagged: false,
+    });
+  } catch (error) {
+    if (!(error instanceof BackgroundError)) throw error;
+    const path = copied.files.find((file) => file.id === error.id)?.path;
+    throw renderError(`pdf.${error.kind}`, path, error.message);
+  }
+  for (const list of copied.before) await writer.addPage(list);
+  await writer.finish();
+  return { pages: copied.before.length };
+}
