@@ -76,7 +76,7 @@ describe('printing the body', () => {
     const result = await printer.print({
       html: '<p>x</p>',
       prepend: [],
-      watermark: { text: 'DRAFT' },
+      append: [],
       css: 'p { float: left }',
     });
     expect(result.warnings.map((w) => w.code)).toEqual([
@@ -161,6 +161,23 @@ describe('printing the body', () => {
     expect(missing.warnings.map((w) => w.message)).toContain(
       'table of contents marker <div data-toc> (none in the document) is not supported.',
     );
+  });
+
+  test('a watermark is turned text behind every page, or the first only', async () => {
+    const { printTemplate } = await import('./printer');
+    const html = `<table>${rows(80)}</table>`;
+    const { template, warnings } = printTemplate({ html, watermark: { text: 'DRAFT' } });
+    expect(warnings.filter((w) => w.code.startsWith('print.'))).toEqual([]);
+    const [item] = template.sections[0]?.underlay ?? [];
+    expect(item?.frame.rotation).toBe(-45);
+    expect(item?.block).toMatchObject({ t: 'stack', opacity: 0.15 });
+    const first = printTemplate({ html, watermark: { text: 'COPY', pages: 'first', angle: 0 } });
+    expect(first.template.sections[0]?.underlay?.[0]).toMatchObject({ pages: 'first' });
+    const printed = await printer.print({ html, watermark: { text: 'DRAFT' } });
+    expect(printed.pages).toBeGreaterThan(1);
+    expect(text(printed.pdf)).not.toContain('/Annots');
+    const image = printTemplate({ html, watermark: { image: 'logo' } });
+    expect(image.warnings.filter((w) => w.code.startsWith('print.'))).toHaveLength(1);
   });
 
   test('limits: HTML bytes and pages', async () => {

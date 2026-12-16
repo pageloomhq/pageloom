@@ -5,6 +5,7 @@ import type {
   DisplayCommand,
   DisplayList,
   GlyphRun,
+  Matrix,
   PathSegment,
   Point,
 } from '@pageloom/display-list';
@@ -52,6 +53,17 @@ export function linkTargets(pages: readonly Page[]): Map<string, string> {
 }
 
 /** A run of a line, moved to its place on the page. */
+/** Six decimals: the same matrix in every runtime, whatever its sine and cosine round to. */
+const fixed = (n: number) => Math.round(n * 1e6) / 1e6 + 0;
+
+/** Turns by `degrees` clockwise about a point, in the list's space (y downwards). */
+function turn(degrees: number, { x: cx, y: cy }: Point): Matrix {
+  const radians = (degrees * Math.PI) / 180;
+  const cos = fixed(Math.cos(radians));
+  const sin = fixed(Math.sin(radians));
+  return [cos, sin, -sin, cos, fixed(cx - cos * cx + sin * cy), fixed(cy - sin * cx - cos * cy)];
+}
+
 function moved(run: GlyphRun, { x, y }: Point): GlyphRun {
   // Gradient points would have to move too, which nothing needs yet.
   if (run.color.kind !== 'solid') {
@@ -75,6 +87,8 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
   const commands: DisplayCommand[] = [];
   // The opacity a box is drawn in, by which any opacity set inside it is multiplied (adr/0090).
   let faded = 1;
+  // Boxes turned around this one: links and anchors stay out of them.
+  let turned = 0;
   const emit = (command: DisplayCommand) => {
     const drawn =
       command.op === 'opacity' && faded < 1
@@ -92,7 +106,7 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
     }
     const own = target.id === target.source.blockId ? block(target.id) : undefined;
     // Where a block first appears in the document's own content, which artifacts are not.
-    if (tagged && own && targets?.delete(target.id)) {
+    if (tagged && own && turned === 0 && targets?.delete(target.id)) {
       emit({ op: 'anchor', blockId: target.id, x: origin.x, y: origin.y });
     }
     // A block's plugin says what its box is; a box made for no block says so itself.
@@ -109,6 +123,14 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       emit({ op: 'save' });
       emit({ op: 'opacity', value: target.opacity ?? 1 });
       faded = outer * (target.opacity ?? 1);
+    }
+    const rotation = target.rotation;
+    const turning = rotation !== undefined && rotation.degrees % 360 !== 0;
+    if (turning) {
+      const centre = { x: origin.x + rotation.centre.x, y: origin.y + rotation.centre.y };
+      emit({ op: 'save' });
+      emit({ op: 'transform', m: turn(rotation.degrees, centre) });
+      turned++;
     }
     // The background and border of a container are not part of what it says.
     const decoration = tagged && plugin?.decorative === true;
@@ -127,13 +149,17 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
         emit({ op: 'image', assetId, x: top.x + x, y: top.y + y, width, height });
         if (tagged) emit({ op: 'endTag' });
       }
-      for (const { rect, target: to } of line.links ?? []) {
+      for (const { rect, target: to } of turned > 0 ? [] : (line.links ?? [])) {
         const placedAt = { ...rect, x: top.x + rect.x, y: top.y + rect.y };
         emit({ op: 'link', rect: placedAt, target: to });
       }
     }
     for (const child of target.children) {
       box(child, { x: origin.x + child.x, y: origin.y + child.y }, tagged);
+    }
+    if (turning) {
+      emit({ op: 'restore' });
+      turned--;
     }
     if (fading) {
       emit({ op: 'restore' });

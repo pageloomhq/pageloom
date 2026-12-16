@@ -25,6 +25,7 @@ import {
 } from './options';
 import { fieldsOf } from './placeholders';
 import { ENGINE_DISTANCE, withRunning } from './running';
+import { withWatermark } from './watermark';
 
 /** A font the printer always has, such as the faces of `@pageloom/print-fonts-noto`. */
 export interface PrinterFont {
@@ -113,7 +114,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     ['helpers', given.helpers],
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
-    ['watermark', given.watermark],
     ['prepend', given.prepend],
     ['append', given.append],
     ['resources.decoders', given.resources?.decoders],
@@ -282,7 +282,7 @@ export function printTemplate(
   }
   const missing = new Set<string>();
   const template = withRunning(
-    parsed.template,
+    withWatermark(parsed.template, resolved, warnings),
     resolved,
     options,
     { ...withoutToc(htmlOptions), css: [], bookmarks: [], fields: fieldsOf(resolved, missing) },

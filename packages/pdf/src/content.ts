@@ -275,6 +275,11 @@ export function pageContent(
     } else if (command.op === 'restore') {
       alpha = saved.pop() ?? 1;
       content += 'Q\n';
+    } else if (command.op === 'transform') {
+      // The list's matrix works with y downwards from the top; in the page's space it is F·M·F, where F
+      // turns one into the other (x, height − y).
+      const [a, b, c, d, e, f] = command.m;
+      content += `${numbers(a, -b, -c, d, c * height + e, height - d * height - f)} cm\n`;
     } else if (command.op === 'clip') {
       const evenOdd = command.path.rule === 'evenodd' ? '*' : '';
       content += `${pathOperators(command.path, height)}W${evenOdd} n\n`;

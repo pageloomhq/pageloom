@@ -239,7 +239,7 @@ interface PreparedSection {
 
 /** The items of an underlay or overlay, which stand on every page where their frames say. */
 function framed(items: PageItem[] = [], path: string): PageItem[] {
-  checkFrames(items, path);
+  checkFrames(items, path, true);
   // Nothing moves on what is the same on every page.
   const pushed = items.findIndex((item) => item.pushDown);
   if (pushed >= 0) throw renderError('render.unsupported', `${path}[${pushed}].pushDown`);
@@ -762,6 +762,9 @@ export async function layoutDocument(
       ...layoutBlock(filled(block, page), frame.w, frame.h),
       x: frame.x,
       y: frame.y,
+      ...(frame.rotation && {
+        rotation: { degrees: frame.rotation, centre: { x: frame.w / 2, y: frame.h / 2 } },
+      }),
     }),
   });
 

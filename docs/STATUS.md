@@ -1,11 +1,11 @@
 # Status
 
 Updated by `/handoff` at the end of each session; loaded at the start of the next. Keep it under 40 lines.
-- **Last item worked on:** PR.7a bookmarks and TOC (ADR 0101). PR.6d types (#98); PR.6c bundle (#97); PR.6b streaming (#96); PR.6a CLI (#95); PR.4 (#90,
+- **Last item worked on:** PR.7b watermark and turned underlay/overlay items (ADR 0102). PR.7a bookmarks, TOC (#99); PR.6d types (#98); PR.6c (#97); PR.4 (#90,
   ADR 0093); PR.3 headers and footers (#89, ADR 0092); PR.2 `createPrinter` (#88, ADR 0091); PR.1 (#87).
 - **State:** PR.1–PR.6 done. 0.1 beta builds with types; user chose not to publish yet (ask before any npm publish). CLI never fetches; no `--watch`. `maxPages` checked before any byte. Missing images left out, no placeholder box. Noto set lacks CJK, emoji, italics. `@page :blank` and named pages still reported (ADR 0095). `golden` 67 (`print-minutes`, `print-variants`). Fixed heights do not clip. No Letter-locale default; `timeoutMs` not enforced; `maxPages` after layout. CI: `bench` warns on time, fails on hash or memory (ADR 0060); four canvas
   shards. Unconfirmed: 1.6 phone scan; 1.8 `out/w5.pdf`, 1.9 `out/backgrounds.pdf`; goldens `columns-resume`, `lists`, `captions`
-- **Next item:** PR.7b watermark; PR.7c prepend/append (merge PDFs). Then PR.8 data templates. Gap: worker bundle; TOC entries are not links. N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
+- **Next item:** PR.7c prepend/append (merge PDFs); watermark images. Then PR.8 data templates. Gap: worker bundle; TOC entries are not links. N4 gaps: opacity fades each part, not as a group (ADR 0090); one radius only;
   no radial gradients from CSS. Gaps: `tfoot` once only, absolute in a positioned box, italics, monospace, `lang` (`engine/src/resolve/fonts.ts:245`)
 - **Open problems:**
   - Decide (from 2.3): a `pageNumber` with no scope counts the document, not the section's numbering (`engine/src/resolve/runs.ts:57`);
@@ -32,7 +32,7 @@ Updated by `/handoff` at the end of each session; loaded at the start of the nex
   key-column repeat when `columnsFrom` overflows (it errors past `max`); table `sortBy`;
   0076 flowing columns (equal widths divide, others move whole; more column breaks than columns is an error; no tables inside divide);
   0077 lists (paragraph `list` numbered in a pass; bundled fonts lack ◦ ▪ ☐; no right-to-left items); 0078 captions (English labels,
-  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images; 0086 inline-block and positioning; 0087 HTML break rules; 0088 running headers; 0089 gradients and highlights; 0090 rounded corners and opacity; 0091 printer and plugins; 0092 print headers and footers; 0093 variants; 0094 font families; 0095 left and right pages; 0096 print images; 0097 Noto add-on; 0098 print CLI and server entry; 0099 streaming; 0100 print bundle; 0101 bookmarks and TOC
+  `<id>.caption` paragraphs); 0079 references (page numbers need a fixpoint pass, up to `MOST_PASSES + 1`); 0080 bookmarks and outline (headings and `bookmark` blocks; at most 10,000 items; no golden); 0081 contents (engine pass, plain digits); 0082 HTML maps to v2 blocks, no interim engine; 0083 HTML cascade; 0084 content-sized flex and tables; 0085 HTML images; 0086 inline-block and positioning; 0087 HTML break rules; 0088 running headers; 0089 gradients and highlights; 0090 rounded corners and opacity; 0091 printer and plugins; 0092 print headers and footers; 0093 variants; 0094 font families; 0095 left and right pages; 0096 print images; 0097 Noto add-on; 0098 print CLI and server entry; 0099 streaming; 0100 print bundle; 0101 bookmarks and TOC; 0102 turned items, watermark
 - **Notes:** every finished branch gets its own PR to `main`, merged (regular merge) once CI passes; the agent may push (deny removed from
   `.claude/settings.json`). After each `/handoff`, run `/next-step` and start the item without waiting (user rule). User approves goldens before commit. Golden pages must let the canvas check's self-test fail: no faint text,
   no rows of underscores. Run the canvas check for new cases only (copy with a filter); full run is 12+ min. `PATH="$HOME/.bun/bin:$PATH"`

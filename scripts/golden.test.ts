@@ -24,6 +24,7 @@ const MIXED = new Set([
   'print-minutes',
   'print-variants',
   'print-toc',
+  'print-watermark',
   'page-numbers',
   'last-footer',
   'linked-sections',

@@ -179,15 +179,27 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
   let saved = 0;
   let open = 0;
+  // Transforms in force, by save level: links and anchors are placed in page space, so none may be
+  // drawn under one.
+  const turned: boolean[] = [false];
   for (const command of commands) {
     switch (command.op) {
       case 'save':
         saved++;
+        turned.push(turned.at(-1) ?? false);
         break;
       case 'restore':
         if (saved === 0) throw new PdfError('restore without save');
         saved--;
+        turned.pop();
         break;
+      case 'transform': {
+        const [a, b, c, d, e, f] = command.m;
+        checkNumbers(a, b, c, d, e, f);
+        if (!(Math.abs(a * d - b * c) > 1e-9)) throw new PdfError('a transform must be invertible');
+        turned[turned.length - 1] = true;
+        break;
+      }
       case 'text':
         checkRun(command.run);
         break;
@@ -239,10 +251,12 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         open--;
         break;
       case 'anchor':
+        if (turned.at(-1)) throw new PdfError('an anchor cannot stand under a transform');
         checkName(command.blockId);
         checkNumbers(command.x, pageSize.height - command.y);
         break;
       case 'link': {
+        if (turned.at(-1)) throw new PdfError('a link cannot stand under a transform');
         const { x, y, width, height } = command.rect;
         checkNumbers(x, y, x + width, y + height);
         if ('url' in command.target) checkAddress(command.target.url);

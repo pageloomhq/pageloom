@@ -258,6 +258,15 @@ export const CASES: GoldenCase[] = [
     },
     'print-toc',
   ),
+  printCase(
+    'minutes',
+    {
+      page: { size: 'A6', margins: { top: '14mm', right: '10mm', bottom: '14mm', left: '10mm' } },
+      css: 'body { font-size: 8.5pt } h1 { font-size: 13pt } h2 { font-size: 10pt } th, td { padding: 2pt 3pt }',
+      watermark: { text: 'DRAFT', opacity: 0.45 },
+    },
+    'print-watermark',
+  ),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),
   folderCase('page-breaks'),
