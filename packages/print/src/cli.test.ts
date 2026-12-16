@@ -71,6 +71,19 @@ describe('runCli', () => {
     expect(out).toEqual(['in.pdf: 1 page\n']);
   });
 
+  test('--prepend and --append read PDF files, in order', async () => {
+    const { io, asked } = harness(
+      { 'in.html': '<p>x</p>', 'a.pdf': 'A', 'b.pdf': 'B', 'c.pdf': 'C' },
+      async () => {
+        throw new Error('not printed');
+      },
+    );
+    await runCli(['in.html', '--prepend', 'a.pdf', '--prepend', 'b.pdf', '--append', 'c.pdf'], io);
+    const decode = (files?: Uint8Array[]) => files?.map((file) => new TextDecoder().decode(file));
+    expect(decode(asked()?.prepend)).toEqual(['A', 'B']);
+    expect(decode(asked()?.append)).toEqual(['C']);
+  });
+
   test('usage errors exit 2, print errors exit 1 with their code', async () => {
     const none = harness({});
     expect(await runCli([], none.io)).toBe(2);

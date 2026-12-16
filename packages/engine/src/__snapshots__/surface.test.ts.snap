@@ -4,6 +4,7 @@ exports[`the exported values are the ones listed 1`] = `
 [
   "GROUP_BOX_TYPE",
   "LATEST_PROFILE",
+  "MOST_COPIED",
   "PROFILES",
   "RenderError",
   "assetOf",

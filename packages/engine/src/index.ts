@@ -23,6 +23,7 @@ export {
   layoutDocument,
   type PdfOptions,
   type RenderOptions,
+  type WrittenDocument,
   writeDocument,
 } from './render/document';
 export { RenderError, renderError } from './render/error';
@@ -39,6 +40,7 @@ export { textOf } from './resolve/data';
 export { checkFormat, formatValue } from './resolve/format-value';
 export type { OutlineEntry } from './resolve/outline';
 export { presetSize } from './resolve/page';
+export { type CopiedFiles, MOST_COPIED } from './resources/copied-pages';
 export { nearestFace } from './resources/face';
 export {
   createMemoryResources,

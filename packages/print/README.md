@@ -66,9 +66,11 @@ const { pdf } = await printer.print({ html });
   breaks, orphans and widows, `font-family` over the fonts you give.
 - **Images:** PNG and JPEG from `asset:<name>` (`resources.images`), base64 data URLs, and http(s) through
   `resources.fetch` only. `file:` is never read.
-- **Output:** tagged PDF, bookmarks from headings, links, metadata and language, attachments.
+- **Output:** tagged PDF, bookmarks from headings, a table of contents, links, metadata and language,
+  attachments, a text watermark, and `prepend`/`append`: whole pages of other PDFs copied as they are
+  (`--prepend`/`--append` in the CLI).
 
-Options not built yet (`toc`, `watermark`, `data`, `prepend`/`append`, ...) are left out with a
+Options not built yet (`data`, `helpers`, image watermarks, ...) are left out with a
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
 never less protected than asked.
 
