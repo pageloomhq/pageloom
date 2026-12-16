@@ -76,6 +76,9 @@ const { pdf } = await printer.print({ html });
   `helpers`) in the body, header and footer. `<pageloom-qr value>` and `<pageloom-barcode value symbology>`
   on their own lines print QR codes and barcodes. Expressions use Pageloom's safe evaluator; no JavaScript runs. CLI: `--data`.
 
+- **Other image formats:** WebP, AVIF, GIF, TIFF and BMP with `resources.decoders` from
+  `@pageloom/print-images`.
+
 Options not built yet (`math`, `images`, the `amountInWords` helper, ...) are left out with a
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
 never less protected than asked.

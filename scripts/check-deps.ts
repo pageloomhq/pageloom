@@ -32,6 +32,7 @@ const ALLOWED: Record<string, string[]> = {
   html: ['core', 'engine'],
   print: ['core', 'display-list', 'pdf', 'engine', 'html', 'plugins', 'print-fonts-noto'],
   'print-fonts-noto': [],
+  'print-images': [],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
@@ -48,6 +49,7 @@ const PORTABLE = new Set([
   'plugins',
   'print',
   'print-fonts-noto',
+  'print-images',
 ]);
 
 const TEST_FILE = /\.test\.tsx?$/;
@@ -115,7 +117,8 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
         const panel = self === 'plugins' && PANEL_FILE.test(path);
         const cli =
           (self === 'print' && (path === 'src/cli.ts' || path === 'src/server.ts')) ||
-          (self === 'print-fonts-noto' && path === 'src/server.ts');
+          (self === 'print-fonts-noto' && path === 'src/server.ts') ||
+          (self === 'print-images' && path === 'src/server.ts');
         if ((isRuntimeModule(spec) && !cli) || (REACT.test(spec) && !panel)) {
           violations.push(`${where}: portable package must not import "${spec}"`);
         }

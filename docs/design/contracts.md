@@ -25,6 +25,7 @@ Template JSON + Data JSON
 | `@pageloom/html` | `core`, `engine` | React, DOM |
 | `@pageloom/print` | `core`, `display-list`, `pdf`, `engine`, `html`, `plugins` (adr/0091); `print-fonts-noto` from `src/server.ts` and `src/cli.ts` only (adr/0098) | React, DOM; `node:*`/`bun:*` outside `src/cli.ts` and `src/server.ts` |
 | `@pageloom/print-fonts-noto` | none (adr/0097) | React, DOM; `node:*`/`bun:*` outside `src/server.ts` |
+| `@pageloom/print-images` | none (adr/0108) | React, DOM; `node:*`/`bun:*` outside `src/server.ts` |
 | `@pageloom/designer` | `core`, `engine`, `plugins`, `display-list`, `ui` | `db` |
 
 The engine knows plugins only through the registry it is given at start-up; it never imports them.

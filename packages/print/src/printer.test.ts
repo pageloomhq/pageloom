@@ -187,6 +187,47 @@ describe('printing the body', () => {
     expect(printed.pages).toBe(1);
   });
 
+  test('decoders convert other formats: data URLs, fetched images and the caller’s own', async () => {
+    const png = await Bun.file(
+      join(import.meta.dir, '../../../tests/corpus/html/assets/logo.png'),
+    ).bytes();
+    const fake = new TextEncoder().encode('FAKE-image');
+    const broken = new TextEncoder().encode('FAKE-broken');
+    const asked: string[] = [];
+    const decoder = {
+      formats: ['fake'],
+      matches: (bytes: Uint8Array) => new TextDecoder().decode(bytes.slice(0, 5)) === 'FAKE-',
+      decode: async (bytes: Uint8Array) => {
+        const text = new TextDecoder().decode(bytes);
+        asked.push(text);
+        if (text === 'FAKE-broken') throw new Error('bad header');
+        return png;
+      },
+    };
+    const data = `data:image/x-fake;base64,${btoa('FAKE-image')}`;
+    const options = {
+      html: `<p><img src="${data}"></p><p><img src="https://example.com/a.fake"></p><p><img src="asset:own"></p>`,
+      resources: { decoders: [decoder], fetch: async () => fake, images: { own: fake } },
+    };
+    const result = await printer.print(options);
+    expect(result.warnings.filter((w) => w.code.startsWith('resource.'))).toEqual([]);
+    expect(text(result.pdf).match(/\/Subtype \/Image/g)?.length).toBeGreaterThanOrEqual(1);
+    expect(asked).toHaveLength(3);
+    const failed = await printer.print({
+      html: `<p><img src="data:image/x-fake;base64,${btoa('FAKE-broken')}"></p>`,
+      resources: { decoders: [decoder] },
+    });
+    expect(failed.warnings.map((w) => w.code)).toContain('resource.image_unsupported');
+    await expect(
+      printer.print({
+        html: '<p><img src="asset:own"></p>',
+        resources: { decoders: [decoder], images: { own: broken } },
+      }),
+    ).rejects.toMatchObject({ code: 'resource.image_unsupported' });
+    const unknown = await printer.print({ html: `<p><img src="${data}"></p>` });
+    expect(unknown.warnings.map((w) => w.code)).toContain('resource.image_unsupported');
+  });
+
   test('mirrored margins swap left and right on even pages', async () => {
     const page = { margins: { left: '30mm', right: '10mm' } } as const;
     const html = `<table>${rows(80)}</table>`;
