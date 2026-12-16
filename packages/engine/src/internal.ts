@@ -10,6 +10,7 @@ export {
   layoutTree,
 } from './layout/layout';
 export { initLayout } from './layout/taffy';
+export * from './math/index';
 export { readPath } from './resolve/data';
 export { MOST_IMAGES } from './resources/images';
 export type { Direction } from './text/bidi';
