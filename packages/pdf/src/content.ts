@@ -324,7 +324,9 @@ export function pageContent(
         action = `/Dest <${name}>`;
       }
       // No border: a link looks as its text does.
-      annotations.push(`/Type /Annot /Subtype /Link /Rect [${area}] /Border [0 0 0] ${action}`);
+      annotations.push(
+        `/Type /Annot /Subtype /Link /F 4 /Rect [${area}] /Border [0 0 0] ${action}`,
+      );
     }
   }
   return {

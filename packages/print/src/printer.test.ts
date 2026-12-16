@@ -79,9 +79,27 @@ describe('printing the body', () => {
       css: 'p { float: left }',
     });
     expect(result.warnings.map((w) => w.code)).toEqual(['print.not_supported', 'html.unsupported']);
-    await expect(printer.print({ html: '<p>x</p>', output: { pdfA: '2b' } })).rejects.toThrow(
-      'output.pdfA: Not supported yet.',
-    );
+    await expect(
+      printer.print({ html: '<p>x</p>', page: { ranges: '1' } } as never),
+    ).rejects.toThrow('page.ranges: Not supported yet.');
+  });
+
+  test('PDF/A-3b has an sRGB output intent and says so in its XMP', async () => {
+    const result = await printer.print({
+      html: '<h1>Archive</h1>',
+      metadata: { title: 'Archive' },
+      attachments: [
+        { name: 'data.json', data: new TextEncoder().encode('{}'), mime: 'application/json' },
+      ],
+      output: { pdfA: '3b', createdAt: '2027-01-31' },
+    });
+    const pdf = text(result.pdf);
+    expect(pdf).toContain('/OutputIntents [<< /Type /OutputIntent /S /GTS_PDFA1');
+    expect(pdf).toContain('<pdfaid:part>3</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>');
+    expect(result.warnings).toEqual([]);
+    await expect(
+      printer.print({ html: '<p>x</p>', output: { pdfA: '2b', password: { owner: 'o' } } }),
+    ).rejects.toThrow('A PDF/A file cannot be encrypted.');
   });
 
   test('a password encrypts the file with AES-256 and random keys', async () => {

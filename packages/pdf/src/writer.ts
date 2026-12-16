@@ -13,6 +13,7 @@ import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
 import { sha256 } from './hash';
+import { srgbProfile } from './icc';
 import { imageObjects } from './image/embed';
 import { ImageError } from './image/error';
 import {
@@ -55,6 +56,11 @@ export interface PdfResources {
   outline?: PdfOutlineItem[];
   /** Passwords and permissions: every string and stream is encrypted with AES-256 (adr/0122). */
   encryption?: PdfEncryption;
+  /**
+   * Writes a PDF/A-2b or 3b file: an sRGB output intent and the PDF/A identification in the XMP.
+   * Encryption, pages of other PDFs and, for 2b, attachments are refused (adr/0123).
+   */
+  pdfA?: '2b' | '3b';
 }
 
 export interface PdfWriter {
@@ -140,6 +146,17 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const attachments = [...(resources.attachments ?? [])];
   const metadata: CheckedMetadata = checkMetadata(resources.metadata);
   if (resources.encryption) checkEncryption(resources.encryption);
+  const pdfA = resources.pdfA;
+  if (pdfA !== undefined) {
+    if (pdfA !== '2b' && pdfA !== '3b') throw new PdfError(`unknown PDF/A level: ${pdfA}`);
+    if (resources.encryption) throw new PdfError('a PDF/A file cannot be encrypted');
+    if ((resources.pdfPages ?? []).length > 0) {
+      throw new PdfError('pages of other PDFs cannot be checked for PDF/A');
+    }
+    if (pdfA === '2b' && attachments.length > 0) {
+      throw new PdfError('PDF/A-2b carries no attachments: use 3b');
+    }
+  }
   // Made on the first write: the keys come from the platform's random source, or the seed.
   const given = resources.encryption;
   let encryptor: Promise<Encryptor> | undefined;
@@ -423,7 +440,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const info = nextId++;
         await writeObject(info, infoDictionary(metadata));
         const xmp = nextId++;
-        await writeObject(xmp, xmpPacket(metadata));
+        await writeObject(xmp, xmpPacket(metadata, pdfA));
+        let intent = '';
+        if (pdfA !== undefined) {
+          const profile = nextId++;
+          await writeObject(profile, { dict: '/N 3', stream: srgbProfile() });
+          const name = '<735247422049454336313936362D322E31>';
+          intent = `/OutputIntents [<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier ${name} /Info ${name} /DestOutputProfile ${reference(profile)} >>]`;
+        }
         // The tree, written from here on, which the catalog names.
         const treeAt = nextId;
         if (tagged) {
@@ -454,6 +478,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
             ? [`/Outlines ${reference(outlineAt)} /PageMode /UseOutlines`]
             : []),
           `/Metadata ${reference(xmp)}`,
+          ...(intent ? [intent] : []),
           ...(tagged ? [`/StructTreeRoot ${reference(treeAt)} /MarkInfo << /Marked true >>`] : []),
           ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),
           // Print at the size on the page, and show the title where the reader has a title bar.

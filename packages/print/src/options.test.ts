@@ -94,7 +94,7 @@ describe('options', () => {
       firstPage: { header: null },
       resources: { images: { logo }, fonts: [new Uint8Array([0])] },
       watermark: { text: 'DRAFT', opacity: 0.12 },
-      output: { tagged: true, pdfA: '3b', password: { owner: 'secret', permissions: ['print'] } },
+      output: { tagged: true, password: { owner: 'secret', permissions: ['print'] } },
       metadata: { title: 'Invoice INV-2041', language: 'en' },
     });
     expect(resolved.css).toEqual(['p { color: red }']);

@@ -135,7 +135,7 @@ export function infoDictionary(metadata: CheckedMetadata): ObjectBody {
 }
 
 /** The XMP packet, which says what the Info dictionary says. */
-export function xmpPacket(metadata: CheckedMetadata): ObjectBody {
+export function xmpPacket(metadata: CheckedMetadata, pdfA?: '2b' | '3b'): ObjectBody {
   const own: string[] = [];
   const language = metadata.language ?? 'x-default';
   if (metadata.title !== undefined) {
@@ -172,6 +172,10 @@ export function xmpPacket(metadata: CheckedMetadata): ObjectBody {
     '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>\n' +
     '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
     `<rdf:Description rdf:about="" ${namespaces}>${own.join('')}</rdf:Description>` +
+    (pdfA
+      ? '<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">' +
+        `<pdfaid:part>${pdfA[0]}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>`
+      : '') +
     '</rdf:RDF></x:xmpmeta>\n<?xpacket end="w"?>';
   // Not compressed: readers that look for XMP in the file do not inflate it.
   return {
