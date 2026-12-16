@@ -23,6 +23,7 @@ import { Cascade, type ComputedStyle, type Edge, rootStyle } from './cascade';
 import type { MarginBox } from './css';
 import { type ElementNode, type Node, parseDocument } from './dom';
 import { mayHoldLatex, splitLatex } from './latex';
+import { mathmlToLatex } from './mathml';
 import { Report } from './report';
 import { boxSides, collapseSpaces, length, ROOT_SIZE, words } from './values';
 
@@ -301,6 +302,10 @@ class Converter {
         out.push(...this.fieldRuns(field, style, link, highlight));
         continue;
       }
+      if (node.tag === 'math') {
+        out.push(...this.mathml(node, style, link, highlight));
+        continue;
+      }
       const latex = node.attrs.get('data-latex');
       if (latex !== undefined) {
         // The element's own content is what a browser shows without math; the LaTeX replaces it.
@@ -385,6 +390,16 @@ class Converter {
     }
     out.push(...this.plainRuns(rest, style, link, highlight));
     return out;
+  }
+
+  /** A MathML formula as a run, or its text where it is outside the subset, which is reported. */
+  mathml(math: ElementNode, style: ComputedStyle, link?: string, highlight?: string): Run[] {
+    const read = mathmlToLatex(math);
+    if (!read.ok) {
+      this.report.add(`MathML: ${read.problem}`);
+      return this.textPart(read.text, style, link, highlight);
+    }
+    return this.formulaRuns(read.latex, read.display, style, link, highlight);
   }
 
   /** A formula as a run, or its text where it cannot be read, which is reported. */
@@ -813,6 +828,9 @@ class Converter {
     if (row) {
       if (!hasBox(style)) return one(row.block);
       return one(this.container('stack', element, style, [row.block]));
+    }
+    if (element.tag === 'math') {
+      return one(this.formulaBlock(this.mathml(element, style), style, element));
     }
     const latex = element.attrs.get('data-latex');
     if (latex !== undefined && !level) {
