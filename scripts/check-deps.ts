@@ -34,6 +34,7 @@ const ALLOWED: Record<string, string[]> = {
   'print-fonts-noto': [],
   'print-images': [],
   'print-preview': ['display-list', 'engine', 'pdf', 'print'],
+  playground: ['print', 'print-fonts-noto', 'print-preview'],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
