@@ -70,13 +70,19 @@ function anPlusB(node: CssNode): { a: number; b: number } | undefined {
 export function compileSelector(
   node: CssNode,
   report: Report,
-): { selector: Selector; specificity: Specificity } | undefined {
+): { selector: Selector; specificity: Specificity; pseudo?: 'before' | 'after' } | undefined {
   if (node.type !== 'Selector') return undefined;
+  // `::before` and `::after`, which only `content` is read for (adr/0121): last in the selector.
+  let pseudo: 'before' | 'after' | undefined;
   const specificity: Specificity = [0, 0, 0];
   const compounds: Compound[] = [{ classes: [], attributes: [], pseudos: [] }];
   const combinators: Combinator[] = [];
   for (const part of toArray(node.children)) {
     const compound = compounds[compounds.length - 1] as Compound;
+    if (pseudo) {
+      report.add(`selector after ::${pseudo}`);
+      return undefined;
+    }
     switch (part.type) {
       case 'Combinator': {
         const name = part.name as Combinator;
@@ -127,6 +133,11 @@ export function compileSelector(
       }
       case 'PseudoClassSelector': {
         const name = part.name.toLowerCase();
+        if (name === 'before' || name === 'after') {
+          pseudo = name;
+          specificity[2] += 1;
+          break;
+        }
         const fixed = FIXED[name];
         const nth = NTH[name];
         if (fixed) compound.pseudos.push(fixed);
@@ -162,9 +173,16 @@ export function compileSelector(
         specificity[1] += 1;
         break;
       }
-      case 'PseudoElementSelector':
-        report.add(`selector ::${part.name.toLowerCase()}`);
-        return undefined;
+      case 'PseudoElementSelector': {
+        const name = part.name.toLowerCase();
+        if (name !== 'before' && name !== 'after') {
+          report.add(`selector ::${name}`);
+          return undefined;
+        }
+        pseudo = name;
+        specificity[2] += 1;
+        break;
+      }
       default:
         report.add(`selector ${part.type}`);
         return undefined;
@@ -173,7 +191,7 @@ export function compileSelector(
   const selector = compounds
     .map((compound, i) => ({ compound, combinator: i === 0 ? undefined : combinators[i - 1] }))
     .reverse();
-  return { selector, specificity };
+  return { selector, specificity, ...(pseudo && { pseudo }) };
 }
 
 export function compare(a: Specificity, b: Specificity): number {

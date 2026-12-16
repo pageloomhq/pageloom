@@ -17,6 +17,8 @@ export interface Rule {
   specificity: Specificity;
   order: number;
   declarations: Declaration[];
+  /** For `::before` and `::after`: only their `content` is read. */
+  pseudo?: 'before' | 'after';
 }
 
 export interface StyleSheet {
@@ -123,6 +125,7 @@ export function parseStyleSheets(texts: string[], report: Report): StyleSheet {
           specificity: compiled.specificity,
           order: order++,
           declarations,
+          ...(compiled.pseudo && { pseudo: compiled.pseudo }),
         });
       }
     }

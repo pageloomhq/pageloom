@@ -22,5 +22,11 @@
     "rules": {
       "preset": "recommended"
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["tests/corpus/**"],
+      "linter": { "rules": { "correctness": { "noUnknownFunction": "off" } } }
+    }
+  ]
 }

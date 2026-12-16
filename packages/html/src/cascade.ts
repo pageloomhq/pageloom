@@ -196,8 +196,8 @@ const BREAKS: Record<string, ComputedStyle['breakBefore']> = {
   'avoid-page': 'avoid',
 };
 
-/** Properties read without a value check, because any value is fine or they change nothing here. */
-const ACCEPTED = new Set(['border-collapse']);
+/** Properties read without a value check, or read by the converter (string-set, adr/0121). */
+const ACCEPTED = new Set(['border-collapse', 'string-set']);
 
 /** The corners' own radius properties, in the order of the shorthand's values. */
 const CORNERS = [
@@ -416,11 +416,30 @@ export class Cascade {
     return style;
   }
 
-  /** The declarations that apply to an element, lowest priority first. */
-  private declarations(element: ElementNode): Declaration[] {
+  /** The `content` of an element's `::before` or `::after`, if any rule gives one. */
+  pseudoContent(element: ElementNode, which: 'before' | 'after'): string | undefined {
+    // Generated content takes the look of its element: its own properties are not used.
+    for (const d of this.declarations(element, which)) {
+      if (d.property !== 'content') this.report.add(`::${which} property ${d.property}`);
+    }
+    return this.declared(element, 'content', which);
+  }
+
+  /** The winning value of a property the converter reads itself, such as `string-set`. */
+  declared(
+    element: ElementNode,
+    property: string,
+    pseudo?: 'before' | 'after',
+  ): string | undefined {
+    const found = this.declarations(element, pseudo).filter((d) => d.property === property);
+    return (found.filter((d) => d.important).at(-1) ?? found.at(-1))?.value;
+  }
+
+  /** The declarations that apply to an element (or one of its pseudo-elements), lowest priority first. */
+  private declarations(element: ElementNode, pseudo?: 'before' | 'after'): Declaration[] {
     const matched = (sheet: StyleSheet, origin: number) =>
       sheet.rules
-        .filter((rule) => matches(element, rule.selector, this.budget))
+        .filter((rule) => rule.pseudo === pseudo && matches(element, rule.selector, this.budget))
         .map((rule) => ({ rule, origin }));
     const ranked = [...matched(this.defaults, 0), ...matched(this.author, 1)].sort((a, b) => {
       if (a.origin !== b.origin) return a.origin - b.origin;
@@ -431,7 +450,7 @@ export class Cascade {
     const push = (d: Declaration, author: boolean) =>
       (d.important && author ? important : normal).push(d);
     for (const { rule, origin } of ranked) for (const d of rule.declarations) push(d, origin === 1);
-    const inline = element.attrs.get('style');
+    const inline = pseudo ? undefined : element.attrs.get('style');
     if (inline) for (const d of parseStyleAttribute(inline, this.report)) push(d, true);
     return [...normal, ...important];
   }

@@ -128,9 +128,12 @@ describe('the cascade', () => {
 
   test('skips selectors it cannot match and names them', () => {
     const result = htmlToTemplate(
-      page('<p>x</p>', '<style>p:hover { color: red } p::before { color: blue }</style>'),
+      page(
+        '<p>x</p>',
+        '<style>p:hover { color: red } p::before { color: blue; content: "x" }</style>',
+      ),
     );
-    expect(result.unsupported).toEqual(['selector ::before', 'selector :hover']);
+    expect(result.unsupported).toEqual(['::before property color', 'selector :hover']);
   });
 
   test('matches siblings, attributes and structural pseudo-classes', () => {
