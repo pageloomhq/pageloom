@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Field guide</title>
+<style>
+  @page {
+    size: 105mm 148mm;
+    margin: 16mm 11mm 14mm;
+    @top-left { content: "Field guide"; font-size: 7pt; color: #6b7280 }
+    @top-right { content: string(chapter); font-size: 7pt; color: #6b7280 }
+    @bottom-center { content: counter(page) " / " counter(pages); font-size: 7pt }
+  }
+  @page :first { @top-left { content: none } @top-right { content: none } }
+  body { font-family: 'Noto Sans', sans-serif; font-size: 8.5pt; color: #1c1f26; margin: 0 }
+  h1 { font-size: 14pt; margin: 0 0 8pt; string-set: chapter content(); }
+  h1.cover { string-set: none }
+  h2 { font-size: 10pt; margin: 10pt 0 3pt; color: #2b4a7a }
+  p { margin: 0 0 5pt; line-height: 1.4 }
+  .toc p { margin: 0 0 3pt }
+  .toc a { color: #1c1f26; text-decoration: none }
+  .toc a::after { content: leader('.') target-counter(attr(href), page) }
+  .chapter { page-break-before: always }
+  a.xref { color: inherit; text-decoration: none }
+  a.xref::after { content: " (" target-text(attr(href)) ", page " target-counter(attr(href), page) ")" }
+</style>
+</head>
+<body>
+<h1 class="cover">Field guide to the harbour</h1>
+<div class="toc">
+  <p><a href="#birds">Birds</a></p>
+  <p><a href="#boats">Boats and moorings</a></p>
+  <p><a href="#tides">Tides</a></p>
+</div>
+
+<div class="chapter">
+  <h1 id="birds">Birds</h1>
+  <p>Gulls, terns and the odd heron work the mud flats at low water. Watch the breakwater in the
+  early morning, when the fishing boats come in and the gulls follow them.</p>
+  <h2>Where to look</h2>
+  <p>The best place is the end of the north pier. For the times of low water, see
+  <a class="xref" href="#tides">the tide table</a>.</p>
+</div>
+
+<div class="chapter">
+  <h1 id="boats">Boats and moorings</h1>
+  <p>Most moorings are let for the season, from April to October. Visitors tie up on the pontoon
+  by the harbour office and pay there.</p>
+  <h2>Rules of the harbour</h2>
+  <p>Keep to five knots inside the walls, and give way to the ferry.</p>
+</div>
+
+<div class="chapter">
+  <h1 id="tides">Tides</h1>
+  <p>High water is about forty minutes after the port of reference. Spring tides run strongly
+  through the entrance; wait for slack water if you can.</p>
+</div>
+</body>
+</html>

@@ -84,7 +84,11 @@ const { pdf } = await printer.print({ html });
 ## What it supports
 
 - **Page setup:** `page.size`, `orientation`, `margins`, `mirrorMargins`; `@page` with size, margins,
-  `:first`, `:left`/`:right` and margin boxes (`counter(page)`, `counter(pages)`, `element()`).
+  `:first`, `:left`/`:right` and margin boxes (`counter(page)`, `counter(pages)`, `element()`,
+  `string()` of an h1 to h3 with `string-set`).
+- **Generated content:** `::before`/`::after` with text, `attr()`, `leader()` (dotted, dashed, solid),
+  `target-counter(attr(href), page)` and `target-text(attr(href))` for contents pages and
+  cross-references.
 - **Headers and footers:** HTML with its own CSS; `pageNumber`, `totalPages`, `title`, `date`, `url` and
   `{{name}}` fields; variants for the first, even and last pages (`null` removes one).
 - **CSS:** cascade and inheritance, flex and tables, borders, rounded corners, opacity, gradients, page

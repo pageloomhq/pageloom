@@ -209,6 +209,10 @@ class Converter {
   private readonly ids = new Set<string>();
   private counter = 0;
   pageBackground: string | undefined;
+  /** Named strings (`string-set`) by name: the heading level whose title they hold (adr/0121). */
+  private readonly strings = new Map<string, 1 | 2 | 3>();
+  /** The leader the runs being gathered asked for, which their paragraph's tab stop draws. */
+  private pendingLeader: 'dot' | 'dash' | 'line' | 'none' | undefined;
   /** Formula runs written on their own line (`$$…$$`, `\[…\]`), which alone make a formula block. */
   private readonly displayRuns = new WeakSet<Run>();
   /** Running elements by name, the first of each name, converted. */
@@ -343,7 +347,12 @@ class Converter {
       }
       // An inline box's background is drawn behind its text.
       if (style.gradient) this.report.add('gradient behind inline text');
-      out.push(...this.runs(node.children, style, target, style.background ?? highlight));
+      const shade = style.background ?? highlight;
+      out.push(
+        ...this.generated(node, 'before', style, target),
+        ...this.runs(node.children, style, target, shade),
+        ...this.generated(node, 'after', style, target),
+      );
     }
     return out;
   }
@@ -390,6 +399,72 @@ class Converter {
     }
     out.push(...this.plainRuns(rest, style, link, highlight));
     return out;
+  }
+
+  /** `string(name)` in a margin box: the running title of the heading level that sets it. */
+  stringRuns(name: string): Run[] {
+    const level = this.strings.get(name);
+    if (level === undefined) {
+      this.report.add(`string(${name}) (no h1 to h3 sets it with string-set)`);
+      return [];
+    }
+    return [{ r: 'runningTitle', level }];
+  }
+
+  /** Notes the strings a heading sets: `string-set: name content()` on h1 to h3 only. */
+  stringSet(element: ElementNode, level: number) {
+    const value = this.cascade.declared(element, 'string-set');
+    if (!value || value.trim() === 'none') return;
+    for (const one of value.split(',')) {
+      const [name, ...rest] = words(one.trim());
+      const content = rest.join(' ').toLowerCase();
+      const plain = content === '' || content === 'content()' || content === 'content(text)';
+      if (!name || !plain || level > 3) {
+        this.report.add(`string-set: ${one.trim()}${level > 3 ? ' (on h4 to h6)' : ''}`);
+        continue;
+      }
+      const known = this.strings.get(name);
+      if (known !== undefined && known !== level) {
+        this.report.add(`string-set: ${name} on two heading levels`);
+        continue;
+      }
+      this.strings.set(name, level as 1 | 2 | 3);
+    }
+  }
+
+  /** The runs of an element's `::before` or `::after` content (adr/0121). */
+  generated(
+    element: ElementNode,
+    which: 'before' | 'after',
+    style: ComputedStyle,
+    link?: string,
+  ): Run[] {
+    const raw = this.cascade.pseudoContent(element, which);
+    if (raw === undefined) return [];
+    const parts = generatedParts(raw);
+    if (!parts) {
+      this.report.add(`value content: ${raw}`);
+      return [];
+    }
+    const href = element.attrs.get('href')?.trim() ?? '';
+    return parts.flatMap((part): Run[] => {
+      switch (part.kind) {
+        case 'text':
+          return this.textPart(part.text, style, link);
+        case 'attr':
+          return this.textPart(element.attrs.get(part.name) ?? '', style, link);
+        case 'leader':
+          this.pendingLeader = part.leader;
+          return [{ r: 'text', text: '\t' }];
+      }
+      if (!href.startsWith('#') || !isValidId(href.slice(1))) {
+        this.report.add(
+          `${part.show === 'page' ? 'target-counter' : 'target-text'} without a link to an ID`,
+        );
+        return [];
+      }
+      return [{ r: 'ref', target: href.slice(1), show: part.show }];
+    });
   }
 
   /** A MathML formula as a run, or its text where it is outside the subset, which is reported. */
@@ -575,7 +650,16 @@ class Converter {
   ): Block | undefined {
     const trimmed = this.trim(runs);
     if (trimmed.length === 0 && !list) return undefined;
-    const paragraph = { ...this.paragraphFormat(style), ...(list && { list }) };
+    const leader = this.pendingLeader;
+    this.pendingLeader = undefined;
+    const tabbed =
+      leader !== undefined && trimmed.some((run) => run.r === 'text' && run.text.includes('\t'));
+    const paragraph = {
+      ...this.paragraphFormat(style),
+      ...(list && { list }),
+      // A leader runs to the end of the line, where what follows it stands (adr/0121).
+      ...(tabbed && { tabStops: [{ position: LEADER_STOP, kind: 'right' as const, leader }] }),
+    };
     // The paragraph's own size, colour and weight go in a named style, so that list markers follow
     // them; runs keep only what differs.
     const base = { size: round(style.fontSize), color: style.color, bold: style.bold };
@@ -837,8 +921,13 @@ class Converter {
       // A block-level element with LaTeX is a formula on its own line.
       return one(this.formulaBlock(this.formulaRuns(latex, true, style), style, element));
     }
+    if (level) this.stringSet(element, level);
     if (allInline) {
-      const runs = this.runs(element.children, style);
+      const runs = [
+        ...this.generated(element, 'before', style),
+        ...this.runs(element.children, style),
+        ...this.generated(element, 'after', style),
+      ];
       const alone = this.trim([...runs]);
       if (!level && alone.length === 1 && alone[0] && this.displayRuns.has(alone[0])) {
         return one(this.formulaBlock(alone, style, element));
@@ -1243,14 +1332,16 @@ class Converter {
       const runs = parts.flatMap((part): Run[] =>
         part.kind === 'text'
           ? this.textRuns(part.text, style)
-          : part.kind === 'element'
-            ? []
-            : [
-                {
-                  r: part.kind === 'page' ? 'pageNumber' : 'pageCount',
-                  ...(part.format !== '1' && { format: part.format }),
-                },
-              ],
+          : part.kind === 'string'
+            ? this.stringRuns(part.name)
+            : part.kind === 'element'
+              ? []
+              : [
+                  {
+                    r: part.kind === 'page' ? 'pageNumber' : 'pageCount',
+                    ...(part.format !== '1' && { format: part.format }),
+                  },
+                ],
       );
       return this.paragraph(runs, style);
     });
@@ -1646,6 +1737,7 @@ function textOf(node: Node): string {
 
 type ContentPart =
   | { kind: 'text'; text: string }
+  | { kind: 'string'; name: string }
   | { kind: 'page' | 'pages'; format: NumberStyle }
   | { kind: 'element'; name: string };
 
@@ -1700,6 +1792,8 @@ function contentParts(raw: string): ContentPart[] | undefined {
     i = close + 1;
     if (name === 'element' && args.length === 1 && args[0]) {
       parts.push({ kind: 'element', name: args[0] });
+    } else if (name === 'string' && args[0] && (args.length === 1 || args[1] === 'first')) {
+      parts.push({ kind: 'string', name: args[0] });
     } else if (
       name === 'counter' &&
       (args[0] === 'page' || args[0] === 'pages') &&
@@ -1708,6 +1802,106 @@ function contentParts(raw: string): ContentPart[] | undefined {
       const format = args[1] === undefined ? '1' : COUNTER_STYLES[args[1]];
       if (!format) return undefined;
       parts.push({ kind: args[0], format });
+    } else return undefined;
+  }
+  return parts;
+}
+
+/** A right tab stop past any line, which the engine sets at the line's end. */
+const LEADER_STOP = 14_400;
+
+type GeneratedPart =
+  | { kind: 'text'; text: string }
+  | { kind: 'attr'; name: string }
+  | { kind: 'leader'; leader: 'dot' | 'dash' | 'line' | 'none' }
+  | { kind: 'target'; show: 'page' | 'title' };
+
+const LEADERS: Record<string, 'dot' | 'dash' | 'line' | 'none'> = {
+  '.': 'dot',
+  dotted: 'dot',
+  '-': 'dash',
+  _: 'line',
+  solid: 'line',
+  ' ': 'none',
+  space: 'none',
+};
+
+/** Unquotes a CSS string argument. */
+const unquoted = (arg: string) =>
+  (arg.startsWith('"') && arg.endsWith('"')) || (arg.startsWith("'") && arg.endsWith("'"))
+    ? arg.slice(1, -1)
+    : arg;
+
+/**
+ * The parts of a `::before` or `::after` `content`: strings, `attr()`, `leader()`,
+ * `target-counter(attr(href), page)` and `target-text(attr(href))`; undefined for anything else.
+ */
+function generatedParts(raw: string): GeneratedPart[] | undefined {
+  const value = raw.trim();
+  if (value === 'none' || value === 'normal') return [];
+  const parts: GeneratedPart[] = [];
+  let i = 0;
+  while (i < value.length) {
+    const char = value[i] as string;
+    if (char === ' ' || char === '\t' || char === '\n') {
+      i += 1;
+      continue;
+    }
+    if (parts.length >= MOST_CONTENT_PARTS) return undefined;
+    if (char === '"' || char === "'") {
+      let text = '';
+      i += 1;
+      while (i < value.length && value[i] !== char) {
+        if (value[i] === '\\' && i + 1 < value.length) i += 1;
+        text += value[i];
+        i += 1;
+      }
+      if (i >= value.length) return undefined;
+      i += 1;
+      parts.push({ kind: 'text', text });
+      continue;
+    }
+    const open = value.indexOf('(', i);
+    if (open < 0) return undefined;
+    // The matching bracket: arguments may hold `attr(href)`.
+    let depth = 0;
+    let close = -1;
+    for (let j = open; j < value.length; j++) {
+      if (value[j] === '(') depth++;
+      else if (value[j] === ')' && --depth === 0) {
+        close = j;
+        break;
+      }
+    }
+    if (close < 0) return undefined;
+    const name = value.slice(i, open).trim().toLowerCase();
+    const args = value
+      .slice(open + 1, close)
+      .split(',')
+      .map((arg) => arg.trim());
+    i = close + 1;
+    const first = words(args[0] ?? '')
+      .join('')
+      .toLowerCase();
+    if (name === 'attr' && args.length === 1 && args[0]) {
+      parts.push({ kind: 'attr', name: args[0].toLowerCase() });
+    } else if (name === 'leader' && args.length === 1) {
+      const leader = LEADERS[unquoted(args[0] ?? '')] ?? LEADERS[(args[0] ?? '').toLowerCase()];
+      if (!leader) return undefined;
+      parts.push({ kind: 'leader', leader });
+    } else if (
+      name === 'target-counter' &&
+      first === 'attr(href)' &&
+      args[1]?.toLowerCase() === 'page' &&
+      (args.length === 2 || args[2]?.toLowerCase() === 'decimal')
+    ) {
+      parts.push({ kind: 'target', show: 'page' });
+    } else if (
+      name === 'target-text' &&
+      first === 'attr(href)' &&
+      (args.length === 1 || ['content', 'content()'].includes(args[1]?.toLowerCase() ?? ''))
+    ) {
+      parts.push({ kind: 'target', show: 'title' });
     } else return undefined;
   }
   return parts;
@@ -1879,6 +2073,8 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
   // The `lang` attribute is not passed on yet: a language on a named style is not requested from
   // the fonts (engine/src/resolve/fonts.ts:245).
   if (root.attrs.has('lang')) converter.report.add('attribute lang');
+  const sets = [headerSet, footerSet].filter((set) => set !== undefined);
+  checkReferences(blocks, [...sets, underlay, overlay], converter.report);
   return {
     template: {
       formatVersion: 2,
@@ -1904,6 +2100,49 @@ export function htmlToTemplate(html: string, options: HtmlOptions = {}): HtmlRes
     },
     unsupported: converter.report.list(),
   };
+}
+
+/**
+ * Drops page and title references whose target the engine cannot show, which are reported: the
+ * target must be a block of the body, and a heading for its title (adr/0121).
+ */
+function checkReferences(body: Block[], others: unknown[], report: Report) {
+  const kinds = new Map<string, string>();
+  const collect = (value: unknown) => {
+    if (Array.isArray(value)) for (const item of value) collect(item);
+    else if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      if (typeof record.id === 'string' && typeof record.t === 'string') {
+        kinds.set(record.id, record.t);
+      }
+      for (const child of Object.values(record)) collect(child);
+    }
+  };
+  collect(body);
+  const fix = (value: unknown) => {
+    if (Array.isArray(value)) for (const item of value) fix(item);
+    else if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      if (Array.isArray(record.runs)) {
+        record.runs = (record.runs as Run[]).filter((run) => {
+          if (run.r !== 'ref' || run.show === 'number') return true;
+          const kind = kinds.get(run.target);
+          if (kind === undefined) {
+            report.add(`link to #${run.target} in generated content (not a block)`);
+            return false;
+          }
+          if (run.show === 'title' && kind !== 'heading') {
+            report.add(`target-text to #${run.target} (not a heading)`);
+            return false;
+          }
+          return true;
+        });
+      }
+      for (const [key, child] of Object.entries(record)) if (key !== 'runs') fix(child);
+    }
+  };
+  fix(body);
+  fix(others);
 }
 
 /** An element's computed style, for checks against a browser. */
