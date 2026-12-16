@@ -53,7 +53,7 @@ export interface LoadedFont extends Coverage {
  * A table of the font, read from the bytes themselves: harfbuzzjs keeps the whole file in memory
  * for good once a table is asked of it. Undefined if there is none of at least `shortest` bytes.
  */
-function tableOf(data: Uint8Array, tag: string, shortest: number): DataView | undefined {
+export function tableOf(data: Uint8Array, tag: string, shortest: number): DataView | undefined {
   const wanted = [...tag].reduce((value, char) => value * 256 + char.charCodeAt(0), 0);
   try {
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
