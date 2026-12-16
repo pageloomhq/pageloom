@@ -158,7 +158,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
     ['images', given.images],
-    ['math.font', given.math?.font],
     ['output.compress', given.output?.compress],
     ['output.viewer', given.output?.viewer],
     ['debug', given.debug],
@@ -498,6 +497,8 @@ export function createPrinter(setup: PrinterSetup): Printer {
           ? withFallbacks(await createMemoryResources(fonts, images), fallbacks, loadFallback)
           : await createMemoryResources(fonts, images),
       fontCache,
+      // Only a family the caller names: the default is whatever math font the resources list.
+      ...(options.math?.font !== undefined && { mathFont: resolved.math.font }),
       subsetter: setup.subsetter,
       tagged: resolved.output.tagged,
       clock: now,

@@ -8,7 +8,8 @@ A formula on its own line, in LaTeX (`mode: "math"`) or as mhchem chemistry (`mo
 - Never divided between pages. A formula wider than its column is set smaller, down to half its size; past
   that the render fails with `render.text`.
 - A formula that cannot be read fails with `math.parse_error` and the position in its text.
-- Read to screen readers as a `Formula`, with its LaTeX as the text for now.
+- Read to screen readers as a `Formula`, with spoken text such as "the fraction 1 over n squared, end
+  fraction" (adr/0120).
 - `numbered` is refused for now (`render.unsupported`).
 
 Formulas in a sentence are `formula` runs in a paragraph, heading or cell. They sit on the text baseline, at

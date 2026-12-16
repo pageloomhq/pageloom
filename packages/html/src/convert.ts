@@ -1496,8 +1496,13 @@ class Converter {
 
   /** Turns margins into spacing: vertical margins between neighbours collapse to the larger. */
   assemble(items: Item[]): Block[] {
-    return items.map((item, i) => {
+    return items.map((given, i) => {
       const previous = items[i - 1];
+      // A display formula stays on the page of the text that leads into it (adr/0120).
+      const leadsIn = items[i + 1]?.block.t === 'formula' && given.block.t === 'paragraph';
+      const item = leadsIn
+        ? { ...given, block: { ...given.block, keepWithNext: true } as Block }
+        : given;
       const top = previous ? Math.max(0, item.margin[0] - previous.margin[2]) : item.margin[0];
       const bottom = item.margin[2];
       const [, right, , left] = item.margin;
