@@ -3,6 +3,8 @@ import type { FlowOptions } from '@pageloom/core';
 import type {
   GlyphRun,
   LinkTarget,
+  Paint,
+  PathData,
   Rect,
   Stroke,
   StructureRole,
@@ -56,6 +58,12 @@ export interface LineMap {
   ends: number[];
 }
 
+/** A filled layer of a colour glyph (adr/0124). */
+export interface ColourShape {
+  path: PathData;
+  fill: Paint;
+}
+
 export interface LineBox {
   /** Top of the line, from the top of the box that holds it, padding included. */
   y: number;
@@ -70,6 +78,11 @@ export interface LineBox {
   decorations?: LeaderLine[];
   /** Highlights: strokes as tall as the text, drawn under the runs (adr/0089). */
   highlights?: LeaderLine[];
+  /**
+   * The layers of colour glyphs, drawn right after the runs, bottom first, placed as the runs are
+   * (adr/0124).
+   */
+  shapes?: ColourShape[];
   /** UTF-16 offsets of the line within the box's text. */
   start: number;
   end: number;

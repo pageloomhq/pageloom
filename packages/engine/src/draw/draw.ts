@@ -6,6 +6,7 @@ import type {
   DisplayList,
   GlyphRun,
   Matrix,
+  PathData,
   PathSegment,
   Point,
 } from '@pageloom/display-list';
@@ -82,6 +83,18 @@ function stroked({ x, y, length, stroke }: LeaderLine, origin: Point): DisplayCo
   return { op: 'path', path: { segments }, stroke };
 }
 
+/** A path moved by `origin`. */
+function shifted({ segments, ...rest }: PathData, origin: Point): PathData {
+  const moved = segments.map((segment): PathSegment => {
+    if (segment[0] === 'Z') return segment;
+    const values = (segment.slice(1) as number[]).map(
+      (v, i) => v + (i % 2 === 0 ? origin.x : origin.y),
+    );
+    return [segment[0], ...values] as PathSegment;
+  });
+  return { ...rest, segments: moved };
+}
+
 export function drawPage(page: Page, sources: DrawSources): DisplayList {
   const { plugins, block, targets, count } = sources;
   const commands: DisplayCommand[] = [];
@@ -142,6 +155,9 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       for (const drawn of line.highlights ?? []) emit(stroked(drawn, top));
       for (const drawn of line.leaders ?? []) emit(stroked(drawn, top));
       for (const run of line.runs) emit({ op: 'text', run: moved(run, top) });
+      for (const { path, fill } of line.shapes ?? []) {
+        emit({ op: 'path', path: shifted(path, top), fill });
+      }
       for (const drawn of line.decorations ?? []) emit(stroked(drawn, top));
       for (const { assetId, x, y, width, height } of line.images ?? []) {
         // A picture in a line has no description of its own, so a reader skips it.

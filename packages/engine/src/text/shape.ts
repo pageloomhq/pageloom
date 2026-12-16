@@ -1,5 +1,5 @@
 // Shaping with HarfBuzz. Every glyph comes from here, never from a code point.
-import type { GlyphRun, Paint } from '@pageloom/display-list';
+import type { GlyphRun, Paint, PathSegment } from '@pageloom/display-list';
 import {
   BufferFlag,
   Direction,
@@ -11,6 +11,7 @@ import {
   Buffer as HbBuffer,
   shape,
 } from 'harfbuzzjs';
+import { type ColourGlyphs, outlineSegments, readColour } from './colour';
 import { TextError } from './error';
 import type { Coverage, TextRun } from './itemize';
 import type { Script } from './script';
@@ -47,6 +48,10 @@ export interface LoadedFont extends Coverage {
   superscript: ScriptMetrics;
   subscript: ScriptMetrics;
   font: Font;
+  /** The colour layers of a COLR version 0 font (adr/0124). */
+  colour?: ColourGlyphs;
+  /** Glyph outlines in font units, y up, made once each. */
+  outline(glyph: number): readonly PathSegment[];
 }
 
 /**
@@ -116,7 +121,18 @@ export function loadFont({ id, data }: FontData): LoadedFont {
   const extents = font.hExtents();
   const post = tableOf(data, 'post', 12);
   const os2 = tableOf(data, 'OS/2', 30);
+  const colour = readColour(data);
+  const outlines = new Map<number, PathSegment[]>();
   return {
+    ...(colour && { colour }),
+    outline(glyph) {
+      let found = outlines.get(glyph);
+      if (!found) {
+        found = outlineSegments(font.glyphToPath(glyph));
+        outlines.set(glyph, found);
+      }
+      return found;
+    },
     id,
     unitsPerEm: face.upem,
     glyphCount,

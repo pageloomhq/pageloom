@@ -105,6 +105,7 @@ export const copyLines = (lines: readonly LineBox[]): LineBox[] =>
     ...(line.leaders && { leaders: [...line.leaders] }),
     ...(line.decorations && { decorations: [...line.decorations] }),
     ...(line.highlights && { highlights: [...line.highlights] }),
+    ...(line.shapes && { shapes: [...line.shapes] }),
     ...(line.images && { images: [...line.images] }),
     ...(line.links && { links: [...line.links] }),
   }));

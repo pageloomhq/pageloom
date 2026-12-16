@@ -1,6 +1,6 @@
 // Measures and lays out text for plugins, with fonts that are already loaded.
 import type { LinkTarget } from '@pageloom/display-list';
-import type { LeaderLine, LineBox } from '../contracts/layout';
+import type { ColourShape, LeaderLine, LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
 import type { MathFont } from '../math/font';
 import { layoutFormula } from '../math/formula';
@@ -203,6 +203,7 @@ export function createTextService(
         const highlights: LeaderLine[] = [];
         const found: LinkSpan[] = [];
         const pictures: InlinePlace[] = [];
+        const shapes: ColourShape[] = [];
         const where: { origin?: Uint32Array; runs: number[]; ends: number[] } = {
           runs: [],
           ends: [],
@@ -214,6 +215,7 @@ export function createTextService(
           links: found,
           images: pictures,
           map: where,
+          shapes,
         });
         const leaders = paragraph.leaders(line, at);
         const { start, end } = line;
@@ -223,6 +225,7 @@ export function createTextService(
           ...(leaders.length > 0 && { leaders }),
           ...(decorations.length > 0 && { decorations }),
           ...(highlights.length > 0 && { highlights }),
+          ...(shapes.length > 0 && { shapes }),
           ...(found.length > 0 && {
             // As high as the line, from its top.
             links: found.map(({ x, width, target }) => ({
