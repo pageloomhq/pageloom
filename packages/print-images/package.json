@@ -1,0 +1,19 @@
+{
+  "name": "@pageloom/print-images",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@jsquash/avif": "2.1.1",
+    "@jsquash/webp": "1.5.0",
+    "fflate": "0.8.3",
+    "utif2": "4.1.0"
+  }
+}

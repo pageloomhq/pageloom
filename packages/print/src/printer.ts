@@ -16,7 +16,14 @@ import { fontFace } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
 import { type FontFallbacks, fallbackLoader, withFallbacks } from './fallbacks';
-import { fetchImages, type ImageAsset, imageSources } from './images';
+import {
+  decodeImages,
+  fetchImages,
+  type ImageAsset,
+  type ImageSources,
+  imageSources,
+  knownFormat,
+} from './images';
 import {
   type FontInput,
   type PrintOptions,
@@ -133,7 +140,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
   const skipped = [
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
-    ['resources.decoders', given.resources?.decoders],
     ['images', given.images],
     ['math', given.math],
     ['output.compress', given.output?.compress],
@@ -309,6 +315,8 @@ export function printTemplate(
   families: readonly string[] = [],
   /** Bytes of remote images, by absolute URL, fetched after an earlier pass listed them. */
   fetched: ReadonlyMap<string, Uint8Array> = new Map(),
+  /** PNG files of images the decoders converted after an earlier pass listed them (adr/0108). */
+  decoded: ReadonlyMap<string, Uint8Array | null> = new Map(),
 ): {
   resolved: ResolvedOptions;
   template: TemplateDocument;
@@ -317,6 +325,8 @@ export function printTemplate(
   images: ImageAsset[];
   /** Remote images the HTML asked for that `fetched` does not have. */
   remote: string[];
+  /** Images a decoder reads that `decoded` does not have yet. */
+  undecoded: ImageSources['undecoded'];
   /** The print's own fonts, named from their files where the options do not name them. */
   fonts: MemoryFont[];
 } {
@@ -337,6 +347,8 @@ export function printTemplate(
   const sources = imageSources({
     ...(resolved.baseUrl !== undefined && { baseUrl: resolved.baseUrl }),
     fetched,
+    decoded,
+    decoders: resolved.resources.decoders,
     taken: new Set(Object.keys(resolved.resources.images)),
     strict: resolved.limits.strictResources,
     warnings,
@@ -383,7 +395,15 @@ export function printTemplate(
       message: `{{${name}}} has no value; it is left empty.`,
     });
   }
-  return { resolved, template, warnings, fonts, images: sources.images, remote: sources.remote };
+  return {
+    resolved,
+    template,
+    warnings,
+    fonts,
+    images: sources.images,
+    remote: sources.remote,
+    undecoded: sources.undecoded,
+  };
 }
 
 /** A printer with the subsetter and fonts every print shares, and caches kept between prints. */
@@ -409,23 +429,45 @@ export function createPrinter(setup: PrinterSetup): Printer {
       ]),
     ];
     let printed = printTemplate(options, families);
+    // Remote images load, and other formats are converted, between passes: a pass lists them, the
+    // next uses them. A converted remote image is listed only once it is fetched, so three passes.
+    const loadWarnings: PrintWarning[] = [];
+    let fetched = new Map<string, Uint8Array>();
+    let decoded = new Map<string, Uint8Array | null>();
+    const strict = printed.resolved.limits.strictResources;
     if (printed.remote.length > 0) {
-      // Remote images load between two passes: the first lists them, the second uses them.
-      const fetchWarnings: PrintWarning[] = [];
-      const fetched = await fetchImages(
+      fetched = await fetchImages(
         printed.remote,
         printed.resolved.resources.fetch,
-        printed.resolved.limits.strictResources,
-        fetchWarnings,
+        strict,
+        loadWarnings,
       );
       printed = printTemplate(options, families, fetched);
-      printed.warnings.push(...fetchWarnings);
     }
+    if (printed.undecoded.length > 0) {
+      decoded = await decodeImages(printed.undecoded, strict, loadWarnings);
+      printed = printTemplate(options, families, fetched, decoded);
+    }
+    printed.warnings.push(...loadWarnings);
     const { resolved, template, warnings, fonts: own } = printed;
+    // The caller's own images in other formats are converted too; theirs fail the print if they cannot be.
+    const assets = await decodeImages(
+      Object.entries(resolved.resources.images).flatMap(([id, data]) => {
+        const decoder = knownFormat(data)
+          ? undefined
+          : resolved.resources.decoders.find((one) => one.matches(data));
+        return decoder ? [{ key: id, data, decoder }] : [];
+      }),
+      true,
+      warnings,
+    );
     const parse = now() - started;
 
     const images = [
-      ...Object.entries(resolved.resources.images).map(([id, data]) => ({ id, data })),
+      ...Object.entries(resolved.resources.images).map(([id, data]) => ({
+        id,
+        data: assets.get(id) ?? data,
+      })),
       ...printed.images,
     ];
     const fonts = [...own, ...shared];

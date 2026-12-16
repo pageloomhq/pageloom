@@ -25,9 +25,17 @@ export type FontInput =
   | { data: Uint8Array; family?: string; weight?: number; style?: 'normal' | 'italic' };
 
 /** An image decoder from `@pageloom/print-images` or the caller. */
+/**
+ * Reads an image format the core does not, such as those of `@pageloom/print-images`, and converts it to
+ * PNG when the image is loaded (adr/0108).
+ */
 export interface ImageDecoder {
+  /** Names of the formats, such as `webp`, for messages. */
   formats: string[];
-  decode(bytes: Uint8Array): unknown;
+  /** Whether the file is one this decoder reads, from its first bytes. */
+  matches(bytes: Uint8Array): boolean;
+  /** The picture as a PNG file. */
+  decode(bytes: Uint8Array): Uint8Array | Promise<Uint8Array>;
 }
 
 export type SignerFn = (digest: Uint8Array) => Promise<Uint8Array> | Uint8Array;
@@ -735,8 +743,9 @@ function font(value: unknown, path: string): FontInput {
 }
 
 function decoder(value: unknown, path: string): ImageDecoder {
-  const found = record(value, path, ['formats', 'decode']);
+  const found = record(value, path, ['formats', 'matches', 'decode']);
   list(found.formats, join(path, 'formats'), string);
+  func(found.matches, join(path, 'matches'));
   func(found.decode, join(path, 'decode'));
   return value as ImageDecoder;
 }

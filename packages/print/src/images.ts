@@ -2,6 +2,7 @@
 // `asset:<name>` sources are read by the HTML reader itself and need nothing from here.
 
 import { PrintError, type PrintWarning } from './errors';
+import type { ImageDecoder } from './options';
 
 export interface ImageAsset {
   id: string;
@@ -16,6 +17,8 @@ export interface ImageSources {
   images: ImageAsset[];
   /** Remote URLs the HTML asked for that have no bytes yet, in order. */
   remote: string[];
+  /** Images in a format a decoder reads, not converted yet, by the key `decoded` takes them under. */
+  undecoded: { key: string; data: Uint8Array; decoder: ImageDecoder }[];
 }
 
 /** The most bytes one remote or data-URL image may have. */
@@ -76,6 +79,9 @@ const short = (src: string) => (src.length > 80 ? `${src.slice(0, 77)}...` : src
 export function imageSources(options: {
   baseUrl?: string;
   fetched: ReadonlyMap<string, Uint8Array>;
+  /** PNG files of images a decoder converted, by data URL or remote URL; null where it failed. */
+  decoded?: ReadonlyMap<string, Uint8Array | null>;
+  decoders?: readonly ImageDecoder[];
   /** Asset IDs the caller's own images already use. */
   taken: ReadonlySet<string>;
   strict: boolean;
@@ -84,6 +90,7 @@ export function imageSources(options: {
   const ids = new Map<string, string | undefined>();
   const images: ImageAsset[] = [];
   const remote: string[] = [];
+  const undecoded: ImageSources['undecoded'] = [];
   let next = 0;
   const problem = (
     code: 'resource.image_missing' | 'resource.image_unsupported',
@@ -92,8 +99,20 @@ export function imageSources(options: {
     if (options.strict) throw new PrintError(code, message);
     options.warnings.push({ code, message });
   };
-  const add = (src: string, data: Uint8Array, prefix: string): string | undefined => {
+  const add = (src: string, given: Uint8Array, prefix: string, key = src): string | undefined => {
+    let data = given;
     if (!knownFormat(data)) {
+      const converted = options.decoded?.get(key);
+      // A failed conversion has already warned.
+      if (converted === null) return undefined;
+      if (converted !== undefined) data = converted;
+    }
+    if (!knownFormat(data)) {
+      const decoder = options.decoders?.find((one) => one.matches(data));
+      if (decoder) {
+        if (!undecoded.some((one) => one.key === key)) undecoded.push({ key, data, decoder });
+        return undefined;
+      }
       problem(
         'resource.image_unsupported',
         `${short(src)} is not a PNG or JPEG image; it is left out.`,
@@ -123,7 +142,7 @@ export function imageSources(options: {
       if (url !== undefined) {
         const data = options.fetched.get(url);
         if (ids.has(url)) id = ids.get(url);
-        else if (data !== undefined) id = add(src, data, 'url');
+        else if (data !== undefined) id = add(src, data, 'url', url);
         else if (!remote.includes(url)) remote.push(url);
         if (data !== undefined) ids.set(url, id);
       }
@@ -131,7 +150,47 @@ export function imageSources(options: {
     ids.set(src, id);
     return id;
   };
-  return { lookup, images, remote };
+  return { lookup, images, remote, undecoded };
+}
+
+/** The largest PNG file a decoder may make, in bytes (adr/0108). */
+export const MOST_DECODED_BYTES = MOST_IMAGE_BYTES * 4;
+
+/**
+ * Converts images with their decoders, in order, into PNG files. One that fails or makes a file that is
+ * not PNG warns, or fails the print when `strict`, and is kept as null so it is left out.
+ */
+export async function decodeImages(
+  pending: ImageSources['undecoded'],
+  strict: boolean,
+  warnings: PrintWarning[],
+): Promise<Map<string, Uint8Array | null>> {
+  const decoded = new Map<string, Uint8Array | null>();
+  for (const { key, data, decoder } of pending) {
+    if (decoded.has(key)) continue;
+    const name = decoder.formats.join('/');
+    let png: Uint8Array | undefined;
+    try {
+      png = await decoder.decode(data);
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      png = undefined;
+      const message = `The ${name} image ${short(key)} cannot be read (${why}); it is left out.`;
+      if (strict) throw new PrintError('resource.image_unsupported', message);
+      warnings.push({ code: 'resource.image_unsupported', message });
+      decoded.set(key, null);
+      continue;
+    }
+    if (!(png instanceof Uint8Array) || !knownFormat(png) || png.length > MOST_DECODED_BYTES) {
+      const message = `The ${name} decoder gave no usable PNG for ${short(key)}; it is left out.`;
+      if (strict) throw new PrintError('resource.image_unsupported', message);
+      warnings.push({ code: 'resource.image_unsupported', message });
+      decoded.set(key, null);
+      continue;
+    }
+    decoded.set(key, png);
+  }
+  return decoded;
 }
 
 /**
