@@ -75,8 +75,8 @@ describe('printing the body', () => {
   test('features not built yet warn, or fail where a file would be less safe than asked', async () => {
     const result = await printer.print({
       html: '<p>x</p>',
-      helpers: {},
       images: {},
+      math: {},
       css: 'p { float: left }',
     });
     expect(result.warnings.map((w) => w.code)).toEqual([
@@ -140,6 +140,36 @@ describe('printing the body', () => {
     await expect(
       printer.merge([one], { output: { createdAt: 'yesterday' } }),
     ).rejects.toMatchObject({ code: 'print.invalid_options', path: 'output.createdAt' });
+  });
+
+  test('data fills the body, header and footer; placeholders and variables still work', async () => {
+    const { printTemplate } = await import('./printer');
+    const options = {
+      html: '<h1>Invoice {{number}}</h1><table>{{#each lines}}<tr><td>{{name}}</td><td>{{formatCurrency amount "EUR"}}</td></tr>{{/each}}</table>',
+      data: {
+        number: 'A-7',
+        lines: [
+          { name: 'Ink', amount: 12.5 },
+          { name: 'Paper', amount: 3 },
+        ],
+        shop: 'Lane',
+      },
+      footer: { html: '<div>{{shop}} {{club}}, page {{page}}</div>' },
+      variables: { club: 'Co-op' },
+      output: { createdAt: '2027-01-31' },
+    };
+    const { template, warnings } = printTemplate(options);
+    const own = (list: { code: string }[]) => list.filter((w) => !w.code.startsWith('html.'));
+    expect(own(warnings)).toEqual([]);
+    const words = JSON.stringify(template);
+    expect(words).toContain('Invoice A-7');
+    expect(words).toContain('€12.50');
+    expect(words).toContain('Lane ');
+    expect(words).toContain('Co-op');
+    expect(words).not.toContain('{{');
+    const printed = await printer.print(options);
+    expect(own(printed.warnings)).toEqual([]);
+    expect(printed.pages).toBe(1);
   });
 
   test('mirrored margins swap left and right on even pages', async () => {

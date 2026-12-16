@@ -1,6 +1,6 @@
 // HTML to PDF: options → @pageloom/html → template → engine → PDF (adr/0091). No layout here.
 
-import type { TemplateDocument } from '@pageloom/core';
+import { MAX_STEPS, type TemplateDocument } from '@pageloom/core';
 import {
   createFontCache,
   createMemoryResources,
@@ -22,10 +22,12 @@ import {
   type PrintOptions,
   type ResolvedHeaderFooter,
   type ResolvedOptions,
+  type ResolvedVariant,
   resolveOptions,
 } from './options';
 import { fieldsOf } from './placeholders';
 import { ENGINE_DISTANCE, withRunning } from './running';
+import { applyTemplate, checkData } from './templates';
 import { withWatermark } from './watermark';
 
 /** A font the printer always has, such as the faces of `@pageloom/print-fonts-noto`. */
@@ -129,8 +131,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     if (asked) throw new PrintError('print.invalid_options', 'Not supported yet.', path);
   }
   const skipped = [
-    ['data', given.data],
-    ['helpers', given.helpers],
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
     ['resources.decoders', given.resources?.decoders],
@@ -228,6 +228,46 @@ function watermarkImage(
   return lookup(src);
 }
 
+/** Header and footer tags that the placeholders fill, which data templates leave as they are. */
+const FIELDS = new Set(['page', 'pages', 'title', 'date', 'url', 'section']);
+const isField = (content: string) => FIELDS.has(content) || content.startsWith('date:');
+
+/** The options with `data` applied to the body, header and footer HTML (adr/0106). */
+function withData(resolved: ResolvedOptions, warnings: PrintWarning[]): ResolvedOptions {
+  if (resolved.data === undefined) return resolved;
+  const data = checkData(resolved.data);
+  const budget = { steps: MAX_STEPS };
+  const shared = {
+    data,
+    helpers: resolved.helpers,
+    warnings,
+    budget,
+    maxLength: resolved.limits.maxHtmlBytes,
+  };
+  const running = <T extends ResolvedHeaderFooter | null>(part: T, where: string): T =>
+    part && {
+      ...part,
+      html: applyTemplate(part.html, { ...shared, where, keep: isField, leaveMissing: true }),
+    };
+  const variant = (found: ResolvedVariant | undefined, name: string) =>
+    found && {
+      ...(found.header !== undefined && { header: running(found.header, `${name}.header.html`) }),
+      ...(found.footer !== undefined && { footer: running(found.footer, `${name}.footer.html`) }),
+    };
+  const firstPage = variant(resolved.firstPage, 'firstPage');
+  const evenPages = variant(resolved.evenPages, 'evenPages');
+  const lastPage = variant(resolved.lastPage, 'lastPage');
+  return {
+    ...resolved,
+    html: applyTemplate(resolved.html, { ...shared, where: 'html' }),
+    header: running(resolved.header, 'header.html'),
+    footer: running(resolved.footer, 'footer.html'),
+    ...(firstPage && { firstPage }),
+    ...(evenPages && { evenPages }),
+    ...(lastPage && { lastPage }),
+  };
+}
+
 /** A header or footer taller than its room: an automatic one pushes the body, a fixed one overflows. */
 function runningWarnings(
   pages: readonly Page[],
@@ -280,9 +320,10 @@ export function printTemplate(
   /** The print's own fonts, named from their files where the options do not name them. */
   fonts: MemoryFont[];
 } {
-  const resolved = resolveOptions(options);
+  const given = resolveOptions(options);
+  const warnings = notYet(options, given);
+  const resolved = withData(given, warnings);
   const fonts = resolved.resources.fonts.map(ownFont);
-  const warnings = notYet(options, resolved);
   const htmlBytes = new TextEncoder().encode(resolved.html).length;
   if (htmlBytes > resolved.limits.maxHtmlBytes) {
     throw new PrintError(
