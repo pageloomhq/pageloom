@@ -617,6 +617,17 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     output.pdfA === undefined || output.pdfA === false
       ? false
       : oneOf(output.pdfA, 'output.pdfA', ['2b', '3b'] as const);
+  // What a PDF/A file cannot hold, or what this release cannot check for it (adr/0123).
+  if (pdfA !== false) {
+    if (password !== undefined) fail('output.password', 'A PDF/A file cannot be encrypted.');
+    for (const path of ['prepend', 'append'] as const) {
+      if (Array.isArray(given[path]) && (given[path] as unknown[]).length > 0)
+        fail(path, 'Not allowed with output.pdfA.');
+    }
+    if (pdfA === '2b' && Array.isArray(given.attachments) && given.attachments.length > 0) {
+      fail('attachments', 'PDF/A-2b carries no attachments: use output.pdfA "3b".');
+    }
+  }
 
   const limits = record(given.limits ?? {}, 'limits', [
     'maxPages',

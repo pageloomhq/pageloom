@@ -117,11 +117,14 @@ const { pdf } = await printer.print({ html });
   without the owner password. Keys are random for each file, so two encrypted prints of the same input differ.
   From the command line, put the passwords in `--options print.json` rather than in a flag.
 
+- **PDF/A:** `output.pdfA: '2b'` or `'3b'` adds an sRGB output intent and the PDF/A identification. It
+  can't be combined with a password or with `prepend`/`append`. 2b takes no attachments; 3b takes any.
+
 - **Other image formats:** WebP, AVIF, GIF, TIFF and BMP with `resources.decoders` from
   `@pageloom/print-images`.
 
 Options not built yet (`images`, the `amountInWords` helper, ...) are left out with a
-`print.not_supported` warning. `signature`, `pdfA` and `page.ranges` fail instead, so a file is
+`print.not_supported` warning. `signature` and `page.ranges` fail instead, so a file is
 never less protected than asked.
 
 ## Moving from Puppeteer or wkhtmltopdf
