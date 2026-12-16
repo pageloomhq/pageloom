@@ -55,8 +55,15 @@ describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file
   test('is the listed file, with its licence', async () => {
     expect(await sha256Hex(await Bun.file(fontPath(file)).bytes())).toBe(entry.sha256);
     const family = file.replace(/-(Regular|Bold)\.ttf$/, '');
-    expect(entry.license).toBe(`${family}-OFL.txt`);
     const license = await Bun.file(fontPath(entry.license)).text();
+    if (family === 'TwemojiMozilla') {
+      // The emoji font: art under CC BY 4.0, built by Mozilla (adr/0124).
+      expect(entry.license).toBe('TwemojiMozilla-LICENSE.txt');
+      expect(license).toContain('CC BY 4.0');
+      expect(entry.source).toBe('https://github.com/mozilla/twemoji-colr');
+      return;
+    }
+    expect(entry.license).toBe(`${family}-OFL.txt`);
     expect(license).toContain('SIL OPEN FONT LICENSE Version 1.1');
     expect(entry.source).toStartWith('https://github.com/notofonts/');
   });

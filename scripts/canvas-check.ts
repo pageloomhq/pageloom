@@ -56,9 +56,21 @@ export interface GlyphPlace {
 }
 
 /** The page with one visible glyph moved by `distance` points: a difference to be caught. */
-export function moveGlyph(page: DisplayList, distance: number, pick: number): DisplayList {
+export function moveGlyph(
+  page: DisplayList,
+  distance: number,
+  pick: number,
+  fonts: readonly LoadedFont[] = [],
+): DisplayList {
+  // A colour glyph is drawn by its layers, which moving the glyph leaves (adr/0124).
+  const coloured = (fontId: string, id: number) =>
+    fonts.find((font) => font.id === fontId)?.colour?.layers(id) !== undefined;
   const visible = textRuns(page).flatMap(({ index, run }) =>
-    glyphTexts(run).flatMap((text, glyph) => (text?.trim() ? [{ item: index, glyph }] : [])),
+    glyphTexts(run).flatMap((text, glyph) =>
+      text?.trim() && !coloured(run.fontId, run.glyphs[glyph] as number)
+        ? [{ item: index, glyph }]
+        : [],
+    ),
   );
   const place = visible[Math.floor(pick * (visible.length - 1))];
   if (!place) throw new Error('the page has no text to move');
@@ -97,6 +109,8 @@ export function smallestGlyphs(page: DisplayList, fonts: readonly LoadedFont[], 
     const font = fonts.find((candidate) => candidate.id === run.fontId);
     if (!font) throw new Error(`unknown font: ${run.fontId}`);
     for (const [glyph, id] of run.glyphs.entries()) {
+      // A colour glyph is drawn by its layers, which removing the glyph leaves (adr/0124).
+      if (font.colour?.layers(id)) continue;
       const extents = font.font.glyphExtents(id);
       const unit = run.size / font.unitsPerEm;
       const area = Math.abs((extents?.width ?? 0) * (extents?.height ?? 0)) * unit * unit;
@@ -246,7 +260,7 @@ async function main(report: boolean, cases: readonly GoldenCase[]): Promise<numb
           }),
           ...picks.map((pick): [string, DisplayList] => [
             `a glyph moved by 1 pt (${pick})`,
-            moveGlyph(page, 1, pick),
+            moveGlyph(page, 1, pick, loaded),
           ]),
           ...smallestGlyphs(page, loaded, SMALL).flatMap((small, i): [string, DisplayList][] => [
             [`small glyph ${i + 1} removed`, changeGlyph(page, small)],

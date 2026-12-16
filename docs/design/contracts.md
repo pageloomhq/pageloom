@@ -59,6 +59,7 @@ interface LineBox {
   images?: { assetId: string; x: number; y: number; width: number; height: number }[];   // pictures in the line (adr/0047)
   leaders?: { x: number; y: number; length: number; stroke: Stroke }[];   // tab leaders (adr/0023)
   decorations?: { x: number; y: number; length: number; stroke: Stroke }[];   // underline, strike (adr/0030)
+  shapes?: { path: PathData; fill: Paint }[];   // colour glyph layers, drawn after the runs (adr/0124)
 }
 // GlyphRun is defined in @pageloom/display-list
 interface GlyphRun {

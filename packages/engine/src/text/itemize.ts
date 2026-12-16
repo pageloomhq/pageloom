@@ -140,6 +140,10 @@ function resolveScripts(units: readonly Unit[]): (Script | undefined)[] {
   });
 }
 
+/** Emoji presentation (U+FE0F) or a keycap (U+20E3) asks for the emoji font. */
+const asEmoji = (unit: Unit): boolean =>
+  unit.codes.some((code) => code === 0xfe0f || code === 0x20e3);
+
 /**
  * The first font that has the unit: among those the style asks for; then among the fallbacks for
  * its script, in their order; then, for a shared character, among those for symbols or emoji; then
@@ -152,8 +156,12 @@ function choose(
 ): Coverage | undefined {
   const shared = !unit.codes.some(scriptOf);
   const symbols = symbolScripts(unit.codes.find((code) => !isIgnorable(code)) ?? 0);
+  const coloured = asEmoji(unit);
   // A tier, and the place within it.
   const rank = ({ serves }: Coverage): [number, number] => {
+    // An emoji font first for what asks to be shown as emoji (adr/0124).
+    const emoji = coloured ? serves?.get('Zsye') : undefined;
+    if (emoji !== undefined) return [-1, emoji];
     if (!serves) return [0, 0];
     const own = script === undefined ? undefined : serves.get(script);
     if (own !== undefined) return [1, own];
@@ -195,7 +203,7 @@ export function itemize(
     const { fonts: chain, style } = at(unit.base);
     // Shared characters also stay in the font before them, if it has them and the chain is the same.
     const font =
-      !own && previous?.chain === chain && covers(previous.font, unit)
+      !own && !asEmoji(unit) && previous?.chain === chain && covers(previous.font, unit)
         ? previous.font
         : choose(chain, unit, script);
     if (!font) {

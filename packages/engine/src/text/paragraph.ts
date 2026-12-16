@@ -5,11 +5,12 @@
 // agree; justification widens spaces when a line is placed. Tabs part a line into fields, each
 // shaped and ordered by itself.
 import type { GlyphRun, LinkTarget, Paint } from '@pageloom/display-list';
-import type { LeaderLine } from '../contracts/layout';
+import type { ColourShape, LeaderLine } from '../contracts/layout';
 import { mathRuns } from '../math/draw';
 import type { MathBox } from '../math/layout';
 import { type Direction, trailingStart, visualOrder } from './bidi';
 import { breakPoints, isNewline } from './break';
+import { colourShapes } from './colour';
 import { type Decorated, decorate, type Strokes } from './decorations';
 import { TextError } from './error';
 import { type Hyphen, type ShapedHyphens, softBreak } from './hyphen';
@@ -140,6 +141,8 @@ export interface Paragraph {
       images?: InlinePlace[];
       /** Where the characters of each run came from is added here, for each run returned. */
       map?: { origin?: Uint32Array; runs: number[]; ends: number[] };
+      /** The layers of colour glyphs are added here (adr/0124). */
+      shapes?: ColourShape[];
     },
   ): GlyphRun[];
   /** The leaders of a line of `spans`, placed as `place` places its glyphs. */
@@ -1142,7 +1145,10 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     },
     lines: (width) => spans(width).map((line) => line.text),
     spans,
-    place(line, { x, y, color, decorations = [], highlights = [], links = [], images = [], map }) {
+    place(
+      line,
+      { x, y, color, decorations = [], highlights = [], links = [], images = [], map, shapes = [] },
+    ) {
       /** Notes the stretch of a link, which may continue the one before. */
       const linked = ({ link }: ParagraphSpan, from: number, width: number) => {
         if (!link || width <= 0) return;
@@ -1243,6 +1249,10 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
         for (const stroke of found) decorations.push(stroke);
       }
       for (const stroke of strokes.highlights) highlights.push(stroke);
+      for (const run of runs) {
+        const font = byId.get(run.fontId);
+        if (font?.colour) shapes.push(...colourShapes(run, font.colour, font, font.unitsPerEm));
+      }
       return runs;
     },
     leaders(line, { x, y, color }) {

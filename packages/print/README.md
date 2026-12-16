@@ -112,6 +112,9 @@ const { pdf } = await printer.print({ html });
   or a font you give with the script `Zmth`. `math.font` picks a family you supplied; formula blocks are
   read aloud in tagged PDFs ("the fraction 1 over n squared, end fraction").
 
+- **Emoji:** colour emoji come from the bundled Twemoji font (art CC BY 4.0: credit "Emoji graphics by
+  Twemoji" where you show them). Text with emoji still copies and searches as text.
+
 - **Passwords:** `output.password: { user?, owner, permissions? }` encrypts the file with AES-256 (PDF 2.0
   security, R6). `permissions` takes `print`, `copy`, `modify` and `annotate`; nothing else is allowed
   without the owner password. Keys are random for each file, so two encrypted prints of the same input differ.

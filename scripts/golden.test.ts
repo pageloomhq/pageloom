@@ -21,6 +21,7 @@ const MIXED = new Set([
   'html-notice',
   'html-plans',
   'html-ticket',
+  'print-emoji',
   'print-css-v2',
   'print-minutes',
   'print-variants',
