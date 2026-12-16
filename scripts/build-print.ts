@@ -118,7 +118,7 @@ export async function buildPrint(): Promise<string> {
   await mkdir(out, { recursive: true });
   const dependencies = await thirdParty();
   const result = await Bun.build({
-    entrypoints: ['index.ts', 'server.ts', 'cli.ts'].map((file) =>
+    entrypoints: ['index.ts', 'server.ts', 'cli.ts', 'worker.ts'].map((file) =>
       join(root, 'packages/print/src', file),
     ),
     outdir: out,

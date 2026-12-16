@@ -41,6 +41,18 @@ await printHtmlTo({ html }, (chunk) => file.write(chunk)); // or any sink; retur
 Nothing is sent until the document is laid out and within `limits.maxPages`, so a refused document never
 leaves a half-written file.
 
+## Batches
+
+```ts
+import { printMany } from '@pageloom/print/server';
+
+const results = await printMany(jobs, { concurrency: 4 }); // in job order: { ok, result } or { ok, error }
+```
+
+Jobs print on worker threads, each with its own fonts loaded once; the bytes match `printHtml`. For a long-lived
+server, `createPrintPool({ size })` keeps the workers; call `close()` when done. Jobs with `helpers` or an
+image `fetch` print on the calling thread, since functions cannot cross to a worker.
+
 ## Any runtime (workers, browsers)
 
 The main entry has no `node:*` imports. Pass the subsetter and fonts yourself:
