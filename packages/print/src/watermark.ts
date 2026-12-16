@@ -1,8 +1,8 @@
-// The watermark: text across the middle of each page, turned and faint, behind the content in every
-// section's underlay (spec, section 3; adr/0102). It is placed and sized here; the engine draws it.
+// The watermark: text across the middle of each page, or a picture in the middle, turned and faint, behind
+// the content in every section's underlay (spec, section 3; adr/0102, 0105). It is placed and sized here;
+// the engine draws it.
 import type { Block, PageItem, TemplateDocument } from '@pageloom/core';
 import { presetSize } from '@pageloom/engine';
-import type { PrintWarning } from './errors';
 import type { ResolvedOptions } from './options';
 
 const STYLE = 'print-watermark';
@@ -24,30 +24,55 @@ function paperOf(page: TemplateDocument['sections'][number]['page']) {
   return landscape === width < height ? { width: height, height: width } : { width, height };
 }
 
-/** The template with the watermark over the pages it asks for. */
+/** A picture covers at most this share of the paper's width and height, kept in proportion. */
+const PICTURE_SHARE = 0.6;
+
+/**
+ * The template with the watermark under the pages it asks for. `imageId` is the asset of
+ * `watermark.image`, when it was found; a picture comes before the text when both are given.
+ */
 export function withWatermark(
   template: TemplateDocument,
   resolved: ResolvedOptions,
-  warnings: PrintWarning[],
+  imageId?: string,
 ): TemplateDocument {
   const watermark = resolved.watermark;
   if (!watermark) return template;
-  if (watermark.text === undefined) {
-    warnings.push({
-      code: 'print.not_supported',
-      message: 'watermark.image is not supported yet and is left out.',
-    });
-    return template;
-  }
-  const text = watermark.text.trim();
-  if (text === '') return template;
+  const text = watermark.text?.trim() ?? '';
+  if (text === '' && imageId === undefined) return template;
   const ems = Array.from(text).reduce(
     (sum, char) => sum + (char === char.toUpperCase() ? CAPITAL : LETTER),
     0,
   );
+  const pages = watermark.pages === 'first' ? { pages: 'first' as const } : {};
   const sections = template.sections.map((section, i) => {
     if (watermark.pages === 'first' && i > 0) return section;
     const { width, height } = paperOf(section.page);
+    const items: PageItem[] = [];
+    if (imageId !== undefined) {
+      // The frame is the room: the picture is scaled to fit it, centred and in proportion.
+      const w = width * PICTURE_SHARE;
+      const h = height * PICTURE_SHARE;
+      const picture = {
+        id: `print-watermark-image-${i}`,
+        t: 'image',
+        source: { kind: 'asset', assetId: imageId },
+        fit: 'contain',
+        opacity: watermark.opacity,
+      } as Block;
+      items.push({
+        frame: {
+          x: round((width - w) / 2),
+          y: round((height - h) / 2),
+          w: round(w),
+          h: round(h),
+          rotation: watermark.angle,
+        },
+        block: picture,
+        ...pages,
+      });
+    }
+    if (text === '') return { ...section, underlay: [...(section.underlay ?? []), ...items] };
     // As long as most of the diagonal, so that a turned line stays on the page.
     const across = Math.hypot(width, height) * 0.7;
     const size = Math.max(SMALLEST, Math.min(LARGEST, (across * 0.9) / Math.max(ems, 1)));
@@ -65,7 +90,7 @@ export function withWatermark(
       children: [paragraph],
       opacity: watermark.opacity,
     } as Block;
-    const item: PageItem = {
+    items.push({
       frame: {
         x: round((width - across) / 2),
         y: round((height - tall) / 2),
@@ -74,9 +99,9 @@ export function withWatermark(
         rotation: watermark.angle,
       },
       block,
-      ...(watermark.pages === 'first' && { pages: 'first' as const }),
-    };
-    return { ...section, underlay: [...(section.underlay ?? []), item] };
+      ...pages,
+    });
+    return { ...section, underlay: [...(section.underlay ?? []), ...items] };
   });
   return {
     ...template,

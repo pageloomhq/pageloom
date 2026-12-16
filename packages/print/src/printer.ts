@@ -203,6 +203,31 @@ function translated(error: unknown): unknown {
   return found && error instanceof Error ? new PrintError(found, error.message) : error;
 }
 
+/**
+ * The asset ID of `watermark.image`: `asset:<name>` from `resources.images`, a data URL or a remote URL
+ * as for the HTML's images. One that is not found warns, or fails when resources are strict.
+ */
+function watermarkImage(
+  resolved: ResolvedOptions,
+  lookup: (src: string) => string | undefined,
+  warnings: PrintWarning[],
+): string | undefined {
+  const src = resolved.watermark?.image;
+  if (src === undefined) return undefined;
+  if (src.startsWith('asset:')) {
+    const name = src.slice('asset:'.length);
+    if (Object.hasOwn(resolved.resources.images, name)) return name;
+    const message = `The watermark image ${src} is not in resources.images; it is left out.`;
+    if (resolved.limits.strictResources) {
+      throw new PrintError('resource.image_missing', message, 'watermark.image');
+    }
+    warnings.push({ code: 'resource.image_missing', message });
+    return undefined;
+  }
+  // A data URL that is not an image, or a remote one not fetched yet, is reported by the lookup.
+  return lookup(src);
+}
+
 /** A header or footer taller than its room: an automatic one pushes the body, a fixed one overflows. */
 function runningWarnings(
   pages: readonly Page[],
@@ -305,7 +330,7 @@ export function printTemplate(
   }
   const missing = new Set<string>();
   const template = withRunning(
-    withWatermark(parsed.template, resolved, warnings),
+    withWatermark(parsed.template, resolved, watermarkImage(resolved, sources.lookup, warnings)),
     resolved,
     options,
     { ...withoutToc(htmlOptions), css: [], bookmarks: [], fields: fieldsOf(resolved, missing) },

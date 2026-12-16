@@ -114,10 +114,14 @@ const printCase = (
   name,
   async build() {
     const path = join(import.meta.dir, '../tests/corpus/print', `${file}.html`);
-    const { template } = printTemplate({ ...options, html: await Bun.file(path).text() });
+    const printed = printTemplate({ ...options, html: await Bun.file(path).text() });
+    const own = Object.entries(printed.resolved.resources.images).map(([id, data]) => ({
+      id,
+      data,
+    }));
     const { displayLists, pdf, images } = await renderDocument(
-      await allFontOptions(),
-      template,
+      await allFontOptions([...own, ...printed.images]),
+      printed.template,
       {},
     );
     const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
@@ -266,6 +270,22 @@ export const CASES: GoldenCase[] = [
       watermark: { text: 'DRAFT', opacity: 0.45 },
     },
     'print-watermark',
+  ),
+  printCase(
+    'minutes',
+    {
+      page: { size: 'A6', margins: { top: '14mm', right: '10mm', bottom: '14mm', left: '10mm' } },
+      css: 'body { font-size: 8.5pt } h1 { font-size: 13pt } h2 { font-size: 10pt } th, td { padding: 2pt 3pt }',
+      watermark: { image: 'asset:logo', opacity: 0.45, angle: -30 },
+      resources: {
+        images: {
+          logo: await Bun.file(
+            join(import.meta.dir, '../tests/corpus/html/assets/logo.png'),
+          ).bytes(),
+        },
+      },
+    },
+    'print-watermark-image',
   ),
   folderCase('paragraph-split'),
   folderCase('keep-with-next'),

@@ -25,6 +25,7 @@ const MIXED = new Set([
   'print-variants',
   'print-toc',
   'print-watermark',
+  'print-watermark-image',
   'page-numbers',
   'last-footer',
   'linked-sections',
