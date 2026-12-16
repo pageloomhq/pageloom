@@ -83,6 +83,11 @@ Options not built yet (`math`, `images`, the `amountInWords` helper, ...) are le
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
 never less protected than asked.
 
+## Moving from Puppeteer or wkhtmltopdf
+
+`fromPuppeteerOptions`, `fromWkhtmltopdfArgs`, `--puppeteer-options` and `pageloom-print wkhtmltopdf ...`; see
+[MIGRATING.md](MIGRATING.md).
+
 ## Errors and warnings
 
 Errors are `PrintError` with a stable `code` (`print.invalid_options`, `html.too_large`,

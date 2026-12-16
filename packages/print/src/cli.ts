@@ -6,14 +6,18 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { PrintError } from './errors';
+import { fromPuppeteerOptions, type PuppeteerPdfOptions } from './compat/puppeteer';
+import { fromWkhtmltopdfArgs } from './compat/wkhtmltopdf';
+import { PrintError, type PrintWarning } from './errors';
 import type { FontInput, Length, Margins, PrintOptions } from './options';
 import { printHtml } from './server';
 
 export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
+       pageloom-print wkhtmltopdf [wkhtmltopdf flags] <in.html> <out.pdf>
 
   -o, --output <file>     PDF to write (default: the input with .pdf)
       --options <file>    print options as JSON; flags win over it
+      --puppeteer-options <file>  Puppeteer page.pdf() options as JSON (under --options)
       --size <size>       A4, Letter, ... or "<width> <height>" such as "210mm 297mm"
       --landscape         turn the page
       --margin <m>        CSS shorthand: "20mm", "30mm 18mm", up to four lengths
@@ -82,6 +86,7 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
 /** Runs the CLI; the exit code: 0 printed, 1 the print failed, 2 a usage error. */
 export async function runCli(args: readonly string[], io: CliIo = nodeIo): Promise<number> {
+  if (args[0] === 'wkhtmltopdf') return runWkhtmltopdf(args.slice(1), io);
   let parsed: ReturnType<typeof parse>;
   try {
     parsed = parse(args);
@@ -99,13 +104,29 @@ export async function runCli(args: readonly string[], io: CliIo = nodeIo): Promi
     io.err(`Give one HTML file.\n\n${USAGE}`);
     return 2;
   }
-  const output = values.output ?? join(dirname(input), `${basename(input, extname(input))}.pdf`);
+  const output = values.output ?? defaultOutput(input);
+  return printed(io, output, values.quiet === true, async (warnings) =>
+    optionsOf(input, values, io, warnings),
+  );
+}
+
+const defaultOutput = (input: string) =>
+  join(dirname(input), `${basename(input, extname(input))}.pdf`);
+
+/** Prints the options `make` gives and writes the PDF; warnings of the options come first. */
+async function printed(
+  io: CliIo,
+  output: string,
+  quiet: boolean,
+  make: (warnings: PrintWarning[]) => Promise<PrintOptions>,
+): Promise<number> {
   try {
-    const options = await optionsOf(input, values, io);
+    const warnings: PrintWarning[] = [];
+    const options = await make(warnings);
     const result = await io.print(options);
     await io.write(output, result.pdf);
-    if (!values.quiet) {
-      for (const warning of result.warnings)
+    if (!quiet) {
+      for (const warning of [...warnings, ...result.warnings])
         io.err(`warning ${warning.code}: ${warning.message}\n`);
     }
     io.out(`${output}: ${result.pages} page${result.pages === 1 ? '' : 's'}\n`);
@@ -121,6 +142,29 @@ export async function runCli(args: readonly string[], io: CliIo = nodeIo): Promi
   }
 }
 
+/** `pageloom-print wkhtmltopdf [its flags] in.html out.pdf`: wkhtmltopdf's command line (adr/0109). */
+async function runWkhtmltopdf(args: readonly string[], io: CliIo): Promise<number> {
+  const call = fromWkhtmltopdfArgs(args);
+  const { input } = call;
+  if (input === undefined) {
+    io.err(`Give an HTML file, as for wkhtmltopdf.\n\n${USAGE}`);
+    return 2;
+  }
+  const quiet = args.includes('-q') || args.includes('--quiet');
+  return printed(io, call.output ?? defaultOutput(input), quiet, async (warnings) => {
+    warnings.push(...call.warnings);
+    const html = (path: string) => io.read(path).then(text);
+    const options: PrintOptions = { ...call.options, html: await html(input) };
+    if (call.headerHtml !== undefined) {
+      options.header = { ...options.header, html: await html(call.headerHtml) };
+    }
+    if (call.footerHtml !== undefined) {
+      options.footer = { ...options.footer, html: await html(call.footerHtml) };
+    }
+    return options;
+  });
+}
+
 function parse(args: readonly string[]) {
   return parseArgs({
     args: [...args],
@@ -129,6 +173,7 @@ function parse(args: readonly string[]) {
     options: {
       output: { type: 'string', short: 'o' },
       options: { type: 'string' },
+      'puppeteer-options': { type: 'string' },
       size: { type: 'string' },
       landscape: { type: 'boolean' },
       margin: { type: 'string' },
@@ -150,17 +195,45 @@ function parse(args: readonly string[]) {
 
 type Values = ReturnType<typeof parse>['values'];
 
-async function optionsOf(input: string, values: Values, io: CliIo): Promise<PrintOptions> {
+async function optionsOf(
+  input: string,
+  values: Values,
+  io: CliIo,
+  warnings: PrintWarning[],
+): Promise<PrintOptions> {
   let base: PrintOptions = { html: '' };
-  if (values.options !== undefined) {
+  if (values['puppeteer-options'] !== undefined) {
+    const path = values['puppeteer-options'];
+    let given: unknown;
     try {
-      base = JSON.parse(text(await io.read(values.options)));
+      given = JSON.parse(text(await io.read(path)));
+    } catch (error) {
+      throw new UsageError(`--puppeteer-options ${path}: ${(error as Error).message}`);
+    }
+    if (typeof given !== 'object' || given === null || Array.isArray(given)) {
+      throw new UsageError(`--puppeteer-options ${path}: not a JSON object`);
+    }
+    const mapped = fromPuppeteerOptions(given as PuppeteerPdfOptions);
+    warnings.push(...mapped.warnings);
+    base = { ...mapped.options, html: '' };
+  }
+  if (values.options !== undefined) {
+    let found: unknown;
+    try {
+      found = JSON.parse(text(await io.read(values.options)));
     } catch (error) {
       throw new UsageError(`--options ${values.options}: ${(error as Error).message}`);
     }
-    if (typeof base !== 'object' || base === null || Array.isArray(base)) {
+    if (typeof found !== 'object' || found === null || Array.isArray(found)) {
       throw new UsageError(`--options ${values.options}: not a JSON object`);
     }
+    // Its page settings stand over those from Puppeteer's, one by one.
+    const own = found as PrintOptions;
+    base = {
+      ...base,
+      ...own,
+      ...((base.page || own.page) && { page: { ...base.page, ...own.page } }),
+    };
   }
   const page = { ...base.page };
   if (values.size !== undefined) page.size = sizeFlag(values.size);

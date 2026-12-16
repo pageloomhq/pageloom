@@ -95,6 +95,54 @@ describe('runCli', () => {
     expect(await runCli(['in.html', '--data', 'bad.json'], io)).toBe(2);
   });
 
+  test('--puppeteer-options maps page.pdf() options under --options', async () => {
+    const { io, asked, err } = harness({
+      'in.html': '<p>x</p>',
+      'pp.json': JSON.stringify({ format: 'A5', margin: { top: '1cm' }, scale: 0.5 }),
+      'o.json': JSON.stringify({ page: { orientation: 'landscape' } }),
+    });
+    expect(
+      await runCli(['in.html', '--puppeteer-options', 'pp.json', '--options', 'o.json'], io),
+    ).toBe(0);
+    expect(asked()?.page).toMatchObject({
+      size: 'A5',
+      orientation: 'landscape',
+      margins: { top: '1cm' },
+    });
+    expect(err.join('')).toContain('scale is not supported');
+  });
+
+  test('the wkhtmltopdf command line prints with its flags and files', async () => {
+    const { io, asked, written, out } = harness({
+      'in.html': '<p>x</p>',
+      'f.html': '<div>Page <span class="pageNumber"></span></div>',
+    });
+    const code = await runCli(
+      [
+        'wkhtmltopdf',
+        '-s',
+        'A5',
+        '-T',
+        '15',
+        '--footer-html',
+        'f.html',
+        '--header-right',
+        '[page]',
+        'in.html',
+        'out.pdf',
+      ],
+      io,
+    );
+    expect(code).toBe(0);
+    expect(asked()?.page).toMatchObject({ size: 'A5', margins: { top: '15mm' } });
+    expect(asked()?.footer?.html).toContain('pageNumber');
+    expect(asked()?.header?.html).toContain('{{page}}');
+    expect(written.has('out.pdf')).toBe(true);
+    expect(out).toEqual(['out.pdf: 1 page\n']);
+    const none = harness({});
+    expect(await runCli(['wkhtmltopdf', '-s', 'A4'], none.io)).toBe(2);
+  });
+
   test('usage errors exit 2, print errors exit 1 with their code', async () => {
     const none = harness({});
     expect(await runCli([], none.io)).toBe(2);
