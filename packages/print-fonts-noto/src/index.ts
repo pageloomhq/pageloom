@@ -8,7 +8,7 @@ export interface NotoFace {
   family: string;
   weight: number;
   style: 'normal' | 'italic';
-  /** ISO 15924 scripts the font is a fallback for; `Zsym` is symbols. */
+  /** ISO 15924 scripts the font is a fallback for; `Zsym` is symbols and `Zsye` emoji. */
   scripts: readonly string[];
   /** SHA-256 of the file, in hex. */
   sha256: string;
@@ -231,6 +231,15 @@ export const NOTO_FACES: readonly NotoFace[] = [
     style: 'normal',
     scripts: ['Zsym', 'Zmth'],
     sha256: 'd51afd5739c7ba6c44fcab35a88160e25dfb69a2d4ad0bd99533f8d894af1f96',
+  },
+  {
+    // Colour emoji (adr/0124): not a Noto font, but the set's fallback for emoji.
+    file: 'TwemojiMozilla-Regular.ttf',
+    family: 'Twemoji Mozilla',
+    weight: 400,
+    style: 'normal',
+    scripts: ['Zsye'],
+    sha256: '6d90152ee0d29e82fe2a87793af5aa4b7ad13e6538360889e141e81ed299ee8e',
   },
 ];
 
