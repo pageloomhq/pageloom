@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": ["VERAPDF"],
   "globalDependencies": ["tsconfig.base.json", "assets/**", "tests/corpus/**"],
   "tasks": {
     "typecheck": {
