@@ -73,6 +73,37 @@ export interface PdfWriter {
 const CATALOG = 1;
 const PAGES = 2;
 const RESOURCES = 3;
+
+/** The room for crop marks outside the bleed: a gap and a mark, with some white beyond it. */
+const MARK_ROOM = 18;
+const MARK_GAP = 3;
+const MARK_LENGTH = 12;
+const REGISTRATION = 'CSAll';
+
+/**
+ * Lines at each corner of the trim box, from just outside the bleed outwards, in the registration
+ * colour. They are artifacts: not part of what the page says.
+ */
+function cropMarks(width: number, height: number, bleed: number, tagged: boolean): string {
+  const from = bleed + MARK_GAP;
+  const to = from + MARK_LENGTH;
+  const lines: string[] = [];
+  for (const x of [0, width]) {
+    for (const y of [0, height]) {
+      const sx = x === 0 ? -1 : 1;
+      const sy = y === 0 ? -1 : 1;
+      // Across the corner's side: a horizontal line level with the edge, and a vertical one.
+      lines.push(
+        `${formatNumber(x + sx * from)} ${formatNumber(y)} m ${formatNumber(x + sx * to)} ${formatNumber(y)} l`,
+      );
+      lines.push(
+        `${formatNumber(x)} ${formatNumber(y + sy * from)} m ${formatNumber(x)} ${formatNumber(y + sy * to)} l`,
+      );
+    }
+  }
+  const body = `q /${REGISTRATION} CS 1 SCN 0.25 w 0 J\n${lines.join('\n')}\nS Q\n`;
+  return tagged ? `/Artifact BMC\n${body}EMC\n` : body;
+}
 // The comment of high bytes marks the file as binary.
 const HEADER = Uint8Array.from([
   ...new TextEncoder().encode('%PDF-1.7\n%'),
@@ -169,6 +200,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const offsets: number[] = [];
   const digests: Uint8Array[] = [];
   let nextId = RESOURCES + 1;
+  // Whether a page has crop marks, which need the registration colour.
+  let registration = false;
   let length = 0;
   let state: 'ready' | 'busy' | 'finished' | 'failed' = 'ready';
 
@@ -231,9 +264,14 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       const { width, height } = page.pageSize;
       // Where the page's marked content leads, and that its links are read in that order.
       const structured = tagged ? ` /StructParents ${pages.length} /Tabs /S` : '';
-      const size = `[0 0 ${formatNumber(width)} ${formatNumber(height)}]`;
-      // Without bleed, what is cut, what is shown and what is printed are all the page.
-      const boxes = `/MediaBox ${size} /CropBox ${size} /BleedBox ${size} /TrimBox ${size}`;
+      // Without bleed, what is cut, what is shown and what is printed are all the page. Bleed and marks lie
+      // outside it, at negative coordinates too, so the page keeps its own (adr/0129).
+      const box = (out: number) =>
+        `[${[-out, -out, width + out, height + out].map(formatNumber).join(' ')}]`;
+      const bleed = page.print?.bleed ?? 0;
+      const sheet = bleed + (page.print?.marks === 'crop' ? MARK_ROOM : 0);
+      const boxes = `/MediaBox ${box(sheet)} /CropBox ${box(sheet)} /BleedBox ${box(bleed)} /TrimBox ${box(0)}`;
+      if (page.print?.marks === 'crop') registration = true;
       // Images are read here, so that a damaged one also rejects the page before its first byte.
       // Busy from here on, as reading them takes turns with whatever else is called.
       state = 'busy';
@@ -333,7 +371,11 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         }
         const contentId = nextId++;
         const pageId = nextId++;
-        await writeObject(contentId, { dict: '', stream: new TextEncoder().encode(content) });
+        const marks = page.print?.marks === 'crop' ? cropMarks(width, height, bleed, tagged) : '';
+        await writeObject(contentId, {
+          dict: '',
+          stream: new TextEncoder().encode(content + marks),
+        });
         const links: number[] = [];
         for (const dict of annotations) {
           links.push(nextId);
@@ -396,6 +438,10 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         if (patterns.size > 0) {
           const named = [...patterns].map(([definition, name]) => `/${name} ${definition}`);
           resourceDict += ` /Pattern << ${named.join(' ')} >>`;
+        }
+        // Crop marks print on every plate (adr/0129); gray stands in for them on screen.
+        if (registration) {
+          resourceDict += ` /ColorSpace << /${REGISTRATION} [/Separation /All /DeviceGray << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>] >>`;
         }
         await writeObject(RESOURCES, { dict: resourceDict });
         await writeObject(PAGES, {

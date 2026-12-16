@@ -130,6 +130,9 @@ const { pdf } = await printer.print({ html });
 - **Footnotes:** `.fn { float: footnote }` moves an element's text to the foot of the page where its call
   stands, numbered 1, 2, 3 under a short rule. A long note goes on at the next page's foot. Templates set
   numbering (`document`, `section`, `page`) and format (`1`, `a`, `i`, `*`) per section.
+- **Bleed and crop marks:** `@page { bleed: 3mm; marks: crop }`, or `page.bleed` and `page.cropMarks`
+  (CLI `--bleed 3mm --crop-marks`), print colour that reaches the page edge 3 mm past it and draw cut lines
+  at the corners. The PDF's TrimBox is the page; layout does not change.
 - **Fast web view:** `output.linearized: true` (CLI `--linearize`) writes a linearized file, so a browser
   shows the first page before the rest arrives. Not with a password or a signature yet.
 

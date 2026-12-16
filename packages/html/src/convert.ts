@@ -142,6 +142,9 @@ export interface PageOverrides {
   margins?: { top?: number; right?: number; bottom?: number; left?: number };
   /** Swaps the left and right margins on even (left) pages, for binding. */
   mirrored?: boolean;
+  /** Room printed past each edge, in points, and lines where the sheet is cut (adr/0129). */
+  bleed?: number;
+  cropMarks?: boolean;
 }
 
 /** What a header or footer field shows: text, inserted as text and never as HTML, or a page number. */
@@ -1642,9 +1645,23 @@ class Converter {
     let size: PageSetup['size'] = 'A4';
     let landscape = false;
     const margins = [DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN, DEFAULT_MARGIN];
+    let bleed: number | 'auto' = 'auto';
+    let crop = false;
     for (const d of this.cascade.page) {
       const value = d.value.toLowerCase();
-      if (d.property === 'size') {
+      if (d.property === 'bleed') {
+        const given = value === 'auto' ? 'auto' : length(value, { fontSize: ROOT_SIZE });
+        if (given === 'auto' || (given !== undefined && given >= 0 && given <= MAX_BLEED)) {
+          bleed = given;
+        } else this.report.add(`value @page bleed: ${value}`);
+      } else if (d.property === 'marks') {
+        const parts = words(value);
+        crop = parts.includes('crop');
+        // Cross (registration) marks are not drawn.
+        if (parts.some((p) => p !== 'crop' && p !== 'none')) {
+          this.report.add(`value @page marks: ${value}`);
+        }
+      } else if (d.property === 'size') {
         const parts = words(value);
         const named = parts.find((p) => PAGE_SIZES[p]);
         const lengths = parts
@@ -1695,7 +1712,16 @@ class Converter {
       margins: box(margins.map(round)),
       ...(Object.keys(firstPageMargins).length > 0 && { firstPageMargins }),
       ...(forced.mirrored === true && { mirrored: true }),
+      ...this.printMarks(bleed, crop),
     };
+  }
+
+  /** `bleed: auto` is 6 pt with crop marks and none without, as CSS Paged Media says. */
+  printMarks(bleed: number | 'auto', crop: boolean): { bleed?: number; cropMarks?: true } {
+    const forced = this.options.page ?? {};
+    const marks = forced.cropMarks ?? crop;
+    const room = forced.bleed ?? (bleed === 'auto' ? (marks ? 6 : 0) : bleed);
+    return { ...(room > 0 && { bleed: round(room) }), ...(marks && { cropMarks: true }) };
   }
 
   /** Applies an `@page` margin declaration to `margins`; false for another property. */
@@ -1716,6 +1742,9 @@ class Converter {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
+
+/** The most bleed the engine takes: an inch (adr/0129). */
+const MAX_BLEED = 72;
 
 /** The advance of a space in Noto Sans, in em. */
 const SPACE_ADVANCE = 0.26;

@@ -55,6 +55,10 @@ export interface PrintOptions {
     orientation?: 'portrait' | 'landscape';
     margins?: Margins | Length;
     mirrorMargins?: boolean;
+    /** Room printed past each edge, cut off later; up to 1 inch. `@page { bleed }` when left out. */
+    bleed?: Length;
+    /** Lines at the corners where the sheet is cut. `@page { marks: crop }` when left out. */
+    cropMarks?: boolean;
     background?: string | { image: string; fit?: 'cover' | 'contain' | 'repeat' };
     /** Pages to keep, such as `1-3,5`. */
     ranges?: string;
@@ -170,6 +174,8 @@ export interface ResolvedOptions {
     orientation: 'portrait' | 'landscape';
     margins: Box;
     mirrorMargins: boolean;
+    bleed?: number;
+    cropMarks?: boolean;
     background?: { image: string; fit: 'cover' | 'contain' | 'repeat' };
     /** Pages to keep, first and last of each range, from 1. */
     ranges?: [number, number][];
@@ -459,9 +465,16 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     'orientation',
     'margins',
     'mirrorMargins',
+    'bleed',
+    'cropMarks',
     'background',
     'ranges',
   ]);
+  const bleed = optional(page, 'bleed', 'page', (value, path) => {
+    const points = length(value, path);
+    if (points > 72) fail(path, 'Bleed may be 1 inch (72 pt) at most.');
+    return points;
+  });
   let size: ResolvedOptions['page']['size'] = DEFAULTS.size;
   if (isObject(page.size)) {
     const custom = record(page.size, 'page.size', ['width', 'height']);
@@ -703,6 +716,10 @@ export function resolveOptions(input: unknown): ResolvedOptions {
           ? margins(DEFAULTS.margin, 'page.margins')
           : margins(page.margins, 'page.margins'),
       mirrorMargins: flag(page, 'mirrorMargins', 'page', false),
+      ...(bleed !== undefined && { bleed }),
+      ...(page.cropMarks !== undefined && {
+        cropMarks: flag(page, 'cropMarks', 'page', false),
+      }),
       ...(background !== undefined && { background }),
       ...(ranges !== undefined && { ranges }),
     },

@@ -416,6 +416,8 @@ export function printTemplate(
       ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),
       ...(page.margins !== undefined && { margins: resolved.page.margins }),
       ...(resolved.page.mirrorMargins && { mirrored: true }),
+      ...(resolved.page.bleed !== undefined && { bleed: resolved.page.bleed }),
+      ...(resolved.page.cropMarks !== undefined && { cropMarks: resolved.page.cropMarks }),
     },
   };
   let parsed: ReturnType<typeof htmlToTemplate>;

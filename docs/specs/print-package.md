@@ -204,7 +204,7 @@ pagination artifacts. Values are inserted as text, never HTML.
 | `position: running(x)` + `content: element(x)` | 0.1 |
 | `string-set` + `string()`; `target-counter()`, `target-text()`; `leader()` | 1.0 |
 | Footnotes (`float: footnote`; `::footnote-call` and `::footnote-marker` are reported) | 1.x (built) |
-| Bleed and crop marks | 1.x |
+| `@page { bleed; marks: crop }`, bleed and crop marks | 1.x (built) |
 
 ## 9. Navigation and structure
 

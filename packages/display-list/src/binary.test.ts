@@ -198,6 +198,7 @@ const shape: PathData = {
 };
 const everything: DisplayList = {
   pageSize: { width: 595.28, height: 841.89 },
+  print: { bleed: 8.5, marks: 'crop' },
   resources: { fonts: ['f'], images: ['i', 'm'], pdfPages: ['form#2'] },
   commands: [
     { op: 'save' },
@@ -324,9 +325,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 3, then the page width and height as 64-bit floats.
+    // "PLDL", version 4, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0300000000000059400000000000004940',
+      '504c444c0400000000000059400000000000004940',
     );
   });
 
@@ -336,7 +337,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '2089e991f3141e6db56a35d3d1739fb916683e00472c10ee34de8de81d2df815',
+      '937647d44c7b8c9ef1df15eb74c85087b3869ba644196defd7ad17d80c434ac6',
     );
   });
 
@@ -351,7 +352,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 4 : b)))).toThrow('version: 4');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 5 : b)))).toThrow('version: 5');
   });
 
   test.each([
@@ -382,8 +383,8 @@ describe('binary form', () => {
 
   test('rejects a huge count without allocating for it', () => {
     const bytes = encodeDisplayList(page());
-    // The command count follows the header and the two numbers of the page size.
-    new DataView(bytes.buffer).setUint32(21, 0xffffffff, true);
+    // The command count follows the header, the two numbers of the page size and the print marks' flag.
+    new DataView(bytes.buffer).setUint32(22, 0xffffffff, true);
     expect(() => decodeDisplayList(bytes)).toThrow('ends too soon');
   });
 
@@ -391,6 +392,7 @@ describe('binary form', () => {
     ['a number that is not finite', page({ op: 'opacity', value: Number.NaN })],
     ['opacity above one', page({ op: 'opacity', value: 2 })],
     ['a negative page size', { ...page(), pageSize: { width: -1, height: 1 } }],
+    ['too much bleed', { ...page(), print: { bleed: 73, marks: 'none' } }],
     [
       'a colour out of range',
       page({

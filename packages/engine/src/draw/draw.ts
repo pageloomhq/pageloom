@@ -9,6 +9,7 @@ import type {
   PathData,
   PathSegment,
   Point,
+  Size,
 } from '@pageloom/display-list';
 import { GROUP_BOX_TYPE, type LayoutBox, type LeaderLine } from '../contracts/layout';
 import type { Page } from '../contracts/pagination';
@@ -102,11 +103,21 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
   let faded = 1;
   // Boxes turned around this one: links and anchors stay out of them.
   let turned = 0;
+  // Paint that reaches an edge of the page runs on into the bleed (adr/0129). Only while nothing is
+  // transformed: the stack holds, for each saved state, whether a transform was set in it.
+  const bleed = page.print?.bleed ?? 0;
+  const transformed: boolean[] = [false];
   const emit = (command: DisplayCommand) => {
-    const drawn =
+    let drawn =
       command.op === 'opacity' && faded < 1
         ? { ...command, value: command.value * faded }
         : command;
+    if (bleed > 0) {
+      if (drawn.op === 'save') transformed.push(transformed[transformed.length - 1] === true);
+      else if (drawn.op === 'restore' && transformed.length > 1) transformed.pop();
+      else if (drawn.op === 'transform') transformed[transformed.length - 1] = true;
+      else if (transformed[transformed.length - 1] !== true) drawn = bled(drawn, page.size, bleed);
+    }
     count?.(drawn);
     commands.push(drawn);
   };
@@ -219,6 +230,7 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
   const pdfPages = commands.flatMap((command) => (command.op === 'pdfPage' ? [command.id] : []));
   return {
     pageSize: page.size,
+    ...(page.print && { print: page.print }),
     commands,
     resources: {
       fonts: [...new Set(fonts)],
@@ -227,4 +239,49 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       ...(pdfPages.length > 0 && { pdfPages: [...new Set(pdfPages)] }),
     },
   };
+}
+
+/** How close to an edge a side counts as touching it, in points. */
+const EDGE = 0.01;
+
+/**
+ * A filled or clipping rectangle that touches an edge of the page, pushed out by the bleed on that side,
+ * so that colour printed to the edge survives a cut that is a little off (adr/0129).
+ */
+export function bled(command: DisplayCommand, size: Size, bleed: number): DisplayCommand {
+  if (command.op !== 'clip' && !(command.op === 'path' && command.fill && !command.stroke)) {
+    return command;
+  }
+  const { segments } = command.path;
+  const corners = segments.filter((segment) => segment[0] !== 'Z');
+  if (
+    corners.length < 4 ||
+    corners.length > 5 ||
+    corners.some((segment, i) => segment[0] !== (i === 0 ? 'M' : 'L'))
+  ) {
+    return command;
+  }
+  const points = corners as (['M', number, number] | ['L', number, number])[];
+  const xs = [...new Set(points.map((point) => point[1]))];
+  const ys = [...new Set(points.map((point) => point[2]))];
+  if (xs.length !== 2 || ys.length !== 2) return command;
+  const [left, right] = [Math.min(...xs), Math.max(...xs)];
+  const [top, bottom] = [Math.min(...ys), Math.max(...ys)];
+  if (left > EDGE && top > EDGE && right < size.width - EDGE && bottom < size.height - EDGE) {
+    return command;
+  }
+  const x = (value: number) => {
+    if (value === left && left <= EDGE) return left - bleed;
+    if (value === right && right >= size.width - EDGE) return right + bleed;
+    return value;
+  };
+  const y = (value: number) => {
+    if (value === top && top <= EDGE) return top - bleed;
+    if (value === bottom && bottom >= size.height - EDGE) return bottom + bleed;
+    return value;
+  };
+  const moved = segments.map((segment) =>
+    segment[0] === 'Z' ? segment : [segment[0], x(segment[1]), y(segment[2])],
+  ) as PathSegment[];
+  return { ...command, path: { ...command.path, segments: moved } };
 }
