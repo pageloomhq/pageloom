@@ -155,6 +155,27 @@ describe('printing the body', () => {
     expect(await failure(() => new Uint8Array(64))).toBe('output.signature_failed ');
   });
 
+  test('linearized output puts the first page first, with bookmarks and links kept', async () => {
+    const html = Array.from(
+      { length: 3 },
+      (_, i) =>
+        `<h1 id="c${i}">Chapter ${i}</h1>${'<p>Words and more words.</p>'.repeat(40)}<p><a href="#c0">Top</a></p>`,
+    ).join('');
+    const options = { html, output: { createdAt: '2027-01-31', linearized: true } };
+    const result = await printer.print(options);
+    const pdf = text(result.pdf);
+    expect(pdf.indexOf('/Linearized 1')).toBeLessThan(100);
+    expect(pdf).toContain(`/L ${result.pdf.length} `);
+    expect(pdf).toContain('/Outlines');
+    expect(result.warnings).toEqual([]);
+    const plain = await printer.print({ ...options, output: { createdAt: '2027-01-31' } });
+    expect(result.pages).toBe(plain.pages);
+    expect((await printer.print(options)).pdf).toEqual(result.pdf);
+    await expect(
+      printer.print({ html: '<p>x</p>', output: { linearized: true, password: { owner: 'o' } } }),
+    ).rejects.toThrow('Not allowed with output.password yet.');
+  });
+
   test('prepend and append copy whole pages of other PDFs, as they are', async () => {
     const cover = (await printer.print({ html: '<h1>Cover</h1>', page: { size: 'A5' } })).pdf;
     const terms = (await printer.print({ html: `<table>${rows(80)}</table>` })).pdf;

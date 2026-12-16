@@ -105,6 +105,7 @@ interface PrintOptions {
     tagged?: boolean;                    // default true (PDF/UA-ready structure)
     pdfA?: false | '2b' | '3b';
     compress?: boolean;
+    linearized?: boolean;                // fast web view (adr/0127); not with password or signature yet
     password?: { user?: string; owner: string; permissions?: ('print' | 'copy' | 'modify' | 'annotate')[] };
     signature?: {                        // PAdES, adr/0126; not with password yet
       certificate: Uint8Array; key: Uint8Array | SignerFn; reason?: string;
@@ -220,7 +221,7 @@ Expressions use Pageloom's safe evaluator; no JavaScript runs. Missing values pr
 
 ## 11. Output, security and post-processing
 
-- **Compression** of streams and fonts; object streams; optional linearized (fast web view) output in 1.x.
+- **Compression** of streams and fonts; object streams; optional linearized (fast web view) output in 1.x (`output.linearized`, CLI `--linearize`; adr/0127).
 - **Metadata:** document info and XMP; viewer preferences.
 - **Tagged PDF (PDF/UA-ready)** on by default; **PDF/A-2b and 3b** with output intent, embedded fonts and
   attachments (for example e-invoice XML); validated with veraPDF in CI.

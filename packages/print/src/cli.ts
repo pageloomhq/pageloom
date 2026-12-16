@@ -34,6 +34,7 @@ export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
       --append <file>     PDF whose pages go last, as they are (repeatable)
       --title <text>      document title
       --lang <tag>        document language, such as en
+      --linearize         fast web view: the first page shows before the rest of the file arrives
       --sign-cert <file>  sign with this certificate (DER or PEM; a PEM chain may follow it)
       --sign-key <file>   the certificate's private key (PKCS #8, PKCS #1 or SEC 1; DER or PEM)
       --sign-reason <text>  the reason the signature gives
@@ -244,6 +245,7 @@ function parse(args: readonly string[]) {
       append: { type: 'string', multiple: true },
       title: { type: 'string' },
       lang: { type: 'string' },
+      linearize: { type: 'boolean' },
       'sign-cert': { type: 'string' },
       'sign-key': { type: 'string' },
       'sign-reason': { type: 'string' },
@@ -346,14 +348,17 @@ async function optionsOf(
         ...(values.lang !== undefined && { language: values.lang }),
       },
     }),
-    ...(values['sign-cert'] !== undefined && {
+    ...((values['sign-cert'] !== undefined || values.linearize) && {
       output: {
         ...base.output,
-        signature: {
-          certificate: await io.read(values['sign-cert']),
-          key: await io.read(values['sign-key'] as string),
-          ...(values['sign-reason'] !== undefined && { reason: values['sign-reason'] }),
-        },
+        ...(values.linearize && { linearized: true }),
+        ...(values['sign-cert'] !== undefined && {
+          signature: {
+            certificate: await io.read(values['sign-cert']),
+            key: await io.read(values['sign-key'] as string),
+            ...(values['sign-reason'] !== undefined && { reason: values['sign-reason'] }),
+          },
+        }),
       },
     }),
   };

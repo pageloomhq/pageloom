@@ -158,6 +158,8 @@ describe('runCli', () => {
     expect(new TextDecoder().decode(signature?.certificate)).toBe('C');
     expect(new TextDecoder().decode(signature?.key as Uint8Array)).toBe('K');
     expect(signature?.reason).toBe('Ok');
+    await runCli(['in.html', '--linearize'], io);
+    expect(asked()?.output).toEqual({ linearized: true });
     const half = harness({ 'in.html': '<p>x</p>', 'c.pem': 'C' });
     expect(await runCli(['in.html', '--sign-cert', 'c.pem'], half.io)).toBe(2);
     expect(await runCli(['in.html', '--sign-reason', 'Ok'], half.io)).toBe(2);

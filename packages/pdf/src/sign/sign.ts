@@ -3,6 +3,7 @@ import { sha256 } from '../hash';
 import { checkedDate, pdfDate, textString } from '../metadata';
 import { parsePdf } from '../parse';
 import { latin1 } from '../parse/document';
+import { serializeValue } from '../parse/serialize';
 import { dictOf, isRef, type PdfRef, type PdfValue } from '../parse/value';
 import { formatName, hexByte } from '../syntax';
 import {
@@ -101,8 +102,8 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
     offsets.set(ref.num, { offset: bytes.length + update.length, gen: ref.gen });
     update += `${ref.num} ${ref.gen} obj\n${body}\nendobj\n`;
   };
-  object(root, serialize({ kind: 'dict', map: catalogMap }));
-  object(page.ref, serialize({ kind: 'dict', map: pageMap }));
+  object(root, serializeValue({ kind: 'dict', map: catalogMap }));
+  object(page.ref, serializeValue({ kind: 'dict', map: pageMap }));
   offsets.set(sigNum, { offset: bytes.length + update.length, gen: 0 });
   update += `${sigNum} 0 obj\n`;
   const rangeAt = bytes.length + update.length + sigDict.indexOf(placeholder);
@@ -120,7 +121,7 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
   update +=
     `trailer\n<< /Size ${Math.max(size, fieldNum + 1)} /Root ${root.num} ${root.gen} R` +
     `${isRef(info) ? ` /Info ${info.num} ${info.gen} R` : ''}` +
-    `${Array.isArray(id) ? ` /ID ${serialize(id)}` : ''} /Prev ${lastXref(bytes)} >>\n` +
+    `${Array.isArray(id) ? ` /ID ${serializeValue(id)}` : ''} /Prev ${lastXref(bytes)} >>\n` +
     `startxref\n${xrefAt}\n%%EOF\n`;
 
   const out = new Uint8Array(bytes.length + update.length);
@@ -189,38 +190,6 @@ function xrefSections(offsets: Map<number, { offset: number; gen: number }>): st
     i = j + 1;
   }
   return out;
-}
-
-function number(value: number): string {
-  if (!Number.isFinite(value)) throw new PdfError('a number is out of range');
-  if (Number.isInteger(value)) return String(value);
-  let out = value.toFixed(6);
-  while (out.endsWith('0')) out = out.slice(0, -1);
-  return out.endsWith('.') ? out.slice(0, -1) : out;
-}
-
-/** A parsed value as PDF syntax; references stay as they are. */
-function serialize(value: PdfValue, depth = 0): string {
-  if (depth > 64) throw new PdfError('a value is nested too deeply');
-  if (value === null) return 'null';
-  if (typeof value === 'boolean') return String(value);
-  if (typeof value === 'number') return number(value);
-  if (Array.isArray(value)) return `[${value.map((v) => serialize(v, depth + 1)).join(' ')}]`;
-  switch (value.kind) {
-    case 'name':
-      return formatName(value.value);
-    case 'string': {
-      let hex = '';
-      for (const byte of value.bytes) hex += hexByte(byte);
-      return `<${hex}>`;
-    }
-    case 'ref':
-      return `${value.num} ${value.gen} R`;
-    case 'dict':
-      return `<<${[...value.map].map(([k, v]) => ` ${formatName(k)} ${serialize(v, depth + 1)}`).join('')} >>`;
-    case 'stream':
-      throw new PdfError('a stream stands where a value should');
-  }
 }
 
 const SHA256 = '2.16.840.1.101.3.4.2.1';
