@@ -135,6 +135,11 @@ export interface PaginateContext {
   adjust?(found: KeepIgnored): void;
   /** Divides a box at one of its opportunities, using the plugin of the box's type. */
   split(box: LayoutBox, at: BreakOpportunity): [LayoutBox, LayoutBox];
+  /**
+   * The boxes of the tree that are footnotes, by ID, and the rule above them (adr/0128). They stand at
+   * the foot of the page where a link to them stands, not in the flow.
+   */
+  notes?: { ids: ReadonlySet<string>; rule?: string };
 }
 
 export interface Paginator {

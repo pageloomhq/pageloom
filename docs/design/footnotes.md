@@ -1,6 +1,6 @@
-# Footnotes (PR.13a, proposal)
+# Footnotes (PR.13a)
 
-Status: proposed, for the user's review (adr/0128). Nothing here is built yet.
+Status: accepted and built (adr/0128). Differences from this proposal are listed in the ADR.
 
 ## What the user gets
 

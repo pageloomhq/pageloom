@@ -6,6 +6,7 @@ import type { LintIssue, Rule } from './issue';
 import { componentCycles } from './rules/component-cycles';
 import { expandedLimits } from './rules/expanded-limits';
 import { expressions } from './rules/expressions';
+import { footnotes } from './rules/footnotes';
 import { formats } from './rules/formats';
 import { imageAlt } from './rules/image-alt';
 import { links } from './rules/links';
@@ -23,6 +24,7 @@ const RULES: Rule[] = [
   componentCycles,
   expandedLimits,
   imageAlt,
+  footnotes,
 ];
 
 /** The template must already have passed `validateTemplate`. */

@@ -106,6 +106,8 @@ export interface ComputedStyle {
   breakBefore?: 'page' | 'oddPage' | 'evenPage' | 'avoid';
   breakAfter?: 'page' | 'oddPage' | 'evenPage' | 'avoid';
   breakInside?: 'avoid';
+  /** `float: footnote`: the element's content is a note at the foot of the page (adr/0128). */
+  footnote?: boolean;
   /** Inherited: the fewest lines of a paragraph left at the foot and carried to the head of a page. */
   orphans: number;
   widows: number;
@@ -1019,6 +1021,10 @@ export class Cascade {
         else this.skip(d);
         return;
       }
+      case 'float':
+        if (value === 'footnote') style.footnote = true;
+        else if (value !== 'none') this.skip(d);
+        return;
       case 'page-break-inside':
       case 'break-inside':
         if (value === 'avoid' || value === 'avoid-page') style.breakInside = 'avoid';

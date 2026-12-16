@@ -68,6 +68,13 @@ export type Style = Marks & ParagraphStyle & { weight?: number; fallback?: strin
 export type NumberStyle = '1' | 'i' | 'I' | 'a' | 'A';
 export type NumberScope = 'document' | 'section' | 'record';
 export type FormulaMode = 'math' | 'chem';
+/** How a section numbers its footnotes (adr/0128). `*` counts `*`, `†`, `‡`, `§`, then doubles them. */
+export type FootnoteSettings = {
+  /** Default `section`. */
+  numbering?: 'document' | 'section' | 'page';
+  /** Default `1`. */
+  format?: '1' | 'a' | 'i' | '*';
+};
 
 export type Run =
   | { r: 'text'; text: string; marks?: Marks }
@@ -76,6 +83,8 @@ export type Run =
   | { r: 'pageNumber' | 'pageCount'; format?: NumberStyle; scope?: NumberScope }
   | { r: 'runningTitle'; level: 1 | 2 | 3 }
   | { r: 'ref'; target: string; show: 'number' | 'title' | 'page' }
+  /** A note at the foot of the page: its number stands here (adr/0128). Body text only, never nested. */
+  | { r: 'footnote'; runs: Run[] }
   /** Generation time, passed in; never read from the clock. */
   | { r: 'now'; format: Format; timeZone?: string }
   | { r: 'image'; source: ImageSource; height: number }

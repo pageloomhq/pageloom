@@ -642,6 +642,32 @@
             "type": "integer",
             "default": 1
           },
+          "footnotes": {
+            "patternProperties": {
+              "^x-": {}
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "numbering": {
+                "type": "string",
+                "enum": [
+                  "document",
+                  "section",
+                  "page"
+                ]
+              },
+              "format": {
+                "type": "string",
+                "enum": [
+                  "1",
+                  "a",
+                  "i",
+                  "*"
+                ]
+              }
+            }
+          },
           "meta": {
             "type": "object",
             "default": {}
@@ -8107,6 +8133,29 @@
                 "title",
                 "page"
               ]
+            }
+          }
+        },
+        {
+          "patternProperties": {
+            "^x-": {}
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "r",
+            "runs"
+          ],
+          "properties": {
+            "r": {
+              "const": "footnote",
+              "type": "string"
+            },
+            "runs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Run"
+              }
             }
           }
         },

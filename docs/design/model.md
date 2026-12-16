@@ -76,6 +76,7 @@ export type Run =
   | { r: 'pageNumber' | 'pageCount'; format?: '1' | 'i' | 'I' | 'a' | 'A'; scope?: 'document' | 'section' | 'record' }
   | { r: 'runningTitle'; level: 1 | 2 | 3 }
   | { r: 'ref'; target: string; show: 'number' | 'title' | 'page' }  // cross-reference
+  | { r: 'footnote'; runs: Run[] }                                  // note at the page foot (adr/0128)
   | { r: 'now'; format: Format; timeZone?: string }                 // generation time (passed in, never the clock)
   | { r: 'image'; source: ImageSource; height: number }
   | { r: 'break' };

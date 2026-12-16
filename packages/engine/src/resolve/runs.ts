@@ -71,7 +71,10 @@ function replace(run: Run, context: RunValues, path: string): Run {
   if (run.r === 'formula') return run;
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };
-  throw renderError('render.unsupported', path, `"${run.r}" runs.`);
+  if (run.r === 'footnote') {
+    throw renderError('render.unsupported', path, 'Footnotes stand in the body of a section only.');
+  }
+  throw renderError('render.unsupported', path, `"${(run as Run).r}" runs.`);
 }
 
 /** A copy of the block with its runs, and those of blocks inside it, replaced. */

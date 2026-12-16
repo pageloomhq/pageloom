@@ -203,7 +203,8 @@ pagination artifacts. Values are inserted as text, never HTML.
 | `thead`/`tfoot` repeated on every page | 0.1 |
 | `position: running(x)` + `content: element(x)` | 0.1 |
 | `string-set` + `string()`; `target-counter()`, `target-text()`; `leader()` | 1.0 |
-| Footnotes (`float: footnote`), bleed and crop marks | 1.x |
+| Footnotes (`float: footnote`; `::footnote-call` and `::footnote-marker` are reported) | 1.x (built) |
+| Bleed and crop marks | 1.x |
 
 ## 9. Navigation and structure
 

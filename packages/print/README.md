@@ -127,6 +127,9 @@ const { pdf } = await printer.print({ html });
   RFC 3161 request to your timestamp authority. The signing time is `output.createdAt`. Not with a password
   yet. CLI: `--sign-cert cert.pem --sign-key key.pem --sign-reason "Approved"`.
 
+- **Footnotes:** `.fn { float: footnote }` moves an element's text to the foot of the page where its call
+  stands, numbered 1, 2, 3 under a short rule. A long note goes on at the next page's foot. Templates set
+  numbering (`document`, `section`, `page`) and format (`1`, `a`, `i`, `*`) per section.
 - **Fast web view:** `output.linearized: true` (CLI `--linearize`) writes a linearized file, so a browser
   shows the first page before the rest arrives. Not with a password or a signature yet.
 

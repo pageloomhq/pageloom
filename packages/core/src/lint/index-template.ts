@@ -30,6 +30,8 @@ export type TemplateIndex = {
   links: Found[];
   /** Images with no alternative text. */
   unnamedImages: string[];
+  /** Footnotes outside the body of a section, or inside another footnote (adr/0128). */
+  misplacedFootnotes: string[];
   /** The text of every condition and key; computed values are in the template itself. */
   expressions: (Found & { overItems?: boolean })[];
   /** The data paths read inside a repeat, where a bare name is the item's. */
@@ -53,6 +55,7 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     targetUses: [],
     links: [],
     unnamedImages: [],
+    misplacedFootnotes: [],
     formats: [],
     itemPaths: [],
     expressions: template.sections.flatMap(({ when }, i) =>
@@ -97,7 +100,7 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
     });
   };
 
-  walkTemplate(template, (node, path, scope) => {
+  walkTemplate(template, (node, path, scope, trail) => {
     const use = (list: Found[], name: string, key: string) =>
       list.push({ name, path: childPath(path, key) });
 
@@ -163,6 +166,14 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
       case 'Run': {
         const run = node.value;
         if (run.r === 'ref') use(index.targetUses, run.target, 'target');
+        if (run.r === 'footnote') {
+          const outside = trail.some(
+            (key) =>
+              key === 'header' || key === 'footer' || key === 'underlay' || key === 'overlay',
+          );
+          const nested = trail.filter((key) => key === 'runs').length > 1;
+          if (outside || nested) index.misplacedFootnotes.push(path);
+        }
         if (run.r === 'field' && run.format !== undefined) {
           index.formats.push({ format: run.format, path: childPath(path, 'format') });
         }

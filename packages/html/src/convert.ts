@@ -209,6 +209,8 @@ class Converter {
   private readonly ids = new Set<string>();
   private counter = 0;
   pageBackground: string | undefined;
+  /** Whether the runs being made are inside a footnote, which holds no other. */
+  inFootnote = false;
   /** Named strings (`string-set`) by name: the heading level whose title they hold (adr/0121). */
   private readonly strings = new Map<string, 1 | 2 | 3>();
   /** The leader the runs being gathered asked for, which their paragraph's tab stop draws. */
@@ -323,6 +325,19 @@ class Converter {
       if (node.tag === 'img') {
         const run = this.imageRun(node);
         if (run) out.push(run);
+        continue;
+      }
+      if (style.footnote) {
+        // Its content is the note; its number stands here (adr/0128).
+        if (this.inFootnote) {
+          this.report.add('float: footnote inside a footnote');
+          out.push(...this.runs(node.children, style, link, highlight));
+        } else {
+          this.inFootnote = true;
+          const runs = this.runs(node.children, style);
+          this.inFootnote = false;
+          out.push({ r: 'footnote', runs });
+        }
         continue;
       }
       if (CODE_TAGS.has(node.tag)) {

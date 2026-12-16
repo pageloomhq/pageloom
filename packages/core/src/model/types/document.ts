@@ -1,6 +1,6 @@
 import type { Block, CanvasItem } from './block';
 import type { Box, ImageSource, JsonObject, PdfPageRef } from './common';
-import type { NumberScope, Style } from './text';
+import type { FootnoteSettings, NumberScope, Style } from './text';
 
 export type PagePreset =
   | `A${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10}`
@@ -76,6 +76,7 @@ export type Section = {
   numbering?: NumberScope;
   /** The number of the section's first page, for `section` and `record` numbering. Default 1. */
   firstNumber?: number;
+  footnotes?: FootnoteSettings;
   meta?: JsonObject;
 };
 

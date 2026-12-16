@@ -143,6 +143,7 @@ export const run = union(
     { r: literal('ref'), target: nonEmpty, show: oneOfStrings('number', 'title', 'page') },
     {},
   ),
+  object<Extract<Run, { r: 'footnote' }>>()({ r: literal('footnote'), runs }, {}),
   object<Extract<Run, { r: 'now' }>>()({ r: literal('now'), format }, { timeZone: nonEmpty }),
   object<Extract<Run, { r: 'image' }>>()(
     { r: literal('image'), source: imageSource, height: positivePt },

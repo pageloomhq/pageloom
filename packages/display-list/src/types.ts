@@ -124,6 +124,8 @@ export const STRUCTURE_ROLES = [
   'Link',
   'Span',
   'Artifact',
+  // Appended, so that the numbers of the others stay (adr/0128).
+  'Note',
 ] as const;
 
 export type StructureRole = (typeof STRUCTURE_ROLES)[number];

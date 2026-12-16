@@ -1,5 +1,6 @@
 import type {
   FontRef,
+  FootnoteSettings,
   HeaderFooterSet,
   PagePreset,
   PageSetup,
@@ -122,6 +123,13 @@ const section = object<Section>()(
     forEach: nonEmpty,
     numbering: withDefault(numberScope, 'document'),
     firstNumber: withDefault(integer(1, 1_000_000), 1),
+    footnotes: object<FootnoteSettings>()(
+      {},
+      {
+        numbering: oneOfStrings('document', 'section', 'page'),
+        format: oneOfStrings('1', 'a', 'i', '*'),
+      },
+    ),
     meta: withDefault(jsonObject, {}),
   },
 );
