@@ -1,0 +1,119 @@
+# Formulas from textbooks and exam papers, one per line; every one must parse and round-trip.
+x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}
+a^2+b^2=c^2
+E=mc^2
+e^{i\pi}+1=0
+\sin^2\theta+\cos^2\theta=1
+\frac{d}{dx}\sin x=\cos x
+\int_0^1 x^2\,dx=\frac{1}{3}
+\int_{-\infty}^{\infty} e^{-x^2}\,dx=\sqrt{\pi}
+\sum_{i=1}^{n} i=\frac{n(n+1)}{2}
+\sum_{k=0}^{\infty}\frac{x^k}{k!}=e^x
+\prod_{p}\frac{1}{1-p^{-s}}
+\lim_{x\to 0}\frac{\sin x}{x}=1
+\lim_{n\to\infty}\left(1+\frac{1}{n}\right)^n=e
+\oint_C F\cdot dr
+f(x)=\begin{cases} x^2 & x\geq 0 \\ -x & x<0 \end{cases}
+A=\begin{pmatrix} 1 & 2 \\ 3 & 4 \end{pmatrix}
+\det\begin{vmatrix} a & b \\ c & d \end{vmatrix}=ad-bc
+\begin{bmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & 1 \end{bmatrix}
+\begin{Bmatrix} x \\ y \end{Bmatrix}
+\begin{matrix} a & b \\ c & d \\ \end{matrix}
+\sqrt[3]{27}=3
+\sqrt[n]{x^m}=x^{\frac{m}{n}}
+\left[\frac{a}{b}\right]
+\left\{x\in\mathrm{R}\right\}
+\left\langle u,v\right\rangle
+\left|x\right|
+\left\|v\right\|
+\left.\frac{df}{dx}\right|_{x=0}
+P(A\cap B)=P(A)P(B)
+A\cup B\subseteq C
+\forall x\in X,\exists y\in Y
+\neg(p\land q)\Leftrightarrow\neg p\lor\neg q
+\nabla\cdot E=\frac{\rho}{\varepsilon_0}
+\frac{\partial^2 u}{\partial t^2}=c^2\frac{\partial^2 u}{\partial x^2}
+F=G\frac{m_1 m_2}{r^2}
+PV=nRT
+\Delta G=\Delta H-T\Delta S
+pH=-\log[H^+]
+\log_a b=\frac{\ln b}{\ln a}
+\tan\theta=\frac{\sin\theta}{\cos\theta}
+\arcsin x+\arccos x=\frac{\pi}{2}
+\cosh^2 x-\sinh^2 x=1
+\gcd(a,b)\cdot\max(a,b)
+1+2+\cdots+n
+x_1,x_2,\ldots,x_n
+\alpha+\beta+\gamma=\pi
+\Gamma(n)=(n-1)!
+\Omega\approx 10^{3}
+a\equiv b;(\mathrm{mod};n)
+v=v_0+at
+s=ut+\tfrac{1}{2}at^2
+\dfrac{1}{1+\dfrac{1}{x}}
+y'=2x
+f''(x)
+x\mapsto x^2
+\text{if } x>0\text{ then } y=1
+\mathrm{d}x
+\text{Fläche}=\pi r^2
+\text{क्षेत्रफल}=l\times b
+10\,\mathrm{m/s}
+a\quad b\qquad c
+a\;b\:c\!d
+-x+-y
+\pm\sqrt{2}
+2\times 3\div 6
+a\neq b
+a\leq b\geq c
+x\propto y
+\infty
+A\perp B
+AB\parallel CD
+\angle ABC=90^\circ
+\ce{H2O}
+\ce{2H2 + O2 -> 2H2O}
+\ce{Fe^{3+} + 3OH- -> Fe(OH)3}
+\ce{N2 + 3H2 <=> 2NH3}
+\ce{CuSO4*5H2O}
+x^{y^{z}}
+x_{i_{j}}
+{}^{14}C
+\frac{\frac{a}{b}}{\frac{c}{d}}
+\sqrt{\sqrt{\sqrt{x}}}
+\left(\left(\left(x\right)\right)\right)
+\sum_{i=1}^{n}\sum_{j=1}^{m}a_{ij}
+\iint_D f\,dA
+\int\int f
+\int_a^b f(x)\,dx=F(b)-F(a)
+\frac{a}{b}\times\frac{c}{d}=\frac{ac}{bd}
+\left(\begin{matrix} n \\ k \end{matrix}\right)=\frac{n!}{k!(n-k)!}
+\{1,2,3\}
+x\in\{a,b\}
+|x|<1
+\|v\|=1
+z=re^{i\varphi}
+\Re(z)+\Im(z)
+\hbar\omega
+\ell^2
+\aleph_0
+\lfloor x\rfloor+\lceil y\rceil
+\emptyset\subset A
+A\setminus B
+f\circ g
+\sim\simeq\cong
+a\ll b\gg c
+\sup_{x\in S}f(x)
+\inf S
+\dim V+\ker T
+\exp(x)
+\lg 100=2
+\deg p
+\arg z
+\min(a,b)
+a\ast b\star c\bullet d
+\vdots\ddots
+p\mid q
+\sec x\csc x\cot x
+\arctan 1=\frac{\pi}{4}
+\tanh x
