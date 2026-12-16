@@ -16,7 +16,7 @@ const run = (cmd: string[], cwd: string) => {
 };
 
 const PROGRAM = `
-import { printHtml, printHtmlStream } from '@pageloom/print/server';
+import { printHtml, printHtmlStream, printMany } from '@pageloom/print/server';
 import { createHash } from 'node:crypto';
 const html = '<h1>Release</h1><p>Latin, ไทย, العربية, हिन्दी</p>';
 const options = { html, footer: { html: 'Page <span class="pageNumber"></span>' }, output: { createdAt: '2026-01-01T00:00:00Z' } };
@@ -27,13 +27,15 @@ for await (const chunk of stream) chunks.push(chunk);
 const streamed = Buffer.concat(chunks);
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 if (hash(streamed) !== hash(whole.pdf)) throw new Error('the stream differs from printHtml');
+const [pooled] = await printMany([options], { concurrency: 1 });
+if (!pooled.ok || pooled.result.hash !== hash(whole.pdf)) throw new Error('printMany differs from printHtml');
 console.log(JSON.stringify({ hash: hash(whole.pdf), pages: (await summary).pages }));
 `;
 
 // A TypeScript consumer, checked with Node's strictest resolution against the shipped declarations.
 const CONSUMER = `
 import { createPrinter, type PrintOptions, type PrintResult, PrintError } from '@pageloom/print';
-import { printHtml, printHtmlStream } from '@pageloom/print/server';
+import { printHtml, printHtmlStream, printMany, type PrintManyResult } from '@pageloom/print/server';
 const options: PrintOptions = { html: '<p>x</p>', page: { size: 'A4', margins: '20mm' } };
 const result: PrintResult = await printHtml(options);
 const pages: number = result.pages;
@@ -42,7 +44,8 @@ const reader: ReadableStreamDefaultReader<Uint8Array> = stream.getReader();
 const printer = createPrinter({ subsetter: new Uint8Array() });
 // @ts-expect-error: margins take lengths, not words
 const wrong: PrintOptions = { html: '', page: { margins: 'wide' } };
-export { pages, reader, printer, wrong, PrintError };
+const many: PrintManyResult[] = await printMany([options], { concurrency: 2 });
+export { pages, reader, printer, wrong, many, PrintError };
 `;
 const TYPESCRIPT = (
   await Bun.file(join(import.meta.dir, '../node_modules/typescript/package.json')).json()

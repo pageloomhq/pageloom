@@ -1,35 +1,26 @@
 // The server entry (Bun and Node): plain `printHtml`, with the subsetter and the Noto fallbacks read from
 // disk once (adr/0098). Portable hosts use `createPrinter` with their own copies instead.
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
+
+import { defaultPrinter } from './default-printer';
 import type { PrintOptions } from './options';
-import {
-  createPrinter,
-  type MergeOptions,
-  type MergeResult,
-  type Printer,
-  type PrintResult,
-  type PrintSink,
-  type PrintStream,
-  type PrintSummary,
+import type {
+  MergeOptions,
+  MergeResult,
+  PrintResult,
+  PrintSink,
+  PrintStream,
+  PrintSummary,
 } from './printer';
 
-let shared: Promise<Printer> | undefined;
-
-/** The printer `printHtml` uses: made on first use, then kept with its caches. */
-export function defaultPrinter(): Promise<Printer> {
-  shared ??= (async () => {
-    const path = createRequire(import.meta.url).resolve('harfbuzzjs/dist/harfbuzz-subset.wasm');
-    const subsetter = new Uint8Array(await readFile(path));
-    return createPrinter({ subsetter, fallbacks: notoFontsFromDisk() });
-  })();
-  // A failed start is tried again next time.
-  shared.catch(() => {
-    shared = undefined;
-  });
-  return shared;
-}
+export { defaultPrinter } from './default-printer';
+export {
+  createPrintPool,
+  type PrintManyOptions,
+  type PrintManyResult,
+  type PrintPool,
+  type PrintPoolOptions,
+  printMany,
+} from './pool';
 
 /** Prints HTML to PDF with the built-in Noto fonts. */
 export async function printHtml(options: PrintOptions): Promise<PrintResult> {

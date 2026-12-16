@@ -40,6 +40,15 @@ const DB_USERS = new Set(['api', 'worker', 'db']);
 const TEST_ONLY = /^mupdf(\/|$)/;
 // The same package installed under another name.
 const TEST_ONLY_ALIAS = /^npm:mupdf(@|$)/;
+// print's server-only files (adr/0098, adr/0110): they may use node:* and load the Noto add-on.
+const PRINT_SERVER = new Set([
+  'src/cli.ts',
+  'src/server.ts',
+  'src/default-printer.ts',
+  'src/pool.ts',
+  'src/worker.ts',
+]);
+
 const PORTABLE = new Set([
   'core',
   'display-list',
@@ -107,16 +116,16 @@ export function checkPackage({ dir, manifest, files }: PackageInput): string[] {
         const target = spec.slice(SCOPE.length).split('/')[0] ?? '';
         checkInternal(target, isTest, where);
         // The add-on stays optional: only print's server and CLI entries load it.
-        const entry = path === 'src/cli.ts' || path === 'src/server.ts';
+        const entry = PRINT_SERVER.has(path);
         if (self === 'print' && target === 'print-fonts-noto' && !entry && !isTest) {
-          violations.push(`${where}: only src/server.ts and src/cli.ts may import "${spec}"`);
+          violations.push(`${where}: only print's server files may import "${spec}"`);
         }
       } else if (self !== 'testing' && TEST_ONLY.test(spec)) {
         violations.push(`${where}: only ${SCOPE}testing may import "${spec}"`);
       } else if (PORTABLE.has(self) && !isTest) {
         const panel = self === 'plugins' && PANEL_FILE.test(path);
         const cli =
-          (self === 'print' && (path === 'src/cli.ts' || path === 'src/server.ts')) ||
+          (self === 'print' && PRINT_SERVER.has(path)) ||
           (self === 'print-fonts-noto' && path === 'src/server.ts') ||
           (self === 'print-images' && path === 'src/server.ts');
         if ((isRuntimeModule(spec) && !cli) || (REACT.test(spec) && !panel)) {
