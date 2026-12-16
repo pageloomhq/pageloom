@@ -158,7 +158,7 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
     ['images', given.images],
-    ['math', given.math],
+    ['math.font', given.math?.font],
     ['output.compress', given.output?.compress],
     ['output.viewer', given.output?.viewer],
     ['debug', given.debug],
@@ -382,6 +382,7 @@ export function printTemplate(
       },
     }),
     fonts: [...new Set([...families, ...fonts.map((font) => font.family)])],
+    math: { latexDelimiters: resolved.math.latexDelimiters },
     page: {
       ...(page.size !== undefined && { size: resolved.page.size }),
       ...(page.orientation !== undefined && { orientation: resolved.page.orientation }),

@@ -220,6 +220,7 @@ export const CASES: GoldenCase[] = [
   htmlCase('report'),
   htmlCase('statement'),
   htmlCase('ticket'),
+  printCase('math', { page: { size: 'A4', margins: '20mm' } }),
   printCase('minutes', {
     page: { size: 'A5', margins: { top: '22mm', right: '16mm', bottom: '20mm', left: '16mm' } },
     header: {
