@@ -14,7 +14,7 @@ import {
   writeDocument,
 } from '@pageloom/engine';
 import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
-import { fontFace, PdfError, type PdfSignature, signPdf } from '@pageloom/pdf';
+import { fontFace, linearizePdf, PdfError, type PdfSignature, signPdf } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
 import { type FontFallbacks, fallbackLoader, withFallbacks } from './fallbacks';
@@ -571,12 +571,14 @@ export function createPrinter(setup: PrinterSetup): Printer {
     const { started, parse, resolved, template, warnings, pdfOptions } = await prepare(options);
     const writing = now();
     const signature = resolved.output.signature;
-    // A signature covers the whole file, so a signed one is kept until it is signed (adr/0126).
+    const linearized = resolved.output.linearized;
+    // A signature covers the whole file and linearizing rewrites it, so such a file is kept until it
+    // is finished (adr/0126, adr/0127).
     const held: Uint8Array[] = [];
     let document: Awaited<ReturnType<typeof writeDocument>>;
     try {
       document = await writeDocument(
-        signature ? (chunk) => void held.push(chunk.slice()) : sink,
+        signature || linearized ? (chunk) => void held.push(chunk.slice()) : sink,
         template,
         {},
         {
@@ -592,6 +594,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
           },
         },
       );
+      if (linearized) await sink(linearizePdf(joined(held)));
       if (signature) {
         const { certificate, key, reason, timestamp } = signature;
         await sink(

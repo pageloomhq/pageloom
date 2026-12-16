@@ -127,6 +127,9 @@ const { pdf } = await printer.print({ html });
   RFC 3161 request to your timestamp authority. The signing time is `output.createdAt`. Not with a password
   yet. CLI: `--sign-cert cert.pem --sign-key key.pem --sign-reason "Approved"`.
 
+- **Fast web view:** `output.linearized: true` (CLI `--linearize`) writes a linearized file, so a browser
+  shows the first page before the rest arrives. Not with a password or a signature yet.
+
 - **PDF/A:** `output.pdfA: '2b'` or `'3b'` adds an sRGB output intent and the PDF/A identification. It
   can't be combined with a password or with `prepend`/`append`. 2b takes no attachments; 3b takes any.
 

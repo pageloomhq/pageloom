@@ -108,6 +108,8 @@ export interface PrintOptions {
     tagged?: boolean;
     pdfA?: false | '2b' | '3b';
     compress?: boolean;
+    /** Linearized ("fast web view"): the first page shows before the rest arrives (adr/0127). */
+    linearized?: boolean;
     password?: { user?: string; owner: string; permissions?: Permission[] };
     signature?: {
       certificate: Uint8Array;
@@ -205,6 +207,7 @@ export interface ResolvedOptions {
     tagged: boolean;
     pdfA: false | '2b' | '3b';
     compress: boolean;
+    linearized: boolean;
     password?: { user?: string; owner: string; permissions: Permission[] };
     signature?: NonNullable<NonNullable<PrintOptions['output']>['signature']>;
     viewer: { displayTitle: boolean; openOutline: boolean; fitWindow: boolean };
@@ -572,6 +575,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     'tagged',
     'pdfA',
     'compress',
+    'linearized',
     'password',
     'signature',
     'viewer',
@@ -642,6 +646,14 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     output.pdfA === undefined || output.pdfA === false
       ? false
       : oneOf(output.pdfA, 'output.pdfA', ['2b', '3b'] as const);
+  const linearized = optional(output, 'linearized', 'output', boolean) ?? false;
+  // A linearized file is rewritten whole; an encrypted or signed one would need its keys (adr/0127).
+  if (linearized && password !== undefined) {
+    fail('output.linearized', 'Not allowed with output.password yet.');
+  }
+  if (linearized && signature !== undefined) {
+    fail('output.linearized', 'Not allowed with output.signature yet.');
+  }
   // The signature signs the finished file; an encrypted one would need its keys (adr/0126).
   if (signature !== undefined && password !== undefined) {
     fail('output.signature', 'Not allowed with output.password yet.');
@@ -735,6 +747,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
       tagged: flag(output, 'tagged', 'output', true),
       pdfA,
       compress: flag(output, 'compress', 'output', true),
+      linearized,
       ...(password !== undefined && { password }),
       ...(signature !== undefined && { signature }),
       viewer: {
