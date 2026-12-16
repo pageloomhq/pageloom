@@ -29,6 +29,18 @@ export const MATH_FORMULAS: [latex: string, style: 'display' | 'text'][] = [
   ['-x+-y,\\quad \\alpha\\leq\\beta\\neq\\gamma,\\quad \\sin^2\\theta+\\cos^2\\theta=1', 'text'],
 ];
 
+/** The chemistry golden page (2.11 M2, adr/0116): formulas, ions, isotopes, hydrates and arrows. */
+export const CHEM_FORMULAS: [latex: string, style: 'display' | 'text'][] = [
+  ['\\ce{2H2 + O2 -> 2H2O}', 'display'],
+  ['\\ce{SO4^2-},\\quad \\ce{NH4+},\\quad \\ce{Fe^{III}},\\quad \\ce{[Cu(NH3)4]^2+}', 'text'],
+  ['\\ce{^{14}_{6}C},\\quad \\ce{^{235}_{92}U},\\quad \\ce{CuSO4*5H2O}', 'text'],
+  ['\\ce{N2 + 3H2 <=> 2NH3}', 'display'],
+  ['\\ce{CaCO3 ->[\\Delta] CaO + CO2 ^}', 'display'],
+  ['\\ce{2KClO3 ->[heat][MnO2] 2KCl + 3O2}', 'display'],
+  ['\\ce{Ag+(aq) + Cl-(aq) -> AgCl v}', 'display'],
+  ['\\ce{A <- B},\\quad \\ce{A <-> B}', 'text'],
+];
+
 const font = async () => {
   const data = new Uint8Array(
     await Bun.file(join(import.meta.dir, '../assets/fonts', MATH_FONT)).arrayBuffer(),
@@ -39,7 +51,7 @@ const font = async () => {
   return { data, math };
 };
 
-export async function mathPage(): Promise<{
+export async function mathPage(formulas = MATH_FORMULAS): Promise<{
   page: DisplayList;
   fonts: { id: string; data: Uint8Array }[];
 }> {
@@ -47,7 +59,7 @@ export async function mathPage(): Promise<{
   const commands: DisplayCommand[] = [];
   const color: Paint = { kind: 'solid', color: [0.1, 0.12, 0.17] };
   let y = 40;
-  for (const [latex, style] of MATH_FORMULAS) {
+  for (const [latex, style] of formulas) {
     const parsed = parseLatex(latex);
     if (!parsed.ok) throw new Error(`${latex}: ${parsed.error.message}`);
     const box = layoutMath(parsed.tree, { font: math, size: 14, style });

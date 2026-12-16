@@ -1,6 +1,7 @@
 // The LaTeX parser for formulas: recursive descent over the supported subset
 // (docs/specs/math-chem-design.md, section 4; adr/0114). No regular expressions; every error has a
 // position and a plain message, and nothing is thrown out of `parseLatex`.
+import { chemTokens } from './chem';
 import {
   ASCII_CHARS,
   BIG_OPS,
@@ -299,10 +300,13 @@ class Parser {
     return this.fail('This brace is never closed.', open);
   }
 
-  /** The source of `\ce{…}`, kept as written. */
+  /** The source of `\ce{…}`, kept as written once its chemistry reads (adr/0116). */
   private rawArgument(): string {
     const { from, to } = this.braced('\\ce');
-    return this.text.slice(from, to);
+    const source = this.text.slice(from, to);
+    const read = chemTokens(source, from);
+    if (!read.ok) this.fail(read.error.message, read.error.position);
+    return source;
   }
 
   /** The text of `\text{…}`, with its escapes read. */

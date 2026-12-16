@@ -8,7 +8,7 @@ import { readAssets, readPdfs } from './assets';
 import { drawingPage } from './drawing-doc';
 import { readSlice } from './identity-check';
 import { IMAGES, imagesPage, writeImagesPdf } from './images-doc';
-import { mathPage, writeMathPdf } from './math-doc';
+import { CHEM_FORMULAS, mathPage, writeMathPdf } from './math-doc';
 import { renderScripts } from './scripts-doc';
 import { renderDocument, sliceOptions } from './slice-doc';
 import { taffyPath } from './spike-layout';
@@ -135,6 +135,15 @@ const math: GoldenCase = {
   name: 'math-constructs',
   async build() {
     const { page, fonts } = await mathPage();
+    return { pages: [page], fonts, pdf: await writeMathPdf(page, fonts) };
+  },
+};
+
+/** Chemical equations through `\\ce{…}` (adr/0116). */
+const chem: GoldenCase = {
+  name: 'chem-reactions',
+  async build() {
+    const { page, fonts } = await mathPage(CHEM_FORMULAS);
     return { pages: [page], fonts, pdf: await writeMathPdf(page, fonts) };
   },
 };
@@ -316,6 +325,7 @@ export const CASES: GoldenCase[] = [
   // Its smallest text is lost between pixels at the usual scale.
   goldenCase('text-shrink', async (resources) => textShrinkPage(resources.fonts), 8),
   math,
+  chem,
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */

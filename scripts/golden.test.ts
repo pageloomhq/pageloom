@@ -32,6 +32,7 @@ const MIXED = new Set([
   'page-layers',
   'running-titles',
   'math-constructs',
+  'chem-reactions',
 ]);
 const A4 = { width: 595.28, height: 841.89 };
 const dir = mkdtempSync(join(tmpdir(), 'pageloom-cases-'));

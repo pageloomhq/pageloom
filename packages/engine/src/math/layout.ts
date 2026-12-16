@@ -10,6 +10,7 @@ import {
   delimiterCode,
   symbolAtom,
 } from './atoms';
+import { chemistry } from './chem-layout';
 import type { MathFont } from './font';
 import type { MathConstants } from './ot-math';
 
@@ -38,7 +39,7 @@ export interface MathLayoutOptions {
   style?: 'display' | 'text';
 }
 
-interface Context {
+export interface Context {
   font: MathFont;
   base: number;
   style: MathStyle;
@@ -47,7 +48,7 @@ interface Context {
 
 const MOST_ASSEMBLY_PARTS = 200;
 
-const empty = (kind: AtomKind = 'ord'): MathBox => ({
+export const empty = (kind: AtomKind = 'ord'): MathBox => ({
   width: 0,
   ascent: 0,
   descent: 0,
@@ -56,11 +57,11 @@ const empty = (kind: AtomKind = 'ord'): MathBox => ({
   items: [],
 });
 
-const moved = (items: readonly MathItem[], dx: number, dy: number): MathItem[] =>
+export const moved = (items: readonly MathItem[], dx: number, dy: number): MathItem[] =>
   items.map((item) => ({ ...item, x: item.x + dx, y: item.y + dy }));
 
 /** Font size in points for a style. */
-function sizeOf(c: Context, style: MathStyle = c.style): number {
+export function sizeOf(c: Context, style: MathStyle = c.style): number {
   const k = c.font.constants;
   if (style === 'script') return (c.base * k.scriptPercentScaleDown) / 100;
   if (style === 'scriptscript') return (c.base * k.scriptScriptPercentScaleDown) / 100;
@@ -68,18 +69,18 @@ function sizeOf(c: Context, style: MathStyle = c.style): number {
 }
 
 /** A MATH constant in points at the context's size. */
-function k(c: Context, name: keyof MathConstants): number {
+export function k(c: Context, name: keyof MathConstants): number {
   return (c.font.constants[name] * sizeOf(c)) / c.font.unitsPerEm;
 }
 
-const em = (c: Context) => sizeOf(c);
+export const em = (c: Context) => sizeOf(c);
 const isScript = (style: MathStyle) => style === 'script' || style === 'scriptscript';
-const smaller = (style: MathStyle): MathStyle =>
+export const smaller = (style: MathStyle): MathStyle =>
   style === 'display' || style === 'text' ? 'script' : 'scriptscript';
 const fractionStyle = (style: MathStyle): MathStyle =>
   style === 'display' ? 'text' : style === 'text' ? 'script' : 'scriptscript';
 
-function glyphBox(c: Context, glyph: number, text: string, kind: AtomKind, dy = 0): MathBox {
+export function glyphBox(c: Context, glyph: number, text: string, kind: AtomKind, dy = 0): MathBox {
   const size = sizeOf(c);
   const scale = size / c.font.unitsPerEm;
   const box = c.font.box(glyph);
@@ -95,19 +96,19 @@ function glyphBox(c: Context, glyph: number, text: string, kind: AtomKind, dy = 
   };
 }
 
-function codeBox(c: Context, code: number, kind: AtomKind): MathBox {
+export function codeBox(c: Context, code: number, kind: AtomKind): MathBox {
   const glyph = c.font.glyph(code) ?? 0;
   return glyphBox(c, glyph, String.fromCodePoint(code), kind);
 }
 
 /** Upright text, glyph by glyph from the math font. */
-function textBox(c: Context, text: string, kind: AtomKind): MathBox {
+export function textBox(c: Context, text: string, kind: AtomKind): MathBox {
   const parts = [...text].map((char) => codeBox(c, char.codePointAt(0) ?? 0x20, kind));
   return { ...hpack(parts.map((part) => ({ box: part, gap: 0 }))), kind, italic: 0 };
 }
 
 /** Boxes side by side, each after the gap before it. */
-function hpack(parts: readonly { box: MathBox; gap: number }[]): MathBox {
+export function hpack(parts: readonly { box: MathBox; gap: number }[]): MathBox {
   const out = empty();
   let x = 0;
   for (const { box, gap } of parts) {
@@ -205,7 +206,7 @@ function assemble(
 }
 
 /** Centres a box on the math axis. */
-function onAxis(c: Context, box: MathBox): MathBox {
+export function onAxis(c: Context, box: MathBox): MathBox {
   const axis = k(c, 'axisHeight');
   const shift = axis - (box.ascent - box.descent) / 2;
   return {
@@ -283,7 +284,18 @@ function scripts(
   const scriptContext = { ...c, style: smaller(c.style) };
   const supBox = sup && layoutRow(scriptContext, sup);
   const subBox = sub && layoutRow({ ...scriptContext, cramped: true }, sub);
-  const scriptScale = sizeOf(scriptContext) / c.font.unitsPerEm;
+  return attach(c, base, supBox, subBox, side);
+}
+
+/** Places script boxes, already laid out in the script style, beside a base (TeX's rule 18). */
+export function attach(
+  c: Context,
+  base: MathBox,
+  supBox: MathBox | undefined,
+  subBox: MathBox | undefined,
+  side = { supX: base.width + base.italic, subX: base.width },
+): MathBox {
+  const scriptScale = sizeOf(c, smaller(c.style)) / c.font.unitsPerEm;
   let u = base.simple ? 0 : base.ascent - c.font.constants.superscriptBaselineDropMax * scriptScale;
   let v = base.simple ? 0 : base.descent + c.font.constants.subscriptBaselineDropMin * scriptScale;
   if (supBox) {
@@ -521,8 +533,7 @@ function nodeBox(c: Context, node: MathNode): MathBox {
     case 'text':
       return textBox(c, node.v, 'ord');
     case 'ce':
-      // Chemistry is formatted in M2; until then its source is set upright.
-      return textBox(c, node.text, 'ord');
+      return chemistry(c, node.text);
     case 'frac':
       return fraction(c, node);
     case 'sqrt':
