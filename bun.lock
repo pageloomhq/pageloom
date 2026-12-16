@@ -114,6 +114,7 @@
       },
       "dependencies": {
         "@pageloom/core": "workspace:*",
+        "@pageloom/display-list": "workspace:*",
         "@pageloom/engine": "workspace:*",
         "@pageloom/html": "workspace:*",
         "@pageloom/pdf": "workspace:*",
@@ -132,6 +133,15 @@
         "@jsquash/webp": "1.5.0",
         "fflate": "0.8.3",
         "utif2": "4.1.0",
+      },
+    },
+    "packages/print-preview": {
+      "name": "@pageloom/print-preview",
+      "dependencies": {
+        "@pageloom/display-list": "workspace:*",
+        "@pageloom/engine": "workspace:*",
+        "@pageloom/pdf": "workspace:*",
+        "@pageloom/print": "workspace:*",
       },
     },
     "packages/sdk": {
@@ -215,6 +225,8 @@
     "@pageloom/print-fonts-noto": ["@pageloom/print-fonts-noto@workspace:packages/print-fonts-noto"],
 
     "@pageloom/print-images": ["@pageloom/print-images@workspace:packages/print-images"],
+
+    "@pageloom/print-preview": ["@pageloom/print-preview@workspace:packages/print-preview"],
 
     "@pageloom/sdk": ["@pageloom/sdk@workspace:packages/sdk"],
 

@@ -33,6 +33,7 @@ const ALLOWED: Record<string, string[]> = {
   print: ['core', 'display-list', 'pdf', 'engine', 'html', 'plugins', 'print-fonts-noto'],
   'print-fonts-noto': [],
   'print-images': [],
+  'print-preview': ['display-list', 'engine', 'pdf', 'print'],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
@@ -60,6 +61,7 @@ const PORTABLE = new Set([
   'print',
   'print-fonts-noto',
   'print-images',
+  'print-preview',
 ]);
 
 const TEST_FILE = /\.test\.tsx?$/;

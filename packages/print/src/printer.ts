@@ -1,9 +1,11 @@
 // HTML to PDF: options → @pageloom/html → template → engine → PDF (adr/0091). No layout here.
 
 import { MAX_STEPS, type TemplateDocument } from '@pageloom/core';
+import type { DisplayList } from '@pageloom/display-list';
 import {
   createFontCache,
   createMemoryResources,
+  layoutDocument,
   type MemoryFont,
   mergePdfFiles,
   type Page,
@@ -73,6 +75,19 @@ export interface PrintResult extends PrintSummary {
   hash: string;
 }
 
+/**
+ * A print laid out but not written (adr/0112): the display list of each page and the fonts and images
+ * they draw with, for a canvas preview that matches the PDF. Plain data, so it crosses to and from a worker.
+ */
+export interface PrintLayout {
+  pages: DisplayList[];
+  fonts: { id: string; data: Uint8Array }[];
+  images: { id: string; data: Uint8Array }[];
+  /** How many `prepend` and `append` files there are: copied into the PDF, not laid out or shown. */
+  copiedFiles: { before: number; after: number };
+  warnings: PrintWarning[];
+}
+
 /** Takes the PDF a piece at a time; a promise holds the print back until it settles. */
 export type PrintSink = (chunk: Uint8Array) => void | Promise<void>;
 
@@ -110,6 +125,8 @@ export interface Printer {
   printTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary>;
   /** The PDF as a web stream, read at the reader's pace. */
   printStream(options: PrintOptions): PrintStream;
+  /** Lays the print out without writing a PDF, for a preview (adr/0112). Same checks and limits. */
+  layout(options: PrintOptions): Promise<PrintLayout>;
 }
 
 /** Chunks a stream holds before the print waits for its reader. */
@@ -420,7 +437,8 @@ export function createPrinter(setup: PrinterSetup): Printer {
   const { fallbacks } = setup;
   const loadFallback = fallbacks && fallbackLoader(fallbacks);
 
-  async function printTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary> {
+  /** Everything a print needs before layout: options checked, images loaded, the template assembled. */
+  async function prepare(options: PrintOptions) {
     const started = now();
     const families = [
       ...new Set([
@@ -504,7 +522,11 @@ export function createPrinter(setup: PrinterSetup): Printer {
       // Their pages are copied as they are: no header, footer, watermark or page number (adr/0103).
       copied: { before: resolved.prepend, after: resolved.append },
     };
+    return { started, parse, resolved, template, warnings, pdfOptions };
+  }
 
+  async function printTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary> {
+    const { started, parse, resolved, template, warnings, pdfOptions } = await prepare(options);
     const writing = now();
     let document: Awaited<ReturnType<typeof writeDocument>>;
     try {
@@ -547,8 +569,43 @@ export function createPrinter(setup: PrinterSetup): Printer {
     };
   }
 
+  async function layout(options: PrintOptions): Promise<PrintLayout> {
+    const { resolved, template, warnings, pdfOptions } = await prepare(options);
+    const copied = { before: resolved.prepend.length, after: resolved.append.length };
+    let laid: Awaited<ReturnType<typeof layoutDocument>>;
+    try {
+      laid = await layoutDocument(template, {}, pdfOptions);
+    } catch (error) {
+      throw error instanceof PrintError ? error : translated(error);
+    }
+    if (laid.pages.length > resolved.limits.maxPages) {
+      throw new PrintError(
+        'render.page_limit',
+        `The document has ${laid.pages.length} pages, over the limit of ${resolved.limits.maxPages}.`,
+      );
+    }
+    warnings.push(...runningWarnings(laid.pages, template, resolved, options));
+    for (const warning of laid.warnings) {
+      warnings.push({ code: warning.code, message: warning.message });
+    }
+    if (copied.before + copied.after > 0) {
+      warnings.push({
+        code: 'print.not_supported',
+        message: 'Pages of prepend and append are in the PDF only, not in the preview.',
+      });
+    }
+    return {
+      pages: laid.displayLists,
+      fonts: laid.fonts.map(({ id, data }) => ({ id, data })),
+      images: laid.images.map(({ id, data }) => ({ id, data })),
+      copiedFiles: copied,
+      warnings,
+    };
+  }
+
   return {
     printTo,
+    layout,
     async merge(files, options = {}) {
       if (!Array.isArray(files) || files.length === 0) {
         throw new PrintError('print.invalid_options', 'Give at least one PDF.', 'files');
