@@ -2,6 +2,7 @@
 export { type ChemError, type ChemParse, type ChemToken, chemTokens, isRoman } from './chem';
 export { type LatexError, type LatexParse, parseLatex } from './parse';
 export { serializeLatex, serializeRow } from './serialize';
+export { speakMath } from './speech';
 export {
   BIG_OPS,
   FUNCTIONS,

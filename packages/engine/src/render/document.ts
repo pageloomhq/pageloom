@@ -94,6 +94,11 @@ export interface RenderOptions {
    * never reads the clock itself (adr/0059).
    */
   clock?: () => number;
+  /**
+   * The family formulas are set in, which the resources must have with a MATH table. Missing, or
+   * without one, the first math font listed for `Zmth` is used, with a warning (adr/0120).
+   */
+  mathFont?: string;
 }
 
 export interface LaidOutDocument {
@@ -277,6 +282,7 @@ export async function layoutDocument(
     now,
     profile: profileName,
     profiles,
+    mathFont,
   }: RenderOptions,
 ): Promise<LaidOutDocument> {
   const timings: Partial<Record<Stage, number>> = {};
@@ -645,7 +651,9 @@ export async function layoutDocument(
   }
   const fonts = await loadFonts(template, resources, needs, fontCache);
   const math =
-    mathFirst === undefined ? undefined : await loadMathFont(resources, fontCache, mathFirst);
+    mathFirst === undefined
+      ? undefined
+      : await loadMathFont(resources, fontCache, mathFirst, mathFont);
   const mathOf = () => {
     if (!math) throw renderError('resource.font_missing', undefined, 'No formula asked for one.');
     return math.font;
@@ -1036,7 +1044,7 @@ export async function layoutDocument(
       fonts: fontFiles.length,
     },
     fonts: fontFiles,
-    warnings: [...lintWarnings, ...contentsWarnings, ...fonts.warnings],
+    warnings: [...lintWarnings, ...contentsWarnings, ...fonts.warnings, ...(math?.warnings ?? [])],
     shrunk,
     overflowed,
     kept,
@@ -1055,7 +1063,7 @@ export async function layoutDocument(
     fonts: fontFiles,
     images: files,
     pdfPages: pdfPages.files(),
-    warnings: [...contentsWarnings, ...fonts.warnings],
+    warnings: [...contentsWarnings, ...fonts.warnings, ...(math?.warnings ?? [])],
   };
 }
 

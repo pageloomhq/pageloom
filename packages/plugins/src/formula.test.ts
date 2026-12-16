@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { type Block, build, type Run } from '@pageloom/core';
 import { createMemoryResources, layoutDocument, RenderError } from '@pageloom/engine';
+import { formula as formulaPlugin } from './formula';
 import { builtinPlugins } from './registry';
 import { render, runsOf } from './testing';
 
@@ -86,6 +87,13 @@ describe('formula blocks', () => {
     );
     expect(code).toBe('resource.font_missing');
   });
+});
+
+test('a formula block is read out as spoken math', () => {
+  const block = formula('\\frac{1}{n^2}') as never;
+  expect(formulaPlugin.tags(block)).toBe('Formula');
+  expect(formulaPlugin.alt?.(block)).toBe('the fraction 1 over n squared, end fraction');
+  expect(formulaPlugin.alt?.(formula('H2O', 'chem') as never)).toBe('H 2 O');
 });
 
 describe('formula runs', () => {

@@ -76,14 +76,9 @@ describe('printing the body', () => {
     const result = await printer.print({
       html: '<p>x</p>',
       images: {},
-      math: { font: 'Noto Sans Math' },
       css: 'p { float: left }',
     });
-    expect(result.warnings.map((w) => w.code)).toEqual([
-      'print.not_supported',
-      'print.not_supported',
-      'html.unsupported',
-    ]);
+    expect(result.warnings.map((w) => w.code)).toEqual(['print.not_supported', 'html.unsupported']);
     await expect(
       printer.print({ html: '<p>x</p>', output: { password: { owner: 'secret' } } }),
     ).rejects.toThrow('output.password: Not supported yet.');
@@ -559,6 +554,12 @@ describe('fallback fonts', () => {
     expect(loaded).toContain('NotoSansMath-Regular.ttf');
     expect(text(math.pdf)).toContain('NotoSansMath');
     expect(math.warnings.filter((w) => w.code === 'html.unsupported')).toEqual([]);
+    // A math font asked for by name is used where the resources have it, and warned about where not.
+    const named = await noto.print({ html: '<p>$x$</p>', math: { font: 'Noto Sans Math' } });
+    expect(named.warnings).toEqual([]);
+    const missing = await noto.print({ html: '<p>$x$</p>', math: { font: 'STIX Two Math' } });
+    expect(missing.warnings.map((w) => w.code)).toEqual(['resource.font_missing']);
+    expect(text(missing.pdf)).toContain('NotoSansMath');
   });
 });
 

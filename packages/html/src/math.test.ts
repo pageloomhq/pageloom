@@ -70,6 +70,11 @@ describe('LaTeX in HTML', () => {
     );
   });
 
+  test('the paragraph before a display formula keeps with it', () => {
+    const [intro] = body('<p>The roots are</p><p>$$x=1$$</p>');
+    expect(inner(intro)).toMatchObject({ t: 'paragraph', keepWithNext: true });
+  });
+
   test('the template is valid', () => {
     const { template } = convert('<p>a $x$</p><p>$$y$$</p>');
     expect(validateTemplate(template).ok).toBe(true);

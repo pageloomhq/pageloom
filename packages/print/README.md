@@ -105,12 +105,13 @@ const { pdf } = await printer.print({ html });
   a TeX annotation is used as written), LaTeX in `data-latex` attributes, and (unless `math.latexDelimiters` is false)
   `$…$` and `\(…\)` in text, with `$$…$$` and `\[…\]` on their own line. Chemistry uses `\ce{…}`.
   Prices such as `$5` stay text. Formulas need a math font: Noto Sans Math from `@pageloom/print-fonts-noto`,
-  or a font you give with the script `Zmth`.
+  or a font you give with the script `Zmth`. `math.font` picks a family you supplied; formula blocks are
+  read aloud in tagged PDFs ("the fraction 1 over n squared, end fraction").
 
 - **Other image formats:** WebP, AVIF, GIF, TIFF and BMP with `resources.decoders` from
   `@pageloom/print-images`.
 
-Options not built yet (`math.font`, `images`, the `amountInWords` helper, ...) are left out with a
+Options not built yet (`images`, the `amountInWords` helper, ...) are left out with a
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
 never less protected than asked.
 

@@ -1,9 +1,10 @@
 // A formula on its own line (adr/0117): laid out in display style with the math font, centred, and never
 // divided between pages. Formulas in a sentence are runs, which the text service sets.
-import type { BuiltInBlock } from '@pageloom/core';
+import { type BuiltInBlock, parseLatex, speakMath } from '@pageloom/core';
 import type { Paint } from '@pageloom/display-list';
 import {
   type BlockPlugin,
+  formulaLatex,
   formulaProblem,
   layoutFormula,
   type MathBox,
@@ -99,6 +100,9 @@ export const formula: BlockPlugin<FormulaBlock, FormulaContent> = {
     for (const command of mathCommands(box, at)) emit(command);
   },
   tags: () => 'Formula',
-  // Read out as its LaTeX until spoken math comes (PR.11d).
-  alt: (block) => block.latex,
+  // Read out as spoken math (adr/0120); a formula that cannot be read never gets this far.
+  alt(block) {
+    const parsed = parseLatex(formulaLatex(block.latex, block.mode));
+    return parsed.ok ? speakMath(parsed.tree) : block.latex;
+  },
 };
