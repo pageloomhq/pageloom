@@ -59,6 +59,7 @@ import { indexBlocks, plain, referenceText } from '../resolve/refs';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues, type Values } from '../resolve/values';
+import { type CopiedFiles, copiedPages } from '../resources/copied-pages';
 import { createDocumentImages } from '../resources/images';
 import { backgroundId, createDocumentPdfPages } from '../resources/pdf-pages';
 import { TextError } from '../text/error';
@@ -1055,7 +1056,17 @@ export interface PdfOptions extends RenderOptions {
    * Called once the document is laid out, before the first byte goes to the sink; throwing stops
    * the write. Hosts that stream use it to refuse a document (too many pages) before sending any of it.
    */
-  beforeWrite?: (document: LaidOutDocument) => void | Promise<void>;
+  beforeWrite?: (document: LaidOutDocument, copied: number) => void | Promise<void>;
+  /**
+   * Whole pages of other PDFs, written before and after the document's own as they are (adr/0103).
+   * `beforeWrite` is told how many pages they add.
+   */
+  copied?: CopiedFiles;
+}
+
+/** A document written: also the number of pages copied before and after its own. */
+export interface WrittenDocument extends LaidOutDocument {
+  copied: { before: number; after: number };
 }
 
 /** Writes the document to `sink` as it goes. */
@@ -1064,9 +1075,10 @@ export async function writeDocument(
   template: unknown,
   data: JsonValue,
   options: PdfOptions,
-): Promise<LaidOutDocument> {
+): Promise<WrittenDocument> {
   const document = await layoutDocument(template, data, options);
-  await options.beforeWrite?.(document);
+  const copied = copiedPages(options.copied ?? {}, new Set(document.pdfPages.map(({ id }) => id)));
+  await options.beforeWrite?.(document, copied.before.length + copied.after.length);
   const writeStart = options.clock?.() ?? 0;
   const { fonts, images } = document;
   const { now, metadata } = options;
@@ -1077,7 +1089,11 @@ export async function writeDocument(
     writer = createPdfWriter(sink, {
       fonts,
       images,
-      pdfPages: document.pdfPages.map(({ id, data, page }) => ({ id, data, page })),
+      pdfPages: [...copied.files, ...document.pdfPages].map(({ id, data, page }) => ({
+        id,
+        data,
+        page,
+      })),
       subsetter: options.subsetter,
       metadata: { ...metadata, ...dates },
       ...(options.tagged !== undefined && { tagged: options.tagged }),
@@ -1092,11 +1108,13 @@ export async function writeDocument(
     });
   } catch (error) {
     if (!(error instanceof BackgroundError)) throw error;
-    const path = document.pdfPages.find((file) => file.id === error.id)?.path;
+    const path = [...copied.files, ...document.pdfPages].find((file) => file.id === error.id)?.path;
     throw renderError(`pdf.${error.kind}`, path, error.message);
   }
   try {
+    for (const list of copied.before) await writer.addPage(list);
     for (const list of document.displayLists) await writer.addPage(list);
+    for (const list of copied.after) await writer.addPage(list);
   } catch (error) {
     // Only decoding shows that the picture inside a file is damaged.
     if (!(error instanceof ImageError)) throw error;
@@ -1108,7 +1126,7 @@ export async function writeDocument(
   if (options.clock && document.report.timings) {
     document.report.timings.write = options.clock() - writeStart;
   }
-  return document;
+  return { ...document, copied: { before: copied.before.length, after: copied.after.length } };
 }
 
 export async function generatePdf(

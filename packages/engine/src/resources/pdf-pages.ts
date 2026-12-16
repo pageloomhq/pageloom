@@ -8,7 +8,7 @@ import { RenderError, renderError } from '../render/error';
 /** What the backgrounds of a document may be: the file's own limits are the parser's (adr/0053). */
 export const MOST_BACKGROUNDS = { distinct: 100, totalBytes: 100_000_000 };
 
-const CODES: Record<
+export const PDF_PARSE_CODES: Record<
   PdfParseCode,
   'pdf.corrupt' | 'pdf.unsupported' | 'pdf.too_large' | 'pdf.no_page'
 > = {
@@ -71,7 +71,7 @@ export function createDocumentPdfPages(most = MOST_BACKGROUNDS): DocumentPdfPage
             file = { data: found.data, doc: parsePdf(found.data) };
           } catch (error) {
             if (!(error instanceof PdfParseError)) throw error;
-            throw renderError(CODES[error.code], path, error.message);
+            throw renderError(PDF_PARSE_CODES[error.code], path, error.message);
           }
           files.set(ref.assetId, file);
         }
@@ -80,7 +80,7 @@ export function createDocumentPdfPages(most = MOST_BACKGROUNDS): DocumentPdfPage
           loaded.set(id, { assetId: ref.assetId, page: ref.page, width, height, data: file.data });
         } catch (error) {
           if (!(error instanceof PdfParseError)) throw error;
-          throw renderError(CODES[error.code], path, error.message);
+          throw renderError(PDF_PARSE_CODES[error.code], path, error.message);
         }
       }
     },

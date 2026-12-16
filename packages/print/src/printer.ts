@@ -114,8 +114,6 @@ function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] 
     ['helpers', given.helpers],
     ['page.background', given.page?.background],
     ['pageNumbers.start', given.pageNumbers?.start],
-    ['prepend', given.prepend],
-    ['append', given.append],
     ['resources.decoders', given.resources?.decoders],
     ['images', given.images],
     ['math', given.math],
@@ -169,6 +167,12 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 
 /** Errors of the engine and the HTML reader with a code of the spec keep it; the rest pass on as they are. */
 function translated(error: unknown): unknown {
+  // A file to prepend or append that cannot be copied is a bad option.
+  const copied = error instanceof RenderError ? error.errors[0] : undefined;
+  if (copied?.path?.startsWith('copied.')) {
+    const path = copied.path.replace('copied.before', 'prepend').replace('copied.after', 'append');
+    return new PrintError('print.invalid_options', `${copied.code}: ${copied.message}`, path);
+  }
   const code =
     error instanceof RenderError
       ? error.errors[0]?.code
@@ -370,6 +374,8 @@ export function createPrinter(setup: PrinterSetup): Printer {
           ...(relationship !== undefined && { relationship }),
         })),
       }),
+      // Their pages are copied as they are: no header, footer, watermark or page number (adr/0103).
+      copied: { before: resolved.prepend, after: resolved.append },
     };
 
     const writing = now();
@@ -381,11 +387,12 @@ export function createPrinter(setup: PrinterSetup): Printer {
         {},
         {
           ...pdfOptions,
-          beforeWrite: ({ pages }) => {
-            if (pages.length > resolved.limits.maxPages) {
+          beforeWrite: ({ pages }, copied) => {
+            const total = pages.length + copied;
+            if (total > resolved.limits.maxPages) {
               throw new PrintError(
                 'render.page_limit',
-                `The document has ${pages.length} pages, over the limit of ${resolved.limits.maxPages}.`,
+                `The document has ${total} pages, over the limit of ${resolved.limits.maxPages}.`,
               );
             }
           },
@@ -394,7 +401,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
     } catch (error) {
       throw error instanceof PrintError ? error : translated(error);
     }
-    const pages = document.pages.length;
+    const pages = document.pages.length + document.copied.before + document.copied.after;
     warnings.push(...runningWarnings(document.pages, template, resolved, options));
     const stages = document.report.timings ?? {};
     const layout = (stages.resolve ?? 0) + (stages.layout ?? 0) + (stages.paginate ?? 0);

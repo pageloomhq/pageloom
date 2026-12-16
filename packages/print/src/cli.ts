@@ -22,6 +22,8 @@ export const USAGE = `Usage: pageloom-print <in.html> [-o out.pdf] [options]
       --css <file>        extra style sheet (repeatable)
       --font <file>       TrueType or OpenType font (repeatable)
       --asset <name=file> image for src="asset:name" (repeatable)
+      --prepend <file>    PDF whose pages go first, as they are (repeatable)
+      --append <file>     PDF whose pages go last, as they are (repeatable)
       --title <text>      document title
       --lang <tag>        document language, such as en
   -q, --quiet             no warnings on stderr
@@ -134,6 +136,8 @@ function parse(args: readonly string[]) {
       css: { type: 'string', multiple: true },
       font: { type: 'string', multiple: true },
       asset: { type: 'string', multiple: true },
+      prepend: { type: 'string', multiple: true },
+      append: { type: 'string', multiple: true },
       title: { type: 'string' },
       lang: { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
@@ -171,6 +175,8 @@ async function optionsOf(input: string, values: Values, io: CliIo): Promise<Prin
   const css = [...[base.css ?? []].flat()];
   for (const sheet of values.css ?? []) css.push(text(await io.read(sheet)));
   const html = (path: string) => io.read(path).then(text);
+  const files = (paths: string[] | undefined) =>
+    Promise.all((paths ?? []).map((path) => io.read(path)));
   return {
     ...base,
     html: await html(input),
@@ -181,6 +187,8 @@ async function optionsOf(input: string, values: Values, io: CliIo): Promise<Prin
     ...((fonts.length > 0 || Object.keys(assets).length > 0) && {
       resources: { ...base.resources, fonts, images: assets },
     }),
+    ...(values.prepend !== undefined && { prepend: await files(values.prepend) }),
+    ...(values.append !== undefined && { append: await files(values.append) }),
     ...((values.title !== undefined || values.lang !== undefined) && {
       metadata: {
         ...base.metadata,

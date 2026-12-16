@@ -75,8 +75,8 @@ describe('printing the body', () => {
   test('features not built yet warn, or fail where a file would be less safe than asked', async () => {
     const result = await printer.print({
       html: '<p>x</p>',
-      prepend: [],
-      append: [],
+      helpers: {},
+      images: {},
       css: 'p { float: left }',
     });
     expect(result.warnings.map((w) => w.code)).toEqual([
@@ -87,6 +87,33 @@ describe('printing the body', () => {
     await expect(
       printer.print({ html: '<p>x</p>', output: { password: { owner: 'secret' } } }),
     ).rejects.toThrow('output.password: Not supported yet.');
+  });
+
+  test('prepend and append copy whole pages of other PDFs, as they are', async () => {
+    const cover = (await printer.print({ html: '<h1>Cover</h1>', page: { size: 'A5' } })).pdf;
+    const terms = (await printer.print({ html: `<table>${rows(80)}</table>` })).pdf;
+    const termsPages = (await printer.print({ html: `<table>${rows(80)}</table>` })).pages;
+    const options = {
+      html: '<h1>Body</h1>',
+      footer: { html: '<div>Page <span class="pageNumber"></span></div>' },
+      prepend: [cover],
+      append: [terms],
+      output: { createdAt: '2027-01-31' },
+    };
+    const result = await printer.print(options);
+    expect(result.pages).toBe(1 + 1 + termsPages);
+    expect(result.warnings).toEqual([]);
+    expect(mediaBox(result.pdf)).toEqual([0, 0, 419.53, 595.28]);
+    expect(text(result.pdf).match(/\/Subtype \/Form/g)).toHaveLength(1 + termsPages);
+    expect((await printer.print(options)).hash).toBe(result.hash);
+  });
+
+  test('a file to prepend that is not a usable PDF is a bad option; copied pages count to maxPages', async () => {
+    const bad = printer.print({ html: '<p>x</p>', append: [new TextEncoder().encode('nope')] });
+    await expect(bad).rejects.toMatchObject({ code: 'print.invalid_options', path: 'append[0]' });
+    const two = (await printer.print({ html: `<table>${rows(80)}</table>` })).pdf;
+    const over = printer.print({ html: '<p>x</p>', prepend: [two], limits: { maxPages: 2 } });
+    await expect(over).rejects.toMatchObject({ code: 'render.page_limit' });
   });
 
   test('mirrored margins swap left and right on even pages', async () => {
