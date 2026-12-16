@@ -146,6 +146,7 @@ export async function buildPrint(): Promise<string> {
     }
   }
   await cp(join(root, 'packages/print/README.md'), join(out, 'README.md'));
+  await cp(join(root, 'packages/print/MIGRATING.md'), join(out, 'MIGRATING.md'));
   await Bun.write(
     join(out, 'package.json'),
     `${JSON.stringify(
