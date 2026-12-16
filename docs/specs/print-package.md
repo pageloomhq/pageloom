@@ -106,7 +106,11 @@ interface PrintOptions {
     pdfA?: false | '2b' | '3b';
     compress?: boolean;
     password?: { user?: string; owner: string; permissions?: ('print' | 'copy' | 'modify' | 'annotate')[] };
-    signature?: { certificate: Uint8Array; key: Uint8Array | SignerFn; reason?: string; timestampUrl?: string };
+    signature?: {                        // PAdES, adr/0126; not with password yet
+      certificate: Uint8Array; key: Uint8Array | SignerFn; reason?: string;
+      timestamp?: (request: Uint8Array) => Promise<Uint8Array>;  // RFC 3161 exchange done by the caller
+      timestampUrl?: string;             // refused until the SSRF-safe fetcher exists
+    };
     viewer?: { displayTitle?: boolean; openOutline?: boolean; fitWindow?: boolean };
     createdAt?: string;                  // deterministic date
   };
@@ -222,7 +226,7 @@ Expressions use Pageloom's safe evaluator; no JavaScript runs. Missing values pr
   attachments (for example e-invoice XML); validated with veraPDF in CI.
 - **Passwords and permissions:** AES-256, owner and user passwords.
 - **Digital signatures (1.x):** PAdES baseline with certificate and key or a signer callback (HSM, cloud KMS),
-  optional timestamp authority.
+  optional timestamp authority (through the caller's `timestamp` callback; adr/0126).
 - **Watermarks and stamps:** text or image, opacity, angle, all pages or first page.
 - **Merge:** `prepend` and `append` existing PDFs (their pages copied without re-rendering), `mergePdfs()` for
   several printed documents, attachments of any file.
@@ -260,7 +264,7 @@ Expressions use Pageloom's safe evaluator; no JavaScript runs. Missing values pr
 
 Errors: `PrintError { code, message, path? }`: `print.invalid_options`, `html.too_large`, `html.parse_error`,
 `resource.font_missing`, `resource.image_missing`, `resource.image_unsupported`, `math.parse_error`,
-`template.missing_value`, `render.page_limit`, `render.timeout`, `output.pdfa_violation`.
+`template.missing_value`, `render.page_limit`, `render.timeout`, `output.pdfa_violation`, `output.signature_failed`.
 Limits (defaults): 10 MB HTML, 1,000 pages, 30 s, nesting 256; configurable.
 Security: no JavaScript; scripts, handlers, `javascript:` dropped; no own network or file access; `file:`
 refused; data values escaped; SVG sanitized; decoders run in WebAssembly with memory limits.

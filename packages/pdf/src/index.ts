@@ -17,4 +17,6 @@ export { forPreview } from './image/preview';
 export { type PdfMetadata, PRODUCER } from './metadata';
 export { MOST_OUTLINE_ITEMS, type PdfOutlineItem } from './outline';
 export * from './parse';
+export type { PdfSignerFn } from './sign/cms';
+export { type PdfSignature, signPdf } from './sign/sign';
 export * from './writer';

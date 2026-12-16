@@ -12,7 +12,8 @@ export type PrintErrorCode =
   | 'template.missing_value'
   | 'render.page_limit'
   | 'render.timeout'
-  | 'output.pdfa_violation';
+  | 'output.pdfa_violation'
+  | 'output.signature_failed';
 
 export class PrintError extends Error {
   constructor(

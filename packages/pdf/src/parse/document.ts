@@ -107,6 +107,11 @@ export class PdfDocument {
     return isRef(value) ? this.load(value.num) : (value ?? null);
   }
 
+  /** @internal A trailer entry, the newest section's first. */
+  trailerValue(key: string): PdfValue | undefined {
+    return this.trailer.get(key);
+  }
+
   /** @internal */
   catalog(): PdfDict {
     const root = dictOf(this.follow(this.trailer.get('Root')));

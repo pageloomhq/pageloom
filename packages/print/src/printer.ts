@@ -14,7 +14,7 @@ import {
   writeDocument,
 } from '@pageloom/engine';
 import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
-import { fontFace } from '@pageloom/pdf';
+import { fontFace, PdfError, type PdfSignature, signPdf } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
 import { type FontFallbacks, fallbackLoader, withFallbacks } from './fallbacks';
@@ -137,6 +137,40 @@ const FONT_CACHE_BYTES = 64 * 1024 * 1024;
 
 const now = () => globalThis.performance.now();
 
+/**
+ * Signs the file. A certificate or key that cannot be used is a bad option; a timestamp that fails, or
+ * a signer whose signature does not verify, fails the signing (adr/0126).
+ */
+async function signed(pdf: Uint8Array, signature: PdfSignature): Promise<Uint8Array> {
+  try {
+    return await signPdf(pdf, signature);
+  } catch (error) {
+    if (!(error instanceof PdfError)) throw error;
+    const [field, message] = splitOnce(error.message, ': ');
+    if (field === 'signature.certificate' || field === 'signature.key') {
+      // A signer callback that signs wrongly is a failure of the signer, not of the options.
+      const usable = !message.includes('does not verify') || typeof signature.key !== 'function';
+      if (usable) throw new PrintError('print.invalid_options', message, `output.${field}`);
+    }
+    throw new PrintError('output.signature_failed', error.message);
+  }
+}
+
+function splitOnce(text: string, separator: string): [string, string] {
+  const at = text.indexOf(separator);
+  return at < 0 ? ['', text] : [text.slice(0, at), text.slice(at + separator.length)];
+}
+
+function joined(chunks: readonly Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(chunks.reduce((sum, c) => sum + c.length, 0));
+  let at = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, at);
+    at += chunk.length;
+  }
+  return out;
+}
+
 /** Header and footer HTML takes no table of contents. */
 const withoutToc = ({ toc: _, ...rest }: HtmlOptions): HtmlOptions => rest;
 
@@ -145,10 +179,7 @@ const withoutToc = ({ toc: _, ...rest }: HtmlOptions): HtmlOptions => rest;
  * print without what was asked; the rest are left out with a warning.
  */
 function notYet(given: PrintOptions, resolved: ResolvedOptions): PrintWarning[] {
-  const refused: [boolean, string][] = [
-    [resolved.output.signature !== undefined, 'output.signature'],
-    [resolved.page.ranges !== undefined, 'page.ranges'],
-  ];
+  const refused: [boolean, string][] = [[resolved.page.ranges !== undefined, 'page.ranges']];
   for (const [asked, path] of refused) {
     if (asked) throw new PrintError('print.invalid_options', 'Not supported yet.', path);
   }
@@ -539,10 +570,13 @@ export function createPrinter(setup: PrinterSetup): Printer {
   async function printTo(options: PrintOptions, sink: PrintSink): Promise<PrintSummary> {
     const { started, parse, resolved, template, warnings, pdfOptions } = await prepare(options);
     const writing = now();
+    const signature = resolved.output.signature;
+    // A signature covers the whole file, so a signed one is kept until it is signed (adr/0126).
+    const held: Uint8Array[] = [];
     let document: Awaited<ReturnType<typeof writeDocument>>;
     try {
       document = await writeDocument(
-        sink,
+        signature ? (chunk) => void held.push(chunk.slice()) : sink,
         template,
         {},
         {
@@ -558,6 +592,20 @@ export function createPrinter(setup: PrinterSetup): Printer {
           },
         },
       );
+      if (signature) {
+        const { certificate, key, reason, timestamp } = signature;
+        await sink(
+          await signed(joined(held), {
+            certificate,
+            key,
+            ...(reason !== undefined && { reason }),
+            ...(timestamp !== undefined && { timestamp }),
+            ...(resolved.output.createdAt !== undefined && {
+              signedAt: new Date(resolved.output.createdAt),
+            }),
+          }),
+        );
+      }
     } catch (error) {
       throw error instanceof PrintError ? error : translated(error);
     }

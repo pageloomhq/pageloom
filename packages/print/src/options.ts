@@ -113,7 +113,13 @@ export interface PrintOptions {
       certificate: Uint8Array;
       key: Uint8Array | SignerFn;
       reason?: string;
+      /** Not supported yet: it needs the SSRF-safe fetcher. Use `timestamp`. */
       timestampUrl?: string;
+      /**
+       * Sends an RFC 3161 TimeStampReq to your timestamp authority and returns its TimeStampResp
+       * (PAdES B-T). Print opens no connection itself (adr/0126).
+       */
+      timestamp?: (request: Uint8Array) => Promise<Uint8Array>;
     };
     viewer?: { displayTitle?: boolean; openOutline?: boolean; fitWindow?: boolean };
     /** The document's date; never read from the clock. */
@@ -593,10 +599,29 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     };
   });
   const signature = optional(output, 'signature', 'output', (value, path) => {
-    const found = record(value, path, ['certificate', 'key', 'reason', 'timestampUrl']);
+    const found = record(value, path, [
+      'certificate',
+      'key',
+      'reason',
+      'timestampUrl',
+      'timestamp',
+    ]);
     const keyPath = join(path, 'key');
     const reason = optional(found, 'reason', path, string);
     const timestampUrl = optional(found, 'timestampUrl', path, string);
+    if (timestampUrl !== undefined) {
+      fail(
+        join(path, 'timestampUrl'),
+        'Not supported yet: pass signature.timestamp, which calls your authority.',
+      );
+    }
+    const timestamp =
+      found.timestamp === undefined
+        ? undefined
+        : func<(request: Uint8Array) => Promise<Uint8Array>>(
+            found.timestamp,
+            join(path, 'timestamp'),
+          );
     return {
       certificate: bytes(found.certificate, join(path, 'certificate')),
       key:
@@ -604,7 +629,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
           ? func<SignerFn>(found.key, keyPath)
           : bytes(found.key, keyPath),
       ...(reason !== undefined && { reason }),
-      ...(timestampUrl !== undefined && { timestampUrl }),
+      ...(timestamp !== undefined && { timestamp }),
     };
   });
   const viewer = record(output.viewer ?? {}, 'output.viewer', [
@@ -617,6 +642,10 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     output.pdfA === undefined || output.pdfA === false
       ? false
       : oneOf(output.pdfA, 'output.pdfA', ['2b', '3b'] as const);
+  // The signature signs the finished file; an encrypted one would need its keys (adr/0126).
+  if (signature !== undefined && password !== undefined) {
+    fail('output.signature', 'Not allowed with output.password yet.');
+  }
   // What a PDF/A file cannot hold, or what this release cannot check for it (adr/0123).
   if (pdfA !== false) {
     if (password !== undefined) fail('output.password', 'A PDF/A file cannot be encrypted.');
