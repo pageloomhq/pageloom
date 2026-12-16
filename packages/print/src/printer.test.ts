@@ -172,6 +172,21 @@ describe('printing the body', () => {
     expect(printed.pages).toBe(1);
   });
 
+  test('{{qr}} and {{barcode}} print codes from the data', async () => {
+    const { printTemplate } = await import('./printer');
+    const options = {
+      html: '<p>Pay here:</p><p>{{qr url}}</p><p>{{barcode sku "code128"}}</p>',
+      data: { url: 'https://pay.example/i/7?x=1&y=2', sku: 'PL-0042' },
+    };
+    const { template, warnings } = printTemplate(options);
+    expect(warnings).toEqual([]);
+    const json = JSON.stringify(template);
+    expect(json).toContain('"t":"qr","value":"https://pay.example/i/7?x=1&y=2"');
+    expect(json).toContain('"t":"barcode","value":"PL-0042","symbology":"code128"');
+    const printed = await printer.print(options);
+    expect(printed.pages).toBe(1);
+  });
+
   test('mirrored margins swap left and right on even pages', async () => {
     const page = { margins: { left: '30mm', right: '10mm' } } as const;
     const html = `<table>${rows(80)}</table>`;

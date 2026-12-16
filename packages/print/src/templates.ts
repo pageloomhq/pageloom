@@ -29,7 +29,9 @@ type Node =
 export type Helper = (...args: unknown[]) => string;
 
 /** Helpers named in the spec that this release does not have yet. */
-const NOT_YET = new Set(['amountInWords', 'qr', 'barcode']);
+const NOT_YET = new Set(['amountInWords']);
+/** Helpers that write an element of their own, a QR code or barcode block (adr/0107). */
+const CODES = new Set(['qr', 'barcode']);
 
 export interface TemplateContext {
   data: JsonValue;
@@ -292,6 +294,9 @@ export function applyTemplate(source: string, context: TemplateContext): string 
     }
   };
 
+  /** Whether the last output tag wrote an element of its own, which is not escaped again. */
+  let markup = false;
+
   /** Works out an expression; undefined where the data has no value for it. */
   const worked = (written: string, scope: Scope): Value | undefined => {
     const expression = translated(written);
@@ -320,7 +325,7 @@ export function applyTemplate(source: string, context: TemplateContext): string 
     if (
       name !== undefined &&
       args.length > 0 &&
-      (Object.hasOwn(helpers, name) || BUILT_IN.has(name) || NOT_YET.has(name))
+      (Object.hasOwn(helpers, name) || BUILT_IN.has(name) || NOT_YET.has(name) || CODES.has(name))
     ) {
       if (NOT_YET.has(name) && !Object.hasOwn(helpers, name)) {
         warnings.push({
@@ -347,11 +352,24 @@ export function applyTemplate(source: string, context: TemplateContext): string 
         }
         return result;
       }
+      if (CODES.has(name)) {
+        markup = true;
+        return codeElement(name, values, written);
+      }
       return builtIn(name, values, written);
     }
     const value = worked(written, scope);
     if (value === undefined) return undefined;
     return asText(value, written);
+  };
+
+  /** `{{qr value}}` and `{{barcode value "ean13"}}`, as the element the HTML reader turns into a block. */
+  const codeElement = (name: string, values: Value[], written: string): string => {
+    const [value = null, symbology] = values;
+    const text = escapeHtml(asText(value, written));
+    if (name === 'qr') return `<pageloom-qr value="${text}"></pageloom-qr>`;
+    const kind = typeof symbology === 'string' ? ` symbology="${escapeHtml(symbology)}"` : '';
+    return `<pageloom-barcode value="${text}"${kind}></pageloom-barcode>`;
   };
 
   const builtIn = (name: string, values: Value[], written: string): string => {
@@ -427,13 +445,14 @@ export function applyTemplate(source: string, context: TemplateContext): string 
           write(`{{${node.source}}}`);
           continue;
         }
+        markup = false;
         const text = shown(node.source, scope);
         if (text === undefined) {
           if (context.leaveMissing && !node.raw) write(`{{${node.source}}}`);
           else missing(node.source);
           continue;
         }
-        write(node.raw ? text : escapeHtml(text));
+        write(node.raw || markup ? text : escapeHtml(text));
         continue;
       }
       const value = worked(node.source, scope);
