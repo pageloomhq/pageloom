@@ -773,3 +773,30 @@ describe('font families', () => {
     expect(validateTemplate(template).ok).toBe(true);
   });
 });
+
+describe('QR codes and barcodes', () => {
+  test('pageloom-qr and pageloom-barcode on their own lines become blocks', () => {
+    const html =
+      '<p><pageloom-qr value="https://x.test/?a=1&amp;b=2" alt="Pay"></pageloom-qr></p>' +
+      '<p><pageloom-barcode value="12345" symbology="ean13" style="width: 120pt"></pageloom-barcode></p>';
+    const [qr, wrapped] = blocks(html);
+    expect((qr as Block & { children: Block[] }).children[0]).toMatchObject({
+      t: 'qr',
+      value: 'https://x.test/?a=1&b=2',
+      alt: 'Pay',
+    });
+    expect(JSON.stringify(wrapped)).toContain('"t":"barcode","value":"12345","symbology":"ean13"');
+    expect(validateTemplate(htmlToTemplate(html).template).ok).toBe(true);
+  });
+
+  test('inside text or without a value, a code is left out and reported', () => {
+    const { unsupported, template } = htmlToTemplate(
+      '<p>Scan <pageloom-qr value="x"></pageloom-qr></p><p><pageloom-barcode></pageloom-barcode></p>',
+    );
+    expect(unsupported).toEqual([
+      'pageloom-barcode without a value',
+      'pageloom-qr inside a line of text',
+    ]);
+    expect(JSON.stringify(template)).not.toContain('"qr"');
+  });
+});

@@ -88,7 +88,11 @@ describe('data templates', () => {
     expect(out('{{formatDate day "long"}}').html).toBe('January 31, 2027');
     expect(out('{{upper name}} {{lower "ABC"}}').html).toBe('ANN abc');
     expect(out('{{shout name}} {{half total}}').html).toBe('Ann! 617.25');
-    expect(out('{{qr name}}')).toEqual({ html: '', warnings: ['print.not_supported'] });
+    expect(out('{{amountInWords total}}')).toEqual({ html: '', warnings: ['print.not_supported'] });
+    expect(out('{{qr "a&\\"b"}}').html).toBe('<pageloom-qr value="a&amp;&quot;b"></pageloom-qr>');
+    expect(out('{{barcode name "code128"}}').html).toBe(
+      '<pageloom-barcode value="Ann" symbology="code128"></pageloom-barcode>',
+    );
     expect(out('{{shout <b>}}'.replace('<b>', '"<b>"')).html).toBe('&lt;b&gt;!');
   });
 

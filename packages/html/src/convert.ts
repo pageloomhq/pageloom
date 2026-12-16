@@ -180,6 +180,8 @@ export interface HtmlOptions {
 }
 
 const ASSET_PREFIX = 'asset:';
+/** Elements that become QR code and barcode blocks (adr/0107). */
+const CODE_TAGS = new Set(['pageloom-qr', 'pageloom-barcode']);
 const isAssetId = (id: string) =>
   id.length >= 1 &&
   id.length <= 256 &&
@@ -298,6 +300,11 @@ class Converter {
       if (node.tag === 'img') {
         const run = this.imageRun(node);
         if (run) out.push(run);
+        continue;
+      }
+      if (CODE_TAGS.has(node.tag)) {
+        // A code stands on its own line, never inside text.
+        this.report.add(`${node.tag} inside a line of text`);
         continue;
       }
       let target = link;
@@ -557,6 +564,27 @@ class Converter {
   }
 
   /** A length from a width or height attribute (pixels) or the matching CSS value. */
+  /**
+   * `<pageloom-qr value>` and `<pageloom-barcode value symbology>`: a QR code or barcode block
+   * (adr/0107), standing on its own line like an image.
+   */
+  codeBlock(node: ElementNode, alt: string | undefined): Block | undefined {
+    const value = node.attrs.get('value') ?? '';
+    if (value === '') {
+      this.report.add(`${node.tag} without a value`);
+      return undefined;
+    }
+    const symbology = node.attrs.get('symbology');
+    const qr = node.tag === 'pageloom-qr';
+    return {
+      id: this.id(qr ? 'q' : 'b', node),
+      t: qr ? 'qr' : 'barcode',
+      value,
+      ...(!qr && symbology !== undefined && { symbology }),
+      ...(alt && { alt }),
+    } as Block;
+  }
+
   imageSize(img: ElementNode, name: 'width' | 'height'): number | undefined {
     const css = this.style(img)[name];
     if (typeof css === 'number') return round(css);
@@ -580,7 +608,11 @@ class Converter {
     for (const node of nodes) {
       if (node.kind === 'text') {
         if (collapseSpaces(node.text).trim() !== '') return false;
-      } else if (node.tag === 'img' && this.style(node).display !== 'none') images += 1;
+      } else if (
+        (node.tag === 'img' || CODE_TAGS.has(node.tag)) &&
+        this.style(node).display !== 'none'
+      )
+        images += 1;
       else if (this.style(node).display !== 'none') return false;
     }
     return images > 0;
@@ -590,21 +622,29 @@ class Converter {
   imageBlocks(nodes: Node[], style: ComputedStyle): Item[] {
     const items: Item[] = [];
     for (const node of nodes) {
-      if (node.kind !== 'element' || node.tag !== 'img') continue;
-      const source = this.imageSource(node);
-      if (!source) continue;
+      if (node.kind !== 'element') continue;
       const alt = node.attrs.get('alt');
       const x = style.textAlign === 'justify' ? 'start' : style.textAlign;
       const own = this.style(node);
-      const image = {
-        id: this.id('i', node),
-        t: 'image',
-        source,
-        align: { x, y: 'start' },
-        ...(alt && { alt }),
-        ...this.corner(own),
-        ...fadeOf(own),
-      } as Block;
+      let image: Block;
+      if (CODE_TAGS.has(node.tag)) {
+        const code = this.codeBlock(node, alt);
+        if (!code) continue;
+        image = code;
+      } else {
+        if (node.tag !== 'img') continue;
+        const source = this.imageSource(node);
+        if (!source) continue;
+        image = {
+          id: this.id('i', node),
+          t: 'image',
+          source,
+          align: { x, y: 'start' },
+          ...(alt && { alt }),
+          ...this.corner(own),
+          ...fadeOf(own),
+        } as Block;
+      }
       // A width makes the picture that wide (it is never set larger than its pixels).
       const width = this.imageSize(node, 'width') ?? percentWidth(this.style(node));
       // In a row of that width, with empty growing stacks beside it to centre it or set it at the end.
