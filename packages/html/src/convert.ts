@@ -18,10 +18,12 @@ import type {
   TemplateDocument,
   Width,
 } from '@pageloom/core';
-import { presetSize } from '@pageloom/engine';
+import { formulaProblem, presetSize } from '@pageloom/engine';
 import { Cascade, type ComputedStyle, type Edge, rootStyle } from './cascade';
 import type { MarginBox } from './css';
 import { type ElementNode, type Node, parseDocument } from './dom';
+import { mayHoldLatex, splitLatex } from './latex';
+import { mathmlToLatex } from './mathml';
 import { Report } from './report';
 import { boxSides, collapseSpaces, length, ROOT_SIZE, words } from './values';
 
@@ -177,6 +179,11 @@ export interface HtmlOptions {
    * in place of each `<div data-toc>` (`marker`). `title`, if given, is a paragraph above it.
    */
   toc?: { levels: readonly number[]; title?: string; position: 'start' | 'marker' };
+  /**
+   * Formulas (adr/0118): elements with `data-latex` always; with `latexDelimiters` (default on), also
+   * `$…$`, `\(…\)`, `$$…$$` and `\[…\]` in text outside `white-space: pre`.
+   */
+  math?: { latexDelimiters?: boolean };
 }
 
 const ASSET_PREFIX = 'asset:';
@@ -202,6 +209,8 @@ class Converter {
   private readonly ids = new Set<string>();
   private counter = 0;
   pageBackground: string | undefined;
+  /** Formula runs written on their own line (`$$…$$`, `\[…\]`), which alone make a formula block. */
+  private readonly displayRuns = new WeakSet<Run>();
   /** Running elements by name, the first of each name, converted. */
   readonly running = new Map<string, Block[]>();
   /** Boxes out of the flow, in document order. */
@@ -293,6 +302,16 @@ class Converter {
         out.push(...this.fieldRuns(field, style, link, highlight));
         continue;
       }
+      if (node.tag === 'math') {
+        out.push(...this.mathml(node, style, link, highlight));
+        continue;
+      }
+      const latex = node.attrs.get('data-latex');
+      if (latex !== undefined) {
+        // The element's own content is what a browser shows without math; the LaTeX replaces it.
+        out.push(...this.formulaRuns(latex, false, style, link, highlight));
+        continue;
+      }
       if (node.tag === 'svg') {
         this.report.add('element svg');
         continue;
@@ -344,7 +363,7 @@ class Converter {
   }
 
   fieldRuns(field: FieldValue, style: ComputedStyle, link?: string, highlight?: string): Run[] {
-    if (field.kind === 'text') return this.plainRuns(field.text, style, link, highlight);
+    if (field.kind === 'text') return this.textPart(field.text, style, link, highlight);
     if (field.kind === 'runningTitle') return [{ r: 'runningTitle', level: field.level }];
     const r = field.kind === 'page' ? 'pageNumber' : 'pageCount';
     return [
@@ -373,7 +392,48 @@ class Converter {
     return out;
   }
 
+  /** A MathML formula as a run, or its text where it is outside the subset, which is reported. */
+  mathml(math: ElementNode, style: ComputedStyle, link?: string, highlight?: string): Run[] {
+    const read = mathmlToLatex(math);
+    if (!read.ok) {
+      this.report.add(`MathML: ${read.problem}`);
+      return this.textPart(read.text, style, link, highlight);
+    }
+    return this.formulaRuns(read.latex, read.display, style, link, highlight);
+  }
+
+  /** A formula as a run, or its text where it cannot be read, which is reported. */
+  formulaRuns(
+    latex: string,
+    display: boolean,
+    style: ComputedStyle,
+    link?: string,
+    highlight?: string,
+  ): Run[] {
+    const problem = formulaProblem(latex, 'math');
+    if (problem) {
+      this.report.add(`formula that cannot be read (${problem.message})`);
+      return this.textPart(latex, style, link, highlight);
+    }
+    if (link) this.report.add('link on a formula');
+    const run: Run = { r: 'formula', mode: 'math', latex };
+    if (display) this.displayRuns.add(run);
+    return [run];
+  }
+
   plainRuns(raw: string, style: ComputedStyle, link?: string, highlight?: string): Run[] {
+    const delimiters = this.options.math?.latexDelimiters ?? true;
+    if (!delimiters || style.whiteSpace === 'pre' || !mayHoldLatex(raw)) {
+      return this.textPart(raw, style, link, highlight);
+    }
+    return splitLatex(raw).flatMap((piece) =>
+      piece.kind === 'text'
+        ? this.textPart(piece.text, style, link, highlight)
+        : this.formulaRuns(piece.latex, piece.display, style, link, highlight),
+    );
+  }
+
+  textPart(raw: string, style: ComputedStyle, link?: string, highlight?: string): Run[] {
     let text = style.whiteSpace === 'pre' ? preserveSpaces(raw) : collapseSpaces(raw);
     if (style.textTransform === 'uppercase') text = text.toUpperCase();
     else if (style.textTransform === 'lowercase') text = text.toLowerCase();
@@ -540,6 +600,21 @@ class Converter {
       // CSS and the engine both keep two lines by default.
       ...(style.orphans !== 2 && { orphans: style.orphans }),
       ...(style.widows !== 2 && { widows: style.widows }),
+    } as Block;
+  }
+
+  /** A formula block from one formula run; anything else (text it fell back to) is a paragraph. */
+  formulaBlock(runs: Run[], style: ComputedStyle, element: ElementNode): Block | undefined {
+    const [run] = runs;
+    if (runs.length !== 1 || run?.r !== 'formula') return this.paragraph(runs, style, element);
+    const base = { size: round(style.fontSize), color: style.color, bold: false };
+    return {
+      id: this.id('f', element),
+      t: 'formula',
+      style: this.styleName(base),
+      mode: run.mode,
+      latex: run.latex,
+      display: 'block',
     } as Block;
   }
 
@@ -754,8 +829,21 @@ class Converter {
       if (!hasBox(style)) return one(row.block);
       return one(this.container('stack', element, style, [row.block]));
     }
+    if (element.tag === 'math') {
+      return one(this.formulaBlock(this.mathml(element, style), style, element));
+    }
+    const latex = element.attrs.get('data-latex');
+    if (latex !== undefined && !level) {
+      // A block-level element with LaTeX is a formula on its own line.
+      return one(this.formulaBlock(this.formulaRuns(latex, true, style), style, element));
+    }
     if (allInline) {
-      const paragraph = this.paragraph(this.runs(element.children, style), style, element, level);
+      const runs = this.runs(element.children, style);
+      const alone = this.trim([...runs]);
+      if (!level && alone.length === 1 && alone[0] && this.displayRuns.has(alone[0])) {
+        return one(this.formulaBlock(alone, style, element));
+      }
+      const paragraph = this.paragraph(runs, style, element, level);
       if (!hasBox(style)) return one(paragraph);
       return one(this.container('stack', element, style, paragraph ? [paragraph] : []));
     }

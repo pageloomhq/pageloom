@@ -232,3 +232,32 @@ export function atomSpace(left: AtomKind, right: AtomKind, script: boolean): num
   if (value < 0 && script) return 0;
   return [0, 3, 4, 5][Math.abs(value)] ?? 0;
 }
+
+/** The upright Greek letter a Mathematical Italic one is drawn for. */
+function uprightGreek(code: number): number {
+  if (code >= 0x1d6e2 && code <= 0x1d6fa) return 0x391 + (code - 0x1d6e2);
+  if (code >= 0x1d6fc && code <= 0x1d714) return 0x3b1 + (code - 0x1d6fc);
+  const variants = [0x2202, 0x3f5, 0x3d1, 0x3f0, 0x3d5, 0x3f1, 0x3d6];
+  return variants[code - 0x1d715] ?? code;
+}
+
+let byChar: Map<string, string> | undefined;
+
+/**
+ * The command for a character, such as `alpha` for `α` and `leq` for `≤`, where there is one: for
+ * MathML and pasted text, whose characters are stored as LaTeX commands (adr/0119).
+ */
+export function mathSymbolName(char: string): string | undefined {
+  if (!byChar) {
+    byChar = new Map();
+    for (const [name, code] of Object.entries(GREEK_ITALIC)) {
+      const upright = String.fromCodePoint(uprightGreek(code));
+      if (!byChar.has(upright)) byChar.set(upright, name);
+    }
+    for (const [name, [code]] of Object.entries(UPRIGHT)) {
+      const shown = String.fromCodePoint(code);
+      if (!byChar.has(shown)) byChar.set(shown, name);
+    }
+  }
+  return byChar.get(char);
+}

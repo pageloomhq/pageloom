@@ -101,10 +101,16 @@ const { pdf } = await printer.print({ html });
   `helpers`) in the body, header and footer. `<pageloom-qr value>` and `<pageloom-barcode value symbology>`
   on their own lines print QR codes and barcodes. Expressions use Pageloom's safe evaluator; no JavaScript runs. CLI: `--data`.
 
+- **Math and chemistry:** MathML Core `<math>` (tokens, fractions, roots, scripts, limits, tables;
+  a TeX annotation is used as written), LaTeX in `data-latex` attributes, and (unless `math.latexDelimiters` is false)
+  `$…$` and `\(…\)` in text, with `$$…$$` and `\[…\]` on their own line. Chemistry uses `\ce{…}`.
+  Prices such as `$5` stay text. Formulas need a math font: Noto Sans Math from `@pageloom/print-fonts-noto`,
+  or a font you give with the script `Zmth`.
+
 - **Other image formats:** WebP, AVIF, GIF, TIFF and BMP with `resources.decoders` from
   `@pageloom/print-images`.
 
-Options not built yet (`math`, `images`, the `amountInWords` helper, ...) are left out with a
+Options not built yet (`math.font`, `images`, the `amountInWords` helper, ...) are left out with a
 `print.not_supported` warning. `password`, `signature`, `pdfA` and `page.ranges` fail instead, so a file is
 never less protected than asked.
 

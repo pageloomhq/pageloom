@@ -26,6 +26,7 @@ export {
   type MathDrawOptions,
   type MathFont,
   mathCommands,
+  mathSymbolName,
 } from './math/index';
 export {
   LATEST_PROFILE,

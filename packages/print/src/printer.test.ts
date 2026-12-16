@@ -76,7 +76,7 @@ describe('printing the body', () => {
     const result = await printer.print({
       html: '<p>x</p>',
       images: {},
-      math: {},
+      math: { font: 'Noto Sans Math' },
       css: 'p { float: left }',
     });
     expect(result.warnings.map((w) => w.code)).toEqual([
@@ -551,6 +551,14 @@ describe('fallback fonts', () => {
     const again = await noto.print({ html: '<p>Hello <b>สวัสดี</b></p>' });
     expect(again.hash).toBe(first.hash);
     expect(loaded).toHaveLength(3);
+    // LaTeX in the HTML loads the math font as well (adr/0117, adr/0118).
+    const math = await noto.print({
+      html: '<p>Area $\\pi r^2$ and water \\(\\ce{H2O}\\).</p><p>$$\\frac{-b}{2a}$$</p>',
+    });
+    expect(math.pages).toBe(1);
+    expect(loaded).toContain('NotoSansMath-Regular.ttf');
+    expect(text(math.pdf)).toContain('NotoSansMath');
+    expect(math.warnings.filter((w) => w.code === 'html.unsupported')).toEqual([]);
   });
 });
 
