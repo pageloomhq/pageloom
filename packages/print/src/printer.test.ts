@@ -229,8 +229,51 @@ describe('printing the body', () => {
     const printed = await printer.print({ html, watermark: { text: 'DRAFT' } });
     expect(printed.pages).toBeGreaterThan(1);
     expect(text(printed.pdf)).not.toContain('/Annots');
-    const image = printTemplate({ html, watermark: { image: 'logo' } });
-    expect(image.warnings.filter((w) => w.code.startsWith('print.'))).toHaveLength(1);
+  });
+
+  test('a watermark picture comes from resources, a data URL or a fetch, under the text', async () => {
+    const { printTemplate } = await import('./printer');
+    const png = await Bun.file(
+      join(import.meta.dir, '../../../tests/corpus/html/assets/logo.png'),
+    ).bytes();
+    const html = '<p>Body</p>';
+    const both = printTemplate({
+      html,
+      watermark: { image: 'asset:logo', text: 'DRAFT', angle: 0, opacity: 0.3 },
+      resources: { images: { logo: png } },
+    });
+    const [picture, words] = both.template.sections[0]?.underlay ?? [];
+    expect(picture?.block).toMatchObject({
+      t: 'image',
+      source: { kind: 'asset', assetId: 'logo' },
+      fit: 'contain',
+      opacity: 0.3,
+    });
+    expect(picture?.frame).toMatchObject({ w: 357.17, h: 505.13, rotation: 0 });
+    expect(words?.block).toMatchObject({ t: 'stack' });
+    const data = `data:image/png;base64,${btoa(String.fromCharCode(...png))}`;
+    const fromData = printTemplate({ html, watermark: { image: data } });
+    expect(fromData.images).toHaveLength(1);
+    expect(fromData.template.sections[0]?.underlay?.[0]?.block).toMatchObject({
+      source: { assetId: fromData.images[0]?.id },
+    });
+    const printed = await printer.print({
+      html,
+      watermark: { image: 'https://example.com/logo.png' },
+      resources: { fetch: async () => png },
+    });
+    expect(printed.warnings).toEqual([]);
+    expect(text(printed.pdf)).toContain('/Subtype /Image');
+    const missing = printTemplate({ html, watermark: { image: 'asset:nope' } });
+    expect(missing.warnings.map((w) => w.code)).toEqual(['resource.image_missing']);
+    expect(missing.template.sections[0]?.underlay ?? []).toEqual([]);
+    expect(() =>
+      printTemplate({
+        html,
+        watermark: { image: 'asset:nope' },
+        limits: { strictResources: true },
+      }),
+    ).toThrow(PrintError);
   });
 
   test('limits: HTML bytes and pages', async () => {
