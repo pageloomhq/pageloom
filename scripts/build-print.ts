@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'node:path';
 
 const root = join(import.meta.dir, '..');
 const out = join(root, 'dist/print');
-const VERSION = '0.1.0-beta.0';
+const VERSION = '1.0.0-beta.0';
 export const LICENSE = 'AGPL-3.0-only OR LicenseRef-Pageloom-Commercial';
 const WORKSPACE = [
   'core',

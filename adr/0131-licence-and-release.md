@@ -17,7 +17,8 @@ image. The user chose a dual licence: AGPL-3.0 plus a commercial licence.
   Bundled fonts keep their own licences (OFL 1.1, CC BY 4.0 for Twemoji artwork).
 - **Release:** `.github/workflows/release.yml`, started by hand only. Its default is a dry run (build, release
   check, `npm pack --dry-run`). With `publish` on, it runs in the `release` environment and:
-  - publishes to npm with trusted publishing (OIDC, no stored token) and `--provenance`;
+  - publishes to npm with the `NPM_TOKEN` secret and `--provenance` (trusted publishing can replace the
+    token once the package exists);
   - pushes `ghcr.io/pageloomhq/print-server:<version>` with build provenance and an SBOM, and signs the
     digest with keyless cosign.
 - Actions are pinned by commit, as in CI.
