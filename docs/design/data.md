@@ -31,7 +31,7 @@ Customers send plain JSON (API or form-fill page). Every shape binds to a block;
 
 ## Data schema and validation
 
-- Derived from bindings, then enriched: types, required, list limits, rules.
+- Derived from bindings, then enriched: types, required, list limits, rules. Built so far (adr/0137): `dataSchema` is a JSON Schema subset (`type`, `required`, `properties`, `items`, `minItems`/`maxItems`, `uniqueBy`, `minLength`/`maxLength`, `minimum`/`maximum`, `decimals`, `enum`, `format` date, date-time or email, `message`) checked by `validateData` in core; patterns, presets, warnings and derivation from bindings come with 2.9.
 - Rules: required, type, length, range and decimals, allowed values, patterns, date rules relative to fields, row count, unique column values, calculated checks, conditional rules, content fits, `latex`/`latexChem`. Each is error or warning with a message and example.
 - Patterns on re2js only (linear time); global presets (email, phone, postal codes, IBAN, VAT, ISBN, ISO codes) and regional tax-ID packs; normalization (trim, remove spaces, upper case).
 - Checked before queueing; all errors at once with paths like `orders[1].items[3].qty`; rejected payloads never billed; free dry-run endpoint.

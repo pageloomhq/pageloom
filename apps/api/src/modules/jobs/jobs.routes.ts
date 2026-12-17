@@ -1,5 +1,6 @@
 import { routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { GenerateError } from '../generate/generate.schema';
 import { TemplateError } from '../templates/templates.schema';
 import { Job, JobError, JobParams, NewJob } from './jobs.schema';
 import { jobsService, renderJob } from './jobs.service';
@@ -10,7 +11,7 @@ const start = workspaceAccess({ content: ['write'] });
 
 export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   tag: 'Jobs',
-  errors: { ...TemplateError, ...JobError },
+  errors: { ...TemplateError, ...GenerateError, ...JobError },
 })
   .use(renderJob)
   .post('/', ({ params, body, user }) => jobsService.create(params.workspaceId, user.id, body), {

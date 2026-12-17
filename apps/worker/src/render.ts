@@ -9,6 +9,7 @@ import {
   createLayoutCache,
   createMemoryResources,
   type LaidOutDocument,
+  layoutDocument,
   type PdfOptions,
   renderError,
   type WrittenDocument,
@@ -88,4 +89,15 @@ export async function renderVersion(
       onLaidOut?.(document);
     },
   });
+}
+
+/** Lays the version out without writing a PDF: the dry run's layout stage (adr/0137). */
+export async function layoutVersion({
+  template,
+  data,
+  profile,
+  now,
+}: Omit<RenderRequest, 'maxPages' | 'onLaidOut'>): Promise<LaidOutDocument> {
+  const { subsetter: _, ...shared } = await renderResources();
+  return layoutDocument(template, data, { ...shared, profile, now });
 }

@@ -8,6 +8,7 @@ minimumReleaseAgeExcludes = [
   "@temenosjs/drizzle",
   "@temenosjs/better-auth",
   "@temenosjs/bullmq",
+  "@temenosjs/redis",
   "@temenosjs/s3",
   "oxc-parser",
   "@oxc-project/types",

@@ -24,7 +24,10 @@ export interface Session {
   cookie: string;
   /** The personal workspace made at sign-up. */
   workspaceId: string;
-  call(path: string, init?: { method?: string; body?: unknown }): Promise<Response>;
+  call(
+    path: string,
+    init?: { method?: string; body?: unknown; headers?: Record<string, string> },
+  ): Promise<Response>;
 }
 
 let seq = 0;
@@ -40,9 +43,9 @@ export const PASSWORD = 'correct horse battery staple';
 /** Sends a request as a browser on the app's own origin would, with `cookie` if given. */
 export function request(
   path: string,
-  init: { method?: string; body?: unknown; cookie?: string } = {},
+  init: { method?: string; body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ): Promise<Response> {
-  const headers: Record<string, string> = { origin: base };
+  const headers: Record<string, string> = { ...init.headers, origin: base };
   if (init.body !== undefined) headers['content-type'] = 'application/json';
   if (init.cookie) headers.cookie = init.cookie;
   return fetch(`${base}${path}`, {

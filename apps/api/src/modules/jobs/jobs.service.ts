@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { JsonValue } from '@pageloom/core';
+import { type JsonValue, MOST_DATA_ERRORS, type PageloomError } from '@pageloom/core';
 import { generationJob, templateVersion, workspaceSettings } from '@pageloom/db';
 import { RenderError } from '@pageloom/engine';
 import {
@@ -23,7 +23,8 @@ import {
 } from 'temenos';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
-import { safeFileName } from '../generate/generate.service';
+import { GenerateError } from '../generate/generate.schema';
+import { dataErrors, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
 import { type Job, JobError, type NewJob } from './jobs.schema';
 
@@ -190,6 +191,21 @@ export const jobsService = {
       throw JobError.MERGED_TOO_MANY();
     }
     const version = await templatesService.resolve(body.templateId, body);
+    // Every record is checked before anything is queued (or billed); the first 100 problems are listed.
+    const invalid: PageloomError[] = [];
+    for (let i = 0; i < body.records.length && invalid.length < MOST_DATA_ERRORS; i += 1) {
+      for (const error of dataErrors(version.template, body.records[i])) {
+        invalid.push({
+          ...error,
+          path: `records[${i}]${error.path === '$' ? '' : error.path?.startsWith('[') ? error.path : `.${error.path}`}`,
+        });
+      }
+    }
+    if (invalid.length > 0) {
+      throw GenerateError.DATA_INVALID(undefined, {
+        details: { errors: invalid.slice(0, MOST_DATA_ERRORS) },
+      });
+    }
     const id = Bun.randomUUIDv7();
     const input = await storage.put(
       new Blob([JSON.stringify(body.records)], { type: 'application/json' }),

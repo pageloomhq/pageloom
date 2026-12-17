@@ -133,4 +133,25 @@ function definition(name: string, refs: number): Arbitrary<unknown> {
   return arbitrary;
 }
 
-export const templates = build(root, 0) as Arbitrary<TemplateDocument>;
+// The published JSON Schema lets `dataSchema` be any object; only a valid data schema (adr/0137) passes
+// `validateTemplate`, so a generated one is replaced by one that is.
+const dataSchemas: Arbitrary<unknown> = fc.letrec((tie) => ({
+  node: fc.record(
+    {
+      type: fc.constantFrom('string', 'number', 'integer', 'boolean', 'object', 'array', 'null'),
+      minLength: fc.nat(10),
+      maximum: fc.integer(),
+      enum: fc.array(json, { minLength: 1, maxLength: 3 }),
+      properties: fc.dictionary(fc.string({ maxLength: 6 }), tie('node'), { maxKeys: 2 }),
+      required: fc.array(fc.string({ maxLength: 6 }), { maxLength: 2 }),
+      items: tie('node'),
+    },
+    { requiredKeys: [] },
+  ),
+})).node;
+
+export const templates = (build(root, 0) as Arbitrary<Record<string, unknown>>).chain((template) =>
+  template.dataSchema === undefined
+    ? fc.constant(template)
+    : dataSchemas.map((dataSchema) => ({ ...template, dataSchema })),
+) as Arbitrary<TemplateDocument>;

@@ -10,6 +10,7 @@ import {
   type Section,
   type Style,
   type TemplateDocument,
+  validateData,
   validateTemplate,
 } from '@pageloom/core';
 import type { DisplayList } from '@pageloom/display-list';
@@ -165,9 +166,6 @@ function check(input: unknown, warnings: PageloomError[]): TemplateDocument {
   const errors = issues.filter((issue) => issue.severity === 'error');
   if (errors.length > 0) throw new RenderError(errors);
   for (const { severity: _, ...warning } of issues) warnings.push(warning);
-  if (result.template.dataSchema !== undefined) {
-    throw renderError('render.unsupported', 'dataSchema');
-  }
   return result.template;
 }
 
@@ -298,6 +296,9 @@ export async function layoutDocument(
   const profile = resolveProfile(profileName, profiles);
   const lintWarnings: PageloomError[] = [];
   const template = check(input, lintWarnings);
+  // The data stage (adr/0137): every problem at once, before anything is laid out.
+  const dataCheck = validateData(template.dataSchema, data);
+  if (!dataCheck.ok) throw new RenderError(dataCheck.errors);
   const values = createValues(template.computed, data);
   // Every section is checked, also one that its condition leaves out of this document.
   const every = linked(template.sections.map(prepare));

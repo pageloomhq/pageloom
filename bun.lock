@@ -24,6 +24,7 @@
         "@temenosjs/better-auth": "1.1.0",
         "@temenosjs/bullmq": "1.0.0",
         "@temenosjs/drizzle": "1.2.0",
+        "@temenosjs/redis": "1.1.0",
         "@temenosjs/s3": "1.0.0",
         "better-auth": "1.7.29",
         "bullmq": "6.7.15",
@@ -422,6 +423,8 @@
     "@temenosjs/bullmq": ["@temenosjs/bullmq@1.0.0", "", { "dependencies": { "bullmq": "^6.7.13", "ioredis": "^6.1.1" }, "peerDependencies": { "elysia": "^1.4", "temenos": "^1.0.0" } }, "sha512-FVUk8VmUG9xRWy+2KPKRbKqWzsie15GoWZvqgV+dvXi/KH6i4sXopYQlL2KT+A7z/XL48V/ZMty1LIvlRpUtFQ=="],
 
     "@temenosjs/drizzle": ["@temenosjs/drizzle@1.2.0", "", { "dependencies": { "drizzle-typebox": "^0.3.3" }, "peerDependencies": { "@libsql/client": ">=0.10", "@sinclair/typebox": ">=0.34.0 <1", "drizzle-orm": "^0.45", "elysia": "^1.4", "mysql2": ">=3", "temenos": "^1.2.0" }, "optionalPeers": ["@libsql/client", "mysql2"] }, "sha512-jRxtCIiARSphnpyi4w2NtKdvz+6MAH5/d+e8c1mX/8x//+ym93ZNCg08cmBo0LJs33G5x8Q9i0kbKQ3CBlH7PA=="],
+
+    "@temenosjs/redis": ["@temenosjs/redis@1.1.0", "", { "peerDependencies": { "elysia": "^1.4", "temenos": "^1.4.0" } }, "sha512-qVlT2LcQ04sAu+8o9h0BnkiXz4yIgPcS8Xmqx/IjjztN2+KFkvOTd9h9YWZ1xMt/NEO316dPVq6GGRXhGcJQ0g=="],
 
     "@temenosjs/s3": ["@temenosjs/s3@1.0.0", "", { "peerDependencies": { "elysia": "^1.4", "temenos": "^1.0.0" } }, "sha512-pmgbRU8XYgYZlSxCVMVd5UIRtpcxymvmDd6ta5ZV8YHlDM4FWrfD0Tbfw8N5p67JhP8MPn2D0NRFuwuTyHjAKg=="],
 

@@ -22,6 +22,7 @@
     "@temenosjs/better-auth": "1.1.0",
     "@temenosjs/bullmq": "1.0.0",
     "@temenosjs/drizzle": "1.2.0",
+    "@temenosjs/redis": "1.1.0",
     "@temenosjs/s3": "1.0.0",
     "better-auth": "1.7.29",
     "bullmq": "6.7.15",

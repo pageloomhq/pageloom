@@ -12,6 +12,8 @@ process.env.DATABASE_URL ??=
 process.env.ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
 process.env.STORAGE_DIR ??= join(tmpdir(), 'pageloom-api-test-storage');
 process.env.STORAGE_SECRET ??= 'test-storage-secret-test-storage-secret';
+// Every test request comes from one address.
+process.env.RATE_LIMIT_PER_MINUTE ??= '100000';
 // Small, so the page limit is quick to reach.
 process.env.GENERATE_MAX_PAGES ??= '5';
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123';
