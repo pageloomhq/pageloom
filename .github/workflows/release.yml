@@ -1,14 +1,24 @@
 # Release of @pageloom/print and the print server image (adr/0131). Started by hand only. With `publish` off (the
 # default) it builds and runs the release check and publishes nothing (CI's print-server job already builds the
-# image on every push). With `publish` on it publishes the npm package with provenance and pushes the image signed
-# with cosign (keyless, GitHub OIDC). Both publishing jobs run in the `release` environment, so a required reviewer on that environment gates them.
+# image on every push). With `publish` on it publishes the npm package with provenance under the `tag` dist-tag,
+# and with `image` on too it pushes the image signed with cosign (keyless, GitHub OIDC). Both publishing jobs run
+# in the `release` environment, so a required reviewer on that environment gates them.
 name: Release
 
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish to npm and push the signed image (off = dry run)
+        description: Publish to npm (off = dry run)
+        type: boolean
+        default: false
+      tag:
+        description: npm dist-tag (beta for pre-releases, latest for a release)
+        type: choice
+        options: [beta, latest]
+        default: beta
+      image:
+        description: Also push the signed Docker image (needs publish)
         type: boolean
         default: false
 
@@ -68,16 +78,17 @@ jobs:
           registry-url: https://registry.npmjs.org
       # NPM_TOKEN publishes (a package must exist before npm trusted publishing can be linked to it);
       # the OIDC token still signs the provenance statement.
-      - run: npm publish --provenance --access public
+      - run: npm publish --provenance --access public --tag "$TAG"
         working-directory: dist/print
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TAG: ${{ inputs.tag }}
 
   image:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    if: inputs.publish
+    if: inputs.publish && inputs.image
     environment: release
     permissions:
       contents: read
