@@ -7,18 +7,26 @@ export const statements = {
   ...defaultStatements,
   /** Workspace settings such as `requireTwoFactor`. */
   workspace: ['update'],
-  /** Templates, assets and generation (3.2 onwards). */
-  content: ['write'],
+  /** Templates, assets and generation (3.2 onwards); `release` deploys to production and rolls back. */
+  content: ['write', 'release'],
 } as const;
 
 export const ac = createAccessControl(statements);
 
 export const roles = {
   /** Everything, including deleting the workspace. */
-  owner: ac.newRole({ ...ownerAc.statements, workspace: ['update'], content: ['write'] }),
+  owner: ac.newRole({
+    ...ownerAc.statements,
+    workspace: ['update'],
+    content: ['write', 'release'],
+  }),
   /** Members, invitations and settings. */
-  admin: ac.newRole({ ...adminAc.statements, workspace: ['update'], content: ['write'] }),
-  /** Templates, assets and generation. */
+  admin: ac.newRole({
+    ...adminAc.statements,
+    workspace: ['update'],
+    content: ['write', 'release'],
+  }),
+  /** Templates, assets and generation, and staging; not production. */
   editor: ac.newRole({ content: ['write'] }),
   /** Read only. */
   viewer: ac.newRole({}),
