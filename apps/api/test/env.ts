@@ -6,6 +6,8 @@ import { SQL } from 'bun';
 process.env.DATABASE_URL ??=
   process.env.PAGELOOM_TEST_DATABASE_URL ??
   'postgres://pageloom_app:pageloom_app@localhost:5432/pageloom';
+// Small, so the page limit is quick to reach.
+process.env.GENERATE_MAX_PAGES ??= '5';
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123';
 // Tests run the app on a real port, so Better Auth's cookies and the CSRF checks work as they do live.
 process.env.PAGELOOM_TEST_PORT ??= String(20000 + Math.floor(Math.random() * 20000));

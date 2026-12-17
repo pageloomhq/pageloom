@@ -1,0 +1,88 @@
+// Renders a published version for the API and the worker: the built-in blocks and the bundled Noto
+// fonts, read once per process and kept with their parsed faces (docs/design/backend.md,
+// "Generation flow"). The engine never reads the clock: the caller gives `now`.
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import type { JsonValue } from '@pageloom/core';
+import {
+  createFontCache,
+  createMemoryResources,
+  type LaidOutDocument,
+  type PdfOptions,
+  renderError,
+  type WrittenDocument,
+  writeDocument,
+} from '@pageloom/engine';
+import { builtinPlugins } from '@pageloom/plugins';
+import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
+
+type Shared = Pick<PdfOptions, 'plugins' | 'resources' | 'subsetter' | 'fontCache'>;
+
+let shared: Promise<Shared> | undefined;
+
+/** The plugins, fonts and subsetter every render shares: read on first use, then kept. */
+export function renderResources(): Promise<Shared> {
+  shared ??= (async () => {
+    // The fonts of assets/fonts (their manifest), each set as its family for `source: 'builtin'`.
+    const noto = notoFontsFromDisk();
+    const fonts = await Promise.all(
+      noto.faces.map(async (face) => ({
+        id: face.file,
+        family: face.family,
+        weight: face.weight,
+        style: face.style,
+        scripts: face.scripts,
+        data: await noto.load(face),
+      })),
+    );
+    const wasm = createRequire(import.meta.url).resolve('harfbuzzjs/dist/harfbuzz-subset.wasm');
+    return {
+      plugins: builtinPlugins,
+      resources: await createMemoryResources(fonts),
+      subsetter: new Uint8Array(await readFile(wasm)),
+      // Every bundled face fits; uploaded fonts (3.8) share the same budget.
+      fontCache: createFontCache({ limit: 64 * 1024 * 1024 }),
+    };
+  })();
+  // A failed start is tried again next time.
+  shared.catch(() => {
+    shared = undefined;
+  });
+  return shared;
+}
+
+export interface RenderRequest {
+  /** Model v2 JSON of a published version. */
+  template: unknown;
+  data: JsonValue;
+  /** The profile the version was published with. */
+  profile: string;
+  /** The generation time. */
+  now: Date;
+  /** The document is refused, before any byte is written, past this many pages. */
+  maxPages: number;
+  /** Called once the document is laid out and accepted, before the first byte. */
+  onLaidOut?: (document: LaidOutDocument) => void;
+}
+
+export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
+
+/** Writes the PDF to `sink` as it goes. Fails with a `RenderError` before the first byte if it can. */
+export async function renderVersion(
+  sink: PdfChunkSink,
+  { template, data, profile, now, maxPages, onLaidOut }: RenderRequest,
+): Promise<WrittenDocument> {
+  const options = await renderResources();
+  return writeDocument(sink, template, data, {
+    ...options,
+    profile,
+    now,
+    beforeWrite(document, copied) {
+      const pages = document.pages.length + copied;
+      if (pages > maxPages) {
+        throw renderError('render.page_limit', undefined, `${pages} pages; at most ${maxPages}.`);
+      }
+      onLaidOut?.(document);
+    },
+  });
+}
