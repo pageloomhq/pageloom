@@ -42,7 +42,8 @@ boundaries in `contracts.md` do not change.
   added to `.mcp.json` for the apps.
 - **Versions.** temenos and `@temenosjs/*` are pinned to exact versions. The 14-day age rule does not
   apply to the owner's own packages (owner's decision, 2026-12-17). Third-party packages they pull in
-  still follow the rule unless the owner approves an exception for a named version.
+  still follow the rule unless the owner approves an exception for a named version. Approved
+  2026-12-17: oxc-parser 0.162.0, croner 11.1.0 and bullmq 6.7.13 or later, pinned exactly.
 - **Errors.** temenos's error shape `{ statusCode, error, message, code }` replaces the shape in
   `backend.md` unless 3.4 needs the full list of validation problems in one response, which then
   becomes an `errors` field on the same shape.
