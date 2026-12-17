@@ -56,3 +56,24 @@ test('worker errors are rebuilt with their code and path', () => {
   expect(error.message).toBe('page.size: unknown');
   expect((error as PrintError).path).toBe('page.size');
 });
+
+test('limits.timeoutMs stops a long print, on this thread and on a worker', async () => {
+  const html = '<p>A paragraph of text that takes some time to lay out.</p>'.repeat(20_000);
+  const options = { html, limits: { timeoutMs: 1, maxPages: 100_000 } };
+  const local = await printHtml(options).catch((error: unknown) => error);
+  expect(local).toBeInstanceOf(PrintError);
+  expect((local as PrintError).code).toBe('render.timeout');
+  const pool = createPrintPool({ size: 1 });
+  try {
+    const pooled = await pool.print(options).catch((error: unknown) => error);
+    expect((pooled as PrintError).code).toBe('render.timeout');
+    // The worker is still usable afterwards.
+    expect((await pool.print({ html: '<p>after</p>' })).pages).toBe(1);
+  } finally {
+    await pool.close();
+  }
+}, 120_000);
+
+test('worker memory must be a sensible number of MB', () => {
+  expect(() => createPrintPool({ workerMemoryMb: 1 })).toThrow('workerMemoryMb');
+});

@@ -5,16 +5,27 @@ import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { defaultPrinter } from './default-printer';
 import { PrintError, type PrintErrorCode } from './errors';
-import type { PrintOptions } from './options';
+import { DEFAULTS, type PrintOptions } from './options';
 import type { PrintResult } from './printer';
 import type { WorkerFailure, WorkerReply } from './worker';
 
 /** At most this many workers in one pool. */
 export const MOST_WORKERS = 64;
 
+/** Time a worker gets past a job's `limits.timeoutMs` to stop by itself before it is terminated. */
+export const TIMEOUT_GRACE_MS = 5_000;
+
+/** Default heap limit of each worker, in MB. */
+export const DEFAULT_WORKER_MEMORY_MB = 2_048;
+
 export interface PrintPoolOptions {
   /** Worker threads; default one fewer than the machine's cores, at least 1. */
   size?: number;
+  /**
+   * Heap limit of each worker in MB; default 2048. A job that needs more fails, and its worker is
+   * replaced, without affecting the rest of the process.
+   */
+  workerMemoryMb?: number;
 }
 
 export interface PrintPool {
@@ -75,21 +86,48 @@ interface Pending {
   reject(error: Error): void;
 }
 
+/** The job's own time limit, or the default; a bad value is refused by the worker, so any number will do. */
+function timeoutOf(options: PrintOptions): number {
+  const given = (options as { limits?: { timeoutMs?: unknown } }).limits?.timeoutMs;
+  return typeof given === 'number' && Number.isFinite(given) && given > 0
+    ? Math.min(given, 3_600_000)
+    : DEFAULTS.limits.timeoutMs;
+}
+
 class Slot {
   private worker: Worker | undefined;
   private readonly pending = new Map<number, Pending>();
 
+  constructor(private readonly memoryMb: number) {}
+
   run(id: number, options: PrintOptions): Promise<PrintResult> {
     const worker = this.start();
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      // The printer stops itself at its deadline between steps; one stuck inside a step is terminated.
+      const timer = setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        reject(
+          new PrintError('render.timeout', `The print took longer than ${timeoutOf(options)} ms.`),
+        );
+        void this.stop();
+      }, timeoutOf(options) + TIMEOUT_GRACE_MS);
+      const done =
+        <T>(settle: (value: T) => void) =>
+        (value: T) => {
+          clearTimeout(timer);
+          settle(value);
+        };
+      this.pending.set(id, { resolve: done(resolve), reject: done(reject) });
       worker.postMessage({ id, options });
     });
   }
 
   private start(): Worker {
     if (this.worker) return this.worker;
-    const worker = new Worker(WORKER);
+    const worker = new Worker(WORKER, {
+      resourceLimits: { maxOldGenerationSizeMb: this.memoryMb },
+    });
     worker.on('message', (reply: WorkerReply) => {
       const waiting = this.pending.get(reply.id);
       this.pending.delete(reply.id);
@@ -118,7 +156,15 @@ class Slot {
 
 /** A pool of print workers, started as jobs need them. Close it when done. */
 export function createPrintPool(options: PrintPoolOptions = {}): PrintPool {
-  const slots = Array.from({ length: sizeOf(options.size, 'size') }, () => new Slot());
+  const memory = options.workerMemoryMb ?? DEFAULT_WORKER_MEMORY_MB;
+  if (!Number.isInteger(memory) || memory < 64 || memory > 65_536) {
+    throw new PrintError(
+      'print.invalid_options',
+      'must be a whole number of MB from 64 to 65536',
+      'workerMemoryMb',
+    );
+  }
+  const slots = Array.from({ length: sizeOf(options.size, 'size') }, () => new Slot(memory));
   const idle = [...slots];
   const queue: Array<(slot: Slot) => void> = [];
   const running = new Set<Promise<unknown>>();

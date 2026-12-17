@@ -1,6 +1,7 @@
 // Image sources of a print: data URLs decoded here, http(s) through the caller's `fetch` (spec, section 5).
 // `asset:<name>` sources are read by the HTML reader itself and need nothing from here.
 
+import { imageInfo, MOST_PIXELS } from '@pageloom/pdf';
 import { PrintError, type PrintWarning } from './errors';
 import type { ImageDecoder } from './options';
 
@@ -69,6 +70,25 @@ export function remoteUrl(src: string, baseUrl: string | undefined): string | un
   return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined;
 }
 
+/**
+ * Decoded pixels one print may hold across all its images from the HTML (adr/0132): four images of the
+ * largest size. Each image alone is still limited by `MOST_PIXELS`.
+ */
+export const MOST_PRINT_PIXELS = 4 * MOST_PIXELS;
+
+/** A quick fingerprint of image bytes, so the same picture under another source is kept once. */
+function fingerprint(data: Uint8Array): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) {
+    hash ^= data[i] as number;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${data.length}:${(hash >>> 0).toString(16)}`;
+}
+
+const sameBytes = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((byte, i) => byte === b[i]);
+
 const short = (src: string) => (src.length > 80 ? `${src.slice(0, 77)}...` : src);
 
 /**
@@ -91,6 +111,8 @@ export function imageSources(options: {
   const images: ImageAsset[] = [];
   const remote: string[] = [];
   const undecoded: ImageSources['undecoded'] = [];
+  const seen = new Map<string, { data: Uint8Array; id: string }[]>();
+  let pixels = 0;
   let next = 0;
   const problem = (
     code: 'resource.image_missing' | 'resource.image_unsupported',
@@ -119,12 +141,31 @@ export function imageSources(options: {
       );
       return undefined;
     }
+    const print = fingerprint(data);
+    const same = seen.get(print)?.find((one) => sameBytes(one.data, data));
+    if (same) return same.id;
+    let size = 0;
+    try {
+      const { width, height } = imageInfo(data);
+      size = width * height;
+    } catch {
+      // A broken or oversized image is reported where it is embedded, as before.
+    }
+    if (pixels + size > MOST_PRINT_PIXELS) {
+      problem(
+        'resource.image_unsupported',
+        `${short(src)} would take the print's images over ${MOST_PRINT_PIXELS} pixels; it is left out.`,
+      );
+      return undefined;
+    }
+    pixels += size;
     let id: string;
     do {
       next += 1;
       id = `${prefix}-${next}`;
     } while (options.taken.has(id));
     images.push({ id, data });
+    seen.set(print, [...(seen.get(print) ?? []), { data, id }]);
     return id;
   };
   const lookup = (src: string): string | undefined => {

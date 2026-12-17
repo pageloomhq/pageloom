@@ -138,6 +138,21 @@ const FONT_CACHE_BYTES = 64 * 1024 * 1024;
 const now = () => globalThis.performance.now();
 
 /**
+ * A clock that fails the print once `limits.timeoutMs` has passed since `started`. The engine and writer
+ * read the clock only for timings, at every stage and section, so this stops a long print between steps
+ * without the engine knowing about deadlines. A worker pool also stops a worker that overruns (adr/0132).
+ */
+function deadlineClock(started: number, timeoutMs: number): () => number {
+  return () => {
+    const time = now();
+    if (time - started > timeoutMs) {
+      throw new PrintError('render.timeout', `The print took longer than ${timeoutMs} ms.`);
+    }
+    return time;
+  };
+}
+
+/**
  * Signs the file. A certificate or key that cannot be used is a bad option; a timestamp that fails, or
  * a signer whose signature does not verify, fails the signing (adr/0126).
  */
@@ -236,6 +251,15 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 }
 
 /** Errors of the engine and the HTML reader with a code of the spec keep it; the rest pass on as they are. */
+const TOO_LARGE = new Set([
+  'html.too_deep',
+  'html.too_complex',
+  'template.blocks',
+  'template.depth',
+  'template.key_length',
+  'template.string_length',
+]);
+
 function translated(error: unknown): unknown {
   // A file to prepend or append that cannot be copied is a bad option.
   const copied = error instanceof RenderError ? error.errors[0] : undefined;
@@ -251,7 +275,12 @@ function translated(error: unknown): unknown {
         : undefined;
   const kept = ['render.page_limit', 'html.too_large', 'resource.font_missing'] as const;
   const found = kept.find((known) => known === code);
-  return found && error instanceof Error ? new PrintError(found, error.message) : error;
+  if (found && error instanceof Error) return new PrintError(found, error.message);
+  // Input over a structural limit of the HTML reader or the template is too large, not a server fault.
+  if (code !== undefined && TOO_LARGE.has(code) && error instanceof Error) {
+    return new PrintError('html.too_large', `${code}: ${error.message}`);
+  }
+  return error;
 }
 
 /**
@@ -532,7 +561,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
       ...(options.math?.font !== undefined && { mathFont: resolved.math.font }),
       subsetter: setup.subsetter,
       tagged: resolved.output.tagged,
-      clock: now,
+      clock: deadlineClock(started, resolved.limits.timeoutMs),
       ...(resolved.output.createdAt !== undefined && {
         now: new Date(resolved.output.createdAt),
       }),
@@ -567,6 +596,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
         },
       }),
     };
+    pdfOptions.clock?.();
     return { started, parse, resolved, template, warnings, pdfOptions };
   }
 

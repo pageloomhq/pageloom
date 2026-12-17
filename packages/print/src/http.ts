@@ -5,7 +5,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { PrintError, type PrintErrorCode } from './errors';
 import { OPENAPI } from './openapi';
-import type { PrintOptions } from './options';
+import { DEFAULTS, type PrintOptions } from './options';
 import { createPrintPool, type PrintPool } from './pool';
 
 export interface PrintServerOptions {
@@ -19,7 +19,14 @@ export interface PrintServerOptions {
   maxBodyBytes?: number;
   /** Prints waiting or running before new ones get 503; default 100. */
   maxPending?: number;
+  /**
+   * The most a request may ask for in `limits`; a larger or missing value is lowered to these. Defaults
+   * are the library's defaults (1,000 pages, 10 MB of HTML, 30 s).
+   */
+  limits?: { maxPages?: number; maxHtmlBytes?: number; timeoutMs?: number };
 }
+
+type Ceilings = { maxPages: number; maxHtmlBytes: number; timeoutMs: number };
 
 export interface PrintHandler {
   (request: Request): Promise<Response>;
@@ -106,18 +113,35 @@ class Metrics {
   }
 }
 
-/** Reads the print options of a request: JSON options, or a bare HTML body. */
-async function optionsOf(
-  request: Request,
-  most: number,
-  tooLarge: boolean,
-): Promise<PrintOptions | Response> {
-  if (tooLarge) return failure('request.too_large', `the body is over ${most} bytes`);
+/** Reads a body of at most `most` bytes; `undefined` when it is larger, read no further than that. */
+async function bodyOf(request: Request, most: number): Promise<Uint8Array | undefined> {
   const length = Number(request.headers.get('content-length') ?? '0');
-  if (length > most) return failure('request.too_large', `the body is over ${most} bytes`);
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > most) return failure('request.too_large', `the body is over ${most} bytes`);
-  const type = (request.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
+  if (length > most) return undefined;
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > most) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  return bytes;
+}
+
+/** Reads the print options of a request body: JSON options, or a bare HTML body. */
+function optionsOf(type: string, bytes: Uint8Array): PrintOptions | Response {
   const text = new TextDecoder().decode(bytes);
   if (type === 'text/html') return { html: text };
   if (type !== 'application/json') {
@@ -134,55 +158,67 @@ async function optionsOf(
   }
 }
 
+/** The request's options with its limits no higher than the server's. Other values are left to the checks. */
+export function withinCeilings(options: PrintOptions, ceilings: Ceilings): PrintOptions {
+  const given = (options as { limits?: unknown }).limits;
+  if (
+    given !== undefined &&
+    (given === null || typeof given !== 'object' || Array.isArray(given))
+  ) {
+    return options;
+  }
+  const limits: Record<string, unknown> = { ...(given as Record<string, unknown> | undefined) };
+  for (const key of ['maxPages', 'maxHtmlBytes', 'timeoutMs'] as const) {
+    const value = limits[key];
+    if (value === undefined) limits[key] = ceilings[key];
+    else if (typeof value === 'number' && value > ceilings[key]) limits[key] = ceilings[key];
+  }
+  return { ...options, limits } as PrintOptions;
+}
+
+function ceilingsOf(given: PrintServerOptions['limits']): Ceilings {
+  const ceilings = { ...DEFAULTS.limits, ...given };
+  for (const key of ['maxPages', 'maxHtmlBytes', 'timeoutMs'] as const) {
+    if (!Number.isInteger(ceilings[key]) || ceilings[key] < 1) {
+      throw new PrintError(
+        'print.invalid_options',
+        'must be a whole number of 1 or more',
+        `limits.${key}`,
+      );
+    }
+  }
+  return {
+    maxPages: ceilings.maxPages,
+    maxHtmlBytes: ceilings.maxHtmlBytes,
+    timeoutMs: ceilings.timeoutMs,
+  };
+}
+
 /** The server's routes as a web-standard handler; serve it with `Bun.serve`, Deno or `createPrintServer`. */
 export function createPrintHandler(options: PrintServerOptions = {}): PrintHandler {
   const { serve, close } = handlerOf(options);
-  return Object.assign((request: Request) => serve(request, false), { close });
+  return Object.assign((request: Request) => serve(request), { close });
 }
 
-/** The handler, with a flag the Node adapter sets when it dropped an oversized body. */
+/**
+ * The handler in two steps, so the Node adapter can answer from the headers alone: `gate` checks the
+ * route, token and load before any body is read, and `print` reads at most `maxBodyBytes`.
+ */
 function handlerOf(options: PrintServerOptions) {
+  if (options.token !== undefined && options.token.length === 0) {
+    throw new PrintError('print.invalid_options', 'must not be empty', 'token');
+  }
   const own = options.pool === undefined;
   const pool =
     options.pool ?? createPrintPool(options.workers === undefined ? {} : { size: options.workers });
   const most = options.maxBodyBytes ?? DEFAULT_BODY;
   const maxPending = options.maxPending ?? DEFAULT_PENDING;
+  const ceilings = ceilingsOf(options.limits);
   const metrics = new Metrics();
   const token = options.token;
 
-  const print = async (request: Request, tooLarge: boolean): Promise<Response> => {
-    if (metrics.pending >= maxPending) {
-      return failure('server.busy', 'too many prints are waiting; try again later');
-    }
-    const given = await optionsOf(request, most, tooLarge);
-    if (given instanceof Response) return given;
-    metrics.pending++;
-    let result: Awaited<ReturnType<PrintPool['print']>>;
-    try {
-      result = await pool.print(given);
-    } catch (error) {
-      if (error instanceof PrintError) return failure(error.code, error.message, error.path);
-      return failure('server.error', 'the print failed');
-    } finally {
-      metrics.pending--;
-    }
-    metrics.pages += result.pages;
-    if ((request.headers.get('accept') ?? '').includes('application/json')) {
-      const { pdf, ...rest } = result;
-      return json({ ...rest, pdf: base64(pdf) });
-    }
-    return new Response(result.pdf as Uint8Array<ArrayBuffer>, {
-      headers: {
-        'content-type': 'application/pdf',
-        'content-length': String(result.pdf.length),
-        'x-pageloom-pages': String(result.pages),
-        'x-pageloom-hash': result.hash,
-        'x-pageloom-warnings': String(result.warnings.length),
-      },
-    });
-  };
-
-  const route = async (request: Request, tooLarge: boolean): Promise<Response> => {
+  /** A response from the headers alone, or `print` when an allowed print request may send its body. */
+  const gate = (request: Request): Response | 'print' => {
     const { pathname } = new URL(request.url);
     if (pathname === '/health') {
       return request.method === 'GET'
@@ -211,80 +247,144 @@ function handlerOf(options: PrintServerOptions) {
       });
     }
     if (pathname === '/openapi.json') return json(OPENAPI);
-    return print(request, tooLarge);
+    if (metrics.pending >= maxPending) {
+      return failure('server.busy', 'too many prints are waiting; try again later');
+    }
+    if (Number(request.headers.get('content-length') ?? '0') > most) {
+      return failure('request.too_large', `the body is over ${most} bytes`);
+    }
+    return 'print';
   };
 
-  const serve = async (request: Request, tooLarge: boolean): Promise<Response> => {
+  /** Prints a request `gate` let through. Its slot counts from before the body is read. */
+  const print = async (request: Request, read: () => Promise<Uint8Array | undefined>) => {
+    metrics.pending++;
+    try {
+      const bytes = await read();
+      if (bytes === undefined)
+        return failure('request.too_large', `the body is over ${most} bytes`);
+      const type = (request.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
+      const given = optionsOf(type ?? '', bytes);
+      if (given instanceof Response) return given;
+      let result: Awaited<ReturnType<PrintPool['print']>>;
+      try {
+        result = await pool.print(withinCeilings(given, ceilings));
+      } catch (error) {
+        if (error instanceof PrintError) return failure(error.code, error.message, error.path);
+        return failure('server.error', 'the print failed');
+      }
+      metrics.pages += result.pages;
+      if ((request.headers.get('accept') ?? '').includes('application/json')) {
+        const { pdf, ...rest } = result;
+        return json({ ...rest, pdf: base64(pdf) });
+      }
+      return new Response(result.pdf as Uint8Array<ArrayBuffer>, {
+        headers: {
+          'content-type': 'application/pdf',
+          'content-length': String(result.pdf.length),
+          'x-pageloom-pages': String(result.pages),
+          'x-pageloom-hash': result.hash,
+          'x-pageloom-warnings': String(result.warnings.length),
+        },
+      });
+    } finally {
+      metrics.pending--;
+    }
+  };
+
+  const counted = async (work: () => Response | Promise<Response>): Promise<Response> => {
     let response: Response;
     try {
-      response = await route(request, tooLarge);
+      response = await work();
     } catch {
       response = failure('server.error', 'the request failed');
     }
     metrics.count(response.status);
     return response;
   };
+
+  const serve = (request: Request) =>
+    counted(() => {
+      const gated = gate(request);
+      return gated === 'print' ? print(request, () => bodyOf(request, most)) : gated;
+    });
+
   const close = async () => {
     if (own) await pool.close();
   };
-  return { serve, close };
+  return { gate, print, counted, serve, close, most };
 }
 
-/** Reads a Node request into a web `Request`, refusing a body over `most` bytes as it arrives. */
-function requestOf(
-  message: IncomingMessage,
-  most: number,
-): Promise<{ request: Request; tooLarge: boolean }> {
-  return new Promise((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    let over = false;
-    message.on('data', (chunk: Uint8Array) => {
-      size += chunk.length;
-      if (size > most) over = true;
-      else chunks.push(chunk);
-    });
-    message.on('error', reject);
-    message.on('end', () => {
-      const headers = new Headers();
-      for (const [name, value] of Object.entries(message.headers)) {
-        if (typeof value === 'string') headers.set(name, value);
-        else if (Array.isArray(value)) headers.set(name, value.join(', '));
-      }
-      const method = message.method ?? 'GET';
-      const empty = over || method === 'GET' || method === 'HEAD';
-      const body = empty ? null : new Blob(chunks as Uint8Array<ArrayBuffer>[]);
-      const request = new Request(`http://localhost${message.url ?? '/'}`, {
-        method,
-        headers,
-        body,
-      });
-      resolve({ request, tooLarge: over });
-    });
+/** The headers of a Node request as a web `Request` with no body. */
+function headersOf(message: IncomingMessage): Request {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(message.headers)) {
+    if (typeof value === 'string') headers.set(name, value);
+    else if (Array.isArray(value)) headers.set(name, value.join(', '));
+  }
+  return new Request(`http://localhost${message.url ?? '/'}`, {
+    method: message.method ?? 'GET',
+    headers,
   });
 }
 
-async function send(response: Response, out: ServerResponse): Promise<void> {
+/** Reads a Node request body, stopping (and closing the connection) once it passes `most` bytes. */
+function readBody(message: IncomingMessage, most: number): Promise<Uint8Array | undefined> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    message.on('data', (chunk: Uint8Array) => {
+      size += chunk.length;
+      if (size > most) {
+        message.removeAllListeners('data');
+        message.pause();
+        resolve(undefined);
+      } else chunks.push(chunk);
+    });
+    message.on('error', reject);
+    message.on('end', () => resolve(Buffer.concat(chunks)));
+  });
+}
+
+async function send(response: Response, out: ServerResponse, close: boolean): Promise<void> {
   out.statusCode = response.status;
   response.headers.forEach((value, name) => {
     out.setHeader(name, value);
   });
+  // An unread body cannot be skipped on a kept-alive connection, so the connection ends with the reply.
+  if (close) out.setHeader('connection', 'close');
   out.end(new Uint8Array(await response.arrayBuffer()));
 }
 
+/** Seconds a client gets to send its headers, and its whole request. */
+const HEADERS_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 60_000;
+
 /** An HTTP server on `node:http` (Bun and Node); call `listen`. Closing it also stops its own pool. */
 export function createPrintServer(options: PrintServerOptions = {}): Server {
-  const { serve, close } = handlerOf(options);
-  const most = options.maxBodyBytes ?? DEFAULT_BODY;
+  const { gate, print, counted, close, most } = handlerOf(options);
   const server = createServer((message, out) => {
-    requestOf(message, most)
-      .then(({ request, tooLarge }) => serve(request, tooLarge))
-      .then((response) => send(response, out))
+    const request = headersOf(message);
+    const hasBody = !['GET', 'HEAD'].includes(request.method);
+    let unread = hasBody;
+    counted(() => {
+      const gated = gate(request);
+      if (gated !== 'print') return gated;
+      return print(request, async () => {
+        const bytes = await readBody(message, most);
+        unread = bytes === undefined;
+        return bytes;
+      });
+    })
+      .then((response) => send(response, out, unread))
       .catch(() => {
         out.statusCode = 500;
+        out.setHeader('connection', 'close');
         out.end();
       });
   });
+  server.headersTimeout = HEADERS_TIMEOUT_MS;
+  server.requestTimeout = REQUEST_TIMEOUT_MS;
   server.on('close', () => {
     void close();
   });

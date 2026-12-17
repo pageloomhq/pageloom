@@ -66,6 +66,11 @@ and `GET /openapi.json` are there too. In code, `createPrintServer({ token })` r
 `createPrintHandler()` a `Request → Response` handler for `Bun.serve` or Deno. `docker/print-server` in the
 repository builds the same server as an image.
 
+The server checks the token, the route and its load from the headers before it reads a body, and stops
+reading a body at `maxBodyBytes`. A request's `limits` can only lower the server's own `limits` (default 1,000
+pages, 10 MB of HTML, 30 s). A print that passes `limits.timeoutMs` fails with `render.timeout`; on a pool,
+a worker stuck past it is replaced. Each worker's heap is capped by `workerMemoryMb` (default 2048).
+
 ## Any runtime (workers, browsers)
 
 The main entry has no `node:*` imports. Pass the subsetter and fonts yourself:
