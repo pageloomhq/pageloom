@@ -9,12 +9,24 @@ import { app } from '../../app';
 // A valid body for each workspace route that takes one, so the walk below reaches the guard.
 const SAMPLE_BODIES: Record<string, unknown> = {
   'PATCH /v1/workspaces/:workspaceId/settings': { pdfExpiryDays: 7 },
+  'POST /v1/workspaces/:workspaceId/templates': { name: 'Invoice' },
+  'PUT /v1/workspaces/:workspaceId/templates/:templateId/draft': {
+    template: { formatVersion: 2 },
+    revision: 1,
+  },
+  'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment': { version: 1 },
+};
+// A value for each path parameter after the workspace, so the walk reaches the guard.
+const SAMPLE_PARAMS: Record<string, string> = {
+  templateId: '01a28491-3c24-72d0-9a37-e5a8f89b3b3e',
+  number: '1',
+  environment: 'staging',
 };
 
 const workspaceRoutes = () =>
   app.routes
     .filter((route) => route.path.startsWith('/v1/workspaces/:workspaceId'))
-    .map((route) => ({ method: route.method, path: route.path }));
+    .map((route) => ({ method: route.method, path: route.path.replace(/\/$/, '') }));
 
 describe.skipIf(!hasDatabase)('workspaces', () => {
   it('gives every new user a personal workspace that they own', async () => {
@@ -55,9 +67,18 @@ describe.skipIf(!hasDatabase)('workspaces', () => {
       expect(routes.length).toBeGreaterThan(0);
       for (const route of routes) {
         const key = `${route.method} ${route.path}`;
-        const path = route.path.replace(':workspaceId', bob.workspaceId);
-        const needsBody = route.method !== 'GET' && route.method !== 'DELETE';
-        if (needsBody) expect(SAMPLE_BODIES, `add a sample body for ${key}`).toHaveProperty([key]);
+        const path = route.path
+          .replace(':workspaceId', bob.workspaceId)
+          .replace(/:(\w+)/g, (_, name: string) => {
+            expect(SAMPLE_PARAMS, `add a sample value for :${name}`).toHaveProperty([name]);
+            return SAMPLE_PARAMS[name] as string;
+          });
+        const needsBody =
+          (route.method === 'POST' || route.method === 'PUT' || route.method === 'PATCH') &&
+          key in SAMPLE_BODIES;
+        if (route.method === 'PUT' || route.method === 'PATCH') {
+          expect(SAMPLE_BODIES, `add a sample body for ${key}`).toHaveProperty([key]);
+        }
         const response = await ann.call(path, {
           method: route.method,
           ...(needsBody ? { body: SAMPLE_BODIES[key] } : {}),

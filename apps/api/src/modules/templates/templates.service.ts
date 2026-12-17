@@ -1,0 +1,375 @@
+import {
+  build,
+  canonicalTemplate,
+  hashTemplate,
+  type LintIssue,
+  lintTemplate,
+  type PageloomError,
+  type TemplateDocument,
+  validateTemplate,
+} from '@pageloom/core';
+import { template, templateDeployment, templateVersion } from '@pageloom/db';
+import { checkRequires, computeRequires, engineVersion, LATEST_PROFILE } from '@pageloom/engine';
+import { builtinPlugins } from '@pageloom/plugins';
+import { and, asc, desc, eq, max } from 'drizzle-orm';
+import { NotFoundException, type Static, transaction } from 'temenos';
+import { db } from '../../database/db';
+import {
+  type Deployment,
+  type DraftSaved,
+  type Environment,
+  type LintIssue as LintIssueShape,
+  type TemplateDetail,
+  TemplateError,
+  type TemplateSummary,
+  type VersionDetail,
+  type VersionSummary,
+} from './templates.schema';
+
+type Env = Static<typeof Environment>;
+const ENVIRONMENTS: Env[] = ['staging', 'production'];
+
+// Every query runs inside `transaction()`, where row-level security shows only this workspace's
+// rows; the routes reach this module only after `workspaceAccess()` checked membership.
+
+/** A template checked and in canonical form, or a 422 listing every problem. */
+function checked(input: unknown): TemplateDocument {
+  const result = validateTemplate(input);
+  if (!result.ok)
+    throw TemplateError.TEMPLATE_INVALID(undefined, { details: { errors: result.errors } });
+  return canonicalTemplate(result.template);
+}
+
+const toJson = (doc: TemplateDocument) => JSON.stringify(doc);
+
+const issues = (list: LintIssue[]): Static<typeof LintIssueShape>[] =>
+  list.map(({ code, severity, message, path }) => ({
+    code,
+    severity,
+    message,
+    ...(path === undefined ? {} : { path }),
+  }));
+
+/** A new template's draft when none is given: one empty A4 section. */
+function blank(): TemplateDocument {
+  return build.template([build.section([])]);
+}
+
+async function row(templateId: string) {
+  const [found] = await db.select().from(template).where(eq(template.id, templateId));
+  if (!found) throw new NotFoundException('Template not found');
+  return found;
+}
+
+const notFoundVersion = (number: number) => new NotFoundException(`Version ${number} not found`);
+
+/**
+ * Which version each step of an environment's history left current. A deployment pushes its
+ * version; a rollback takes the top one off. The last entry is what the environment serves.
+ */
+async function history(templateId: string, environment: Env) {
+  const rows = await db
+    .select({
+      id: templateDeployment.id,
+      versionId: templateDeployment.versionId,
+      rollbackOf: templateDeployment.rollbackOf,
+    })
+    .from(templateDeployment)
+    .where(
+      and(
+        eq(templateDeployment.templateId, templateId),
+        eq(templateDeployment.environment, environment),
+      ),
+    )
+    .orderBy(asc(templateDeployment.id));
+  const stack: { id: string; versionId: string }[] = [];
+  for (const entry of rows) {
+    if (entry.rollbackOf) stack.pop();
+    else stack.push({ id: entry.id, versionId: entry.versionId });
+  }
+  return stack;
+}
+
+async function versionNumber(versionId: string): Promise<number> {
+  const [found] = await db
+    .select({ number: templateVersion.number })
+    .from(templateVersion)
+    .where(eq(templateVersion.id, versionId));
+  return found?.number ?? 0;
+}
+
+async function summary(
+  found: typeof template.$inferSelect,
+): Promise<Static<typeof TemplateSummary>> {
+  const [latest] = await db
+    .select({ number: max(templateVersion.number) })
+    .from(templateVersion)
+    .where(eq(templateVersion.templateId, found.id));
+  const environments = { staging: null as number | null, production: null as number | null };
+  for (const environment of ENVIRONMENTS) {
+    const top = (await history(found.id, environment)).at(-1);
+    if (top) environments[environment] = await versionNumber(top.versionId);
+  }
+  return {
+    id: found.id,
+    name: found.name,
+    draftRevision: found.draftRevision,
+    latestVersion: latest?.number ?? null,
+    environments,
+    updatedAt: found.updatedAt,
+  };
+}
+
+function versionSummary(v: typeof templateVersion.$inferSelect): Static<typeof VersionSummary> {
+  return {
+    number: v.number,
+    hash: v.hash,
+    engineVersion: v.engineVersion,
+    profile: v.profile,
+    requires: v.requires as Static<typeof VersionSummary>['requires'],
+    createdAt: v.createdAt,
+  };
+}
+
+async function versionByNumber(templateId: string, number: number) {
+  const [found] = await db
+    .select()
+    .from(templateVersion)
+    .where(and(eq(templateVersion.templateId, templateId), eq(templateVersion.number, number)));
+  return found;
+}
+
+export const templatesService = {
+  async list(): Promise<Static<typeof TemplateSummary>[]> {
+    return transaction(async () => {
+      const rows = await db.select().from(template).orderBy(desc(template.updatedAt));
+      const out = [];
+      for (const found of rows) out.push(await summary(found));
+      return out;
+    });
+  },
+
+  async create(
+    userId: string,
+    input: { name: string; template?: Record<string, unknown> },
+  ): Promise<Static<typeof TemplateDetail>> {
+    const doc = input.template === undefined ? blank() : checked(input.template);
+    return transaction(async () => {
+      const [created] = await db
+        .insert(template)
+        .values({ id: Bun.randomUUIDv7(), name: input.name, draft: toJson(doc), createdBy: userId })
+        .returning();
+      const found = created as typeof template.$inferSelect;
+      return { ...(await summary(found)), draft: doc, warnings: issues(lintTemplate(doc)) };
+    });
+  },
+
+  async get(templateId: string): Promise<Static<typeof TemplateDetail>> {
+    return transaction(async () => {
+      const found = await row(templateId);
+      const draft = JSON.parse(found.draft) as TemplateDocument;
+      return { ...(await summary(found)), draft, warnings: issues(lintTemplate(draft)) };
+    });
+  },
+
+  /** Saves over the draft if nobody else saved since `revision`. */
+  async saveDraft(
+    templateId: string,
+    input: { template: Record<string, unknown>; revision: number },
+  ): Promise<Static<typeof DraftSaved>> {
+    const doc = checked(input.template);
+    return transaction(async () => {
+      const [saved] = await db
+        .update(template)
+        .set({ draft: toJson(doc), draftRevision: input.revision + 1, updatedAt: new Date() })
+        .where(and(eq(template.id, templateId), eq(template.draftRevision, input.revision)))
+        .returning({ revision: template.draftRevision });
+      if (!saved) {
+        const found = await row(templateId);
+        throw TemplateError.DRAFT_CHANGED(undefined, {
+          details: { revision: found.draftRevision },
+        });
+      }
+      return { revision: saved.revision, warnings: issues(lintTemplate(doc)) };
+    });
+  },
+
+  /**
+   * Publishes the draft as the next immutable version, recording the engine version and profile
+   * it was checked with and what it requires of them. Linter errors stop it; warnings do not.
+   */
+  async publish(templateId: string, userId: string): Promise<Static<typeof VersionSummary>> {
+    return transaction(async () => {
+      const found = await row(templateId);
+      const doc = checked(JSON.parse(found.draft));
+      const problems: (PageloomError | LintIssue)[] = lintTemplate(doc).filter(
+        (issue) => issue.severity === 'error',
+      );
+      const { requires, errors } = computeRequires(doc, builtinPlugins, engineVersion);
+      problems.push(...errors);
+      if (problems.length > 0) {
+        throw TemplateError.TEMPLATE_NOT_PUBLISHABLE(undefined, { details: { errors: problems } });
+      }
+      const [latest] = await db
+        .select({ number: max(templateVersion.number) })
+        .from(templateVersion)
+        .where(eq(templateVersion.templateId, templateId));
+      const [created] = await db
+        .insert(templateVersion)
+        .values({
+          id: Bun.randomUUIDv7(),
+          templateId,
+          number: (latest?.number ?? 0) + 1,
+          template: toJson(doc),
+          hash: await hashTemplate(doc),
+          engineVersion,
+          profile: LATEST_PROFILE.name,
+          requires,
+          publishedBy: userId,
+        })
+        .returning();
+      return versionSummary(created as typeof templateVersion.$inferSelect);
+    });
+  },
+
+  async versions(templateId: string): Promise<Static<typeof VersionSummary>[]> {
+    return transaction(async () => {
+      await row(templateId);
+      const rows = await db
+        .select()
+        .from(templateVersion)
+        .where(eq(templateVersion.templateId, templateId))
+        .orderBy(desc(templateVersion.number));
+      return rows.map(versionSummary);
+    });
+  },
+
+  /** A published version, with its template exactly as published. */
+  async version(templateId: string, number: number): Promise<Static<typeof VersionDetail>> {
+    return transaction(async () => {
+      await row(templateId);
+      const found = await versionByNumber(templateId, number);
+      if (!found) throw notFoundVersion(number);
+      return { ...versionSummary(found), template: JSON.parse(found.template) };
+    });
+  },
+
+  async deployments(templateId: string): Promise<Static<typeof Deployment>[]> {
+    return transaction(async () => {
+      await row(templateId);
+      const rows = await db
+        .select({
+          environment: templateDeployment.environment,
+          number: templateVersion.number,
+          rollbackOf: templateDeployment.rollbackOf,
+          createdAt: templateDeployment.createdAt,
+        })
+        .from(templateDeployment)
+        .innerJoin(templateVersion, eq(templateVersion.id, templateDeployment.versionId))
+        .where(eq(templateDeployment.templateId, templateId))
+        .orderBy(desc(templateDeployment.id));
+      return rows.map((r) => ({
+        environment: r.environment as Env,
+        version: r.number,
+        rollback: r.rollbackOf !== null,
+        createdAt: r.createdAt,
+      }));
+    });
+  },
+
+  /** Makes `environment` serve version `number`. */
+  async deploy(
+    templateId: string,
+    environment: Env,
+    number: number,
+    userId: string,
+  ): Promise<Static<typeof Deployment>> {
+    return transaction(async () => {
+      await row(templateId);
+      const found = await versionByNumber(templateId, number);
+      if (!found) throw notFoundVersion(number);
+      const [created] = await db
+        .insert(templateDeployment)
+        .values({
+          id: Bun.randomUUIDv7(),
+          templateId,
+          environment,
+          versionId: found.id,
+          deployedBy: userId,
+        })
+        .returning({ createdAt: templateDeployment.createdAt });
+      return {
+        environment,
+        version: number,
+        rollback: false,
+        createdAt: (created as { createdAt: Date }).createdAt,
+      };
+    });
+  },
+
+  /** Puts `environment` back on the version it served before its current one. */
+  async rollback(
+    templateId: string,
+    environment: Env,
+    userId: string,
+  ): Promise<Static<typeof Deployment>> {
+    return transaction(async () => {
+      await row(templateId);
+      const stack = await history(templateId, environment);
+      const current = stack.at(-1);
+      const previous = stack.at(-2);
+      if (!current) throw TemplateError.NOT_DEPLOYED();
+      if (!previous) throw TemplateError.NOTHING_TO_ROLL_BACK();
+      const [created] = await db
+        .insert(templateDeployment)
+        .values({
+          id: Bun.randomUUIDv7(),
+          templateId,
+          environment,
+          versionId: previous.versionId,
+          rollbackOf: current.id,
+          deployedBy: userId,
+        })
+        .returning({ createdAt: templateDeployment.createdAt });
+      return {
+        environment,
+        version: await versionNumber(previous.versionId),
+        rollback: true,
+        createdAt: (created as { createdAt: Date }).createdAt,
+      };
+    });
+  },
+
+  /**
+   * The version a render uses, pinned to an environment or a version number, checked against this
+   * engine and its plugins (adr/0055). Generation (3.3) starts here.
+   */
+  async resolve(
+    templateId: string,
+    pin: { environment?: Env | undefined; version?: number | undefined },
+  ): Promise<Static<typeof VersionDetail>> {
+    if ((pin.environment === undefined) === (pin.version === undefined))
+      throw TemplateError.PIN_ONE();
+    return transaction(async () => {
+      await row(templateId);
+      let found: typeof templateVersion.$inferSelect | undefined;
+      if (pin.environment) {
+        const top = (await history(templateId, pin.environment)).at(-1);
+        if (!top) throw TemplateError.NOT_DEPLOYED();
+        [found] = await db
+          .select()
+          .from(templateVersion)
+          .where(eq(templateVersion.id, top.versionId));
+      } else {
+        found = await versionByNumber(templateId, pin.version as number);
+        if (!found) throw notFoundVersion(pin.version as number);
+      }
+      const v = found as typeof templateVersion.$inferSelect;
+      const errors = checkRequires(v.requires, builtinPlugins, engineVersion);
+      if (errors.length > 0) {
+        throw TemplateError.TEMPLATE_CANNOT_RENDER(undefined, { details: { errors } });
+      }
+      return { ...versionSummary(v), template: JSON.parse(v.template) };
+    });
+  },
+};

@@ -7,8 +7,10 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | Endpoint | Purpose |
 |---|---|
 | `POST /v1/templates` | Create (designed or HTML), blank, from starter or import |
-| `PATCH /v1/templates/:id/draft` | Save editor commands |
-| `POST /v1/templates/:id/publish` | New immutable version (records engine version) |
+| `PUT /v1/workspaces/:w/templates/:id/draft` | Save the draft with its revision (adr/0134; editor commands come with Phase 4) |
+| `POST /v1/workspaces/:w/templates/:id/publish` | New immutable version (records engine version, profile, requires) |
+| `PUT /v1/workspaces/:w/templates/:id/environments/:env` | Deploy a version to staging or production; `POST .../rollback` goes back |
+| `GET /v1/workspaces/:w/templates/:id/resolve` | The version for an environment or number, checked against this engine |
 | `GET /v1/templates/:id/schema` | JSON Schema plus rules |
 | `POST /v1/templates/:id/validate` | Free dry run |
 | `POST /v1/templates/:id/generate` | One PDF now: file or signed link |

@@ -4,6 +4,7 @@ import { createApp } from 'temenos';
 import { auth } from './auth/auth';
 import { workspaceFromPath } from './common/workspace-tenant';
 import { db } from './database/db';
+import { templatesRoutes } from './modules/templates/templates.routes';
 import { workspacesRoutes } from './modules/workspaces/workspaces.routes';
 
 // Plugins go first, then the modules (`tmn gen module <name>` adds them below).
@@ -13,7 +14,8 @@ export const app = createApp({
 })
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
-  .use(workspacesRoutes);
+  .use(workspacesRoutes)
+  .use(templatesRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

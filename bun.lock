@@ -15,7 +15,10 @@
     "apps/api": {
       "name": "@pageloom/api",
       "dependencies": {
+        "@pageloom/core": "workspace:*",
         "@pageloom/db": "workspace:*",
+        "@pageloom/engine": "workspace:*",
+        "@pageloom/plugins": "workspace:*",
         "@sinclair/typebox": "0.34.52",
         "@temenosjs/better-auth": "1.1.0",
         "@temenosjs/drizzle": "1.2.0",
