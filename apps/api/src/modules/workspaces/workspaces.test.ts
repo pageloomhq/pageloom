@@ -15,6 +15,7 @@ const SAMPLE_BODIES: Record<string, unknown> = {
     revision: 1,
   },
   'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment': { version: 1 },
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': { version: 1, data: {} },
 };
 // A value for each path parameter after the workspace, so the walk reaches the guard.
 const SAMPLE_PARAMS: Record<string, string> = {

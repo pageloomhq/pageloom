@@ -27,6 +27,9 @@ import {
 } from './templates.schema';
 
 type Env = Static<typeof Environment>;
+
+/** A new blank template sets its text in the bundled Noto Sans, so it renders as it is. */
+const BUILTIN_FONTS = [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }];
 const ENVIRONMENTS: Env[] = ['staging', 'production'];
 
 // Every query runs inside `transaction()`, where row-level security shows only this workspace's
@@ -52,7 +55,7 @@ const issues = (list: LintIssue[]): Static<typeof LintIssueShape>[] =>
 
 /** A new template's draft when none is given: one empty A4 section. */
 function blank(): TemplateDocument {
-  return build.template([build.section([])]);
+  return build.template([build.section([])], { fonts: BUILTIN_FONTS });
 }
 
 async function row(templateId: string) {

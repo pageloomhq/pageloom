@@ -7,4 +7,6 @@ export const env = defineEnv({
   DATABASE_URL: t.String({ secret: true }),
   BETTER_AUTH_SECRET: t.String({ minLength: 32, secret: true }),
   BETTER_AUTH_URL: t.String({ default: 'http://localhost:3000' }),
+  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
+  GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

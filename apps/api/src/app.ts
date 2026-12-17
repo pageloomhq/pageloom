@@ -4,6 +4,7 @@ import { createApp } from 'temenos';
 import { auth } from './auth/auth';
 import { workspaceFromPath } from './common/workspace-tenant';
 import { db } from './database/db';
+import { generateRoutes } from './modules/generate/generate.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
 import { workspacesRoutes } from './modules/workspaces/workspaces.routes';
 
@@ -15,7 +16,8 @@ export const app = createApp({
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
   .use(workspacesRoutes)
-  .use(templatesRoutes);
+  .use(templatesRoutes)
+  .use(generateRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

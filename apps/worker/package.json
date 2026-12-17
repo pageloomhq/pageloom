@@ -3,7 +3,8 @@
   "type": "module",
   "private": true,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./render": "./src/render.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -12,6 +13,9 @@
   "dependencies": {
     "@pageloom/core": "workspace:*",
     "@pageloom/db": "workspace:*",
-    "@pageloom/engine": "workspace:*"
+    "@pageloom/engine": "workspace:*",
+    "@pageloom/plugins": "workspace:*",
+    "@pageloom/print-fonts-noto": "workspace:*",
+    "harfbuzzjs": "1.6.4"
   }
 }

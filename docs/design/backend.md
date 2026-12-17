@@ -13,7 +13,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `GET /v1/workspaces/:w/templates/:id/resolve` | The version for an environment or number, checked against this engine |
 | `GET /v1/templates/:id/schema` | JSON Schema plus rules |
 | `POST /v1/templates/:id/validate` | Free dry run |
-| `POST /v1/templates/:id/generate` | One PDF now: file or signed link |
+| `POST /v1/workspaces/:w/templates/:id/generate` | One PDF now, streamed (adr/0135); signed link with jobs |
 | `POST /v1/html/render` | Raw HTML with the native renderer |
 | `POST /v1/templates/import` | HTML, pdfme, PDF form or bundle |
 | `POST /v1/jobs` | Bulk or async (merged, zip, per-row naming) |
