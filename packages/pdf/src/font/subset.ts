@@ -33,6 +33,21 @@ const DROPPED_TABLES = ['GDEF', 'GPOS', 'GSUB'];
 
 const tag = (name: string) => [...name].reduce((n, c) => (n << 8) | c.charCodeAt(0), 0) >>> 0;
 
+// Compiling the module is most of the cost of a call; it is kept per wasm file and only the instance
+// is new each time.
+const compiled = new WeakMap<Uint8Array, Promise<WebAssembly.Module>>();
+
+function moduleOf(wasm: Uint8Array): Promise<WebAssembly.Module> {
+  let module = compiled.get(wasm);
+  if (!module) {
+    module = WebAssembly.compile(wasm);
+    compiled.set(wasm, module);
+    // A failed compile is tried again next time.
+    module.catch(() => compiled.delete(wasm));
+  }
+  return module;
+}
+
 /**
  * Keeps the outlines of the given glyphs (and .notdef) without renumbering them.
  * `wasm` is the content of `harfbuzzjs/dist/harfbuzz-subset.wasm`.
@@ -43,7 +58,7 @@ export async function subsetFont(
   glyphIds: Iterable<number>,
 ): Promise<Uint8Array> {
   // A new instance per call keeps no state between documents.
-  const { instance } = await WebAssembly.instantiate(wasm, {});
+  const instance = await WebAssembly.instantiate(await moduleOf(wasm), {});
   const hb = instance.exports as unknown as SubsetExports;
   hb._initialize();
 

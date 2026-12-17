@@ -49,8 +49,8 @@ Flow: web → api; api → PostgreSQL (data) and queue (jobs); worker pulls jobs
 
 Exact versions pinned; only releases at least two weeks old are adopted, except the owner's own `temenos` and `@temenosjs/*` packages (adr/0133).
 
-Object storage is used through the S3 API. The local development server is chosen in Phase 3; until then
-`docker/compose.yml` has PostgreSQL and Redis only.
+Object storage is used through the S3 API. Locally and in CI it is SeaweedFS with its S3 gateway
+(`docker/compose.yml`, adr/0136); any S3-compatible service works in production.
 
 ## Monorepo setup (Bun workspaces + Turborepo)
 

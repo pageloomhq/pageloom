@@ -72,6 +72,13 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U pageloom -d pageloom"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:8.8.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PGPASSWORD: pageloom
     steps:
@@ -90,6 +97,26 @@ jobs:
         env:
           DATABASE_URL: postgres://pageloom_app:pageloom_app@localhost:5432/pageloom
           PAGELOOM_REQUIRE_DB: "1"
+      # The same jobs through BullMQ on Redis and files in SeaweedFS, as compose runs them (adr/0136).
+      - name: Start SeaweedFS 4.56
+        run: |
+          curl -fsSL -o /tmp/weed.tgz https://github.com/seaweedfs/seaweedfs/releases/download/4.56/linux_amd64.tar.gz
+          echo "a8e88eddf8d3d11bcc1ed9da13f005a62f30d2c960d0f33e1ad1c34642223a77  /tmp/weed.tgz" | sha256sum -c -
+          tar xzf /tmp/weed.tgz -C /tmp
+          mkdir -p /tmp/weed-data
+          nohup /tmp/weed server -dir=/tmp/weed-data -ip=127.0.0.1 -ip.bind=127.0.0.1 -master.volumeSizeLimitMB=64 -s3 -s3.port=8333 -s3.config=docker/seaweedfs/s3.json > /tmp/weed.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9333/cluster/status > /dev/null && break; sleep 1; done
+          echo "s3.bucket.create -name pageloom" | /tmp/weed shell -master=127.0.0.1:9333
+      - run: bun test src/modules/jobs
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgres://pageloom_app:pageloom_app@localhost:5432/pageloom
+          PAGELOOM_REQUIRE_DB: "1"
+          REDIS_URL: redis://localhost:6379
+          S3_BUCKET: pageloom
+          S3_ENDPOINT: http://127.0.0.1:8333
+          S3_ACCESS_KEY_ID: pageloom
+          S3_SECRET_ACCESS_KEY: pageloom-local-secret
       - run: bunx tmn doctor
         working-directory: apps/api
         env:
@@ -121,3 +148,5 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run check:bench --timing=warn
+      # Build item 3.3: 10,000 records in one zip job (adr/0136).
+      - run: bun run --cwd apps/worker bulk-budget --timing=warn

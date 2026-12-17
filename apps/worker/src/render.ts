@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import type { JsonValue } from '@pageloom/core';
 import {
   createFontCache,
+  createLayoutCache,
   createMemoryResources,
   type LaidOutDocument,
   type PdfOptions,
@@ -16,7 +17,7 @@ import {
 import { builtinPlugins } from '@pageloom/plugins';
 import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
 
-type Shared = Pick<PdfOptions, 'plugins' | 'resources' | 'subsetter' | 'fontCache'>;
+type Shared = Pick<PdfOptions, 'plugins' | 'resources' | 'subsetter' | 'fontCache' | 'layoutCache'>;
 
 let shared: Promise<Shared> | undefined;
 
@@ -42,6 +43,8 @@ export function renderResources(): Promise<Shared> {
       subsetter: new Uint8Array(await readFile(wasm)),
       // Every bundled face fits; uploaded fonts (3.8) share the same budget.
       fontCache: createFontCache({ limit: 64 * 1024 * 1024 }),
+      // Text laid out once is reused, so records that share a template set only what differs (adr/0058).
+      layoutCache: createLayoutCache(),
     };
   })();
   // A failed start is tried again next time.

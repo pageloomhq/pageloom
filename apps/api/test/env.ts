@@ -1,11 +1,17 @@
 // Settings for the tests, read before the app is imported. The api tests need PostgreSQL with the
 // migrations applied (`bun run --cwd packages/db migrate`), reached as the app role, which does not
 // own the tables, so row-level security applies as in production (adr/0133).
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { SQL } from 'bun';
 
 process.env.DATABASE_URL ??=
   process.env.PAGELOOM_TEST_DATABASE_URL ??
   'postgres://pageloom_app:pageloom_app@localhost:5432/pageloom';
+// Job inputs are stored encrypted, on local disk in the tests.
+process.env.ENCRYPTION_KEY ??= Buffer.alloc(32, 7).toString('base64');
+process.env.STORAGE_DIR ??= join(tmpdir(), 'pageloom-api-test-storage');
+process.env.STORAGE_SECRET ??= 'test-storage-secret-test-storage-secret';
 // Small, so the page limit is quick to reach.
 process.env.GENERATE_MAX_PAGES ??= '5';
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123';

@@ -8,5 +8,16 @@ export const env = defineEnv({
   BETTER_AUTH_SECRET: t.String({ minLength: 32, secret: true }),
   BETTER_AUTH_URL: t.String({ default: 'http://localhost:3000' }),
   /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
+  /** Redis for the render queue (BullMQ). Without it, jobs run in this process from memory: tests only. */
+  REDIS_URL: t.Optional(t.String({ secret: true })),
+  /** The bucket for job inputs and finished files; without it, files go to local disk (`STORAGE_DIR`). */
+  S3_BUCKET: t.Optional(t.String()),
+  /** An S3-compatible server, such as the SeaweedFS of docker/compose.yml. */
+  S3_ENDPOINT: t.Optional(t.String()),
+  S3_REGION: t.String({ default: 'us-east-1' }),
+  /** Render threads per process for jobs; more throughput comes from more worker processes (adr/0136). */
+  RENDER_THREADS: t.Numeric({ default: 1, minimum: 1, maximum: 64 }),
+  /** Time one record of a job may take before its thread is stopped. */
+  RENDER_TIMEOUT_MS: t.Numeric({ default: 60_000, minimum: 1_000 }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

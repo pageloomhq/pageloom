@@ -1,0 +1,36 @@
+import { routes, t } from 'temenos';
+import { workspaceAccess } from '../../common/guards/workspace-access';
+import { TemplateError } from '../templates/templates.schema';
+import { Job, JobError, JobParams, NewJob } from './jobs.schema';
+import { jobsService, renderJob } from './jobs.service';
+
+const read = workspaceAccess();
+// Jobs will cost credits (3.5), so starting one takes an editor.
+const start = workspaceAccess({ content: ['write'] });
+
+export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
+  tag: 'Jobs',
+  errors: { ...TemplateError, ...JobError },
+})
+  .use(renderJob)
+  .post('/', ({ params, body, user }) => jobsService.create(params.workspaceId, user.id, body), {
+    params: t.Object({ workspaceId: t.String() }),
+    body: NewJob,
+    beforeHandle: start,
+    response: Job,
+    bodyLimit: '50mb',
+    detail: {
+      description:
+        'Starts a bulk job: one PDF per record in a zip, or one merged PDF. Poll the job for its status and link.',
+    },
+  })
+  .get('/', () => jobsService.list(), {
+    params: t.Object({ workspaceId: t.String() }),
+    beforeHandle: read,
+    response: t.Array(Job),
+  })
+  .get('/:jobId', ({ params }) => jobsService.get(params.jobId), {
+    params: JobParams,
+    beforeHandle: read,
+    response: Job,
+  });
