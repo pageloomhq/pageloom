@@ -32,9 +32,16 @@ boundaries in `contracts.md` do not change.
 - **Auth.** Better Auth through `@temenosjs/better-auth`, with its organization plugin (an
   organization is a workspace), two-factor plugin and admin plugin. API keys (3.5) through
   `@temenosjs/api-keys`, keys hashed and shown once as `backend.md` requires.
-- **Isolation.** Every workspace-owned table has `workspace_id` and a row-level security policy on
-  `current_setting('app.workspace_id')`. A workspace request runs in `transaction()` that sets it with
-  `set local`. The app connects as a role that does not own the tables and has no `BYPASSRLS`.
+- **Isolation.** Workspace routes are `/v1/workspaces/:workspaceId/...`; that id is the temenos tenant
+  (`createApp({ tenant })`) and `workspaceAccess()` answers 404 to anyone who is not a member. Every
+  workspace-owned table has temenos's `tenant_id` column and policy (`tenantId()`, `tenantPolicy()`) on
+  `app.tenant_id`, which `@temenosjs/drizzle` sets at the start of each workspace `transaction()`, with
+  row-level security enabled and forced. The app connects as `pageloom_app`, which does not own the
+  tables and has no `BYPASSRLS`; migrations run as the owner.
+- **Workspaces and roles.** Roles are owner, admin, editor and viewer (Better Auth access control).
+  Creating a workspace, invitations and member roles are Better Auth's `/api/auth/organization/*`
+  routes; a workspace that requires two-factor authentication refuses those to members without it,
+  as it does `/v1`. Every user gets a personal workspace at sign-up. Invitations need a verified email.
 - **Jobs.** BullMQ through `@temenosjs/bullmq`; the worker renders with `@pageloom/engine` and
   `@pageloom/print`. Events that start jobs leave through the temenos outbox after commit.
 - **Agent kit.** `tmn ai install` adds `AGENTS.md`, a one-line `CLAUDE.md` and the temenos skills inside
@@ -44,9 +51,8 @@ boundaries in `contracts.md` do not change.
   apply to the owner's own packages (owner's decision, 2026-12-17). Third-party packages they pull in
   still follow the rule unless the owner approves an exception for a named version. Approved
   2026-12-17: oxc-parser 0.162.0, croner 11.1.0 and bullmq 6.7.13 or later, pinned exactly.
-- **Errors.** temenos's error shape `{ statusCode, error, message, code }` replaces the shape in
-  `backend.md` unless 3.4 needs the full list of validation problems in one response, which then
-  becomes an `errors` field on the same shape.
+- **Errors.** temenos's error shape `{ statusCode, error, message, code, requestId }` replaces the
+  shape in `backend.md`; validation errors list every field in `fields`.
 
 ## Consequences
 
@@ -55,7 +61,9 @@ boundaries in `contracts.md` do not change.
 - We depend on a young framework (first release December 2026). It is the owner's, so fixes land
   upstream; a bug in temenos may block a Pageloom item until a release.
 - Row-level security must work with temenos's per-request transaction scope; 3.1's isolation tests
-  check this directly against PostgreSQL, not with fakes.
+  check this directly against PostgreSQL, not with fakes. temenos 1.4 sets the tenant only on the
+  outermost `transaction()`, so its `database: 'rollback'` test mode cannot test row-level security:
+  the api tests run the app on a real port and use unique data instead of rolling back.
 - The `docker/compose.yml` services stay (PostgreSQL 18.6, Redis 8.8.4); object storage is chosen at 3.3.
 
 ## Alternatives considered

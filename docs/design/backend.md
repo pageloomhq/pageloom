@@ -19,7 +19,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/webhooks` | Job, template, key and credit events |
 | `GET /v1/audit-events` | Audit log |
 
-**Conventions:** camelCase JSON over HTTPS, `/v1`; one error shape `{ error: { type, code, message, errors?, requestId } }` listing every validation problem; request IDs; cursor pagination; rate-limit headers; `Idempotency-Key` on every POST (never billed twice); additive changes anytime, breaking changes need `/v2` with 12 months of support. **Environments:** draft, staging, production; keys pinned to an environment or version; rollback.
+**Conventions:** camelCase JSON over HTTPS, `/v1`; one error shape `{ statusCode, error, message, code, requestId }` (temenos, adr/0133) listing every validation problem in `fields`; request IDs; cursor pagination; rate-limit headers; `Idempotency-Key` on every POST (never billed twice); additive changes anytime, breaking changes need `/v2` with 12 months of support. **Environments:** draft, staging, production; keys pinned to an environment or version; rollback.
 
 **Generation flow:** authenticate, rate limit, idempotency → load published version, validate (errors free) → check credits → render directly or queue → worker prepares images and fonts from caches, runs `generatePdf`, applies overlays, streams to storage → one usage event and one ledger debit in the job's completion transaction → PDF, signed link or signed webhook.
 

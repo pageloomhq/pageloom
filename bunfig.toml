@@ -1,3 +1,33 @@
 [install]
 # Refuse releases younger than 14 days, including indirect dependencies (CLAUDE.md hard rule).
 minimumReleaseAge = 1209600
+# The owner's own framework, and the young versions it needs that the owner approved
+# (adr/0133): oxc-parser 0.162.0 with its types and native bindings, croner 11.1.0, bullmq 6.7.13+.
+minimumReleaseAgeExcludes = [
+  "temenos",
+  "@temenosjs/drizzle",
+  "@temenosjs/better-auth",
+  "oxc-parser",
+  "@oxc-project/types",
+  "@oxc-parser/binding-android-arm-eabi",
+  "@oxc-parser/binding-android-arm64",
+  "@oxc-parser/binding-darwin-arm64",
+  "@oxc-parser/binding-darwin-x64",
+  "@oxc-parser/binding-freebsd-x64",
+  "@oxc-parser/binding-linux-arm-gnueabihf",
+  "@oxc-parser/binding-linux-arm-musleabihf",
+  "@oxc-parser/binding-linux-arm64-gnu",
+  "@oxc-parser/binding-linux-arm64-musl",
+  "@oxc-parser/binding-linux-ppc64-gnu",
+  "@oxc-parser/binding-linux-riscv64-gnu",
+  "@oxc-parser/binding-linux-riscv64-musl",
+  "@oxc-parser/binding-linux-s390x-gnu",
+  "@oxc-parser/binding-linux-x64-gnu",
+  "@oxc-parser/binding-linux-x64-musl",
+  "@oxc-parser/binding-openharmony-arm64",
+  "@oxc-parser/binding-win32-arm64-msvc",
+  "@oxc-parser/binding-win32-ia32-msvc",
+  "@oxc-parser/binding-win32-x64-msvc",
+  "croner",
+  "bullmq",
+]
