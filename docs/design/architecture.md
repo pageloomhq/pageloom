@@ -4,7 +4,7 @@ One Bun monorepo. The engine package is the centre: the same code runs in a Web 
 
 ```
 apps/      web (React: dashboard, editors; engine in a Web Worker)
-           api (Elysia on Bun: auth, templates, billing, public API)
+           api (temenos on Elysia and Bun: auth, templates, billing, public API)
            worker (Bun worker pool: templates and HTML to PDF)
            docs (developer docs site)
 packages/  core      model, data, rules (types, builder, commands, expressions, validation, LaTeX model)
@@ -40,14 +40,14 @@ Flow: web → api; api → PostgreSQL (data) and queue (jobs); worker pulls jobs
 | Area | Choice |
 |---|---|
 | Runtime and tooling | Bun, TypeScript strict, Turborepo, Biome |
-| Backend | Elysia, Eden Treaty, TypeBox, OpenAPI, Better Auth (organizations, two-factor, API keys, admin), Drizzle on PostgreSQL, BullMQ on Redis, S3-compatible storage |
+| Backend | temenos on Elysia (adr/0133; `apps/api` and `apps/worker` only): Eden Treaty, TypeBox, OpenAPI, Better Auth (organizations, two-factor, admin), API keys, Drizzle on PostgreSQL, BullMQ on Redis, S3-compatible storage, each through its `@temenosjs/*` plugin |
 | Engine | HarfBuzz (WebAssembly) shaping and subsetting, Taffy (WebAssembly) layout, bidi-js, own line breaking (UAX #14, adr/0019), hyphen, fflate, bwip-js, jsep, re2js; own PDF writer and parser |
 | HTML | parse5 and css-tree feeding the shared engine |
 | Frontend | React, Vite, TanStack Router and Query, Tailwind and shadcn, Zustand and Immer |
 | Testing | bun test, fast-check, mupdf and pixelmatch golden tests, Playwright, Storybook with Vitest browser mode, Testcontainers, veraPDF in CI |
 | Services | Resend, Stripe plus regional providers, OpenTelemetry and Sentry |
 
-Exact versions pinned; only releases at least two weeks old are adopted.
+Exact versions pinned; only releases at least two weeks old are adopted, except the owner's own `temenos` and `@temenosjs/*` packages (adr/0133).
 
 Object storage is used through the S3 API. The local development server is chosen in Phase 3; until then
 `docker/compose.yml` has PostgreSQL and Redis only.

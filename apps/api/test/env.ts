@@ -1,0 +1,33 @@
+// Settings for the tests, read before the app is imported. The api tests need PostgreSQL with the
+// migrations applied (`bun run --cwd packages/db migrate`), reached as the app role, which does not
+// own the tables, so row-level security applies as in production (adr/0133).
+import { SQL } from 'bun';
+
+process.env.DATABASE_URL ??=
+  process.env.PAGELOOM_TEST_DATABASE_URL ??
+  'postgres://pageloom_app:pageloom_app@localhost:5432/pageloom';
+process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123';
+// Tests run the app on a real port, so Better Auth's cookies and the CSRF checks work as they do live.
+process.env.PAGELOOM_TEST_PORT ??= String(20000 + Math.floor(Math.random() * 20000));
+process.env.BETTER_AUTH_URL = `http://localhost:${process.env.PAGELOOM_TEST_PORT}`;
+
+async function reachable(url: string): Promise<boolean> {
+  const sql = new SQL(url, { max: 1, connectionTimeout: 2 });
+  try {
+    await sql`select 1`;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    await sql.close();
+  }
+}
+
+/** False when no database answers; CI sets PAGELOOM_REQUIRE_DB=1 so that is a failure there. */
+export const hasDatabase = await reachable(process.env.DATABASE_URL);
+if (!hasDatabase) {
+  if (process.env.PAGELOOM_REQUIRE_DB === '1') {
+    throw new Error(`The api tests need PostgreSQL at DATABASE_URL and none answered.`);
+  }
+  console.warn('api tests skipped: no PostgreSQL at DATABASE_URL (see apps/api/test/env.ts)');
+}

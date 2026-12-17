@@ -3,15 +3,26 @@
   "type": "module",
   "private": true,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/app.ts"
   },
   "scripts": {
+    "dev": "tmn dev",
+    "start": "tmn start",
     "typecheck": "tsc --noEmit",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test",
+    "doctor": "tmn doctor"
   },
   "dependencies": {
-    "@pageloom/core": "workspace:*",
     "@pageloom/db": "workspace:*",
-    "@pageloom/engine": "workspace:*"
+    "@sinclair/typebox": "0.34.52",
+    "@temenosjs/better-auth": "1.1.0",
+    "@temenosjs/drizzle": "1.2.0",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "elysia": "1.4.32",
+    "temenos": "1.4.0"
+  },
+  "devDependencies": {
+    "@elysiajs/eden": "1.4.9"
   }
 }

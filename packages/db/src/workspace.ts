@@ -1,0 +1,22 @@
+// Workspace-owned tables. Each has `tenant_id` (the workspace id) and a row-level security policy, so
+// a query sees only the rows of the workspace whose transaction it runs in (adr/0133).
+import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns';
+import { boolean, integer, pgTable, timestamp } from 'drizzle-orm/pg-core';
+import { organization } from './auth';
+
+/** One row per workspace: settings that apply to all its members. */
+export const workspaceSettings = pgTable(
+  'workspace_settings',
+  {
+    tenantId: tenantId()
+      .primaryKey()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    /** Members without two-factor authentication are refused on this workspace's routes. */
+    requireTwoFactor: boolean('require_two_factor').notNull().default(false),
+    /** Days a generated PDF is kept (backend.md, Privacy). */
+    pdfExpiryDays: integer('pdf_expiry_days').notNull().default(30),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  () => [tenantPolicy()],
+).enableRLS();

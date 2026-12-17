@@ -3,7 +3,16 @@
     "pageloom-dev": {
       "command": "sh",
       "args": ["-c", "PATH=\"$PATH:$HOME/.bun/bin\" exec bun run tools/pageloom-mcp/src/index.ts"],
-      "env": { "PAGELOOM_ROOT": "." }
+      "env": {
+        "PAGELOOM_ROOT": "."
+      }
+    },
+    "temenos": {
+      "command": "sh",
+      "args": [
+        "-c",
+        "cd apps/api && PATH=\"$PATH:$HOME/.bun/bin\" exec ./node_modules/.bin/tmn mcp"
+      ]
     }
   }
 }
