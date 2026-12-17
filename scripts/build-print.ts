@@ -164,7 +164,15 @@ export async function buildPrint(): Promise<string> {
           '.': { types: './index.d.ts', default: './index.js' },
           './server': { types: './server.d.ts', default: './server.js' },
         },
-        bin: { 'pageloom-print': './cli.js' },
+        bin: { 'pageloom-print': 'cli.js' },
+        // npm checks provenance against this URL; it must name the repository that builds the package.
+        repository: {
+          type: 'git',
+          url: 'git+https://github.com/pageloomhq/pageloom.git',
+          directory: 'packages/print',
+        },
+        homepage: 'https://github.com/pageloomhq/pageloom/tree/main/packages/print#readme',
+        bugs: 'https://github.com/pageloomhq/pageloom/issues',
         engines: { node: '>=22' },
         dependencies,
       },

@@ -76,6 +76,8 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+      # Artifacts lose file modes; npm drops a bin entry whose file is not executable.
+      - run: chmod +x dist/print/cli.js
       # NPM_TOKEN publishes (a package must exist before npm trusted publishing can be linked to it);
       # the OIDC token still signs the provenance statement.
       - run: npm publish --provenance --access public --tag "$TAG"
