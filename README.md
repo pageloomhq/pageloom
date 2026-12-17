@@ -54,3 +54,8 @@ The live design (https://claude.ai/artifact/QoJvgLQuR1yFTvstfC8xFk) and `docs/de
 When a decision changes: update the live doc, update the matching `docs/design/` file, adjust CLAUDE.md
 or a skill if a rule changed, and record it in `adr/`.
 # pageloom
+
+## Licence
+
+The print packages are dual licensed under the GNU AGPL v3.0 ([LICENSE](LICENSE)) or a commercial licence
+([COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)).

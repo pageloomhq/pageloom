@@ -24,6 +24,7 @@
     "check:bench": "bun run scripts/bench-corpus.ts --check",
     "conformance": "bun run scripts/conformance.ts",
     "check:conformance": "bun run scripts/conformance.ts --check",
+    "compare:browser": "bun run scripts/compare-browser.ts",
     "check:deps": "bun run scripts/check-deps.ts",
     "check:size": "bun run scripts/check-size.ts",
     "build:print": "bun run scripts/build-print.ts",

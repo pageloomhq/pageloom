@@ -5,7 +5,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildPrint } from './build-print';
+import { buildPrint, LICENSE } from './build-print';
 
 const run = (cmd: string[], cwd: string) => {
   const done = Bun.spawnSync(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' });
@@ -57,6 +57,13 @@ const project = await mkdtemp(join(tmpdir(), 'pageloom-print-'));
 try {
   run(['npm', 'init', '-y'], project);
   run(['npm', 'install', '--silent', '--no-audit', '--no-fund', tarball], project);
+  const installed = join(project, 'node_modules/@pageloom/print');
+  const manifest = await Bun.file(join(installed, 'package.json')).json();
+  if (manifest.license !== LICENSE) throw new Error(`licence field is ${manifest.license}`);
+  for (const file of ['LICENSE', 'COMMERCIAL-LICENSE.md', 'fonts/TwemojiMozilla-LICENSE.txt']) {
+    if (!(await Bun.file(join(installed, file)).exists()))
+      throw new Error(`${file} is missing from the package`);
+  }
   await Bun.write(join(project, 'check.mjs'), PROGRAM);
   run(
     [

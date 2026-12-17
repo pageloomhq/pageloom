@@ -1,7 +1,7 @@
 # @pageloom/print
 
 HTML to PDF without a browser. The HTML is laid out by the Pageloom engine (TypeScript, HarfBuzz shaping),
-so the same input gives the same bytes every time. Status: 0.1 beta in progress (`docs/specs/print-package.md`).
+so the same input gives the same bytes every time. Status: preparing 1.0, not yet published (`docs/specs/print-package.md`).
 
 ## Quick start (Bun or Node)
 
@@ -159,3 +159,10 @@ never less protected than asked.
 Errors are `PrintError` with a stable `code` (`print.invalid_options`, `html.too_large`,
 `resource.image_missing`, `render.page_limit`, ...) and, for options, the `path` at fault. Problems that do not
 stop the print come back as `warnings`, including every unsupported CSS feature.
+
+## Licence
+
+Dual licensed: `AGPL-3.0-only OR LicenseRef-Pageloom-Commercial`. Use it under the GNU AGPL v3.0
+([LICENSE](LICENSE)), or under a commercial licence if the AGPL's terms do not fit your product
+([COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md)). Bundled fonts keep their own licences (SIL OFL 1.1 for Noto;
+CC BY 4.0 for the Twemoji artwork, which needs attribution), in the `fonts/` folder.
