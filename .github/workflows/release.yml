@@ -1,0 +1,116 @@
+# Release of @pageloom/print and the print server image (adr/0131). Started by hand only. With `publish` off (the
+# default) it builds and runs the release check and publishes nothing (CI's print-server job already builds the
+# image on every push). With `publish` on it publishes the npm package with provenance and pushes the image signed
+# with cosign (keyless, GitHub OIDC). Both publishing jobs run in the `release` environment, so a required reviewer on that environment gates them.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to npm and push the signed image (off = dry run)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/pageloomhq/print-server
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      # Builds dist/print, installs the packed tarball in a clean project and prints under Node and Bun.
+      - run: bun run check:print-release
+      - id: version
+        run: echo "version=$(node -p "require('./dist/print/package.json').version")" >> "$GITHUB_OUTPUT"
+      - run: cd dist/print && npm pack --dry-run
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: print-package
+          path: dist/print
+          if-no-files-found: error
+
+  npm:
+    needs: build
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: print-package
+          path: dist/print
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing: npm exchanges the workflow's OIDC token, so no npm token is stored in the repository.
+      - run: npm publish --provenance --access public
+        working-directory: dist/print
+
+  image:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    if: inputs.publish
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless cosign signature
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: print-package
+          path: dist/print
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: dist/print
+          file: docker/print-server/Dockerfile
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.IMAGE }}:${{ needs.build.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.build.outputs.version }}
+            org.opencontainers.image.licenses=AGPL-3.0-only OR LicenseRef-Pageloom-Commercial
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      # Signs the pushed digest, not the tag. Verify with:
+      # cosign verify ghcr.io/pageloomhq/print-server@<digest> \
+      #   --certificate-identity-regexp '^https://github.com/pageloomhq/pageloom/\.github/workflows/release\.yml@' \
+      #   --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - run: cosign sign --yes "${IMAGE}@${DIGEST}"
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}

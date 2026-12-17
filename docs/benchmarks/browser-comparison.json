@@ -1,0 +1,164 @@
+{
+  "machine": {
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz × 4",
+    "memoryGb": 16,
+    "bun": "1.4.4",
+    "chromium": "158.0.8127.88",
+    "runs": 7
+  },
+  "rows": [
+    {
+      "name": "certificate.html",
+      "pageloom": {
+        "warmMs": 72.95451700000001,
+        "bytes": 20795,
+        "pages": 1,
+        "coldMs": 429.83158300000014,
+        "memoryMb": 169.05859375
+      },
+      "chromium": {
+        "warmMs": 23.265236000000186,
+        "bytes": 21286,
+        "pages": 1,
+        "coldMs": 646.0370340000004,
+        "memoryMb": 875.8828125
+      }
+    },
+    {
+      "name": "handbook.html",
+      "pageloom": {
+        "warmMs": 87.02411300000006,
+        "bytes": 28795,
+        "pages": 2,
+        "coldMs": 483.51272700000027,
+        "memoryMb": 183.890625
+      },
+      "chromium": {
+        "warmMs": 32.25282500000003,
+        "bytes": 26750,
+        "pages": 2,
+        "coldMs": 752.1330749999997,
+        "memoryMb": 905.0703125
+      }
+    },
+    {
+      "name": "invoice.html",
+      "pageloom": {
+        "warmMs": 88.64983300000017,
+        "bytes": 38719,
+        "pages": 1,
+        "coldMs": 516.4739210000007,
+        "memoryMb": 185.49609375
+      },
+      "chromium": {
+        "warmMs": 29.959566999999993,
+        "bytes": 37863,
+        "pages": 1,
+        "coldMs": 687.509204,
+        "memoryMb": 913.7578125
+      }
+    },
+    {
+      "name": "letter.html",
+      "pageloom": {
+        "warmMs": 69.95333299999993,
+        "bytes": 21997,
+        "pages": 1,
+        "coldMs": 453.5746470000013,
+        "memoryMb": 162.1796875
+      },
+      "chromium": {
+        "warmMs": 23.198689999999942,
+        "bytes": 23721,
+        "pages": 1,
+        "coldMs": 716.5825729999997,
+        "memoryMb": 893.8515625
+      }
+    },
+    {
+      "name": "notice.html",
+      "pageloom": {
+        "warmMs": 80.2559960000001,
+        "bytes": 30570,
+        "pages": 1,
+        "coldMs": 444.1610090000013,
+        "memoryMb": 175.76171875
+      },
+      "chromium": {
+        "warmMs": 28.477945999999974,
+        "bytes": 32183,
+        "pages": 1,
+        "coldMs": 675.8391740000006,
+        "memoryMb": 911.671875
+      }
+    },
+    {
+      "name": "plans.html",
+      "pageloom": {
+        "warmMs": 67.57668799999999,
+        "bytes": 23324,
+        "pages": 1,
+        "coldMs": 442.9241710000024,
+        "memoryMb": 163.4140625
+      },
+      "chromium": {
+        "warmMs": 23.67838900000004,
+        "bytes": 28200,
+        "pages": 1,
+        "coldMs": 636.4035540000004,
+        "memoryMb": 903.90234375
+      }
+    },
+    {
+      "name": "report.html",
+      "pageloom": {
+        "warmMs": 94.48181399999999,
+        "bytes": 41160,
+        "pages": 2,
+        "coldMs": 559.4498029999995,
+        "memoryMb": 195.16796875
+      },
+      "chromium": {
+        "warmMs": 34.33005200000002,
+        "bytes": 47012,
+        "pages": 2,
+        "coldMs": 661.3730869999999,
+        "memoryMb": 922.90625
+      }
+    },
+    {
+      "name": "statement.html",
+      "pageloom": {
+        "warmMs": 189.3473829999998,
+        "bytes": 101057,
+        "pages": 3,
+        "coldMs": 698.6639470000009,
+        "memoryMb": 255.56640625
+      },
+      "chromium": {
+        "warmMs": 36.94034500000009,
+        "bytes": 29880,
+        "pages": 4,
+        "coldMs": 661.8748630000009,
+        "memoryMb": 928.17578125
+      }
+    },
+    {
+      "name": "ticket.html",
+      "pageloom": {
+        "warmMs": 61.15681200000006,
+        "bytes": 21687,
+        "pages": 1,
+        "coldMs": 403.3405010000024,
+        "memoryMb": 163.046875
+      },
+      "chromium": {
+        "warmMs": 20.744692999999984,
+        "bytes": 25033,
+        "pages": 1,
+        "coldMs": 653.1214710000022,
+        "memoryMb": 890.69921875
+      }
+    }
+  ]
+}

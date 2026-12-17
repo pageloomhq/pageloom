@@ -8,6 +8,7 @@ import { dirname, join, relative } from 'node:path';
 const root = join(import.meta.dir, '..');
 const out = join(root, 'dist/print');
 const VERSION = '0.1.0-beta.0';
+export const LICENSE = 'AGPL-3.0-only OR LicenseRef-Pageloom-Commercial';
 const WORKSPACE = [
   'core',
   'display-list',
@@ -147,6 +148,9 @@ export async function buildPrint(): Promise<string> {
   }
   await cp(join(root, 'packages/print/README.md'), join(out, 'README.md'));
   await cp(join(root, 'packages/print/MIGRATING.md'), join(out, 'MIGRATING.md'));
+  // Dual licence (AGPL-3.0 or commercial); the fonts keep their own licences in fonts/.
+  for (const file of ['LICENSE', 'COMMERCIAL-LICENSE.md'])
+    await cp(join(root, file), join(out, file));
   await Bun.write(
     join(out, 'package.json'),
     `${JSON.stringify(
@@ -154,6 +158,7 @@ export async function buildPrint(): Promise<string> {
         name: '@pageloom/print',
         version: VERSION,
         description: 'HTML to PDF without a browser',
+        license: LICENSE,
         type: 'module',
         exports: {
           '.': { types: './index.d.ts', default: './index.js' },

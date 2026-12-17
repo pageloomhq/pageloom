@@ -1,0 +1,35 @@
+# @pageloom/print
+
+> HTML to PDF without a browser. A TypeScript library, CLI and Docker HTTP server that lays out HTML and print
+> CSS with its own engine (HarfBuzz shaping) and writes tagged, deterministic PDFs. No Chromium, no JavaScript
+> in documents. Licence: AGPL-3.0-only OR commercial.
+
+Use it when you need PDFs from HTML templates (invoices, statements, reports, certificates, letters) on a
+server, a worker or a CLI, with the same bytes for the same input. Do not use it when the page needs
+JavaScript to render, or for screenshots of live websites.
+
+## Docs
+
+- [README](https://github.com/pageloomhq/pageloom/blob/main/packages/print/README.md): install, `printHtml`,
+  streaming, batches, HTTP server, options, errors and warnings
+- [Migrating from Puppeteer or wkhtmltopdf](https://github.com/pageloomhq/pageloom/blob/main/packages/print/MIGRATING.md)
+- [Full specification](https://github.com/pageloomhq/pageloom/blob/main/docs/specs/print-package.md): every
+  option, limit and error code
+- [Conformance results](https://github.com/pageloomhq/pageloom/blob/main/docs/conformance/results.md): which
+  documents print, PDF/A-2b checks with veraPDF, and every warning
+- [Benchmark against Chromium](https://github.com/pageloomhq/pageloom/blob/main/docs/benchmarks/browser-comparison.md)
+
+## Key facts
+
+- Entry points: `@pageloom/print` (portable, no `node:` imports) and `@pageloom/print/server` (Node and
+  Bun: `printHtml`, `printHtmlStream`, `printMany`, `createPrintPool`, `createPrintServer`).
+- CLI: `pageloom-print in.html -o out.pdf`; `pageloom-print serve` for HTTP (`POST /v1/print`, bearer token).
+- Headers and footers: HTML with scoped CSS, Puppeteer classes (`pageNumber`, `totalPages`) and `{{page}}`.
+- Print CSS: `@page` sizes, margins and margin boxes, named pages, running elements and strings,
+  `target-counter()`, leaders, footnotes, bleed and crop marks.
+- Output: PDF/UA tags, PDF/A-2b and 3b, AES-256 passwords, signatures (PAdES B-B/B-T), linearized files,
+  CMYK output, watermarks, merging PDFs, bookmarks and contents.
+- Maths: MathML Core, LaTeX in `data-latex` or `$…$`, `\ce{}` chemistry.
+- Data templates: `{{value}}`, `{{#each}}`, `{{#if}}` with a safe evaluator.
+- Every unsupported feature is a warning in the result; errors are `PrintError` with stable codes.
+- Remote images load only through a `fetch` you pass; `file:` is refused.
