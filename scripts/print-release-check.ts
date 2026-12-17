@@ -60,6 +60,11 @@ try {
   const installed = join(project, 'node_modules/@pageloom/print');
   const manifest = await Bun.file(join(installed, 'package.json')).json();
   if (manifest.license !== LICENSE) throw new Error(`licence field is ${manifest.license}`);
+  if (manifest.bin?.['pageloom-print'] !== 'cli.js')
+    throw new Error('the CLI bin entry is missing');
+  if (!String(manifest.repository?.url).includes('github.com/pageloomhq/pageloom')) {
+    throw new Error('repository.url must name the GitHub repository (npm provenance checks it)');
+  }
   for (const file of ['LICENSE', 'COMMERCIAL-LICENSE.md', 'fonts/TwemojiMozilla-LICENSE.txt']) {
     if (!(await Bun.file(join(installed, file)).exists()))
       throw new Error(`${file} is missing from the package`);
