@@ -9,9 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish to npm (off = dry run)
+        description: Publish (off = dry run)
         type: boolean
         default: false
+      npm:
+        description: Publish the npm package (needs publish)
+        type: boolean
+        default: true
       tag:
         description: npm dist-tag (beta for pre-releases, latest for a release)
         type: choice
@@ -60,7 +64,7 @@ jobs:
 
   npm:
     needs: build
-    if: inputs.publish
+    if: inputs.publish && inputs.npm
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release

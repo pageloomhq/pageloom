@@ -29,7 +29,12 @@ export async function buildPlayground(): Promise<string> {
   for (const { file } of NOTO_FACES) {
     await cp(join(root, 'assets/fonts', file), join(PLAYGROUND, 'fonts', file));
   }
-  for (const licence of new Bun.Glob('*OFL*').scanSync(join(root, 'assets/fonts'))) {
+  // Fonts keep their own licences; the Twemoji artwork (CC BY 4.0) is credited on the page too.
+  const licences = [
+    ...new Bun.Glob('*OFL*').scanSync(join(root, 'assets/fonts')),
+    'TwemojiMozilla-LICENSE.txt',
+  ];
+  for (const licence of licences) {
     await cp(join(root, 'assets/fonts', licence), join(PLAYGROUND, 'fonts', licence));
   }
   return PLAYGROUND;

@@ -24,6 +24,8 @@
   #warnings:empty { display: none; }
   pageloom-preview { min-height: 0; }
   label { color: #5b6472; display: flex; gap: 6px; align-items: center; }
+  .credits { color: #5b6472; font-size: 12px; }
+  .credits a { color: inherit; }
 </style>
 </head>
 <body>
@@ -33,6 +35,12 @@
   <label>Zoom <input id="zoom" type="range" min="0.5" max="2" step="0.1" value="0.8"></label>
   <button id="reset" type="button">Reset</button>
   <button id="download" type="button" class="primary">Download PDF</button>
+  <small class="credits">
+    <a href="https://github.com/pageloomhq/pageloom">Source</a> (AGPL-3.0 or commercial) ·
+    <a href="https://www.npmjs.com/package/@pageloom/print">npm</a> ·
+    Fonts: Noto (<a href="./fonts/NotoSans-OFL.txt">OFL</a>) ·
+    Emoji graphics by Twemoji, <a href="./fonts/TwemojiMozilla-LICENSE.txt">CC BY 4.0</a>
+  </small>
 </header>
 <main>
   <section class="edit">
