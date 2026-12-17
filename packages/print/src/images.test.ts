@@ -7,6 +7,17 @@ const corpus = join(import.meta.dir, '../../../tests/corpus/html/assets');
 const png = await Bun.file(join(corpus, 'logo.png')).bytes();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
+/** The header of a PNG of the given size: enough for the size checks, which read only the header. */
+function pngOf(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  bytes.set([8, 2, 0, 0, 0], 24);
+  return bytes;
+}
+
 describe('data URLs', () => {
   test('base64 decodes, whitespace and all', () => {
     const src = `data:image/png;base64,${base64(png).replace(/(.{60})/g, '$1\n ')}`;
@@ -88,4 +99,19 @@ test('fetching: in order, failures warn, no fetch warns', async () => {
   await expect(fetchImages(['https://a/1.png'], undefined, true, [])).rejects.toMatchObject({
     code: 'resource.image_missing',
   });
+});
+
+test('the same picture under another source is kept once, and the print has a pixel budget', () => {
+  const warnings: PrintWarning[] = [];
+  const sources = imageSources({ fetched: new Map(), taken: new Set(), strict: false, warnings });
+  const png = pngOf(7000, 7000);
+  const url = (data: Uint8Array, pad: string) => `data:image/png;base64,${pad}${base64(data)}`;
+  const first = sources.lookup(url(png, ''));
+  expect(first).toBeDefined();
+  // Whitespace inside the base64 makes another source for the same bytes.
+  expect(sources.lookup(url(png, ' '))).toBe(first);
+  for (let i = 0; i < 3; i++)
+    expect(sources.lookup(url(pngOf(7000, 7000 - i - 1), ''))).toBeDefined();
+  expect(sources.lookup(url(pngOf(7000, 6000), ''))).toBeUndefined();
+  expect(warnings.map((one) => one.code)).toEqual(['resource.image_unsupported']);
 });
