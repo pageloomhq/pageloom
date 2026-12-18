@@ -42,6 +42,8 @@ export interface Charge {
   weight?: number;
   templateId?: string;
   version?: number;
+  /** Made with a test key: recorded as usage, never charged (adr/0141). */
+  test?: boolean;
 }
 
 export interface Held {
@@ -131,7 +133,7 @@ export const creditsService = {
    * a second call for the same source changes nothing.
    */
   async record(charge: Charge, options: { debit: boolean }): Promise<void> {
-    const credits = charge.pages * (charge.weight ?? 1);
+    const credits = charge.test ? 0 : charge.pages * (charge.weight ?? 1);
     await transaction(async () => {
       await lockCredits();
       const [usage] = await db
@@ -144,6 +146,7 @@ export const creditsService = {
           pages: charge.pages,
           weight: charge.weight ?? 1,
           credits,
+          test: charge.test ?? false,
         })
         .onConflictDoNothing()
         .returning({ id: usageEvent.id });

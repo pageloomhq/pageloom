@@ -2,7 +2,16 @@
 // security (adr/0133). The records are not kept here: they wait encrypted in storage until the job
 // has run, then are deleted.
 import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns';
-import { bigint, index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 import { organization, user } from './auth';
 import { template, templateVersion } from './templates';
 
@@ -38,6 +47,8 @@ export const generationJob = pgTable(
     /** Why it failed: `{ code, message, record?, errors? }`. Never the data itself. */
     error: jsonb('error'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /** Started with a test key: free, and every PDF watermarked (adr/0141). */
+    test: boolean('test').notNull().default(false),
     createdAt: time('created_at').notNull().defaultNow(),
     startedAt: time('started_at'),
     finishedAt: time('finished_at'),

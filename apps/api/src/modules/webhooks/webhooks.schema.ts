@@ -8,6 +8,9 @@ export const EVENT_TYPES = [
   'template.deployed',
   'credits.granted',
   'credits.low',
+  'api_key.created',
+  'api_key.renewed',
+  'api_key.revoked',
 ] as const;
 export type EventType = (typeof EVENT_TYPES)[number] | 'webhook.test';
 

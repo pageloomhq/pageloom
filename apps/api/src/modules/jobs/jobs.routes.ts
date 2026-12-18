@@ -8,7 +8,7 @@ import { jobsService, renderJob } from './jobs.service';
 
 const read = workspaceAccess();
 // Jobs cost credits, so starting one takes an editor.
-const start = workspaceAccess({ content: ['write'] });
+const start = workspaceAccess({ content: ['write'] }, { key: 'generate' });
 
 export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   tag: 'Jobs',

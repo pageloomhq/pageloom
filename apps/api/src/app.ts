@@ -1,11 +1,14 @@
+import { apiKeys } from '@temenosjs/api-keys';
 import { betterAuth } from '@temenosjs/better-auth';
 import { drizzle } from '@temenosjs/drizzle';
 import { createApp, tenantFromPath } from 'temenos';
+import { findApiKey } from './auth/api-keys';
 import { auth } from './auth/auth';
 import { auditContext } from './common/audit';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
+import { apiKeysRoutes } from './modules/api-keys/api-keys.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
@@ -25,6 +28,8 @@ export const app = createApp({
   .use(auditContext)
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
+  // Scripts and servers sign in with keys; a request with a key is answered by this plugin alone (adr/0141).
+  .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test'] }))
   .use(cache)
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
   .use(queue({ process: env.RUN_JOBS === 'true' }))
@@ -36,7 +41,8 @@ export const app = createApp({
   .use(creditsRoutes)
   .use(creditsAdminRoutes)
   .use(auditRoutes)
-  .use(webhooksRoutes);
+  .use(webhooksRoutes)
+  .use(apiKeysRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

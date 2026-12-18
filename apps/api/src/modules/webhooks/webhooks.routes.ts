@@ -13,7 +13,7 @@ import {
 import { deliverWebhook, webhookListeners, webhooksService } from './webhooks.service';
 
 // Webhooks send workspace events out, so they are set up by owners and admins.
-const manage = workspaceAccess({ workspace: ['update'] });
+const manage = workspaceAccess({ workspace: ['update'] }, { key: 'webhooks' });
 const params = t.Object({ workspaceId: t.String() });
 
 export const webhooksRoutes = routes('/v1/workspaces/:workspaceId/webhooks', {

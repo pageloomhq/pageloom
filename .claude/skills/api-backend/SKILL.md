@@ -44,8 +44,11 @@ too, and read `apps/api/node_modules/temenos/llms-full.txt` rather than guessing
   free; a source is never debited twice (unique `(kind, source)`). Plans: `can`/`limit` in
   `common/entitlements.ts`.
 - **Money and credits** are integers. Ledger, usage and audit tables are insert-only.
-- **API keys:** `sk_test_` (free, watermarked) and `sk_live_`; shown once, stored hashed; scopes,
-  expiry, renew with grace period (`replaced_by`), revoke. Never log a key.
+- **API keys (adr/0141):** `@temenosjs/api-keys` beside Better Auth, lookup in `auth/api-keys.ts`.
+  A key acts for its maker within its scopes: give every new workspace route a scope with
+  `workspaceAccess(permission, { key: '<scope>' })` (no permission: `read` by default; a permission
+  without `key` closes the route to keys). Generation paths call `pinned(body)` and `isTest()` from
+  `common/api-key.ts`. Never log a key.
 - **Audit (adr/0139):** every data-changing route calls `audit({ action, target, changes })`
   (`common/audit.ts`) inside its `transaction()`; use `diff()` for changed fields; never secrets or
   document data. Add each new mutating route to `AUDITED` in `modules/audit/audit.test.ts`.
