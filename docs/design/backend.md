@@ -14,7 +14,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `GET /v1/templates/:id/schema` | JSON Schema plus rules |
 | `POST /v1/workspaces/:w/templates/:id/validate` | Free dry run: data stage, `layout: true` adds layout without a PDF (adr/0137) |
 | `POST /v1/workspaces/:w/templates/:id/generate` | One PDF now, streamed (adr/0135); signed link with jobs |
-| `POST /v1/html/render` | Raw HTML with the native renderer |
+| `POST /v1/workspaces/:w/html/render` | Raw HTML with the native renderer; `/html/validate` dry run; HTML templates (`kind: 'html'`) generate like any template (adr/0145) |
 | `POST /v1/templates/import` | HTML, pdfme, PDF form or bundle |
 | `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/workspaces/:w/assets` | Upload an image (`/import` copies one from a link); list, content by variant, soft delete (adr/0142); payload images and `maxDpi` prepared before each render (adr/0143); fonts and background PDFs later |

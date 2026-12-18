@@ -31,6 +31,20 @@ export interface BulkRequest {
   images?: readonly MemoryImage[] | undefined;
   /** The workspace fonts the template names (adr/0144). */
   fonts?: readonly OwnFont[] | undefined;
+  /**
+   * Each record's own template, data, images and fonts, for templates made per record such as
+   * HTML templates (adr/0145); `key` names the template for the pool. A `RenderError` it throws
+   * fails that record.
+   */
+  recordInput?: ((i: number) => Promise<RecordInput>) | undefined;
+}
+
+export interface RecordInput {
+  key: string;
+  template: unknown;
+  data: JsonValue;
+  images?: readonly MemoryImage[] | undefined;
+  fonts?: readonly OwnFont[] | undefined;
 }
 
 export interface BulkResult {
@@ -74,15 +88,22 @@ export function entryNames(records: readonly JsonValue[], nameField?: string): s
 }
 
 async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> {
-  const data = request.records[i] as JsonValue;
   try {
+    const own = request.recordInput ? await request.recordInput(i) : undefined;
+    const input: RecordInput = own ?? {
+      key: request.templateKey ?? 'template',
+      template: request.template,
+      data: request.records[i] as JsonValue,
+      images: request.images,
+      fonts: request.fonts,
+    };
     if (request.pool) {
       return await request.pool.render({
-        templateKey: request.templateKey ?? 'template',
-        template: request.template,
-        images: request.images,
-        fonts: request.fonts,
-        data,
+        templateKey: input.key,
+        template: input.template,
+        images: input.images,
+        fonts: input.fonts,
+        data: input.data,
         profile: request.profile,
         now: request.now,
         maxPages: request.maxPages,
@@ -90,10 +111,10 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
     }
     const chunks: Uint8Array[] = [];
     const written = await renderVersion((chunk) => void chunks.push(chunk.slice()), {
-      template: request.template,
-      images: request.images,
-      fonts: request.fonts,
-      data,
+      template: input.template,
+      images: input.images,
+      fonts: input.fonts,
+      data: input.data,
       profile: request.profile,
       now: request.now,
       maxPages: request.maxPages,

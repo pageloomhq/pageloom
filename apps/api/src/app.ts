@@ -14,6 +14,7 @@ import { auditRoutes } from './modules/audit/audit.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
+import { htmlRoutes } from './modules/html/html.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
 import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
@@ -46,7 +47,8 @@ export const app = createApp({
   .use(webhooksRoutes)
   .use(apiKeysRoutes)
   .use(assetsRoutes)
-  .use(fontsRoutes);
+  .use(fontsRoutes)
+  .use(htmlRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

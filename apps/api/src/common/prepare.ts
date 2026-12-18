@@ -111,7 +111,7 @@ export function scanTemplate(template: unknown) {
 }
 
 /** Fetches an image link, with the 24-hour cache per workspace revalidated by ETag or date. */
-async function fetchImage(url: string, path: string | undefined): Promise<Uint8Array> {
+export async function fetchImage(url: string, path: string | undefined): Promise<Uint8Array> {
   const key = `image-fetch:${sha(`${currentTenant() ?? ''} ${url}`)}`;
   const cached = await cache.get<{ etag?: string; modified?: string; data: string }>(key);
   const headers: Record<string, string> = {
@@ -174,7 +174,7 @@ async function fetchImage(url: string, path: string | undefined): Promise<Uint8A
   return clean;
 }
 
-async function cleaned(
+export async function cleaned(
   bytes: Uint8Array,
   path: string | undefined,
   fromLink = false,
@@ -205,7 +205,6 @@ function inline(value: string, path: string): Uint8Array {
   return new Uint8Array(Buffer.from(value.slice(comma + 1), 'base64'));
 }
 
-/** Prepares one render (or a job's records) in the current workspace. */
 /** Families of template fonts that are not built in: uploaded or copied into the workspace. */
 export function ownFontFamilies(template: unknown): string[] {
   const fonts = (template as { fonts?: unknown } | null)?.fonts;
@@ -217,6 +216,7 @@ export function ownFontFamilies(template: unknown): string[] {
   return [...names];
 }
 
+/** Prepares one render (or a job's records) in the current workspace. */
 export async function prepareRender(
   template: unknown,
   records: unknown[],

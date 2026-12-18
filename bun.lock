@@ -21,6 +21,8 @@
         "@pageloom/net": "workspace:*",
         "@pageloom/pdf": "workspace:*",
         "@pageloom/plugins": "workspace:*",
+        "@pageloom/print": "workspace:*",
+        "@pageloom/print-fonts-noto": "workspace:*",
         "@pageloom/print-images": "workspace:*",
         "@pageloom/worker": "workspace:*",
         "@sinclair/typebox": "0.34.52",

@@ -26,13 +26,14 @@ import {
 import { isTest, pinned } from '../../common/api-key';
 import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
+import { HtmlProblems, isHtmlDocument, prepareOne } from '../../common/html';
 import { prepareRender } from '../../common/prepare';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
 import { GenerateError } from '../generate/generate.schema';
-import { dataErrors, safeFileName } from '../generate/generate.service';
+import { dataErrors, htmlErrors, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import { type Job, JobError, type NewJob } from './jobs.schema';
@@ -136,10 +137,34 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       // Named by type: Bun gives the file its type from the extension, and storage checks it.
       const path = join(dir, row.output === 'zip' ? 'out.zip' : 'out.pdf');
       const now = new Date();
-      // Images become bytes once for the whole job (adr/0143).
-      const prepared = await prepareRender(JSON.parse(started.template), records);
+      const saved = JSON.parse(started.template);
+      // An HTML template becomes a v2 template per record (adr/0145); a designed one's images
+      // become bytes once for the whole job (adr/0143).
+      const html = isHtmlDocument(saved);
+      const prepared = html
+        ? { template: {}, records, images: [], fonts: [] }
+        : await prepareRender(saved, records);
       const parsed = prepared.template;
+      const recordInput = html
+        ? async (i: number) => {
+            let one: Awaited<ReturnType<typeof prepareOne>>;
+            try {
+              one = await prepareOne(saved, records[i] ?? null);
+            } catch (error) {
+              if (!(error instanceof HtmlProblems)) throw error;
+              throw new RenderError(htmlErrors(error));
+            }
+            return {
+              key: `${started.hash}:${i}${row.test ? ':test' : ''}`,
+              template: row.test ? withTestMark(one.template) : one.template,
+              data: one.data as JsonValue,
+              images: one.images,
+              fonts: one.fonts,
+            };
+          }
+        : undefined;
       const result = await renderBulk(path, {
+        recordInput,
         images: prepared.images,
         fonts: prepared.fonts,
         // A test key's job is free and marked on every page (adr/0141).
