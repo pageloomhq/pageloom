@@ -1,3 +1,5 @@
+import { Type } from '@sinclair/typebox';
+import type { DataSchemaNode } from '../../data/schema';
 import type {
   FontRef,
   FootnoteSettings,
@@ -150,7 +152,7 @@ const document = object<TemplateDocument>()(
     components: withDefault(record(blocks), {}),
     fonts: withDefault(list(fontRef), []),
     computed: withDefault(record(string), {}),
-    dataSchema: withDefault(jsonObject, {}),
+    dataSchema: withDefault(Type.Unsafe<DataSchemaNode>({ type: 'object' }), {}),
     sampleData: withDefault(jsonObject, {}),
     meta: withDefault(jsonObject, {}),
   },

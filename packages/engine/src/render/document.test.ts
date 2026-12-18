@@ -195,7 +195,6 @@ describe('layoutDocument', () => {
 
   test('reports what it would otherwise leave out', async () => {
     const cases: [unknown, string][] = [
-      [{ ...template(), dataSchema: {} }, 'dataSchema'],
       [template({}, [paragraph('a', { id: 'a', bookmark: true })]), 'a.bookmark'],
       [template({}, [paragraph('a', { id: 'a', breakBefore: 'column' })]), 'breakBefore'],
       [template({}, [build.block({ t: 'x-acme/thing', id: 'x' })]), 'Third-party'],
@@ -203,6 +202,24 @@ describe('layoutDocument', () => {
     for (const [input, reason] of cases) {
       await expect(layoutDocument(input, data, options)).rejects.toThrow(reason);
     }
+  });
+
+  test('checks the data against the data schema first, listing every problem', async () => {
+    const schema = {
+      type: 'object' as const,
+      required: ['name', 'total'],
+      properties: { total: { type: 'number' as const, minimum: 0 } },
+    };
+    const error = await layoutDocument(
+      { ...template(), dataSchema: schema },
+      { total: -1 },
+      options,
+    ).catch((e) => e);
+    expect(error).toBeInstanceOf(RenderError);
+    expect(error.errors.map((e: { code: string; path: string }) => [e.code, e.path])).toEqual([
+      ['data.required', 'name'],
+      ['data.range', 'total'],
+    ]);
   });
 
   test('renders the same with a font cache, which later renders use', async () => {

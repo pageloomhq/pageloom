@@ -1,3 +1,4 @@
+import type { DataSchemaNode } from '../../data/schema';
 import type { Block, CanvasItem } from './block';
 import type { Box, ImageSource, JsonObject, PdfPageRef } from './common';
 import type { FootnoteSettings, NumberScope, Style } from './text';
@@ -89,8 +90,8 @@ export type FontRef = {
   styles?: ('normal' | 'italic')[];
 };
 
-/** Free JSON until the validator (build item 2.9) defines it. */
-export type DataSchema = JsonObject;
+/** What the data must look like: a subset of JSON Schema (adr/0137, `checkDataSchema`). */
+export type DataSchema = DataSchemaNode;
 
 export type TemplateDocument = {
   formatVersion: 2;

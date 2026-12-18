@@ -19,5 +19,7 @@ export const env = defineEnv({
   RENDER_THREADS: t.Numeric({ default: 1, minimum: 1, maximum: 64 }),
   /** Time one record of a job may take before its thread is stopped. */
   RENDER_TIMEOUT_MS: t.Numeric({ default: 60_000, minimum: 1_000 }),
+  /** Requests per minute from one address (temenos default 300); the tests, all from one address, raise it. */
+  RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 300, minimum: 1 }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

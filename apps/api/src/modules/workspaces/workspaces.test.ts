@@ -16,6 +16,7 @@ const SAMPLE_BODIES: Record<string, unknown> = {
   },
   'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment': { version: 1 },
   'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': { version: 1, data: {} },
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': { version: 1, data: {} },
   'POST /v1/workspaces/:workspaceId/jobs': {
     templateId: 'x',
     version: 1,

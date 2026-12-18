@@ -23,6 +23,14 @@ export { textLength } from './commands/text';
 export type { PdfmeAsset } from './convert/pdfme/context';
 export { convertPdfme, type PdfmeOptions, type PdfmeResult } from './convert/pdfme/convert';
 export {
+  checkDataSchema,
+  type DataFormat,
+  type DataSchemaNode,
+  type DataType,
+  MOST_SCHEMA_DEPTH,
+} from './data/schema';
+export { type DataValidation, MOST_DATA_ERRORS, validateData } from './data/validate';
+export {
   ERROR_CODES,
   type ErrorCode,
   type PageloomError,
