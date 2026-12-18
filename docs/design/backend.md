@@ -20,7 +20,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/assets` | Upload or import image, font, background PDF |
 | `POST /v1/webhooks` | Job, template, key and credit events |
 | `GET /v1/workspaces/:w/credits`, `.../usage` | Balance, plan, ledger and usage (adr/0138); `POST /v1/admin/workspaces/:w/credits` grants |
-| `GET /v1/audit-events` | Audit log |
+| `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
 
 **Conventions:** camelCase JSON over HTTPS, `/v1`; one error shape `{ statusCode, error, message, code, requestId }` (temenos, adr/0133) listing every validation problem in `fields`; request IDs; cursor pagination; rate-limit headers; `Idempotency-Key` on every POST (never billed twice); additive changes anytime, breaking changes need `/v2` with 12 months of support. **Environments:** draft, staging, production; keys pinned to an environment or version; rollback.
 

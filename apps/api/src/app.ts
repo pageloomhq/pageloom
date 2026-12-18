@@ -6,8 +6,10 @@ import { s3 } from '@temenosjs/s3';
 import { Elysia } from 'elysia';
 import { createApp, tenantFromPath } from 'temenos';
 import { auth } from './auth/auth';
+import { auditContext } from './common/audit';
 import { env } from './config/env';
 import { db } from './database/db';
+import { auditRoutes } from './modules/audit/audit.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
@@ -37,6 +39,7 @@ export const app = createApp({
   tenant: tenantFromPath('/v1/workspaces'),
   security: { rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' } },
 })
+  .use(auditContext)
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
   .use(cache)
@@ -47,7 +50,8 @@ export const app = createApp({
   .use(generateRoutes)
   .use(jobsRoutes)
   .use(creditsRoutes)
-  .use(creditsAdminRoutes);
+  .use(creditsAdminRoutes)
+  .use(auditRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

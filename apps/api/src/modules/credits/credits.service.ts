@@ -4,6 +4,7 @@
 import { creditLedger, organization, usageEvent, workspaceSettings } from '@pageloom/db';
 import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction, withTenant } from 'temenos';
+import { audit } from '../../common/audit';
 import { db } from '../../database/db';
 import type { Credits, UsageEntry } from './credits.schema';
 import { CreditsError } from './credits.schema';
@@ -155,7 +156,7 @@ export const creditsService = {
     return withTenant(workspaceId, () =>
       transaction(async () => {
         await lockCredits();
-        await db
+        const inserted = await db
           .insert(creditLedger)
           .values({
             id: Bun.randomUUIDv7(),
@@ -165,7 +166,15 @@ export const creditsService = {
             note: options.note,
             createdBy: options.by ?? null,
           })
-          .onConflictDoNothing();
+          .onConflictDoNothing()
+          .returning({ id: creditLedger.id });
+        if (inserted.length === 0) return;
+        await audit({
+          action: 'credits.granted',
+          target: { type: 'workspace', id: workspaceId },
+          changes: { credits: { after: amount }, note: { after: options.note } },
+          actor: options.by ? { id: options.by, type: 'admin' } : { id: null, type: 'system' },
+        });
       }),
     );
   },

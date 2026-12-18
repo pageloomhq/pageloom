@@ -1,0 +1,228 @@
+// The audit log (build item 3.6, adr/0139): every mutating route writes an event in its own
+// transaction, chained per workspace; the chain shows any forged or changed event.
+import { describe, expect, it } from 'bun:test';
+import { build, type TemplateDocument } from '@pageloom/core';
+import { SQL } from 'bun';
+import { hasDatabase } from '../../../test/env';
+import { addMember, json, type Session, signUp } from '../../../test/helpers';
+import { app } from '../../app';
+
+const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
+const invoice: TemplateDocument = build.template(
+  [build.section([build.heading(1, [build.text('Invoice '), build.field('number')])])],
+  fonts,
+);
+
+/**
+ * The audit action of each route that changes data. A new mutating route fails the first test
+ * until it is listed here, with its action or the reason it writes none.
+ */
+const AUDITED: Record<string, string> = {
+  'POST /v1/admin/workspaces/:workspaceId/credits': 'credits.granted',
+  'POST /v1/workspaces/:workspaceId/jobs': 'job.started',
+  'PATCH /v1/workspaces/:workspaceId/settings': 'workspace.settings_changed',
+  'POST /v1/workspaces/:workspaceId/templates': 'template.created',
+  'PUT /v1/workspaces/:workspaceId/templates/:templateId/draft': 'template.draft_saved',
+  'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment':
+    'template.deployed',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment/rollback':
+    'template.rolled_back',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/publish': 'template.published',
+  // Changes no data: a generation is recorded as usage and in the credit ledger (adr/0138).
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': 'none: usage and ledger',
+  // A dry run changes nothing.
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
+};
+
+const ws = (s: Session) => `/v1/workspaces/${s.workspaceId}`;
+
+async function events(s: Session, query = '') {
+  const page = await json(await s.call(`${ws(s)}/audit-events${query}`));
+  return page.events as { action: string; actorId: string | null; [k: string]: unknown }[];
+}
+
+/** Runs `query` as the app role inside the workspace, as the api does. */
+async function asWorkspace<T>(workspaceId: string, query: (sql: SQL) => Promise<T>): Promise<T> {
+  const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+  try {
+    return await sql.begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${workspaceId}, true)`;
+      return query(tx as unknown as SQL);
+    });
+  } finally {
+    await sql.close();
+  }
+}
+
+describe.skipIf(!hasDatabase)('audit', () => {
+  it('lists an audit action for every route that changes data', () => {
+    const mutating = app.routes
+      .filter((route) => !['GET', 'HEAD', 'OPTIONS'].includes(route.method))
+      .filter((route) => route.path.startsWith('/v1/'))
+      .map((route) => `${route.method} ${route.path.replace(/\/$/, '')}`)
+      .sort();
+    expect(mutating).toEqual(Object.keys(AUDITED).sort());
+  });
+
+  it('records each change with actor, target, changes and request, and the chain holds', async () => {
+    const ann = await signUp('Ann');
+    const base = `${ws(ann)}/templates`;
+    const created = await json(
+      await ann.call(base, { body: { name: 'Invoice', template: invoice } }),
+    );
+    const id = created.id as string;
+    const saved = await ann.call(`${base}/${id}/draft`, {
+      method: 'PUT',
+      body: { template: invoice, revision: created.revision ?? 1 },
+    });
+    expect(saved.status).toBe(200);
+    await ann.call(`${base}/${id}/publish`, { method: 'POST' });
+    await ann.call(`${base}/${id}/publish`, { method: 'POST' });
+    await ann.call(`${base}/${id}/environments/production`, {
+      method: 'PUT',
+      body: { version: 1 },
+    });
+    await ann.call(`${base}/${id}/environments/production`, {
+      method: 'PUT',
+      body: { version: 2 },
+    });
+    await ann.call(`${base}/${id}/environments/production/rollback`, { method: 'POST' });
+    await ann.call(`${ws(ann)}/settings`, { method: 'PATCH', body: { pdfExpiryDays: 7 } });
+    const job = await ann.call(`${ws(ann)}/jobs`, {
+      body: { templateId: id, version: 1, output: 'zip', records: [{ number: '1' }] },
+    });
+    expect(job.status).toBe(201);
+
+    const log = (await events(ann)).reverse();
+    expect(log.map((e) => e.action)).toEqual([
+      'credits.granted',
+      'template.created',
+      'template.draft_saved',
+      'template.published',
+      'template.published',
+      'template.deployed',
+      'template.deployed',
+      'template.rolled_back',
+      'workspace.settings_changed',
+      'job.started',
+    ]);
+    expect(log[0]).toMatchObject({ actorType: 'system', actorId: null });
+    for (const e of log.slice(1)) {
+      expect(e).toMatchObject({ actorId: ann.userId, actorType: 'user' });
+      expect(typeof e.requestId).toBe('string');
+      expect(typeof e.ip).toBe('string');
+    }
+    expect(log[1]).toMatchObject({ targetType: 'template', targetId: id });
+    expect(log[6]?.changes).toEqual({ production: { before: 1, after: 2 } });
+    expect(log[7]?.changes).toEqual({ production: { before: 2, after: 1 } });
+    expect(log[8]?.changes).toEqual({ pdfExpiryDays: { before: 30, after: 7 } });
+    // Document data never reaches the log: the job records only how many records it had.
+    expect(log[9]?.changes).toMatchObject({ records: { after: 1 } });
+    expect(JSON.stringify(log)).not.toContain('"number":"1"');
+
+    const verified = await json(await ann.call(`${ws(ann)}/audit-events/verify`));
+    expect(verified).toMatchObject({ ok: true, events: 10, brokenAt: null });
+
+    const filtered = await events(ann, '?action=template.deployed');
+    expect(filtered).toHaveLength(2);
+    const firstPage = await json(await ann.call(`${ws(ann)}/audit-events?limit=4`));
+    expect(firstPage.events).toHaveLength(4);
+    const secondPage = await json(
+      await ann.call(`${ws(ann)}/audit-events?limit=4&before=${firstPage.next}`),
+    );
+    expect(secondPage.events[0].seq).toBe(firstPage.events[3].seq - 1);
+
+    const exported = await ann.call(`${ws(ann)}/audit-events/export`);
+    expect(exported.headers.get('content-type')).toContain('application/x-ndjson');
+    const lines = (await exported.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(lines.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('records invitations and role changes made through Better Auth', async () => {
+    const ann = await signUp('Ann');
+    const bob = await signUp('Bob');
+    await addMember(ann, bob, 'viewer');
+    const members = await json(await ann.call(`${ws(ann)}/members`));
+    const bobMember = members.find((m: { userId: string }) => m.userId === bob.userId);
+    const changed = await ann.call('/api/auth/organization/update-member-role', {
+      body: { memberId: bobMember.id, role: 'editor', organizationId: ann.workspaceId },
+    });
+    expect(changed.status).toBe(200);
+    const log = (await events(ann)).reverse().map((e) => e.action);
+    expect(log).toEqual([
+      'credits.granted',
+      'invitation.created',
+      'member.joined',
+      'member.role_changed',
+    ]);
+    const [roleChange] = await events(ann, '?action=member.role_changed');
+    expect(roleChange).toMatchObject({
+      actorId: ann.userId,
+      changes: { role: { before: 'viewer', after: 'editor' } },
+    });
+  });
+
+  it('shows only owners and admins the log', async () => {
+    const ann = await signUp('Ann');
+    const eve = await signUp('Eve');
+    await addMember(ann, eve, 'editor');
+    expect((await eve.call(`${ws(ann)}/audit-events`)).status).toBe(403);
+    expect((await eve.call(`${ws(ann)}/audit-events/verify`)).status).toBe(403);
+  });
+
+  it('finds a forged or out-of-order event', async () => {
+    const ann = await signUp('Ann');
+    await ann.call(`${ws(ann)}/settings`, { method: 'PATCH', body: { pdfExpiryDays: 9 } });
+    await asWorkspace(
+      ann.workspaceId,
+      (sql) => sql`insert into audit_event
+        (id, seq, action, actor_type, target_type, created_at, prev_hash, hash)
+        values (${Bun.randomUUIDv7()}, 3, 'credits.granted', 'system', 'workspace', now(),
+                ${'0'.repeat(64)}, ${'f'.repeat(64)})`,
+    );
+    expect(await json(await ann.call(`${ws(ann)}/audit-events/verify`))).toMatchObject({
+      ok: false,
+      events: 2,
+      brokenAt: 3,
+    });
+    // Nor can an event be changed or removed.
+    await expect(
+      asWorkspace(ann.workspaceId, (sql) => sql`update audit_event set action = 'x'`),
+    ).rejects.toThrow(/insert-only/);
+  });
+
+  it('seals the day before in a table row and a file', async () => {
+    const ann = await signUp('Ann');
+    const yesterday = new Date(Date.now() - 86_400_000);
+    // An event from yesterday (its hash is not checked here).
+    await asWorkspace(
+      ann.workspaceId,
+      (sql) => sql`insert into audit_event
+        (id, seq, action, actor_type, target_type, created_at, prev_hash, hash)
+        values (${Bun.randomUUIDv7()}, 0, 'test.event', 'system', 'workspace', ${yesterday},
+                ${'0'.repeat(64)}, ${'a'.repeat(64)})`,
+    );
+    // Twice: a second run changes nothing.
+    for (let run = 0; run < 2; run += 1) {
+      const cron = Bun.spawn(['bun', 'test/run-cron.ts', 'seal-audit-log'], {
+        cwd: `${import.meta.dir}/../../..`,
+        env: process.env,
+        stderr: 'pipe',
+      });
+      expect(await cron.exited, await new Response(cron.stderr).text()).toBe(0);
+    }
+    const seals = await asWorkspace(
+      ann.workspaceId,
+      (sql) => sql`select day, seq, hash, file_key from audit_seal`,
+    );
+    expect(seals).toHaveLength(1);
+    expect(seals[0]).toMatchObject({
+      day: yesterday.toISOString().slice(0, 10),
+      hash: 'a'.repeat(64),
+    });
+    expect(typeof seals[0].file_key).toBe('string');
+  });
+});

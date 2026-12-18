@@ -9,6 +9,8 @@ export const statements = {
   workspace: ['update'],
   /** Templates, assets and generation (3.2 onwards); `release` deploys to production and rolls back. */
   content: ['write', 'release'],
+  /** The audit log (3.6): owners and admins read and export it. */
+  audit: ['read'],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -19,12 +21,14 @@ export const roles = {
     ...ownerAc.statements,
     workspace: ['update'],
     content: ['write', 'release'],
+    audit: ['read'],
   }),
   /** Members, invitations and settings. */
   admin: ac.newRole({
     ...adminAc.statements,
     workspace: ['update'],
     content: ['write', 'release'],
+    audit: ['read'],
   }),
   /** Templates, assets and generation, and staging; not production. */
   editor: ac.newRole({ content: ['write'] }),

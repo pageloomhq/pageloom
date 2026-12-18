@@ -43,9 +43,10 @@ too, and read `apps/api/node_modules/temenos/llms-full.txt` rather than guessing
 - **Money and credits** are integers. Ledger, usage and audit tables are insert-only.
 - **API keys:** `sk_test_` (free, watermarked) and `sk_live_`; shown once, stored hashed; scopes,
   expiry, renew with grace period (`replaced_by`), revoke. Never log a key.
-- **Audit:** every data-changing route calls `audit(tx, { action, target, changes })` in the same
-  transaction; a test enumerates mutating routes and fails if one does not audit. Hash-chain per
-  workspace (`prev_hash`, `hash`). Never log secrets or PDF data.
+- **Audit (adr/0139):** every data-changing route calls `audit({ action, target, changes })`
+  (`common/audit.ts`) inside its `transaction()`; use `diff()` for changed fields; never secrets or
+  document data. Add each new mutating route to `AUDITED` in `modules/audit/audit.test.ts`.
+  Better Auth workspace events are audited in `auth/workspace-hooks.ts`.
 - **Webhooks:** HMAC-SHA256 signature over timestamp + body, unique event IDs, retries with backoff
   for 3 days, then pause the endpoint and email the owner.
 - **Migrations:** drizzle-kit generated, committed, reviewed; expand then contract; never drop a
