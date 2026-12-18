@@ -1,5 +1,5 @@
 # Development services only. Credentials are for local use and ports bind to localhost.
-# The object storage server is chosen in Phase 3: see docs/design/architecture.md.
+# Object storage is SeaweedFS with its S3 gateway (adr/0136); the bucket `pageloom` is made on start.
 name: pageloom
 
 services:
@@ -34,6 +34,39 @@ services:
       timeout: 5s
       retries: 10
 
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56
+    command:
+      [
+        "server",
+        "-dir=/data",
+        "-master.volumeSizeLimitMB=256",
+        "-s3",
+        "-s3.port=8333",
+        "-s3.config=/etc/seaweedfs/s3.json",
+      ]
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - seaweedfs-data:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9333/cluster/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Makes the bucket once SeaweedFS answers; doing it again is harmless.
+  seaweedfs-bucket:
+    image: chrislusf/seaweedfs:4.56
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    entrypoint:
+      ["sh", "-c", "echo 's3.bucket.create -name pageloom' | weed shell -master=seaweedfs:9333"]
+    restart: "no"
+
 volumes:
   postgres-data:
   redis-data:
+  seaweedfs-data:

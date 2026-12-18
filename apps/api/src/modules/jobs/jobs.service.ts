@@ -1,0 +1,244 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { JsonValue } from '@pageloom/core';
+import { generationJob, templateVersion, workspaceSettings } from '@pageloom/db';
+import { RenderError } from '@pageloom/engine';
+import {
+  type BulkOutput,
+  MOST_MERGED_RECORDS,
+  RecordError,
+  renderBulk,
+} from '@pageloom/worker/bulk';
+import { createRenderPool, type RenderPool, RenderTimeout } from '@pageloom/worker/pool';
+import { and, desc, eq } from 'drizzle-orm';
+import {
+  job,
+  NotFoundException,
+  queue,
+  type Static,
+  storage,
+  transaction,
+  withTenant,
+} from 'temenos';
+import { env } from '../../config/env';
+import { db } from '../../database/db';
+import { safeFileName } from '../generate/generate.service';
+import { templatesService } from '../templates/templates.service';
+import { type Job, JobError, type NewJob } from './jobs.schema';
+
+type Row = typeof generationJob.$inferSelect;
+
+const LINK_SECONDS = 15 * 60;
+/** `done` is saved every this many records, so a client can show progress. */
+const PROGRESS_EVERY = 100;
+
+async function shape(row: Row, version: number): Promise<Static<typeof Job>> {
+  const live = row.status === 'succeeded' && row.fileKey && (row.expiresAt ?? 0) > new Date();
+  return {
+    id: row.id,
+    templateId: row.templateId,
+    version,
+    output: row.output as BulkOutput,
+    status: row.status as Static<typeof Job>['status'],
+    records: row.records,
+    done: row.done,
+    fileName: row.fileName,
+    pages: row.pages,
+    size: row.fileSize,
+    error: (row.error as Record<string, unknown> | null) ?? null,
+    createdAt: row.createdAt,
+    finishedAt: row.finishedAt,
+    expiresAt: row.expiresAt,
+    ...(live && {
+      url: await storage.signedUrl(row.fileKey as string, { expiresIn: LINK_SECONDS }),
+    }),
+  };
+}
+
+const withVersion = () =>
+  db
+    .select({ job: generationJob, version: templateVersion.number })
+    .from(generationJob)
+    .innerJoin(templateVersion, eq(templateVersion.id, generationJob.versionId));
+
+let pool: RenderPool | undefined;
+/** The render threads of this process, started with its first job. */
+const renderPool = () =>
+  (pool ??= createRenderPool({ size: env.RENDER_THREADS, timeoutMs: env.RENDER_TIMEOUT_MS }));
+
+/** Runs one job: renders every record, stores the file, and records the outcome. */
+async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
+  await withTenant(workspaceId, async () => {
+    const started = await transaction(async () => {
+      const [found] = await db
+        .select({
+          job: generationJob,
+          template: templateVersion.template,
+          profile: templateVersion.profile,
+          hash: templateVersion.hash,
+        })
+        .from(generationJob)
+        .innerJoin(templateVersion, eq(templateVersion.id, generationJob.versionId))
+        .where(eq(generationJob.id, jobId))
+        .for('update', { of: generationJob });
+      // Delivery is at least once: a job that already finished is left as it is.
+      if (!found || found.job.status === 'succeeded' || found.job.status === 'failed') return;
+      const [settings] = await db.select().from(workspaceSettings);
+      await db
+        .update(generationJob)
+        .set({ status: 'running', startedAt: new Date(), done: 0 })
+        .where(eq(generationJob.id, jobId));
+      return { ...found, expiryDays: settings?.pdfExpiryDays ?? 30 };
+    });
+    if (!started) return;
+    const { job: row } = started;
+    const finish = (values: Partial<Row>) =>
+      transaction(() =>
+        db
+          .update(generationJob)
+          .set({ ...values, finishedAt: new Date(), inputKey: null })
+          .where(eq(generationJob.id, jobId)),
+      );
+    const input = row.inputKey ? await storage.get(row.inputKey) : null;
+    if (!input) {
+      await finish({
+        status: 'failed',
+        error: { code: 'INPUT_MISSING', message: 'The records are gone.' },
+      });
+      return;
+    }
+    const records = JSON.parse(await input.text()) as JsonValue[];
+    const dir = await mkdtemp(join(tmpdir(), 'pageloom-job-'));
+    try {
+      // Named by type: Bun gives the file its type from the extension, and storage checks it.
+      const path = join(dir, row.output === 'zip' ? 'out.zip' : 'out.pdf');
+      const now = new Date();
+      const result = await renderBulk(path, {
+        template: JSON.parse(started.template),
+        profile: started.profile,
+        now,
+        records,
+        output: row.output as BulkOutput,
+        nameField: row.nameField ?? undefined,
+        maxPages: env.GENERATE_MAX_PAGES,
+        pool: renderPool(),
+        templateKey: started.hash,
+        onProgress: async (done) => {
+          if (done % PROGRESS_EVERY !== 0 || done === records.length) return;
+          await transaction(() =>
+            db.update(generationJob).set({ done }).where(eq(generationJob.id, jobId)),
+          );
+        },
+      });
+      const stored = await storage.put(Bun.file(path), {
+        folder: 'outputs',
+        allow: [row.output === 'zip' ? 'application/zip' : 'application/pdf'],
+      });
+      await finish({
+        status: 'succeeded',
+        done: records.length,
+        fileKey: stored.key,
+        fileSize: stored.size,
+        pages: result.pages,
+        expiresAt: new Date(now.getTime() + started.expiryDays * 86_400_000),
+      });
+    } catch (error) {
+      // A record the engine refuses fails the job for good; anything else is tried again.
+      const refused = error instanceof RecordError ? error : undefined;
+      if (!refused && !(error instanceof RenderError)) throw error;
+      if (refused?.error instanceof RenderTimeout) {
+        await finish({
+          status: 'failed',
+          error: {
+            code: 'RENDER_TIMEOUT',
+            message: `A record took longer than ${env.RENDER_TIMEOUT_MS} ms.`,
+            record: refused.record,
+          },
+        });
+      } else {
+        const errors = refused
+          ? (refused.error as RenderError).errors
+          : (error as RenderError).errors;
+        await finish({
+          status: 'failed',
+          error: {
+            code: 'RENDER_FAILED',
+            message: errors[0]?.message ?? 'The document could not be rendered.',
+            ...(refused && { record: refused.record }),
+            errors,
+          },
+        });
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    if (row.inputKey) await storage.delete(row.inputKey);
+  });
+}
+
+/** The render job: the api adds it; the worker runs it (adr/0136). */
+export const renderJob = job('render-bulk', run, {
+  retry: { attempts: 3, backoff: 'exponential', delay: 30 },
+});
+
+// The records are kept only encrypted, and only until the job has run (docs/design/backend.md,
+// "Privacy"). They are never logged.
+export const jobsService = {
+  async create(workspaceId: string, userId: string, body: Static<typeof NewJob>) {
+    if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
+      throw JobError.MERGED_TOO_MANY();
+    }
+    const version = await templatesService.resolve(body.templateId, body);
+    const id = Bun.randomUUIDv7();
+    const input = await storage.put(
+      new Blob([JSON.stringify(body.records)], { type: 'application/json' }),
+      { folder: 'inputs', pii: true },
+    );
+    const row = await transaction(async () => {
+      const [found] = await db
+        .select({ id: templateVersion.id })
+        .from(templateVersion)
+        .where(
+          and(
+            eq(templateVersion.templateId, body.templateId),
+            eq(templateVersion.number, version.number),
+          ),
+        );
+      const [inserted] = await db
+        .insert(generationJob)
+        .values({
+          id,
+          templateId: body.templateId,
+          versionId: (found as { id: string }).id,
+          output: body.output,
+          records: body.records.length,
+          nameField: body.nameField ?? null,
+          fileName: safeFileName(body.fileName ?? 'documents').replace(
+            /\.pdf$/i,
+            body.output === 'zip' ? '.zip' : '.pdf',
+          ),
+          inputKey: input.key,
+          createdBy: userId,
+        })
+        .returning();
+      return inserted as Row;
+    });
+    await queue.add(renderJob, { workspaceId, jobId: id }, { key: id });
+    return shape(row, version.number);
+  },
+
+  async get(jobId: string) {
+    const found = await transaction(() => withVersion().where(eq(generationJob.id, jobId)));
+    const [first] = found;
+    if (!first) throw new NotFoundException('Job not found');
+    return shape(first.job, first.version);
+  },
+
+  async list() {
+    const rows = await transaction(() =>
+      withVersion().orderBy(desc(generationJob.createdAt)).limit(50),
+    );
+    return Promise.all(rows.map((r) => shape(r.job, r.version)));
+  },
+};

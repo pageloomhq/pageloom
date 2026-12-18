@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "pageloom",
+      "credentials": [{ "accessKey": "pageloom", "secretKey": "pageloom-local-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

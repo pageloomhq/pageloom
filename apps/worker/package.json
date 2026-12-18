@@ -4,11 +4,14 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./render": "./src/render.ts"
+    "./render": "./src/render.ts",
+    "./bulk": "./src/bulk.ts",
+    "./pool": "./src/pool.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test --pass-with-no-tests",
+    "bulk-budget": "bun run scripts/bulk-budget.ts"
   },
   "dependencies": {
     "@pageloom/core": "workspace:*",
@@ -16,6 +19,7 @@
     "@pageloom/engine": "workspace:*",
     "@pageloom/plugins": "workspace:*",
     "@pageloom/print-fonts-noto": "workspace:*",
+    "fflate": "0.8.3",
     "harfbuzzjs": "1.6.4"
   }
 }

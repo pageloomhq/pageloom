@@ -16,7 +16,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/templates/:id/generate` | One PDF now, streamed (adr/0135); signed link with jobs |
 | `POST /v1/html/render` | Raw HTML with the native renderer |
 | `POST /v1/templates/import` | HTML, pdfme, PDF form or bundle |
-| `POST /v1/jobs` | Bulk or async (merged, zip, per-row naming) |
+| `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/assets` | Upload or import image, font, background PDF |
 | `POST /v1/webhooks` | Job, template, key and credit events |
 | `GET /v1/audit-events` | Audit log |

@@ -16,10 +16,17 @@ const SAMPLE_BODIES: Record<string, unknown> = {
   },
   'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment': { version: 1 },
   'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': { version: 1, data: {} },
+  'POST /v1/workspaces/:workspaceId/jobs': {
+    templateId: 'x',
+    version: 1,
+    output: 'zip',
+    records: [{}],
+  },
 };
 // A value for each path parameter after the workspace, so the walk reaches the guard.
 const SAMPLE_PARAMS: Record<string, string> = {
   templateId: '01a28491-3c24-72d0-9a37-e5a8f89b3b3e',
+  jobId: '01a28491-3c24-72d0-9a37-e5a8f89b3b3f',
   number: '1',
   environment: 'staging',
 };
