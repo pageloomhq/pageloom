@@ -1,0 +1,27 @@
+// The render worker: runs the jobs the api adds (`RUN_JOBS=false` there) and the crons, and serves only
+// `/health`, `/ready` and `/metrics`. Same jobs, same queue prefix as the api (adr/0136).
+import { drizzle } from '@temenosjs/drizzle';
+import { createApp, logger } from 'temenos';
+import { cache, files, queue } from './common/infra';
+import { env } from './config/env';
+import { db } from './database/db';
+import { sealAuditLog } from './modules/audit/audit.service';
+import { renderJob } from './modules/jobs/jobs.service';
+import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
+
+export const worker = createApp({ docs: { enabled: false } })
+  .use(drizzle(db, { tenant: { rls: true } }))
+  .use(cache)
+  .use(queue({ process: true }))
+  .use(files)
+  .use(renderJob)
+  .use(deliverWebhook)
+  // A finished job emits webhook events here, so their deliveries are queued from here too.
+  .use(webhookListeners)
+  .use(sealAuditLog);
+
+if (import.meta.main) {
+  if (!env.REDIS_URL)
+    throw new Error('The worker needs REDIS_URL: without a queue there is nothing to run.');
+  worker.listen(env.WORKER_PORT, () => logger.info('worker started', { port: env.WORKER_PORT }));
+}

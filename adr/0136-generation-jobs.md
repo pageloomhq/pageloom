@@ -22,8 +22,12 @@ budget". One PDF now is adr/0135. Per-record sections and the 50,000-page merge 
   record the engine refuses fails the job for good (`RENDER_FAILED` with the record's index and the
   engine's errors, or `RENDER_TIMEOUT`); other errors are retried (3 tries).
 - **Separate worker.** The owner chose a `process: false` option for `@temenosjs/bullmq` (temenos PR 66)
-  so the api adds jobs and a worker process runs them. Until it is released, api instances also run
-  render jobs.
+  so the api adds jobs and a worker process runs them. Released in @temenosjs/bullmq 1.1.0: in
+  production the api runs with `RUN_JOBS=false` and `bun run --cwd apps/api worker` (`src/worker.ts`:
+  the render and webhook jobs, their listeners and the crons, serving only `/health`, `/ready` and
+  `/metrics` on `WORKER_PORT`) does the work. `RUN_JOBS` defaults to `true`, so one process still runs
+  everything locally and in tests. The worker entry lives in `apps/api` because the jobs are its
+  modules; `apps/worker` stays the render library both import.
 - **Render threads.** Each record renders on a pool thread (`@pageloom/worker/pool`) with a time limit
   (`RENDER_TIMEOUT_MS`, default 60 s) and a heap limit; a thread that runs over is terminated and
   replaced. One thread per process by default (`RENDER_THREADS`): a render already keeps more than one
