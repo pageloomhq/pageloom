@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!.claude", "!docs", "!tests/golden", "!packages/core/schema", "!**/*.md", "!apps/worker/test-files"]
+    "includes": [
+      "**",
+      "!.claude",
+      "!docs",
+      "!tests/golden",
+      "!packages/core/schema",
+      "!**/*.md",
+      "!apps/worker/test-files"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
