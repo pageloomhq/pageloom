@@ -1,15 +1,16 @@
 import { routes } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { CreditsError } from '../credits/credits.schema';
 import { TemplateError, TemplateParams } from '../templates/templates.schema';
 import { GenerateBody, GenerateError, ValidateBody, Validation } from './generate.schema';
 import { generateService } from './generate.service';
 
-// Generating will cost credits (3.5), so it takes an editor; viewers read templates only.
+// Generating costs credits, so it takes an editor; viewers read templates only.
 const generate = workspaceAccess({ content: ['write'] });
 
 export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   tag: 'Generate',
-  errors: { ...TemplateError, ...GenerateError },
+  errors: { ...TemplateError, ...GenerateError, ...CreditsError },
 })
   .post(
     '/:templateId/validate',
@@ -34,7 +35,10 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   )
   .post(
     '/:templateId/generate',
-    ({ params, body }) => generateService.generate(params.templateId, body),
+    ({ params, body, headers }) =>
+      generateService.generate(params.workspaceId, params.templateId, body, {
+        idempotencyKey: headers['idempotency-key'],
+      }),
     {
       params: TemplateParams,
       body: GenerateBody,
@@ -42,7 +46,7 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       bodyLimit: '10mb',
       detail: {
         description:
-          'One PDF now, streamed (application/pdf). Pin an environment or a version number.',
+          'One PDF now, streamed (application/pdf). Pin an environment or a version number. Costs one credit per page, taken once per Idempotency-Key; refunded when the PDF is not finished.',
       },
     },
   );

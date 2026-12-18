@@ -1,17 +1,18 @@
 import { routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { CreditsError } from '../credits/credits.schema';
 import { GenerateError } from '../generate/generate.schema';
 import { TemplateError } from '../templates/templates.schema';
 import { Job, JobError, JobParams, NewJob } from './jobs.schema';
 import { jobsService, renderJob } from './jobs.service';
 
 const read = workspaceAccess();
-// Jobs will cost credits (3.5), so starting one takes an editor.
+// Jobs cost credits, so starting one takes an editor.
 const start = workspaceAccess({ content: ['write'] });
 
 export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   tag: 'Jobs',
-  errors: { ...TemplateError, ...GenerateError, ...JobError },
+  errors: { ...TemplateError, ...GenerateError, ...JobError, ...CreditsError },
 })
   .use(renderJob)
   .post('/', ({ params, body, user }) => jobsService.create(params.workspaceId, user.id, body), {

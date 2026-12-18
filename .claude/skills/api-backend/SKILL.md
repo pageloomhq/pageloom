@@ -28,15 +28,18 @@ too, and read `apps/api/node_modules/temenos/llms-full.txt` rather than guessing
   temenos exceptions or module `errors({...})`, never build bodies. Validation lists every field (`fields`).
 - **Every response** carries `X-Request-Id`; rate-limit headers on API-key routes.
 - **Workspace isolation:** routes live under `/v1/workspaces/:workspaceId` (the tenant) with
-  `beforeHandle: workspaceAccess(permission?)` (404 to non-members). Workspace-owned tables use
+  `guard: workspaceAccess(permission?)` (a temenos guard: 404 to non-members, before validation). Workspace-owned tables use
   `tenantId()` + `tenantPolicy()` + `.enableRLS()` and get `FORCE ROW LEVEL SECURITY` in a migration;
   query them inside `transaction()`. The app connects as `pageloom_app` (not the owner). The isolation
-  test walks every workspace route; add a sample body there for a new route that takes one.
-- temenos sets the tenant only on the outermost `transaction()`, so `testApp(app, { database:
-  'rollback' })` does not apply row-level security: api tests run the app on a real port instead.
-- **Billing:** validate → check credits → queue → render → record one `usage_event` and one
-  `credit_ledger` debit **in the same transaction**. Rejected, invalid and failed requests are free.
-  `Idempotency-Key` replays return the original result without a second charge.
+  test walks every workspace route without bodies (the guard answers first).
+- temenos 1.5's rollback test mode with the real Better Auth login answers 401 on app routes, so api
+  tests run the app on a real port with unique data (adr/0133).
+- **Billing (adr/0138):** `creditsService` in `modules/credits`. Direct generate: validate → layout →
+  `hold` (402 when short; debit per Idempotency-Key) → stream → `record` usage, or `refund` when
+  the PDF is not finished. Jobs: `require` one credit per record at queue time; `record(..., { debit:
+  true })` in the transaction that marks the job succeeded. Rejected, invalid and failed requests are
+  free; a source is never debited twice (unique `(kind, source)`). Plans: `can`/`limit` in
+  `common/entitlements.ts`.
 - **Money and credits** are integers. Ledger, usage and audit tables are insert-only.
 - **API keys:** `sk_test_` (free, watermarked) and `sk_live_`; shown once, stored hashed; scopes,
   expiry, renew with grace period (`replaced_by`), revoke. Never log a key.

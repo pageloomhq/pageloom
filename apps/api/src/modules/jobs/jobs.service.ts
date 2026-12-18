@@ -21,8 +21,11 @@ import {
   transaction,
   withTenant,
 } from 'temenos';
+import { limit } from '../../common/entitlements';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
+import { CreditsError } from '../credits/credits.schema';
+import { creditsService } from '../credits/credits.service';
 import { GenerateError } from '../generate/generate.schema';
 import { dataErrors, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
@@ -78,6 +81,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           template: templateVersion.template,
           profile: templateVersion.profile,
           hash: templateVersion.hash,
+          number: templateVersion.number,
         })
         .from(generationJob)
         .innerJoin(templateVersion, eq(templateVersion.id, generationJob.versionId))
@@ -94,13 +98,14 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
     });
     if (!started) return;
     const { job: row } = started;
-    const finish = (values: Partial<Row>) =>
-      transaction(() =>
-        db
+    const finish = (values: Partial<Row>, also?: () => Promise<void>) =>
+      transaction(async () => {
+        await db
           .update(generationJob)
           .set({ ...values, finishedAt: new Date(), inputKey: null })
-          .where(eq(generationJob.id, jobId)),
-      );
+          .where(eq(generationJob.id, jobId));
+        await also?.();
+      });
     const input = row.inputKey ? await storage.get(row.inputKey) : null;
     if (!input) {
       await finish({
@@ -136,14 +141,27 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         folder: 'outputs',
         allow: [row.output === 'zip' ? 'application/zip' : 'application/pdf'],
       });
-      await finish({
-        status: 'succeeded',
-        done: records.length,
-        fileKey: stored.key,
-        fileSize: stored.size,
-        pages: result.pages,
-        expiresAt: new Date(now.getTime() + started.expiryDays * 86_400_000),
-      });
+      await finish(
+        {
+          status: 'succeeded',
+          done: records.length,
+          fileKey: stored.key,
+          fileSize: stored.size,
+          pages: result.pages,
+          expiresAt: new Date(now.getTime() + started.expiryDays * 86_400_000),
+        },
+        // Charged in the same transaction that marks it succeeded, once per job (adr/0138).
+        () =>
+          creditsService.record(
+            {
+              source: `job:${jobId}`,
+              pages: result.pages,
+              templateId: row.templateId,
+              version: started.number,
+            },
+            { debit: true },
+          ),
+      );
     } catch (error) {
       // A record the engine refuses fails the job for good; anything else is tried again.
       const refused = error instanceof RecordError ? error : undefined;
@@ -190,6 +208,10 @@ export const jobsService = {
     if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
       throw JobError.MERGED_TOO_MANY();
     }
+    const most = await limit(workspaceId, 'jobRecords');
+    if (most !== null && body.records.length > most) {
+      throw CreditsError.PLAN_LIMIT(`This plan allows at most ${most} records in one job.`);
+    }
     const version = await templatesService.resolve(body.templateId, body);
     // Every record is checked before anything is queued (or billed); the first 100 problems are listed.
     const invalid: PageloomError[] = [];
@@ -206,6 +228,8 @@ export const jobsService = {
         details: { errors: invalid.slice(0, MOST_DATA_ERRORS) },
       });
     }
+    // At least one page per record; the job's real pages are charged when it finishes.
+    await creditsService.require(body.records.length);
     const id = Bun.randomUUIDv7();
     const input = await storage.put(
       new Blob([JSON.stringify(body.records)], { type: 'application/json' }),

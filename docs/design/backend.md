@@ -19,11 +19,12 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/assets` | Upload or import image, font, background PDF |
 | `POST /v1/webhooks` | Job, template, key and credit events |
+| `GET /v1/workspaces/:w/credits`, `.../usage` | Balance, plan, ledger and usage (adr/0138); `POST /v1/admin/workspaces/:w/credits` grants |
 | `GET /v1/audit-events` | Audit log |
 
 **Conventions:** camelCase JSON over HTTPS, `/v1`; one error shape `{ statusCode, error, message, code, requestId }` (temenos, adr/0133) listing every validation problem in `fields`; request IDs; cursor pagination; rate-limit headers; `Idempotency-Key` on every POST (never billed twice); additive changes anytime, breaking changes need `/v2` with 12 months of support. **Environments:** draft, staging, production; keys pinned to an environment or version; rollback.
 
-**Generation flow:** authenticate, rate limit, idempotency → load published version, validate (errors free) → check credits → render directly or queue → worker prepares images and fonts from caches, runs `generatePdf`, applies overlays, streams to storage → one usage event and one ledger debit in the job's completion transaction → PDF, signed link or signed webhook.
+**Generation flow:** authenticate, rate limit, idempotency → load published version, validate (errors free) → check credits → render directly or queue → worker prepares images and fonts from caches, runs `generatePdf`, applies overlays, streams to storage → one usage event and one ledger debit in the job's completion transaction (a direct generation is debited after layout and refunded if unfinished, adr/0138) → PDF, signed link or signed webhook.
 
 **Storage:** PostgreSQL + Drizzle: workspaces, members, roles (Better Auth), templates and immutable versions (JSONB), assets, jobs, idempotency keys, usage events, append-only credit ledger, subscriptions, webhooks and deliveries, audit log, feature flags; workspace ID on every table with row-level security. Files in S3-compatible storage; queues in Redis.
 

@@ -1,0 +1,53 @@
+// What each plan may do (adr/0138; docs/design/backend.md, "Business model"). In the cloud a
+// workspace's plan is in `workspace_settings.plan`; self-hosted licences come later.
+import { workspaceSettings } from '@pageloom/db';
+import { transaction, withTenant } from 'temenos';
+import { db } from '../database/db';
+
+export const PLANS = ['free', 'starter', 'pro', 'business', 'enterprise'] as const;
+export type Plan = (typeof PLANS)[number];
+
+interface PlanRules {
+  /** Features the plan includes. */
+  features: ReadonlySet<Feature>;
+  /** Numeric limits; `null` is no limit. */
+  limits: Readonly<Record<Limit, number | null>>;
+}
+
+/** `liveKeys`: billed `sk_live_` keys; without it only free, watermarked test keys. */
+export type Feature = 'liveKeys';
+/** `jobRecords`: records one job may have. */
+export type Limit = 'jobRecords';
+
+const paid = (jobRecords: number): PlanRules => ({
+  features: new Set(['liveKeys']),
+  limits: { jobRecords },
+});
+
+const RULES: Readonly<Record<Plan, PlanRules>> = {
+  free: { features: new Set(), limits: { jobRecords: 100 } },
+  starter: paid(1_000),
+  pro: paid(10_000),
+  business: paid(10_000),
+  enterprise: paid(10_000),
+};
+
+/** The workspace's plan; `free` when it has none yet. */
+export function planOf(workspaceId: string): Promise<Plan> {
+  return withTenant(workspaceId, () =>
+    transaction(async () => {
+      const [row] = await db.select({ plan: workspaceSettings.plan }).from(workspaceSettings);
+      return (row?.plan as Plan | undefined) ?? 'free';
+    }),
+  );
+}
+
+/** Whether the workspace's plan includes `feature`. */
+export async function can(workspaceId: string, feature: Feature): Promise<boolean> {
+  return RULES[await planOf(workspaceId)].features.has(feature);
+}
+
+/** The workspace's limit `name`, or `null` for none. */
+export async function limit(workspaceId: string, name: Limit): Promise<number | null> {
+  return RULES[await planOf(workspaceId)].limits[name];
+}

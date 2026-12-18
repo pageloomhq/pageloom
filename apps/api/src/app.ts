@@ -8,6 +8,7 @@ import { createApp, tenantFromPath } from 'temenos';
 import { auth } from './auth/auth';
 import { env } from './config/env';
 import { db } from './database/db';
+import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
@@ -44,7 +45,9 @@ export const app = createApp({
   .use(workspacesRoutes)
   .use(templatesRoutes)
   .use(generateRoutes)
-  .use(jobsRoutes);
+  .use(jobsRoutes)
+  .use(creditsRoutes)
+  .use(creditsAdminRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;
