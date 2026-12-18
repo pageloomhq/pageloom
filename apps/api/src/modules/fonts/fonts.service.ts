@@ -1,0 +1,424 @@
+// Workspace fonts (build item 3.8c, adr/0144): uploaded TTF or OTF files and faces copied once from
+// Google Fonts, kept as `asset` rows of kind `font` (one per face; `name` is the family). Rendering
+// reads them from storage and never depends on Google.
+import { asset, templateVersion } from '@pageloom/db';
+import { SafeFetchError, safeFetch } from '@pageloom/net';
+import { embeddingPermission, fontFace } from '@pageloom/pdf';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { NotFoundException, type Static, storage, transaction } from 'temenos';
+import { audit } from '../../common/audit';
+import { env } from '../../config/env';
+import { db } from '../../database/db';
+import {
+  FontError,
+  type FontFace,
+  type FontFamily,
+  type FontList,
+  type LibraryFamily,
+  type LibraryPage,
+  type LibraryQuery,
+} from './fonts.schema';
+
+type Row = typeof asset.$inferSelect;
+type Face = Static<typeof FontFace>;
+
+/** A font file may be this large (CJK families run to about 20 MB a face). */
+export const MOST_FONT_BYTES = 30 * 1024 * 1024;
+const FOLDER = 'fonts';
+
+const rejected = (code: string, message: string) =>
+  FontError.FONT_REJECTED(message, { details: { code } });
+
+function shape(row: Row): Face {
+  return {
+    id: row.id,
+    family: row.name,
+    weight: row.fontWeight ?? 400,
+    style: row.fontStyle === 'italic' ? 'italic' : 'normal',
+    mime: row.mime,
+    bytes: row.bytes,
+    checksum: row.checksum,
+    source: row.source === 'google' ? 'google' : 'upload',
+    createdAt: row.createdAt,
+  };
+}
+
+/**
+ * What a font file is, from its bytes: a single TrueType or OpenType font that may be embedded.
+ * Collections and web fonts (WOFF, WOFF2) are refused for now.
+ */
+export function checkFont(bytes: Uint8Array) {
+  const tag = bytes.length >= 4 ? new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) : 0;
+  const mime =
+    tag === 0x4f54544f ? 'font/otf' : tag === 0x00010000 || tag === 0x74727565 ? 'font/ttf' : '';
+  if (!mime) {
+    if (tag === 0x74746366)
+      throw rejected(
+        'font_collection',
+        'Font collections (TTC) are not supported; upload one font.',
+      );
+    if (tag === 0x774f4646 || tag === 0x774f4632)
+      throw rejected(
+        'font_web_format',
+        'WOFF and WOFF2 are not supported yet; upload the TTF or OTF file.',
+      );
+    throw rejected('not_a_font', 'The file is not a TrueType or OpenType font.');
+  }
+  const face = fontFace(bytes);
+  if (!face) throw rejected('font_invalid', 'The font file could not be read.');
+  let allowed: boolean;
+  try {
+    allowed = embeddingPermission(bytes).allowed;
+  } catch {
+    throw rejected('font_invalid', 'The font file could not be read.');
+  }
+  if (!allowed) {
+    throw rejected('font_embedding_forbidden', 'The font does not allow embedding in documents.');
+  }
+  const weight = Math.min(1000, Math.max(1, Math.round(face.weight || 400)));
+  return { mime, family: face.family, weight, style: face.style };
+}
+
+async function storeFace(
+  userId: string,
+  bytes: Uint8Array,
+  meta: { source: 'upload' | 'google'; family?: string; sourceUrl?: string },
+): Promise<{ face: Face; created: boolean }> {
+  const info = checkFont(bytes);
+  const family = meta.family ?? info.family;
+  const checksum = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+  const found = await transaction(async () => {
+    const [row] = await db.select().from(asset).where(eq(asset.checksum, checksum));
+    if (row?.deletedAt) {
+      const [back] = await db
+        .update(asset)
+        .set({ deletedAt: null })
+        .where(eq(asset.id, row.id))
+        .returning();
+      return back;
+    }
+    return row;
+  });
+  if (found) {
+    if (found.kind !== 'font') throw rejected('not_a_font', 'The file is not a font.');
+    return { face: shape(found), created: false };
+  }
+  const file = await storage.put(bytes, { folder: FOLDER });
+  const id = Bun.randomUUIDv7();
+  const row = await transaction(async () => {
+    const [inserted] = await db
+      .insert(asset)
+      .values({
+        id,
+        kind: 'font',
+        name: family,
+        checksum,
+        originalKey: file.key,
+        normalizedKey: file.key,
+        mime: info.mime,
+        bytes: bytes.length,
+        sourceFormat: info.mime === 'font/otf' ? 'otf' : 'ttf',
+        source: meta.source,
+        sourceUrl: meta.sourceUrl ?? null,
+        fontWeight: info.weight,
+        fontStyle: info.style,
+        createdBy: userId,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted && meta.source === 'upload') {
+      await audit({
+        action: 'font.uploaded',
+        target: { type: 'asset', id },
+        changes: {
+          family: { after: family },
+          weight: { after: info.weight },
+          style: { after: info.style },
+        },
+      });
+    }
+    return inserted;
+  });
+  if (row) {
+    await storage.keep(file.key);
+    return { face: shape(row), created: true };
+  }
+  await storage.delete(file.key).catch(() => {});
+  const [winner] = await transaction(() =>
+    db.select().from(asset).where(eq(asset.checksum, checksum)),
+  );
+  return { face: shape(winner as Row), created: false };
+}
+
+const byFace = (a: Face, b: Face) =>
+  a.weight - b.weight || (a.style === b.style ? 0 : a.style === 'normal' ? -1 : 1);
+
+function families(rows: Row[]): Static<typeof FontFamily>[] {
+  const grouped = new Map<string, Face[]>();
+  for (const row of rows) {
+    const list = grouped.get(row.name) ?? [];
+    list.push(shape(row));
+    grouped.set(row.name, list);
+  }
+  return [...grouped]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([family, faces]) => ({
+      family,
+      source: faces.every((face) => face.source === 'google') ? 'google' : 'upload',
+      faces: faces.sort(byFace),
+    }));
+}
+
+// ---- The Google Fonts catalog ----
+
+interface CatalogEntry {
+  family: string;
+  category: string;
+  subsets: string[];
+  variants: string[];
+  files: Record<string, string>;
+}
+
+let catalog: { at: number; entries: CatalogEntry[] } | undefined;
+const CATALOG_MS = 24 * 3600 * 1000;
+
+/** The catalog, by popularity, fetched at most once a day per process. */
+async function loadCatalog(): Promise<CatalogEntry[]> {
+  if (catalog && Date.now() - catalog.at < CATALOG_MS) return catalog.entries;
+  const key = env.GOOGLE_FONTS_API_KEY;
+  if (!key) throw FontError.FONT_LIBRARY_UNAVAILABLE('The font library is not set up.');
+  const url = new URL(env.GOOGLE_FONTS_API_URL);
+  url.searchParams.set('key', key);
+  url.searchParams.set('sort', 'popularity');
+  let entries: CatalogEntry[];
+  try {
+    const response = await safeFetch(url.toString(), {
+      maxBytes: 20 * 1024 * 1024,
+      timeoutMs: 10_000,
+      headers: { accept: 'application/json', 'user-agent': 'pageloom-fetcher/1.0' },
+      allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+    });
+    if (response.status !== 200) throw new Error(String(response.status));
+    const body = JSON.parse(new TextDecoder().decode(response.body)) as { items?: unknown };
+    if (!Array.isArray(body.items)) throw new Error('no items');
+    entries = (body.items as CatalogEntry[]).filter(
+      (item) =>
+        typeof item?.family === 'string' &&
+        Array.isArray(item.variants) &&
+        item.files !== null &&
+        typeof item.files === 'object',
+    );
+  } catch (error) {
+    // A stale catalog is better than none.
+    if (catalog) return catalog.entries;
+    // Never repeat the URL: it carries the key.
+    throw FontError.FONT_LIBRARY_UNAVAILABLE(
+      error instanceof SafeFetchError
+        ? 'The font library did not answer.'
+        : 'The font library answered with something unexpected.',
+    );
+  }
+  catalog = { at: Date.now(), entries };
+  return entries;
+}
+
+/** For tests: forget the catalog. */
+export function forgetCatalog() {
+  catalog = undefined;
+}
+
+/** `regular` is `400`, `italic` is `400italic`, `700italic` stays. */
+const styleName = (variant: string) =>
+  variant === 'regular' ? '400' : variant === 'italic' ? '400italic' : variant;
+
+const libraryShape = (entry: CatalogEntry): Static<typeof LibraryFamily> => ({
+  family: entry.family,
+  category: entry.category ?? '',
+  scripts: entry.subsets ?? [],
+  styles: entry.variants.map(styleName),
+});
+
+/** Only the hosts Google serves font files from, over https. */
+function fileUrl(raw: string): string {
+  const allowPrivate = env.ASSET_ALLOW_PRIVATE === 'true';
+  // The catalog may give http links; files are always fetched over https outside tests.
+  const url = new URL(allowPrivate ? raw : raw.replace(/^http:\/\//, 'https://'));
+  const hosts = env.GOOGLE_FONTS_FILE_HOSTS.split(',').map((host) => host.trim());
+  if (!hosts.includes(url.host) || (url.protocol !== 'https:' && !allowPrivate)) {
+    throw rejected('font_not_found', 'The library gave a file outside Google Fonts.');
+  }
+  return url.toString();
+}
+
+/** Template fonts that are not built in, by family, in versions of this workspace. */
+async function familyInUse(family: string): Promise<boolean> {
+  const rows = await db
+    .select({ template: templateVersion.template })
+    .from(templateVersion)
+    .where(sql`strpos(${templateVersion.template}, ${JSON.stringify(family)}) > 0`);
+  return rows.some(({ template }) => {
+    try {
+      const fonts = (JSON.parse(template) as { fonts?: { family?: string; source?: string }[] })
+        .fonts;
+      return (fonts ?? []).some((font) => font.family === family && font.source !== 'builtin');
+    } catch {
+      return false;
+    }
+  });
+}
+
+export const fontsService = {
+  async upload(userId: string, file: File, family?: string): Promise<Face> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return (await storeFace(userId, bytes, { source: 'upload', ...(family && { family }) })).face;
+  },
+
+  list(): Promise<Static<typeof FontList>> {
+    return transaction(async () => {
+      const rows = await db
+        .select()
+        .from(asset)
+        .where(and(eq(asset.kind, 'font'), isNull(asset.deletedAt)))
+        .orderBy(asc(asset.name));
+      return { families: families(rows) };
+    });
+  },
+
+  async content(fontId: string): Promise<Response> {
+    const row = await transaction(async () => {
+      const [found] = await db
+        .select()
+        .from(asset)
+        .where(and(eq(asset.id, fontId), eq(asset.kind, 'font'), isNull(asset.deletedAt)));
+      if (!found) throw new NotFoundException('Font not found');
+      return found;
+    });
+    const file = await storage.get(row.normalizedKey);
+    if (!file) throw new NotFoundException('The file is gone');
+    return new Response(file.stream(), {
+      headers: {
+        'content-type': row.mime,
+        'cache-control': 'private, max-age=86400',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  },
+
+  /** Soft delete, refused while a published version names the family; the file stays. */
+  remove(fontId: string): Promise<void> {
+    return transaction(async () => {
+      const [row] = await db
+        .select()
+        .from(asset)
+        .where(and(eq(asset.id, fontId), eq(asset.kind, 'font'), isNull(asset.deletedAt)));
+      if (!row) throw new NotFoundException('Font not found');
+      if (await familyInUse(row.name)) throw FontError.FONT_IN_USE();
+      await db.update(asset).set({ deletedAt: new Date() }).where(eq(asset.id, row.id));
+      await audit({ action: 'font.deleted', target: { type: 'asset', id: row.id } });
+    });
+  },
+
+  async library(query: Static<typeof LibraryQuery>): Promise<Static<typeof LibraryPage>> {
+    const entries = await loadCatalog();
+    const q = query.q?.toLowerCase();
+    let found = entries.filter(
+      (entry) =>
+        (!q || entry.family.toLowerCase().includes(q)) &&
+        (!query.category || entry.category === query.category) &&
+        (!query.script || (entry.subsets ?? []).includes(query.script)),
+    );
+    if (query.sort === 'alpha') {
+      found = [...found].sort((a, b) => a.family.localeCompare(b.family));
+    }
+    const offset = query.offset ?? 0;
+    const limit = query.limit ?? 50;
+    return {
+      families: found.slice(offset, offset + limit).map(libraryShape),
+      total: found.length,
+    };
+  },
+
+  /** Copies a Google Fonts family (or some of its faces) into the workspace, once. */
+  async add(userId: string, family: string, styles?: string[]): Promise<Static<typeof FontFamily>> {
+    const entries = await loadCatalog();
+    const entry = entries.find((item) => item.family === family);
+    if (!entry) throw new NotFoundException('No such family in the library');
+    const wanted = entry.variants.filter(
+      (variant) => !styles || styles.includes(styleName(variant)),
+    );
+    if (wanted.length === 0) throw new NotFoundException('The family has none of those styles');
+    const faces: Face[] = [];
+    let added = 0;
+    for (const variant of wanted) {
+      const raw = entry.files[variant];
+      if (typeof raw !== 'string') continue;
+      const url = fileUrl(raw);
+      let bytes: Uint8Array;
+      try {
+        const response = await safeFetch(url, {
+          maxBytes: MOST_FONT_BYTES,
+          timeoutMs: 20_000,
+          headers: { 'user-agent': 'pageloom-fetcher/1.0' },
+          allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+        });
+        if (response.status !== 200) throw new Error(String(response.status));
+        bytes = response.body;
+      } catch {
+        throw rejected('font_not_found', `The ${styleName(variant)} face could not be downloaded.`);
+      }
+      const stored = await storeFace(userId, bytes, { source: 'google', family, sourceUrl: url });
+      faces.push(stored.face);
+      if (stored.created) added += 1;
+    }
+    if (added > 0) {
+      await audit({
+        action: 'font.added',
+        target: { type: 'font_family', id: family },
+        changes: { faces: { after: added } },
+      });
+    }
+    return { family, source: 'google', faces: faces.sort(byFace) };
+  },
+
+  /**
+   * The faces of the given families for a render (adr/0144): deleted faces still render, so a
+   * published version keeps working.
+   */
+  async facesOf(
+    familyNames: string[],
+  ): Promise<
+    { id: string; family: string; weight: number; style: 'normal' | 'italic'; data: Uint8Array }[]
+  > {
+    if (familyNames.length === 0) return [];
+    const rows = await transaction(() =>
+      db
+        .select()
+        .from(asset)
+        .where(and(eq(asset.kind, 'font'), inArray(asset.name, familyNames))),
+    );
+    // One file per family, weight and style: the active one, else the newest.
+    const chosen = new Map<string, Row>();
+    for (const row of rows) {
+      const key = `${row.name}\u0000${row.fontWeight}\u0000${row.fontStyle}`;
+      const had = chosen.get(key);
+      const better =
+        !had ||
+        (had.deletedAt !== null && row.deletedAt === null) ||
+        ((had.deletedAt === null) === (row.deletedAt === null) && row.id > had.id);
+      if (better) chosen.set(key, row);
+    }
+    return Promise.all(
+      [...chosen.values()].map(async (row) => {
+        const file = await storage.get(row.normalizedKey);
+        if (!file) throw new Error(`font file missing for ${row.id}`);
+        return {
+          id: `font-${row.id}`,
+          family: row.name,
+          weight: row.fontWeight ?? 400,
+          style: row.fontStyle === 'italic' ? ('italic' as const) : ('normal' as const),
+          data: new Uint8Array(await file.arrayBuffer()),
+        };
+      }),
+    );
+  },
+};

@@ -36,8 +36,17 @@ export const env = defineEnv({
   WEBHOOK_RETRY_SECONDS: t.String({ default: '60,300,1800,7200,21600,43200,86400,86400' }),
   /** Lets webhooks reach http and private addresses: local development and tests only. */
   WEBHOOK_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
-  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   /** Lets image imports reach http and private addresses: local development and tests only. */
   ASSET_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
+  /**
+   * The Google Fonts Developer API key for the font library (adr/0144). Without it the library
+   * answers 503 `FONT_LIBRARY_UNAVAILABLE`; uploads and fonts already copied still work.
+   */
+  GOOGLE_FONTS_API_KEY: t.Optional(t.String({ secret: true })),
+  /** The catalog address; tests point it at a local server. */
+  GOOGLE_FONTS_API_URL: t.String({ default: 'https://www.googleapis.com/webfonts/v1/webfonts' }),
+  /** Hosts font files may be copied from, comma-separated. */
+  GOOGLE_FONTS_FILE_HOSTS: t.String({ default: 'fonts.gstatic.com' }),
+  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

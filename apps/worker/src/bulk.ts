@@ -4,7 +4,7 @@ import type { JsonValue } from '@pageloom/core';
 import { type MemoryImage, MOST_COPIED, mergePdfFiles, RenderError } from '@pageloom/engine';
 import { Zip, ZipPassThrough } from 'fflate';
 import { type RenderPool, RenderTimeout } from './pool';
-import { renderResources, renderVersion } from './render';
+import { type OwnFont, renderResources, renderVersion } from './render';
 
 export type BulkOutput = 'zip' | 'merged';
 
@@ -29,6 +29,8 @@ export interface BulkRequest {
   templateKey?: string;
   /** The template's asset images (adr/0142). */
   images?: readonly MemoryImage[] | undefined;
+  /** The workspace fonts the template names (adr/0144). */
+  fonts?: readonly OwnFont[] | undefined;
 }
 
 export interface BulkResult {
@@ -79,6 +81,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
         templateKey: request.templateKey ?? 'template',
         template: request.template,
         images: request.images,
+        fonts: request.fonts,
         data,
         profile: request.profile,
         now: request.now,
@@ -89,6 +92,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
     const written = await renderVersion((chunk) => void chunks.push(chunk.slice()), {
       template: request.template,
       images: request.images,
+      fonts: request.fonts,
       data,
       profile: request.profile,
       now: request.now,

@@ -19,6 +19,7 @@
         "@pageloom/db": "workspace:*",
         "@pageloom/engine": "workspace:*",
         "@pageloom/net": "workspace:*",
+        "@pageloom/pdf": "workspace:*",
         "@pageloom/plugins": "workspace:*",
         "@pageloom/print-images": "workspace:*",
         "@pageloom/worker": "workspace:*",
