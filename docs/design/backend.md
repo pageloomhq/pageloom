@@ -23,6 +23,8 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/api-keys` | `sk_live_`/`sk_test_` keys: scopes, environment pin, renew with grace, revoke (adr/0141) |
 | `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
 
+**For developers:** the reference at `/docs` and in `docs/api/openapi.json` (checked in CI), the guide `docs/api/README.md`, and `@pageloom/sdk` with the `pageloom` CLI and HTML `preview` (adr/0149).
+
 **Conventions:** camelCase JSON over HTTPS, `/v1`; one error shape `{ statusCode, error, message, code, requestId }` (temenos, adr/0133) listing every validation problem in `fields`; request IDs; cursor pagination; rate-limit headers; `Idempotency-Key` on every POST (never billed twice); additive changes anytime, breaking changes need `/v2` with 12 months of support. **Environments:** draft, staging, production; keys pinned to an environment or version; rollback.
 
 **Generation flow:** authenticate, rate limit, idempotency → load published version, validate (errors free) → check credits → render directly or queue → worker prepares images and fonts from caches, runs `generatePdf`, applies overlays, streams to storage → one usage event and one ledger debit in the job's completion transaction (a direct generation is debited after layout and refunded if unfinished, adr/0138) → PDF, signed link or signed webhook.

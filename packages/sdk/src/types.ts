@@ -1,0 +1,261 @@
+// Shapes of the Pageloom API v1, as the server sends them (docs/api/openapi.json is the full
+// reference). Dates are ISO 8601 strings. Additive fields may appear at any time.
+
+export type Environment = 'staging' | 'production';
+
+/** Pin a published version: an environment, or a version number (one of the two). */
+export interface Pin {
+  environment?: Environment;
+  version?: number;
+}
+
+/** A template: model v2 JSON, or an HTML template (`{ kind: 'html', html, css, ... }`). */
+export type TemplateJson = Record<string, unknown>;
+
+export interface Problem {
+  code: string;
+  message: string;
+  path?: string;
+  stage: string;
+  details?: Record<string, unknown>;
+}
+
+export interface LintIssue {
+  code: string;
+  severity: string;
+  message: string;
+  path?: string;
+}
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  kind: 'designed' | 'html';
+  draftRevision: number;
+  latestVersion: number | null;
+  environments: { staging: number | null; production: number | null };
+  updatedAt: string;
+}
+
+export interface TemplateDetail extends TemplateSummary {
+  draft: TemplateJson;
+  warnings: LintIssue[];
+}
+
+export interface VersionSummary {
+  number: number;
+  hash: string;
+  engineVersion: string;
+  profile: string;
+  requires: { engine: string; plugins: Record<string, number> };
+  createdAt: string;
+}
+
+export interface VersionDetail extends VersionSummary {
+  template: TemplateJson;
+}
+
+export interface Deployment {
+  environment: Environment;
+  version: number;
+  rollback: boolean;
+  createdAt: string;
+}
+
+export interface Validation {
+  ok: boolean;
+  version: number;
+  errors: Problem[];
+  warnings: Problem[];
+  pages?: number;
+}
+
+export interface HtmlValidation {
+  ok: boolean;
+  errors: Problem[];
+  warnings: Problem[];
+  pages?: number;
+}
+
+/** What is done to the finished PDF: password, extra pages, watermark (adr/0148). */
+export interface PdfOptions {
+  password?: {
+    user?: string;
+    owner: string;
+    permissions?: Array<'print' | 'copy' | 'modify' | 'annotate'>;
+  };
+  /** PDF asset ids whose pages come first. */
+  prepend?: string[];
+  /** PDF asset ids whose pages come last. */
+  append?: string[];
+  watermark?: {
+    text: string;
+    opacity?: number;
+    angle?: number;
+    pages?: 'all' | 'first';
+    /** `#rrggbb`. */
+    color?: string;
+  };
+}
+
+/** A finished PDF. */
+export interface Pdf {
+  bytes: Uint8Array;
+  /** The name the server offers the file under. */
+  fileName: string | null;
+  /** Skipped features and notes (HTML rendering). */
+  warnings: Problem[];
+  requestId: string | null;
+}
+
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed';
+
+export interface Job {
+  id: string;
+  templateId: string;
+  version: number;
+  output: 'zip' | 'merged';
+  status: JobStatus;
+  records: number;
+  done: number;
+  fileName: string;
+  pages: number | null;
+  size: number | null;
+  error: Record<string, unknown> | null;
+  test: boolean;
+  createdAt: string;
+  finishedAt: string | null;
+  expiresAt: string | null;
+  /** A link to the file, valid for 15 minutes, once the job succeeded. */
+  url?: string;
+}
+
+export interface NewJob extends Pin {
+  templateId: string;
+  output: 'zip' | 'merged';
+  records: unknown[];
+  nameField?: string;
+  fileName?: string;
+  pdf?: PdfOptions;
+}
+
+export interface Asset {
+  id: string;
+  kind: 'image' | 'pdf';
+  name: string;
+  checksum: string;
+  mime: string;
+  width: number;
+  height: number;
+  hasAlpha: boolean;
+  bytes: number;
+  sourceFormat: string | null;
+  source: 'upload' | 'url-import';
+  createdAt: string;
+}
+
+export interface AssetPage {
+  assets: Asset[];
+  /** Pass as `before` for the next page; null on the last page. */
+  next: string | null;
+}
+
+export interface FontFace {
+  id: string;
+  family: string;
+  weight: number;
+  style: 'normal' | 'italic';
+  mime: string;
+  bytes: number;
+  checksum: string;
+  source: 'upload' | 'google';
+  createdAt: string;
+}
+
+export interface FontFamily {
+  family: string;
+  source: 'upload' | 'google';
+  faces: FontFace[];
+}
+
+export interface LibraryFamily {
+  family: string;
+  category: string;
+  scripts: string[];
+  styles: string[];
+}
+
+export interface ImportResult extends TemplateDetail {
+  report: { warnings: Problem[]; assets: string[] };
+}
+
+export interface LedgerEntry {
+  id: string;
+  amount: number;
+  kind: 'grant' | 'debit' | 'refund' | 'adjust';
+  source: string;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface Credits {
+  balance: number;
+  plan: string;
+  entries: LedgerEntry[];
+}
+
+export interface UsageEntry {
+  source: string;
+  templateId: string | null;
+  version: number | null;
+  pages: number;
+  credits: number;
+  test: boolean;
+  createdAt: string;
+}
+
+export type WebhookEventType =
+  | 'job.succeeded'
+  | 'job.failed'
+  | 'template.published'
+  | 'template.deployed'
+  | 'credits.granted'
+  | 'credits.low'
+  | 'api_key.created'
+  | 'api_key.renewed'
+  | 'api_key.revoked'
+  | 'webhook.test';
+
+export interface WebhookEndpoint {
+  id: string;
+  url: string;
+  description: string | null;
+  events: string[];
+  status: 'active' | 'paused';
+  pausedReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WebhookDelivery {
+  id: string;
+  eventId: string;
+  type: string;
+  status: string;
+  attempts: number;
+  responseStatus: number | null;
+  lastError: string | null;
+  nextAttemptAt: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+  replayOf: string | null;
+}
+
+/** The body of a webhook request. */
+export interface WebhookEvent<T = Record<string, unknown>> {
+  id: string;
+  type: WebhookEventType;
+  createdAt: string;
+  workspaceId: string;
+  data: T;
+}

@@ -11,7 +11,8 @@
     "worker": "bun src/worker.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "doctor": "tmn doctor"
+    "doctor": "tmn doctor",
+    "openapi": "bun scripts/openapi.ts"
   },
   "dependencies": {
     "@pageloom/core": "workspace:*",
@@ -38,6 +39,7 @@
   },
   "devDependencies": {
     "@elysiajs/eden": "1.4.9",
+    "@pageloom/sdk": "workspace:*",
     "fflate": "0.8.3"
   }
 }

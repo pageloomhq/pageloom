@@ -39,6 +39,7 @@
       },
       "devDependencies": {
         "@elysiajs/eden": "1.4.9",
+        "@pageloom/sdk": "workspace:*",
         "fflate": "0.8.3",
       },
     },
@@ -196,6 +197,9 @@
     },
     "packages/sdk": {
       "name": "@pageloom/sdk",
+      "bin": {
+        "pageloom": "./dist/bin.js",
+      },
     },
     "packages/testing": {
       "name": "@pageloom/testing",
