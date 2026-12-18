@@ -1,5 +1,5 @@
 import { t } from 'temenos';
-import { Problem } from '../generate/generate.schema';
+import { PdfPost, Problem } from '../generate/generate.schema';
 
 /** An HTML document: the layout options of `@pageloom/print` (adr/0145). */
 const HtmlDocument = t.Record(t.String(), t.Unknown(), {
@@ -12,6 +12,8 @@ export const HtmlRenderBody = t.Object({
   /** Fills `{{}}` placeholders, `{{#each}}` and `{{#if}}`; escaped unless `{{{ }}}`. */
   data: t.Optional(t.Unknown()),
   fileName: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  /** Password, prepend, append and watermark (adr/0148). */
+  pdf: t.Optional(PdfPost),
 });
 
 export const HtmlValidateBody = t.Object({

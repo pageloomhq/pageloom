@@ -3,7 +3,7 @@
 import { Worker } from 'node:worker_threads';
 import type { JsonValue } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
-import type { OwnFont } from './render';
+import type { OwnFont, RenderOutput } from './render';
 import type { ThreadReply } from './thread';
 
 export interface RenderTask {
@@ -14,6 +14,8 @@ export interface RenderTask {
   images?: readonly { id: string; data: Uint8Array }[] | undefined;
   /** The workspace fonts the template names, sent with it. */
   fonts?: readonly OwnFont[] | undefined;
+  /** Post-processing of each file (adr/0148), sent with every record. */
+  output?: RenderOutput | undefined;
   /** The PDF assets section backgrounds name, sent with it. */
   pdfs?: readonly { id: string; data: Uint8Array }[] | undefined;
   data: JsonValue;
@@ -127,6 +129,7 @@ export function createRenderPool(options: RenderPoolOptions = {}): RenderPool {
               fonts: task.fonts,
             }),
             data: task.data,
+            ...(task.output && { output: task.output }),
             profile: task.profile,
             now: task.now.getTime(),
             maxPages: task.maxPages,

@@ -18,6 +18,7 @@ import {
   type WrittenDocument,
   writeDocument,
 } from '@pageloom/engine';
+import type { PdfPermission } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
 
@@ -116,6 +117,14 @@ export interface RenderRequest {
   fonts?: readonly OwnFont[] | undefined;
   /** The PDF assets section backgrounds name (adr/0146). */
   pdfs?: readonly MemoryPdf[] | undefined;
+  /** Post-processing of the file (adr/0148): a password, and PDFs whose pages go before or after. */
+  output?: RenderOutput | undefined;
+}
+
+export interface RenderOutput {
+  encryption?: { userPassword?: string; ownerPassword: string; permissions?: PdfPermission[] };
+  before?: Uint8Array[];
+  after?: Uint8Array[];
 }
 
 export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
@@ -123,11 +132,16 @@ export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
 /** Writes the PDF to `sink` as it goes. Fails with a `RenderError` before the first byte if it can. */
 export async function renderVersion(
   sink: PdfChunkSink,
-  { template, data, profile, now, maxPages, onLaidOut, images, fonts, pdfs }: RenderRequest,
+  { template, data, profile, now, maxPages, onLaidOut, images, fonts, pdfs, output }: RenderRequest,
 ): Promise<WrittenDocument> {
   const options = await renderResources();
   return writeDocument(sink, template, data, {
     ...options,
+    // Random keys for each file, so an encrypted file is never byte-identical (adr/0122).
+    ...(output?.encryption && { encryption: output.encryption }),
+    ...((output?.before?.length || output?.after?.length) && {
+      copied: { before: output.before ?? [], after: output.after ?? [] },
+    }),
     resources: await withOwn(options.resources, images, fonts, pdfs),
     profile,
     now,

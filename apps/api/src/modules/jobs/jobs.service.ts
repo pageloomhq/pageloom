@@ -11,7 +11,7 @@ import {
   renderBulk,
 } from '@pageloom/worker/bulk';
 import { createRenderPool, type RenderPool, RenderTimeout } from '@pageloom/worker/pool';
-import { withTestMark } from '@pageloom/worker/test-mark';
+import { withStamp, withTestMark } from '@pageloom/worker/test-mark';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   HttpException,
@@ -32,8 +32,8 @@ import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
-import { GenerateError } from '../generate/generate.schema';
-import { dataErrors, htmlErrors, safeFileName } from '../generate/generate.service';
+import { GenerateError, type PdfPost } from '../generate/generate.schema';
+import { dataErrors, htmlErrors, postProcessing, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import { type Job, JobError, type NewJob } from './jobs.schema';
@@ -131,7 +131,11 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       });
       return;
     }
-    const records = JSON.parse(await input.text()) as JsonValue[];
+    const stored = JSON.parse(await input.text()) as
+      | JsonValue[]
+      | { records: JsonValue[]; pdf: Static<typeof PdfPost> };
+    const records = Array.isArray(stored) ? stored : stored.records;
+    const post = Array.isArray(stored) ? {} : await postProcessing(stored.pdf);
     const dir = await mkdtemp(join(tmpdir(), 'pageloom-job-'));
     try {
       // Named by type: Bun gives the file its type from the extension, and storage checks it.
@@ -145,6 +149,10 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         ? { template: {}, records, images: [], fonts: [], pdfs: [] }
         : await prepareRender(saved, records);
       const parsed = prepared.template;
+      const marked = (template: unknown) => {
+        const stamped = post.stamp ? withStamp(template, post.stamp) : template;
+        return row.test ? withTestMark(stamped) : stamped;
+      };
       const recordInput = html
         ? async (i: number) => {
             let one: Awaited<ReturnType<typeof prepareOne>>;
@@ -156,7 +164,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
             }
             return {
               key: `${started.hash}:${i}${row.test ? ':test' : ''}`,
-              template: row.test ? withTestMark(one.template) : one.template,
+              template: marked(one.template),
               data: one.data as JsonValue,
               images: one.images,
               fonts: one.fonts,
@@ -170,7 +178,8 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         fonts: prepared.fonts,
         pdfs: prepared.pdfs,
         // A test key's job is free and marked on every page (adr/0141).
-        template: row.test ? withTestMark(parsed) : parsed,
+        template: marked(parsed),
+        post: post.output,
         profile: started.profile,
         now,
         records: prepared.records as JsonValue[],
@@ -301,11 +310,25 @@ export const jobsService = {
         details: { errors: invalid.slice(0, MOST_DATA_ERRORS) },
       });
     }
+    if (
+      body.output === 'merged' &&
+      (body.pdf?.password || body.pdf?.prepend?.length || body.pdf?.append?.length)
+    ) {
+      throw GenerateError.OUTPUT_INVALID(
+        'A merged job takes a watermark only; passwords, prepend and append need zip.',
+      );
+    }
+    // Checked now, so a missing PDF is refused before anything is queued.
+    await postProcessing(body.pdf);
     // At least one page per record; the job's real pages are charged when it finishes.
     if (!test) await creditsService.require(body.records.length);
     const id = Bun.randomUUIDv7();
     const input = await storage.put(
-      new Blob([JSON.stringify(body.records)], { type: 'application/json' }),
+      // The records, and the post-processing with its password, only ever stored encrypted.
+      new Blob(
+        [JSON.stringify(body.pdf ? { records: body.records, pdf: body.pdf } : body.records)],
+        { type: 'application/json' },
+      ),
       { folder: 'inputs', pii: true },
     );
     const row = await transaction(async () => {

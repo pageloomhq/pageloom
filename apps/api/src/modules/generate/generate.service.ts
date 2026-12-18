@@ -5,17 +5,20 @@ import {
   validateData,
 } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
+import type { RenderOutput } from '@pageloom/worker/render';
 import { layoutVersion, renderVersion } from '@pageloom/worker/render';
-import { withTestMark } from '@pageloom/worker/test-mark';
+import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
 import { env } from '../../config/env';
+import { assetsService } from '../assets/assets.service';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {
   type GenerateBody,
   GenerateError,
+  type PdfPost,
   type ValidateBody,
   type Validation,
 } from './generate.schema';
@@ -64,6 +67,47 @@ function failed(error: unknown): never {
   throw error;
 }
 
+/**
+ * Post-processing (adr/0148): the PDF assets to copy before and after, the password, and the
+ * watermark. A prepend or append that is not a PDF of this workspace is a 422 before any charge.
+ */
+export async function postProcessing(
+  pdf: Static<typeof PdfPost> | undefined,
+): Promise<{ output?: RenderOutput; stamp?: Stamp }> {
+  if (!pdf) return {};
+  const read = async (ids: string[] | undefined, where: string) => {
+    const files: Uint8Array[] = [];
+    for (const [i, id] of (ids ?? []).entries()) {
+      let file: Awaited<ReturnType<typeof assetsService.bytesOf>>;
+      try {
+        file = await assetsService.bytesOf(id);
+      } catch {
+        throw GenerateError.OUTPUT_INVALID(`${where}[${i}]: no such asset.`);
+      }
+      if (file.kind !== 'pdf') throw GenerateError.OUTPUT_INVALID(`${where}[${i}]: not a PDF.`);
+      files.push(file.data);
+    }
+    return files;
+  };
+  const before = await read(pdf.prepend, 'pdf.prepend');
+  const after = await read(pdf.append, 'pdf.append');
+  const output: RenderOutput = {
+    ...(before.length > 0 && { before }),
+    ...(after.length > 0 && { after }),
+    ...(pdf.password && {
+      encryption: {
+        ...(pdf.password.user !== undefined && { userPassword: pdf.password.user }),
+        ownerPassword: pdf.password.owner,
+        ...(pdf.password.permissions && { permissions: pdf.password.permissions }),
+      },
+    }),
+  };
+  return {
+    ...(Object.keys(output).length > 0 && { output }),
+    ...(pdf.watermark && { stamp: pdf.watermark }),
+  };
+}
+
 export interface StreamInput {
   workspaceId: string;
   prepared: ReadyRender;
@@ -73,6 +117,7 @@ export interface StreamInput {
   templateId?: string | undefined;
   version?: number | undefined;
   idempotencyKey: string | undefined;
+  pdf?: Static<typeof PdfPost> | undefined;
 }
 
 async function streamPdf({
@@ -84,7 +129,10 @@ async function streamPdf({
   templateId,
   version,
   idempotencyKey,
+  pdf,
 }: StreamInput): Promise<Response> {
+  const post = await postProcessing(pdf);
+  const stamped = post.stamp ? withStamp(prepared.template, post.stamp) : prepared.template;
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
   const laidOut = Promise.withResolvers<number>();
@@ -96,8 +144,9 @@ async function streamPdf({
     },
     {
       // A test key's PDF is free and marked on every page (adr/0141).
-      template: test ? withTestMark(prepared.template) : prepared.template,
+      template: test ? withTestMark(stamped) : stamped,
       data: prepared.data as JsonValue,
+      output: post.output,
       profile,
       now: new Date(),
       maxPages: env.GENERATE_MAX_PAGES,
@@ -186,6 +235,7 @@ export const generateService = {
       templateId,
       version: version.number,
       idempotencyKey: options.idempotencyKey,
+      pdf: body.pdf,
     });
   },
 

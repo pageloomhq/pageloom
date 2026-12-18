@@ -39,6 +39,7 @@ export const htmlService = {
       test: isTest(),
       fileName: body.fileName,
       idempotencyKey: options.idempotencyKey,
+      pdf: body.pdf,
     });
   },
 

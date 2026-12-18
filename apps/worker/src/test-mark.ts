@@ -19,19 +19,42 @@ function paperOf(page: TemplateDocument['sections'][number]['page']) {
   return landscape === width < height ? { width: height, height: width } : { width, height };
 }
 
-/** The template with the test mark over every page of every section. */
-export function withTestMark(template: unknown): TemplateDocument {
+export interface Stamp {
+  /** At most 100 characters. */
+  text: string;
+  /** 0.05 to 1; default 0.2. */
+  opacity?: number;
+  /** Degrees, -90 to 90; default -45. */
+  angle?: number;
+  /** Every page, or the first page of the document only. Default every page. */
+  pages?: 'all' | 'first';
+  /** `#rrggbb`; default grey. */
+  color?: string;
+}
+
+/**
+ * The template with a stamp across the middle of the pages (adr/0148): turned, faint, over the
+ * content, sized to fit the page's shorter side.
+ */
+export function withStamp(
+  template: unknown,
+  stamp: Stamp,
+  key = 'pageloom-stamp',
+): TemplateDocument {
   const document = template as TemplateDocument;
+  const text = stamp.text;
+  const first = stamp.pages === 'first';
   const sections = document.sections.map((section, i) => {
+    if (first && i > 0) return section;
     const { width, height } = paperOf(section.page);
     const across = Math.min(width, height) * 0.9;
-    const size = round(Math.min(144, across / (TEXT.length * 0.72)));
+    const size = round(Math.min(144, across / (Math.max(1, [...text].length) * 0.72)));
     const tall = round(size * 1.4);
     const paragraph = {
-      id: `${STYLE}-text-${i}`,
+      id: `${key}-text-${i}`,
       t: 'paragraph',
-      style: STYLE,
-      runs: [{ r: 'text', text: TEXT, marks: { size } }],
+      style: key,
+      runs: [{ r: 'text', text, marks: { size } }],
       paragraph: { align: 'center' },
     } as Block;
     const item: PageItem = {
@@ -40,15 +63,29 @@ export function withTestMark(template: unknown): TemplateDocument {
         y: round((height - tall) / 2),
         w: round(across),
         h: tall,
-        rotation: ANGLE,
+        rotation: stamp.angle ?? ANGLE,
       },
-      block: { id: `${STYLE}-${i}`, t: 'stack', children: [paragraph], opacity: OPACITY } as Block,
+      block: {
+        id: `${key}-${i}`,
+        t: 'stack',
+        children: [paragraph],
+        opacity: stamp.opacity ?? 0.2,
+      } as Block,
+      ...(first && { pages: 'first' as const }),
     };
     return { ...section, overlay: [...(section.overlay ?? []), item] };
   });
   return {
     ...document,
-    styles: { ...document.styles, [STYLE]: { size: 12, color: '#808080', lineHeight: 1 } },
+    styles: {
+      ...document.styles,
+      [key]: { size: 12, color: stamp.color ?? '#808080', lineHeight: 1 },
+    },
     sections,
   } as TemplateDocument;
+}
+
+/** The template with the test mark over every page of every section. */
+export function withTestMark(template: unknown): TemplateDocument {
+  return withStamp(template, { text: TEXT, opacity: OPACITY, angle: ANGLE }, STYLE);
 }
