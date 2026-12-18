@@ -18,6 +18,9 @@ const invoice: TemplateDocument = build.template(
  * until it is listed here, with its action or the reason it writes none.
  */
 const AUDITED: Record<string, string> = {
+  'POST /v1/workspaces/:workspaceId/assets': 'asset.uploaded',
+  'POST /v1/workspaces/:workspaceId/assets/import': 'asset.imported',
+  'DELETE /v1/workspaces/:workspaceId/assets/:assetId': 'asset.deleted',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

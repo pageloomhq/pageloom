@@ -27,6 +27,7 @@ import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
+import { templateImages } from '../assets/assets.service';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
 import { GenerateError } from '../generate/generate.schema';
@@ -134,11 +135,11 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       // Named by type: Bun gives the file its type from the extension, and storage checks it.
       const path = join(dir, row.output === 'zip' ? 'out.zip' : 'out.pdf');
       const now = new Date();
+      const parsed = JSON.parse(started.template);
       const result = await renderBulk(path, {
+        images: await templateImages(parsed),
         // A test key's job is free and marked on every page (adr/0141).
-        template: row.test
-          ? withTestMark(JSON.parse(started.template))
-          : JSON.parse(started.template),
+        template: row.test ? withTestMark(parsed) : parsed,
         profile: started.profile,
         now,
         records,

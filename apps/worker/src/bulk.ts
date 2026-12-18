@@ -1,7 +1,7 @@
 // Bulk outputs (build item 3.3, adr/0136): one PDF per record in a zip, or every record's pages in
 // one merged PDF. The output is written to a file as it goes, so memory stays flat for a zip.
 import type { JsonValue } from '@pageloom/core';
-import { MOST_COPIED, mergePdfFiles, RenderError } from '@pageloom/engine';
+import { type MemoryImage, MOST_COPIED, mergePdfFiles, RenderError } from '@pageloom/engine';
 import { Zip, ZipPassThrough } from 'fflate';
 import { type RenderPool, RenderTimeout } from './pool';
 import { renderResources, renderVersion } from './render';
@@ -27,6 +27,8 @@ export interface BulkRequest {
   pool?: RenderPool | undefined;
   /** Names the template for the pool's threads, such as the version's hash. */
   templateKey?: string;
+  /** The template's asset images (adr/0142). */
+  images?: readonly MemoryImage[] | undefined;
 }
 
 export interface BulkResult {
@@ -76,6 +78,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
       return await request.pool.render({
         templateKey: request.templateKey ?? 'template',
         template: request.template,
+        images: request.images,
         data,
         profile: request.profile,
         now: request.now,
@@ -85,6 +88,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
     const chunks: Uint8Array[] = [];
     const written = await renderVersion((chunk) => void chunks.push(chunk.slice()), {
       template: request.template,
+      images: request.images,
       data,
       profile: request.profile,
       now: request.now,

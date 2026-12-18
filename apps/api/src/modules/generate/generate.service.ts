@@ -10,6 +10,7 @@ import { withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { env } from '../../config/env';
+import { templateImages } from '../assets/assets.service';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {
@@ -68,6 +69,7 @@ export const generateService = {
     const invalid = dataErrors(version.template, body.data ?? null);
     if (invalid.length > 0)
       throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
+    const images = await templateImages(version.template);
     const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
     const writer = writable.getWriter();
     const laidOut = Promise.withResolvers<number>();
@@ -83,6 +85,7 @@ export const generateService = {
         profile: version.profile,
         now: new Date(),
         maxPages: env.GENERATE_MAX_PAGES,
+        images,
         onLaidOut: (document) => laidOut.resolve(document.pages.length),
       },
     );
@@ -143,6 +146,7 @@ export const generateService = {
     try {
       const laidOut = await layoutVersion({
         template: version.template,
+        images: await templateImages(version.template),
         data,
         profile: version.profile,
         now: new Date(),

@@ -7,7 +7,8 @@
     "./render": "./src/render.ts",
     "./bulk": "./src/bulk.ts",
     "./pool": "./src/pool.ts",
-    "./test-mark": "./src/test-mark.ts"
+    "./test-mark": "./src/test-mark.ts",
+    "./assets": "./src/assets/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -15,12 +16,16 @@
     "bulk-budget": "bun run scripts/bulk-budget.ts"
   },
   "dependencies": {
+    "@jsquash/webp": "1.5.0",
     "@pageloom/core": "workspace:*",
     "@pageloom/db": "workspace:*",
     "@pageloom/engine": "workspace:*",
+    "@pageloom/pdf": "workspace:*",
     "@pageloom/plugins": "workspace:*",
     "@pageloom/print-fonts-noto": "workspace:*",
+    "@pageloom/print-images": "workspace:*",
     "fflate": "0.8.3",
-    "harfbuzzjs": "1.6.4"
+    "harfbuzzjs": "1.6.4",
+    "jpeg-js": "0.4.4"
   }
 }
