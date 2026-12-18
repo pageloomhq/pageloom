@@ -2,15 +2,23 @@ import { member, organization, workspaceSettings } from '@pageloom/db';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { transaction, withTenant } from 'temenos';
+import { env } from '../config/env';
 import { db } from '../database/db';
+import { creditsService } from '../modules/credits/credits.service';
 
-/** Every workspace gets its settings row when it is created. */
-export function createWorkspaceSettings(workspaceId: string): Promise<void> {
-  return withTenant(workspaceId, () =>
+/** Every workspace gets its settings row, and its starting credits, when it is created. */
+export async function createWorkspaceSettings(workspaceId: string): Promise<void> {
+  await withTenant(workspaceId, () =>
     transaction(async () => {
       await db.insert(workspaceSettings).values({}).onConflictDoNothing();
     }),
   );
+  if (env.STARTING_CREDITS > 0) {
+    await creditsService.grant(workspaceId, env.STARTING_CREDITS, {
+      source: 'start',
+      note: 'Starting credits',
+    });
+  }
 }
 
 /** Every new user starts with a personal workspace that they own. */

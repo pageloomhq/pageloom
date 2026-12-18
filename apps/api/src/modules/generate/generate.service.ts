@@ -6,8 +6,9 @@ import {
 } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
 import { layoutVersion, renderVersion } from '@pageloom/worker/render';
-import type { Static } from 'temenos';
+import { type Static, withTenant } from 'temenos';
 import { env } from '../../config/env';
+import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {
   type GenerateBody,
@@ -20,6 +21,13 @@ import {
 export function dataErrors(template: unknown, data: unknown): PageloomError[] {
   const schema = (template as { dataSchema?: DataSchemaNode }).dataSchema;
   return validateData(schema, data).errors;
+}
+
+/** What a direct generation is charged under: its Idempotency-Key, so a retry is not charged again. */
+export function generateSource(idempotencyKey: string | undefined): string {
+  if (!idempotencyKey) return `generate:${Bun.randomUUIDv7()}`;
+  const plain = /^[A-Za-z0-9._:-]{1,100}$/.test(idempotencyKey);
+  return `generate:key:${plain ? idempotencyKey : new Bun.CryptoHasher('sha256').update(idempotencyKey).digest('hex')}`;
 }
 
 /** A file name safe for Content-Disposition. */
@@ -45,7 +53,12 @@ export const generateService = {
    * One PDF now: the version is resolved and laid out, then streamed. A document that cannot be
    * rendered, or has too many pages, is a 422 before any byte is sent.
    */
-  async generate(templateId: string, body: Static<typeof GenerateBody>): Promise<Response> {
+  async generate(
+    workspaceId: string,
+    templateId: string,
+    body: Static<typeof GenerateBody>,
+    options: { idempotencyKey?: string | undefined } = {},
+  ): Promise<Response> {
     const version = await templatesService.resolve(templateId, body);
     // Refused data is never rendered or billed.
     const invalid = dataErrors(version.template, body.data ?? null);
@@ -69,15 +82,41 @@ export const generateService = {
         onLaidOut: (document) => laidOut.resolve(document.pages.length),
       },
     );
-    written.then(
-      () => writer.close(),
-      (error) => {
-        laidOut.reject(error);
-        // After the first byte the client sees a cut-off download.
-        writer.abort(error).catch(() => {});
-      },
-    );
+    written.catch((error) => {
+      laidOut.reject(error);
+      // After the first byte the client sees a cut-off download.
+      writer.abort(error).catch(() => {});
+    });
     const pages = await laidOut.promise.catch(failed);
+    // Charged after layout, when the pages are known, and before any byte leaves (adr/0138).
+    let held: Awaited<ReturnType<typeof creditsService.hold>>;
+    try {
+      held = await creditsService.hold({
+        source: generateSource(options.idempotencyKey),
+        pages,
+        templateId,
+        version: version.number,
+      });
+    } catch (error) {
+      writer.abort(error).catch(() => {});
+      written.catch(() => {});
+      throw error;
+    }
+    const charge = { source: held.source, pages, templateId, version: version.number };
+    written
+      .then(
+        () =>
+          Promise.all([
+            writer.close(),
+            withTenant(workspaceId, () => creditsService.record(charge, { debit: false })),
+          ]),
+        // Not finished (an engine error, or the client went away): the credits go back.
+        () =>
+          held.charged
+            ? withTenant(workspaceId, () => creditsService.refund(held.source))
+            : undefined,
+      )
+      .catch((error) => console.error('generate: recording the outcome failed', error));
     return new Response(readable, {
       headers: {
         'content-type': 'application/pdf',

@@ -21,5 +21,7 @@ export const env = defineEnv({
   /** Requests per minute from one address (temenos default 300); the tests, all from one address, raise it. */
   RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 300, minimum: 1 }),
   /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
+  /** Credits every new workspace starts with, until payments exist (adr/0138). */
+  STARTING_CREDITS: t.Numeric({ default: 100, minimum: 0 }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

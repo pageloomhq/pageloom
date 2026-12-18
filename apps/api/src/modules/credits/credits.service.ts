@@ -1,0 +1,215 @@
+// Credits and usage (adr/0138). Every function runs as the current workspace (the path's tenant, or
+// `withTenant` in a job). A workspace's credit changes are serialised by a transaction lock, and the
+// ledger's unique (kind, source) makes a second charge of the same thing impossible.
+import { creditLedger, organization, usageEvent, workspaceSettings } from '@pageloom/db';
+import { and, desc, eq, like, sql } from 'drizzle-orm';
+import { NotFoundException, type Static, transaction, withTenant } from 'temenos';
+import { db } from '../../database/db';
+import type { Credits, UsageEntry } from './credits.schema';
+import { CreditsError } from './credits.schema';
+
+/** Waits for, then holds until commit, the lock on this workspace's credits. */
+const lockCredits = () =>
+  db.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(current_setting('app.tenant_id', true), 38))`,
+  );
+
+const sumBalance = async (): Promise<number> => {
+  const [row] = await db
+    .select({ balance: sql<string | null>`sum(${creditLedger.amount})` })
+    .from(creditLedger);
+  return Number(row?.balance ?? 0);
+};
+
+export interface Charge {
+  /** What is charged for, such as `generate:<idempotency key>`; one debit per source. */
+  source: string;
+  pages: number;
+  /** Credits per page. */
+  weight?: number;
+  templateId?: string;
+  version?: number;
+}
+
+export interface Held {
+  /** The source the debit was written under (a retry after a refund gets its own). */
+  source: string;
+  /** False when this source was already charged and not refunded: a replay, free. */
+  charged: boolean;
+}
+
+export const creditsService = {
+  /** Credits left in the current workspace. */
+  balance(): Promise<number> {
+    return transaction(sumBalance);
+  },
+
+  /** Refuses with 402 when the workspace has fewer than `credits` (at least 1) left. */
+  async require(credits: number): Promise<void> {
+    const balance = await this.balance();
+    if (balance < Math.max(credits, 1)) {
+      throw CreditsError.CREDITS_EXHAUSTED(undefined, {
+        details: { balance, needed: Math.max(credits, 1) },
+      });
+    }
+  },
+
+  /**
+   * Takes the credits of a direct generation before its first byte (402 when too few). The same
+   * source charged before and not refunded is a replay: nothing is taken. One refunded is charged
+   * again under `<source>~<n>`.
+   */
+  hold(charge: Charge): Promise<Held> {
+    const credits = charge.pages * (charge.weight ?? 1);
+    return transaction(async () => {
+      await lockCredits();
+      const earlier = await db
+        .select({ kind: creditLedger.kind, source: creditLedger.source })
+        .from(creditLedger)
+        .where(
+          and(
+            eq(creditLedger.kind, 'debit'),
+            sql`(${creditLedger.source} = ${charge.source} or ${creditLedger.source} like ${`${charge.source}~%`})`,
+          ),
+        );
+      const sources = earlier.map((row) => row.source);
+      if (sources.length > 0) {
+        const refunded = await db
+          .select({ source: creditLedger.source })
+          .from(creditLedger)
+          .where(
+            and(eq(creditLedger.kind, 'refund'), like(creditLedger.source, `${charge.source}%`)),
+          );
+        const back = new Set(refunded.map((row) => row.source));
+        const open = sources.find((source) => !back.has(source));
+        if (open) return { source: open, charged: false };
+      }
+      const source = sources.length === 0 ? charge.source : `${charge.source}~${sources.length}`;
+      const balance = await sumBalance();
+      if (balance < credits) {
+        throw CreditsError.CREDITS_EXHAUSTED(undefined, { details: { balance, needed: credits } });
+      }
+      await db
+        .insert(creditLedger)
+        .values({ id: Bun.randomUUIDv7(), amount: -credits, kind: 'debit', source });
+      return { source, charged: true };
+    });
+  },
+
+  /** Gives back a held debit whose PDF was not made. Doing it twice changes nothing. */
+  refund(source: string): Promise<void> {
+    return transaction(async () => {
+      const [debit] = await db
+        .select({ amount: creditLedger.amount })
+        .from(creditLedger)
+        .where(and(eq(creditLedger.kind, 'debit'), eq(creditLedger.source, source)));
+      if (!debit) return;
+      await db
+        .insert(creditLedger)
+        .values({ id: Bun.randomUUIDv7(), amount: -debit.amount, kind: 'refund', source })
+        .onConflictDoNothing();
+    });
+  },
+
+  /**
+   * Records what was made. With `debit`, also takes its credits without a balance check (a job's
+   * pages are known only at its end). Call it inside the transaction that records the outcome;
+   * a second call for the same source changes nothing.
+   */
+  async record(charge: Charge, options: { debit: boolean }): Promise<void> {
+    const credits = charge.pages * (charge.weight ?? 1);
+    await transaction(async () => {
+      await lockCredits();
+      const [usage] = await db
+        .insert(usageEvent)
+        .values({
+          id: Bun.randomUUIDv7(),
+          source: charge.source,
+          templateId: charge.templateId ?? null,
+          version: charge.version ?? null,
+          pages: charge.pages,
+          weight: charge.weight ?? 1,
+          credits,
+        })
+        .onConflictDoNothing()
+        .returning({ id: usageEvent.id });
+      if (!usage || !options.debit || credits === 0) return;
+      await db
+        .insert(creditLedger)
+        .values({ id: Bun.randomUUIDv7(), amount: -credits, kind: 'debit', source: charge.source })
+        .onConflictDoNothing();
+    });
+  },
+
+  /** Adds credits to a workspace: its starting credits, or a platform admin's grant. */
+  async grant(
+    workspaceId: string,
+    amount: number,
+    options: { source: string; note: string; by?: string },
+  ): Promise<void> {
+    const [found] = await db
+      .select({ id: organization.id })
+      .from(organization)
+      .where(eq(organization.id, workspaceId));
+    if (!found) throw new NotFoundException('Workspace not found');
+    return withTenant(workspaceId, () =>
+      transaction(async () => {
+        await lockCredits();
+        await db
+          .insert(creditLedger)
+          .values({
+            id: Bun.randomUUIDv7(),
+            amount,
+            kind: 'grant',
+            source: options.source,
+            note: options.note,
+            createdBy: options.by ?? null,
+          })
+          .onConflictDoNothing();
+      }),
+    );
+  },
+
+  /** The balance, plan and latest ledger rows of the current workspace. */
+  overview(): Promise<Static<typeof Credits>> {
+    return transaction(async () => {
+      const [settings] = await db.select({ plan: workspaceSettings.plan }).from(workspaceSettings);
+      const entries = await db
+        .select({
+          id: creditLedger.id,
+          amount: creditLedger.amount,
+          kind: creditLedger.kind,
+          source: creditLedger.source,
+          note: creditLedger.note,
+          createdAt: creditLedger.createdAt,
+        })
+        .from(creditLedger)
+        .orderBy(desc(creditLedger.createdAt), desc(creditLedger.id))
+        .limit(50);
+      return {
+        balance: await sumBalance(),
+        plan: settings?.plan ?? 'free',
+        entries: entries as Static<typeof Credits>['entries'],
+      };
+    });
+  },
+
+  /** The latest usage of the current workspace, newest first. */
+  usage(): Promise<Static<typeof UsageEntry>[]> {
+    return transaction(() =>
+      db
+        .select({
+          source: usageEvent.source,
+          templateId: usageEvent.templateId,
+          version: usageEvent.version,
+          pages: usageEvent.pages,
+          credits: usageEvent.credits,
+          test: usageEvent.test,
+          createdAt: usageEvent.createdAt,
+        })
+        .from(usageEvent)
+        .orderBy(desc(usageEvent.createdAt), desc(usageEvent.id))
+        .limit(100),
+    );
+  },
+};
