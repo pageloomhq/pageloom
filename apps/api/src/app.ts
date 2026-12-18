@@ -4,9 +4,8 @@ import { drizzle } from '@temenosjs/drizzle';
 import { redis } from '@temenosjs/redis';
 import { s3 } from '@temenosjs/s3';
 import { Elysia } from 'elysia';
-import { createApp } from 'temenos';
+import { createApp, tenantFromPath } from 'temenos';
 import { auth } from './auth/auth';
-import { workspaceFromPath } from './common/workspace-tenant';
 import { env } from './config/env';
 import { db } from './database/db';
 import { generateRoutes } from './modules/generate/generate.routes';
@@ -32,7 +31,9 @@ const files = env.S3_BUCKET
 // Plugins go first, then the modules (`tmn gen module <name>` adds them below).
 export const app = createApp({
   docs: { title: 'Pageloom API' },
-  tenant: workspaceFromPath,
+  // The workspace in `/v1/workspaces/:workspaceId/...` is the client's word: `workspaceAccess()`, the
+  // guard on every such route, checks membership before anything else runs.
+  tenant: tenantFromPath('/v1/workspaces'),
   security: { rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' } },
 })
   .use(drizzle(db, { tenant: { rls: true } }))

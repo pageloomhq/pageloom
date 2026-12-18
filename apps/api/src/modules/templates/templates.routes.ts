@@ -1,4 +1,4 @@
-import { routes, t } from 'temenos';
+import { type RouteGuard, routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
 import {
   Deploy,
@@ -22,7 +22,10 @@ const read = workspaceAccess();
 const write = workspaceAccess({ content: ['write'] });
 const release = workspaceAccess({ content: ['release'] });
 /** Staging is an editor's to change; production needs `release` (owners and admins). */
-const deployTo = (environment: string) => (environment === 'production' ? release : write);
+// A guard sees the path as sent, before validation: anything but production takes `write`, and a
+// made-up environment is refused by validation afterwards.
+const deployTo: RouteGuard = (context) =>
+  (context.params.environment === 'production' ? release : write)(context);
 
 export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   tag: 'Templates',
@@ -30,19 +33,19 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
 })
   .get('/', () => templatesService.list(), {
     params: t.Object({ workspaceId: t.String() }),
-    beforeHandle: read,
+    guard: read,
     response: t.Array(TemplateSummary),
   })
   .post('/', ({ body, user }) => templatesService.create(user.id, body), {
     params: t.Object({ workspaceId: t.String() }),
     body: NewTemplate,
-    beforeHandle: write,
+    guard: write,
     response: TemplateDetail,
     bodyLimit: '5mb',
   })
   .get('/:templateId', ({ params }) => templatesService.get(params.templateId), {
     params: TemplateParams,
-    beforeHandle: read,
+    guard: read,
     response: TemplateDetail,
   })
   .put(
@@ -51,7 +54,7 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     {
       params: TemplateParams,
       body: DraftSave,
-      beforeHandle: write,
+      guard: write,
       response: DraftSaved,
       bodyLimit: '5mb',
     },
@@ -61,26 +64,26 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     ({ params, user }) => templatesService.publish(params.templateId, user.id),
     {
       params: TemplateParams,
-      beforeHandle: write,
+      guard: write,
       response: VersionSummary,
     },
   )
   .get('/:templateId/versions', ({ params }) => templatesService.versions(params.templateId), {
     params: TemplateParams,
-    beforeHandle: read,
+    guard: read,
     response: t.Array(VersionSummary),
   })
   .get(
     '/:templateId/versions/:number',
     ({ params }) => templatesService.version(params.templateId, params.number),
-    { params: VersionParams, beforeHandle: read, response: VersionDetail },
+    { params: VersionParams, guard: read, response: VersionDetail },
   )
   .get(
     '/:templateId/deployments',
     ({ params }) => templatesService.deployments(params.templateId),
     {
       params: TemplateParams,
-      beforeHandle: read,
+      guard: read,
       response: t.Array(Deployment),
     },
   )
@@ -91,7 +94,7 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     {
       params: EnvironmentParams,
       body: Deploy,
-      beforeHandle: ({ params }) => deployTo(params.environment)(),
+      guard: deployTo,
       response: Deployment,
     },
   )
@@ -100,12 +103,12 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     ({ params, user }) => templatesService.rollback(params.templateId, params.environment, user.id),
     {
       params: EnvironmentParams,
-      beforeHandle: ({ params }) => deployTo(params.environment)(),
+      guard: deployTo,
       response: Deployment,
     },
   )
   .get(
     '/:templateId/resolve',
     ({ params, query }) => templatesService.resolve(params.templateId, query),
-    { params: TemplateParams, query: ResolveQuery, beforeHandle: read, response: VersionDetail },
+    { params: TemplateParams, query: ResolveQuery, guard: read, response: VersionDetail },
   );

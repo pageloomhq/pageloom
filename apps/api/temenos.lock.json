@@ -1,0 +1,3 @@
+{
+  "codemods": ["mongodb-database-rename"]
+}

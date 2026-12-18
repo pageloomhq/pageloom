@@ -16,7 +16,7 @@ export const workspacesRoutes = routes('/v1/workspaces', { tag: 'Workspaces' })
   .get('/', ({ user }) => workspacesService.listMine(user.id), { response: t.Array(Workspace) })
   .get('/:workspaceId', ({ params, user }) => workspacesService.get(params.workspaceId, user.id), {
     params: WorkspaceParams,
-    beforeHandle: workspaceAccess(),
+    guard: workspaceAccess(),
     response: WorkspaceDetail,
   })
   .patch(
@@ -25,12 +25,12 @@ export const workspacesRoutes = routes('/v1/workspaces', { tag: 'Workspaces' })
     {
       params: WorkspaceParams,
       body: WorkspaceSettingsPatch,
-      beforeHandle: workspaceAccess({ workspace: ['update'] }),
+      guard: workspaceAccess({ workspace: ['update'] }),
       response: WorkspaceSettings,
     },
   )
   .get('/:workspaceId/members', ({ params }) => workspacesService.members(params.workspaceId), {
     params: WorkspaceParams,
-    beforeHandle: workspaceAccess(),
+    guard: workspaceAccess(),
     response: t.Array(WorkspaceMember),
   });

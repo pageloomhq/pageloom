@@ -1,10 +1,10 @@
 import { member } from '@pageloom/db';
 import { and, eq } from 'drizzle-orm';
 import {
-  currentUser,
   ForbiddenException,
+  type GuardContext,
   NotFoundException,
-  requireTenant,
+  type RouteGuard,
   UnauthorizedException,
 } from 'temenos';
 import { allows, type statements } from '../../auth/access';
@@ -19,13 +19,15 @@ type Permission = { [K in keyof typeof statements]?: (typeof statements)[K][numb
  * workspace requires two-factor authentication and the user has none; and 403 when the member's role
  * does not allow `permission`.
  *
- * Use it on a route:  .get('/', handler, { beforeHandle: workspaceAccess({ workspace: ['update'] }) })
+ * It is a temenos `guard`, so it runs before the body is validated: a stranger gets 404, never a 400
+ * that would show the route exists for them.
+ *
+ * Use it on a route:  .get('/', handler, { guard: workspaceAccess({ workspace: ['update'] }) })
  */
-export function workspaceAccess(permission?: Permission) {
-  return async function workspaceAccessGuard() {
-    const user = currentUser();
+export function workspaceAccess(permission?: Permission): RouteGuard {
+  return async function workspaceAccessGuard({ user, tenant: workspaceId }: GuardContext) {
     if (!user) throw new UnauthorizedException();
-    const workspaceId = requireTenant();
+    if (!workspaceId) throw new NotFoundException('Workspace not found');
     const role = await memberRole(workspaceId, user.id);
     if (role === null) throw new NotFoundException('Workspace not found');
     if (!user.twoFactorEnabled && (await requiresTwoFactor(workspaceId))) {

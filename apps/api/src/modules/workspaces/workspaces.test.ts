@@ -6,32 +6,6 @@ import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
 import { app } from '../../app';
 
-// A valid body for each workspace route that takes one, so the walk below reaches the guard.
-const SAMPLE_BODIES: Record<string, unknown> = {
-  'PATCH /v1/workspaces/:workspaceId/settings': { pdfExpiryDays: 7 },
-  'POST /v1/workspaces/:workspaceId/templates': { name: 'Invoice' },
-  'PUT /v1/workspaces/:workspaceId/templates/:templateId/draft': {
-    template: { formatVersion: 2 },
-    revision: 1,
-  },
-  'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment': { version: 1 },
-  'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': { version: 1, data: {} },
-  'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': { version: 1, data: {} },
-  'POST /v1/workspaces/:workspaceId/jobs': {
-    templateId: 'x',
-    version: 1,
-    output: 'zip',
-    records: [{}],
-  },
-};
-// A value for each path parameter after the workspace, so the walk reaches the guard.
-const SAMPLE_PARAMS: Record<string, string> = {
-  templateId: '01a28491-3c24-72d0-9a37-e5a8f89b3b3e',
-  jobId: '01a28491-3c24-72d0-9a37-e5a8f89b3b3f',
-  number: '1',
-  environment: 'staging',
-};
-
 const workspaceRoutes = () =>
   app.routes
     .filter((route) => route.path.startsWith('/v1/workspaces/:workspaceId'))
@@ -76,22 +50,11 @@ describe.skipIf(!hasDatabase)('workspaces', () => {
       expect(routes.length).toBeGreaterThan(0);
       for (const route of routes) {
         const key = `${route.method} ${route.path}`;
+        // The guard runs before validation, so no body and made-up ids still get 404, not 400.
         const path = route.path
           .replace(':workspaceId', bob.workspaceId)
-          .replace(/:(\w+)/g, (_, name: string) => {
-            expect(SAMPLE_PARAMS, `add a sample value for :${name}`).toHaveProperty([name]);
-            return SAMPLE_PARAMS[name] as string;
-          });
-        const needsBody =
-          (route.method === 'POST' || route.method === 'PUT' || route.method === 'PATCH') &&
-          key in SAMPLE_BODIES;
-        if (route.method === 'PUT' || route.method === 'PATCH') {
-          expect(SAMPLE_BODIES, `add a sample body for ${key}`).toHaveProperty([key]);
-        }
-        const response = await ann.call(path, {
-          method: route.method,
-          ...(needsBody ? { body: SAMPLE_BODIES[key] } : {}),
-        });
+          .replace(/:(\w+)/g, 'not-checked');
+        const response = await ann.call(path, { method: route.method });
         expect(`${key} ${response.status}`).toBe(`${key} 404`);
       }
       // Nothing changed in Bob's workspace.

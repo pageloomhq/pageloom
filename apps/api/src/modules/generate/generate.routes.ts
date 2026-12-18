@@ -22,7 +22,7 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       params: TemplateParams,
       body: ValidateBody,
       // Any member may check data: a dry run is free and writes nothing.
-      beforeHandle: workspaceAccess(),
+      guard: workspaceAccess(),
       response: Validation,
       bodyLimit: '10mb',
       idempotent: false,
@@ -38,7 +38,7 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     {
       params: TemplateParams,
       body: GenerateBody,
-      beforeHandle: generate,
+      guard: generate,
       bodyLimit: '10mb',
       detail: {
         description:

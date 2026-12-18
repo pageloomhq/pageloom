@@ -64,6 +64,11 @@ boundaries in `contracts.md` do not change.
   check this directly against PostgreSQL, not with fakes. temenos 1.4 sets the tenant only on the
   outermost `transaction()`, so its `database: 'rollback'` test mode cannot test row-level security:
   the api tests run the app on a real port and use unique data instead of rolling back.
+  Update (temenos 1.5): the tenant now reaches nested transactions and rollback tests, but with the
+  real Better Auth login (`auth: 'real'`) a rollback test's session is not seen by the app's own
+  routes, so the api tests stay on a real port with unique data until that is fixed upstream.
+  Workspace access is a temenos `guard`, which runs before validation, and the tenant comes from
+  `tenantFromPath('/v1/workspaces')`.
 - The `docker/compose.yml` services stay (PostgreSQL 18.6, Redis 8.8.4); object storage is chosen at 3.3.
 
 ## Alternatives considered
