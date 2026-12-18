@@ -95,3 +95,18 @@ test('returns the template errors for a template that does not validate', () => 
   expect(errors.length).toBeGreaterThan(0);
   expect(errors.map((e) => e.code)).not.toContain('template.block_type');
 });
+
+test('needs no plugin for the blocks the engine expands itself', () => {
+  const doc = template([
+    {
+      id: 'r',
+      t: 'repeat',
+      binding: 'items',
+      children: [{ id: 'p', t: 'paragraph', runs: [] }],
+    },
+    { id: 'i', t: 'if', when: 'shown', children: [] },
+  ]);
+  const { requires, errors } = computeRequires(doc, registryOf(plugin('paragraph', 1)), '1.0.0');
+  expect(errors).toEqual([]);
+  expect(requires.plugins).toEqual({ paragraph: 1 });
+});

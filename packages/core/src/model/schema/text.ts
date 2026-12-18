@@ -129,7 +129,7 @@ export const run = union(
   ),
   object<Extract<Run, { r: 'formula' }>>()(
     { r: literal('formula'), mode: formulaMode, latex: string },
-    {},
+    { binding: nonEmpty },
   ),
   object<Extract<Run, { r: 'pageNumber' | 'pageCount' }>>()(
     { r: oneOfStrings('pageNumber', 'pageCount') },

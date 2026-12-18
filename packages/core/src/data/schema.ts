@@ -4,7 +4,8 @@
 import { type PageloomError, templateError } from '../errors/catalog';
 
 export type DataType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'null';
-export type DataFormat = 'date' | 'date-time' | 'email';
+/** `latex` and `latex-chem` are formulas, checked by the LaTeX reader (adr/0147). */
+export type DataFormat = 'date' | 'date-time' | 'email' | 'latex' | 'latex-chem';
 
 export interface DataSchemaNode {
   type?: DataType | DataType[];
@@ -42,7 +43,7 @@ const TYPES = new Set<DataType>([
   'array',
   'null',
 ]);
-const FORMATS = new Set<DataFormat>(['date', 'date-time', 'email']);
+const FORMATS = new Set<DataFormat>(['date', 'date-time', 'email', 'latex', 'latex-chem']);
 const KEYS = new Set([
   'type',
   'description',

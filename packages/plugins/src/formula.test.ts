@@ -46,6 +46,28 @@ describe('formula blocks', () => {
     expect(await codeOf(render([formula('\\nosuch')]))).toBe('math.parse_error');
   });
 
+  test('a bound formula takes its LaTeX from the data, block and run alike (adr/0147)', async () => {
+    const bound = build.block({
+      t: 'formula',
+      mode: 'math',
+      latex: 'x',
+      binding: 'q.formula',
+      display: 'block',
+    } as never);
+    const inline = paragraph([
+      { r: 'text', text: 'Solve ' },
+      { r: 'formula', mode: 'chem', latex: '', binding: 'q.chem' },
+    ]);
+    const data = { q: { formula: '\\frac{y}{2}', chem: 'CO2' } };
+    const text = runsOf(await render([bound, inline], data))
+      .map((run) => run.text)
+      .join('');
+    expect(text).toContain('𝑦');
+    expect(text).not.toContain('𝑥');
+    expect(text).toContain('C');
+    expect(await codeOf(render([bound], { q: { formula: '\\frac{y}' } }))).toBe('math.parse_error');
+  });
+
   test('numbered formulas are not rendered yet', async () => {
     const numbered = build.block({
       t: 'formula',

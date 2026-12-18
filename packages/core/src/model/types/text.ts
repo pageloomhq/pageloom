@@ -79,7 +79,8 @@ export type FootnoteSettings = {
 export type Run =
   | { r: 'text'; text: string; marks?: Marks }
   | { r: 'field'; path: string; format?: Format; marks?: Marks }
-  | { r: 'formula'; mode: FormulaMode; latex: string }
+  /** With `binding`, the LaTeX is the text at that data path, and `latex` is only a sample (adr/0147). */
+  | { r: 'formula'; mode: FormulaMode; latex: string; binding?: string }
   | { r: 'pageNumber' | 'pageCount'; format?: NumberStyle; scope?: NumberScope }
   | { r: 'runningTitle'; level: 1 | 2 | 3 }
   | { r: 'ref'; target: string; show: 'number' | 'title' | 'page' }

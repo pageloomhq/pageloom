@@ -67,8 +67,13 @@ function replace(run: Run, context: RunValues, path: string): Run {
     if (!context.reference) throw renderError('render.unsupported', path, 'References.');
     return context.reference(run, path);
   }
-  // A formula is laid out by the text service, with the math font (adr/0117).
-  if (run.r === 'formula') return run;
+  // A formula is laid out by the text service, with the math font (adr/0117); a bound one takes
+  // its LaTeX from the data (adr/0147).
+  if (run.r === 'formula') {
+    if (run.binding === undefined) return run;
+    const { binding, ...rest } = run;
+    return { ...rest, latex: values.text(binding) };
+  }
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };
   if (run.r === 'footnote') {

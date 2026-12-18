@@ -26,6 +26,9 @@ export function compareVersions(a: string, b: string): number {
   return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
 }
 
+/** Block types the engine turns into other blocks (resolve/expand.ts): no plugin draws them. */
+const EXPANDED = new Set(['if', 'repeat', 'component', 'list']);
+
 /**
  * The plugin versions a template needs, or the errors that stop it: the template is checked first,
  * since the walk only reaches blocks where the schema allows them, and a block it missed would be
@@ -45,6 +48,8 @@ export function computeRequires(
   walkTemplate(checked.template, (node, path) => {
     if (node.kind !== 'Block') return;
     const type = node.value.t;
+    // Expanded by the engine itself before any plugin sees the document.
+    if (EXPANDED.has(type)) return;
     const plugin = registry.get(type);
     if (plugin) plugins[type] = plugin.version;
     else {
