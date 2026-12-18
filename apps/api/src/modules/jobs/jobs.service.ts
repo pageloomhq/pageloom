@@ -14,6 +14,7 @@ import { createRenderPool, type RenderPool, RenderTimeout } from '@pageloom/work
 import { withTestMark } from '@pageloom/worker/test-mark';
 import { and, desc, eq } from 'drizzle-orm';
 import {
+  HttpException,
   job,
   NotFoundException,
   queue,
@@ -25,9 +26,9 @@ import {
 import { isTest, pinned } from '../../common/api-key';
 import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
+import { prepareRender } from '../../common/prepare';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
-import { templateImages } from '../assets/assets.service';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
 import { GenerateError } from '../generate/generate.schema';
@@ -135,14 +136,16 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       // Named by type: Bun gives the file its type from the extension, and storage checks it.
       const path = join(dir, row.output === 'zip' ? 'out.zip' : 'out.pdf');
       const now = new Date();
-      const parsed = JSON.parse(started.template);
+      // Images become bytes once for the whole job (adr/0143).
+      const prepared = await prepareRender(JSON.parse(started.template), records);
+      const parsed = prepared.template;
       const result = await renderBulk(path, {
-        images: await templateImages(parsed),
+        images: prepared.images,
         // A test key's job is free and marked on every page (adr/0141).
         template: row.test ? withTestMark(parsed) : parsed,
         profile: started.profile,
         now,
-        records,
+        records: prepared.records as JsonValue[],
         output: row.output as BulkOutput,
         nameField: row.nameField ?? undefined,
         maxPages: env.GENERATE_MAX_PAGES,
@@ -191,19 +194,32 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         },
       );
     } catch (error) {
-      // A record the engine refuses fails the job for good; anything else is tried again.
-      const refused = error instanceof RecordError ? error : undefined;
-      if (!refused && !(error instanceof RenderError)) throw error;
-      if (refused?.error instanceof RenderTimeout) {
+      // An image that cannot be used fails the job for good, with its data path (adr/0143).
+      if (error instanceof HttpException && error.code === 'IMAGE_REJECTED') {
+        await finish({
+          status: 'failed',
+          error: {
+            code: 'IMAGE_REJECTED',
+            message: error.message,
+            reason: (error.details as { code?: string } | undefined)?.code,
+            path: (error.details as { path?: string } | undefined)?.path,
+          },
+        });
+      } else if (!(error instanceof RecordError) && !(error instanceof RenderError)) {
+        // Anything else is tried again.
+        throw error;
+      } else if (error instanceof RecordError && error.error instanceof RenderTimeout) {
         await finish({
           status: 'failed',
           error: {
             code: 'RENDER_TIMEOUT',
             message: `A record took longer than ${env.RENDER_TIMEOUT_MS} ms.`,
-            record: refused.record,
+            record: error.record,
           },
         });
       } else {
+        // A record the engine refuses fails the job for good.
+        const refused = error instanceof RecordError ? error : undefined;
         const errors = refused
           ? (refused.error as RenderError).errors
           : (error as RenderError).errors;

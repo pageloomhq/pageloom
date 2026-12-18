@@ -3,8 +3,8 @@
 // logged.
 import { asset, templateVersion } from '@pageloom/db';
 import { SafeFetchError, safeFetch } from '@pageloom/net';
-import { AssetError as CleanError, cleanImage } from '@pageloom/worker/assets';
-import { and, desc, eq, ilike, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { AssetError as CleanError, cleanInThread } from '@pageloom/worker/assets';
+import { and, desc, eq, ilike, isNull, lt, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, storage, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { env } from '../../config/env';
@@ -68,9 +68,9 @@ async function store(
   original: Uint8Array,
   meta: { name: string; source: 'upload' | 'url-import'; sourceUrl?: string },
 ): Promise<Static<typeof Asset>> {
-  let clean: Awaited<ReturnType<typeof cleanImage>>;
+  let clean: Awaited<ReturnType<typeof cleanInThread>>;
   try {
-    clean = await cleanImage(original);
+    clean = await cleanInThread(original);
   } catch (error) {
     if (error instanceof CleanError) throw rejected(error.code, error.message);
     throw error;
@@ -173,28 +173,6 @@ export function assetIdsOf(template: unknown): string[] {
   };
   walk(template);
   return [...ids];
-}
-
-/**
- * The normalized files of the assets a template uses, for a render in the current workspace
- * (adr/0142). Deleted assets still render, so a published version never breaks; an ID the workspace
- * does not have is left out, and the engine reports `image.not_found`.
- */
-export async function templateImages(
-  template: unknown,
-): Promise<{ id: string; data: Uint8Array }[]> {
-  const ids = assetIdsOf(template);
-  if (ids.length === 0) return [];
-  const rows = await transaction(() =>
-    db.select({ id: asset.id, key: asset.normalizedKey }).from(asset).where(inArray(asset.id, ids)),
-  );
-  const files = await Promise.all(
-    rows.map(async ({ id, key }) => {
-      const file = await storage.get(key);
-      return file ? { id, data: new Uint8Array(await file.arrayBuffer()) } : undefined;
-    }),
-  );
-  return files.filter((f) => f !== undefined);
 }
 
 export const assetsService = {
