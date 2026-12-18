@@ -47,8 +47,11 @@ too, and read `apps/api/node_modules/temenos/llms-full.txt` rather than guessing
   (`common/audit.ts`) inside its `transaction()`; use `diff()` for changed fields; never secrets or
   document data. Add each new mutating route to `AUDITED` in `modules/audit/audit.test.ts`.
   Better Auth workspace events are audited in `auth/workspace-hooks.ts`.
-- **Webhooks:** HMAC-SHA256 signature over timestamp + body, unique event IDs, retries with backoff
-  for 3 days, then pause the endpoint and email the owner.
+- **Webhooks (adr/0140):** call `emitWebhook(type, data)` inside the transaction of the change (ids
+  and counts only, never document data); add the type to `EVENT_TYPES`. Deliveries go through
+  `safeFetch` (`@pageloom/net`), signed `t=<unix>,v1=<hmac>`, retried per `WEBHOOK_RETRY_SECONDS`, then
+  the endpoint pauses. Every outbound URL fetch uses `@pageloom/net`. temenos `Duration` numbers are
+  seconds: write `'500ms'`.
 - **Migrations:** drizzle-kit generated, committed, reviewed; expand then contract; never drop a
   column in the same release that stops using it.
 

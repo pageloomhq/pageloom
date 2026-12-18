@@ -15,6 +15,7 @@ import { and, asc, desc, eq, max } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { db } from '../../database/db';
+import { emitWebhook } from '../webhooks/webhooks.service';
 import {
   type Deployment,
   type DraftSaved,
@@ -249,6 +250,7 @@ export const templatesService = {
         target: { type: 'template', id: templateId },
         changes: { version: { after: version.number }, hash: { after: version.hash } },
       });
+      await emitWebhook('template.published', { templateId, version: version.number });
       return versionSummary(version);
     });
   },
@@ -326,6 +328,12 @@ export const templatesService = {
         target: { type: 'template', id: templateId },
         changes: { [environment]: { before, after: number } },
       });
+      await emitWebhook('template.deployed', {
+        templateId,
+        environment,
+        version: number,
+        rollback: false,
+      });
       return {
         environment,
         version: number,
@@ -364,6 +372,12 @@ export const templatesService = {
         action: 'template.rolled_back',
         target: { type: 'template', id: templateId },
         changes: { [environment]: { before: await versionNumber(current.versionId), after: back } },
+      });
+      await emitWebhook('template.deployed', {
+        templateId,
+        environment,
+        version: back,
+        rollback: true,
       });
       return {
         environment,

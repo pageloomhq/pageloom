@@ -6,6 +6,7 @@ import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction, withTenant } from 'temenos';
 import { audit } from '../../common/audit';
 import { db } from '../../database/db';
+import { emitWebhook } from '../webhooks/webhooks.service';
 import type { Credits, UsageEntry } from './credits.schema';
 import { CreditsError } from './credits.schema';
 
@@ -21,6 +22,17 @@ const sumBalance = async (): Promise<number> => {
     .from(creditLedger);
   return Number(row?.balance ?? 0);
 };
+
+/** Sends `credits.low` when a debit takes the balance from at or above the workspace's mark to below it. */
+async function warnIfLow(before: number, after: number): Promise<void> {
+  const [settings] = await db
+    .select({ lowAt: workspaceSettings.creditsLowAt })
+    .from(workspaceSettings);
+  const lowAt = settings?.lowAt ?? 0;
+  if (lowAt > 0 && before >= lowAt && after < lowAt) {
+    await emitWebhook('credits.low', { balance: after, threshold: lowAt });
+  }
+}
 
 export interface Charge {
   /** What is charged for, such as `generate:<idempotency key>`; one debit per source. */
@@ -93,6 +105,7 @@ export const creditsService = {
       await db
         .insert(creditLedger)
         .values({ id: Bun.randomUUIDv7(), amount: -credits, kind: 'debit', source });
+      await warnIfLow(balance, balance - credits);
       return { source, charged: true };
     });
   },
@@ -135,10 +148,13 @@ export const creditsService = {
         .onConflictDoNothing()
         .returning({ id: usageEvent.id });
       if (!usage || !options.debit || credits === 0) return;
-      await db
+      const balance = await sumBalance();
+      const debited = await db
         .insert(creditLedger)
         .values({ id: Bun.randomUUIDv7(), amount: -credits, kind: 'debit', source: charge.source })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: creditLedger.id });
+      if (debited.length > 0) await warnIfLow(balance, balance - credits);
     });
   },
 
@@ -175,6 +191,7 @@ export const creditsService = {
           changes: { credits: { after: amount }, note: { after: options.note } },
           actor: options.by ? { id: options.by, type: 'admin' } : { id: null, type: 'system' },
         });
+        await emitWebhook('credits.granted', { amount, balance: await sumBalance() });
       }),
     );
   },

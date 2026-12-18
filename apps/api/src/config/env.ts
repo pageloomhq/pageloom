@@ -23,5 +23,12 @@ export const env = defineEnv({
   /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   /** Credits every new workspace starts with, until payments exist (adr/0138). */
   STARTING_CREDITS: t.Numeric({ default: 100, minimum: 0 }),
+  /**
+   * Waits between webhook attempts, in seconds, comma-separated: about 3 days in all, then the
+   * endpoint is paused (adr/0140). Tests shorten it.
+   */
+  WEBHOOK_RETRY_SECONDS: t.String({ default: '60,300,1800,7200,21600,43200,86400,86400' }),
+  /** Lets webhooks reach http and private addresses: local development and tests only. */
+  WEBHOOK_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

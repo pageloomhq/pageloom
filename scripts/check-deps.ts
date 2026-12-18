@@ -36,6 +36,7 @@ const ALLOWED: Record<string, string[]> = {
   'print-preview': ['display-list', 'engine', 'pdf', 'print'],
   playground: ['print', 'print-fonts-noto', 'print-preview'],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
+  net: [],
 };
 const DB_USERS = new Set(['api', 'worker', 'db']);
 // mupdf is AGPL and used for tests only, so nothing that ships may reach it.

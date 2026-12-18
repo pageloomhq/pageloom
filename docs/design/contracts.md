@@ -28,6 +28,7 @@ Template JSON + Data JSON
 | `@pageloom/print-images` | none (adr/0108) | React, DOM; `node:*`/`bun:*` outside `src/server.ts` |
 | `@pageloom/print-preview` | `display-list`, `engine`, `pdf`, `print` (adr/0112) | React; `node:*`/`bun:*`. Browser only: DOM and canvas |
 | `@pageloom/designer` | `core`, `engine`, `plugins`, `display-list`, `ui` | `db` |
+| `@pageloom/net` | none (adr/0140); server only: the SSRF-safe fetcher | every internal package, React, DOM |
 
 The engine knows plugins only through the registry it is given at start-up; it never imports them.
 

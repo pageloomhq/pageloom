@@ -16,6 +16,7 @@
     "@pageloom/core": "workspace:*",
     "@pageloom/db": "workspace:*",
     "@pageloom/engine": "workspace:*",
+    "@pageloom/net": "workspace:*",
     "@pageloom/plugins": "workspace:*",
     "@pageloom/worker": "workspace:*",
     "@sinclair/typebox": "0.34.52",

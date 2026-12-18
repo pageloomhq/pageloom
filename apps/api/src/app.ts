@@ -14,6 +14,7 @@ import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.rou
 import { generateRoutes } from './modules/generate/generate.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
+import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
 import { workspacesRoutes } from './modules/workspaces/workspaces.routes';
 
 // Without Redis or a bucket (tests, a first local run) jobs run in memory and files go to local disk.
@@ -51,7 +52,8 @@ export const app = createApp({
   .use(jobsRoutes)
   .use(creditsRoutes)
   .use(creditsAdminRoutes)
-  .use(auditRoutes);
+  .use(auditRoutes)
+  .use(webhooksRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

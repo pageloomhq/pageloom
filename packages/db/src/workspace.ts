@@ -17,6 +17,8 @@ export const workspaceSettings = pgTable(
     pdfExpiryDays: integer('pdf_expiry_days').notNull().default(30),
     /** The workspace's plan (adr/0138): `free`, `starter`, `pro`, `business` or `enterprise`. */
     plan: text('plan').notNull().default('free'),
+    /** A `credits.low` webhook is sent when the balance falls below this (adr/0140); 0 turns it off. */
+    creditsLowAt: integer('credits_low_at').notNull().default(10),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
