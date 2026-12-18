@@ -32,8 +32,11 @@ too, and read `apps/api/node_modules/temenos/llms-full.txt` rather than guessing
   `tenantId()` + `tenantPolicy()` + `.enableRLS()` and get `FORCE ROW LEVEL SECURITY` in a migration;
   query them inside `transaction()`. The app connects as `pageloom_app` (not the owner). The isolation
   test walks every workspace route without bodies (the guard answers first).
-- temenos 1.5's rollback test mode with the real Better Auth login answers 401 on app routes, so api
-  tests run the app on a real port with unique data (adr/0133).
+- api tests run the app on a real port with unique data (adr/0133); temenos 1.6 fixed rollback mode
+  with the real login, but the tests were not moved to it.
+- **Jobs and the worker:** production runs the api with `RUN_JOBS=false` and `bun run worker`
+  (`src/worker.ts`). A new `job()`, `cron()` or listener a job's code needs must be `.use()`d in
+  `src/worker.ts` too, or it never runs in production. Shared plugins are in `common/infra.ts`.
 - **Billing (adr/0138):** `creditsService` in `modules/credits`. Direct generate: validate → layout →
   `hold` (402 when short; debit per Idempotency-Key) → stream → `record` usage, or `refund` when
   the PDF is not finished. Jobs: `require` one credit per record at queue time; `record(..., { debit:

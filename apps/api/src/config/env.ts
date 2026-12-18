@@ -14,13 +14,19 @@ export const env = defineEnv({
   /** An S3-compatible server, such as the SeaweedFS of docker/compose.yml. */
   S3_ENDPOINT: t.Optional(t.String()),
   S3_REGION: t.String({ default: 'us-east-1' }),
+  /**
+   * 'false': the api only adds jobs and the worker (`bun run worker`) runs them, as in production.
+   * 'true' (one process, local runs and tests): the api runs them too (adr/0136).
+   */
+  RUN_JOBS: t.Union([t.Literal('true'), t.Literal('false')], { default: 'true' }),
+  /** The worker's port for `/health`, `/ready` and `/metrics`. */
+  WORKER_PORT: t.Numeric({ default: 3001 }),
   /** Render threads per process for jobs; more throughput comes from more worker processes (adr/0136). */
   RENDER_THREADS: t.Numeric({ default: 1, minimum: 1, maximum: 64 }),
   /** Time one record of a job may take before its thread is stopped. */
   RENDER_TIMEOUT_MS: t.Numeric({ default: 60_000, minimum: 1_000 }),
   /** Requests per minute from one address (temenos default 300); the tests, all from one address, raise it. */
   RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 300, minimum: 1 }),
-  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   /** Credits every new workspace starts with, until payments exist (adr/0138). */
   STARTING_CREDITS: t.Numeric({ default: 100, minimum: 0 }),
   /**
@@ -30,5 +36,6 @@ export const env = defineEnv({
   WEBHOOK_RETRY_SECONDS: t.String({ default: '60,300,1800,7200,21600,43200,86400,86400' }),
   /** Lets webhooks reach http and private addresses: local development and tests only. */
   WEBHOOK_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
+  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });

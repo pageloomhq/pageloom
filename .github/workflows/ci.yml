@@ -117,6 +117,18 @@ jobs:
           S3_ENDPOINT: http://127.0.0.1:8333
           S3_ACCESS_KEY_ID: pageloom
           S3_SECRET_ACCESS_KEY: pageloom-local-secret
+      # The api only adds jobs; a worker process runs them (adr/0136).
+      - run: bun test test/split-worker.test.ts
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgres://pageloom_app:pageloom_app@localhost:5432/pageloom
+          PAGELOOM_REQUIRE_DB: "1"
+          RUN_JOBS: "false"
+          REDIS_URL: redis://localhost:6379
+          S3_BUCKET: pageloom
+          S3_ENDPOINT: http://127.0.0.1:8333
+          S3_ACCESS_KEY_ID: pageloom
+          S3_SECRET_ACCESS_KEY: pageloom-local-secret
       - run: bunx tmn doctor
         working-directory: apps/api
         env:

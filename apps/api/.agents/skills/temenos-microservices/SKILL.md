@@ -32,7 +32,7 @@ service. Say so before splitting.
 | A local copy of another service's data | `readModel('<name>', { reset }).from(Event, upsert)`; `tmn replay <name> --yes` rebuilds it |
 | To move a module of an app into its own service | `tmn extract <module> --check`, fix what it lists, then `tmn extract <module>`; follow `EXTRACTED.md` |
 | One public entry point | a `gateway` service with `gateway({ routes })` from `@temenosjs/gateway` |
-| To deploy | `tmn build --all`, `tmn gen infra --target compose` |
+| To deploy | `tmn build --all`, `tmn gen infra --target compose`, `--target k8s` or `--target helm` |
 
 ## 4. Rules that keep a system healthy
 
@@ -48,6 +48,8 @@ service. Say so before splitting.
   a contract's payload to pass it along, and do not resolve it again in a service behind the gateway.
 - A flood of messages is limited per instance by `service: { concurrency }` (default 5): raise it
   with the database pool, never above it. A call inside a request gets only the request's time left.
+- A message to the broker may be at most 1 MB (`service: { maxMessageSize }`); a larger `emit`
+  throws. Send ids, not documents; put large data in storage and send its key.
 - Personal data in a contract: `t.String({ encrypt: true })` or `{ pii: true }`.
 - Data moves between databases are planned and run by a person, never by you: `tmn extract`
   writes the plan in `EXTRACTED.md`; show it to the user.
@@ -72,13 +74,27 @@ service. Say so before splitting.
   service with one log; `--grep <requestId>` follows one request, its saga steps, commands and
   events included, through every service). Run `tmn` commands such as
   `tmn sagas list` inside a service folder: they get the system's `.env` there.
-- Inspect: `tmn dlq list`, `tmn sagas list`, `/metrics` of each service (`temenos_messaging_paused`
+- Inspect: `tmn dlq list`, `tmn sagas list`, the shipped Grafana dashboard and alerts (`node_modules/temenos/ops/`), `/metrics` of each service (`temenos_messaging_paused`
   is 1 while a service waits for its database).
 - Build: `tmn build --all` (or `--binary`).
 - Compose: `tmn gen infra --target compose` writes `infra/compose.yml` (each service, its
   migration job, Postgres with a database per service, the broker), `infra/service.Dockerfile`
   and `infra/.env.example`. Then `cp infra/.env.example infra/.env`, fill it in, and
   `docker compose -f infra/compose.yml --env-file infra/.env up --build`.
+- Kubernetes: `tmn gen infra --target k8s` writes `infra/k8s/base/` (regenerated: per service a
+  Deployment with `/health`/`/ready` probes, Service, autoscaler, disruption budget, migration Job;
+  an Ingress to the gateway), `infra/k8s/production/kustomization.yaml` (the user's overlay: make
+  every change there), `infra/k8s/secrets/*.env.example` and `build.sh`/`deploy.sh`. Each service
+  has its own Secret (its database) and reads `<system>-shared` (`SERVICE_SECRET`, broker). Deploy
+  with `infra/k8s/build.sh <registry> <tag> --push` then `infra/k8s/deploy.sh <registry> <tag>`.
+  NetworkPolicies are a component that new overlays turn on (only the gateway is reachable from
+  outside the system; Prometheus from the `monitoring` namespace). With the Prometheus operator,
+  add `../components/prometheus-operator` (ServiceMonitor + the shipped alerts; `METRICS_TOKEN` in
+  `<system>-shared`).
+- Helm: `tmn gen infra --target helm` writes the same as a chart, `infra/helm/<system>/`
+  (regenerated) and `infra/helm/values.production.yaml` (the user's: host, TLS, replicas,
+  `serviceMonitor`/`prometheusRule`); `infra/helm/deploy.sh <registry> <tag>` runs `helm upgrade
+  --install`, migrations first as a hook.
 - Broker permissions: `tmn contracts permissions --out infra/nats/auth.conf`.
 
 ## 7. Before you say it is done
