@@ -142,7 +142,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       // become bytes once for the whole job (adr/0143).
       const html = isHtmlDocument(saved);
       const prepared = html
-        ? { template: {}, records, images: [], fonts: [] }
+        ? { template: {}, records, images: [], fonts: [], pdfs: [] }
         : await prepareRender(saved, records);
       const parsed = prepared.template;
       const recordInput = html
@@ -160,6 +160,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
               data: one.data as JsonValue,
               images: one.images,
               fonts: one.fonts,
+              pdfs: one.pdfs,
             };
           }
         : undefined;
@@ -167,6 +168,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         recordInput,
         images: prepared.images,
         fonts: prepared.fonts,
+        pdfs: prepared.pdfs,
         // A test key's job is free and marked on every page (adr/0141).
         template: row.test ? withTestMark(parsed) : parsed,
         profile: started.profile,

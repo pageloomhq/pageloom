@@ -14,6 +14,8 @@ export interface RenderTask {
   images?: readonly { id: string; data: Uint8Array }[] | undefined;
   /** The workspace fonts the template names, sent with it. */
   fonts?: readonly OwnFont[] | undefined;
+  /** The PDF assets section backgrounds name, sent with it. */
+  pdfs?: readonly { id: string; data: Uint8Array }[] | undefined;
   data: JsonValue;
   profile: string;
   now: Date;

@@ -25,6 +25,7 @@ let template:
       value: unknown;
       images?: { id: string; data: Uint8Array }[] | undefined;
       fonts?: OwnFont[] | undefined;
+      pdfs?: { id: string; data: Uint8Array }[] | undefined;
     }
   | undefined;
 
@@ -36,6 +37,7 @@ parentPort?.on(
       template?: unknown;
       images?: { id: string; data: Uint8Array }[];
       fonts?: OwnFont[];
+      pdfs?: { id: string; data: Uint8Array }[];
     },
   ) => {
     try {
@@ -58,6 +60,7 @@ parentPort?.on(
         maxPages: task.maxPages,
         images: template.images,
         fonts: template.fonts,
+        pdfs: template.pdfs,
       });
       const pdf = new Uint8Array(Buffer.concat(chunks));
       const reply: ThreadReply = { id: task.id, ok: true, pdf, pages: written.pages.length };

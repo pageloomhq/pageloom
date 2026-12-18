@@ -67,6 +67,7 @@ export const htmlService = {
         template: prepared.template,
         images: prepared.images,
         fonts: prepared.fonts,
+        pdfs: prepared.pdfs,
         data: prepared.data as JsonValue,
         profile: LATEST_PROFILE.name,
         now: new Date(),

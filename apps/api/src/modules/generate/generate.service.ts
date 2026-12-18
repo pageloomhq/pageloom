@@ -103,6 +103,7 @@ async function streamPdf({
       maxPages: env.GENERATE_MAX_PAGES,
       images: prepared.images,
       fonts: prepared.fonts,
+      pdfs: prepared.pdfs,
       onLaidOut: (document) => laidOut.resolve(document.pages.length),
     },
   );
@@ -219,6 +220,7 @@ export const generateService = {
         template: prepared.template,
         images: prepared.images,
         fonts: prepared.fonts,
+        pdfs: prepared.pdfs,
         data: prepared.data as JsonValue,
         profile: version.profile,
         now: new Date(),

@@ -219,6 +219,7 @@ export interface ReadyRender {
   data: unknown;
   images: { id: string; data: Uint8Array }[];
   fonts: PreparedRender['fonts'];
+  pdfs: PreparedRender['pdfs'];
   /** Skipped HTML features and other notes of an HTML template; empty for a designed one. */
   warnings: PrintWarning[];
 }
@@ -236,6 +237,7 @@ export async function prepareOne(template: unknown, data: unknown): Promise<Read
       data: prepared.records[0],
       images: prepared.images,
       fonts: prepared.fonts,
+      pdfs: prepared.pdfs,
       warnings: [],
     };
   }
@@ -246,6 +248,7 @@ export async function prepareOne(template: unknown, data: unknown): Promise<Read
     data: null,
     images: [...prepared.images, ...html.images],
     fonts: prepared.fonts,
+    pdfs: prepared.pdfs,
     warnings: html.warnings,
   };
 }

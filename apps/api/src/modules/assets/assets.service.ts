@@ -3,8 +3,9 @@
 // logged.
 import { asset, templateVersion } from '@pageloom/db';
 import { SafeFetchError, safeFetch } from '@pageloom/net';
+import { PdfParseError, parsePdf } from '@pageloom/pdf';
 import { AssetError as CleanError, cleanInThread } from '@pageloom/worker/assets';
-import { and, desc, eq, ilike, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, storage, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { env } from '../../config/env';
@@ -20,7 +21,7 @@ const FOLDER = 'assets';
 function shape(row: Row): Static<typeof Asset> {
   return {
     id: row.id,
-    kind: 'image',
+    kind: row.kind === 'pdf' ? 'pdf' : 'image',
     name: row.name,
     checksum: row.checksum,
     mime: row.mime,
@@ -58,9 +59,100 @@ async function activeRow(assetId: string): Promise<Row> {
   const [row] = await db
     .select()
     .from(asset)
-    .where(and(eq(asset.id, assetId), eq(asset.kind, 'image'), isNull(asset.deletedAt)));
+    .where(
+      and(eq(asset.id, assetId), inArray(asset.kind, ['image', 'pdf']), isNull(asset.deletedAt)),
+    );
   if (!row) throw new NotFoundException('Asset not found');
   return row;
+}
+
+/** The bytes of a PDF file start so (after at most 1 KB of anything, as readers allow). */
+export function isPdf(bytes: Uint8Array): boolean {
+  const head = new TextDecoder('latin1').decode(bytes.subarray(0, 1024));
+  return head.includes('%PDF-');
+}
+
+/** Page sizes of a PDF, in points; a 422 when it cannot be read (adr/0146). */
+export function pdfPages(bytes: Uint8Array): { width: number; height: number }[] {
+  try {
+    const document = parsePdf(bytes);
+    const pages: { width: number; height: number }[] = [];
+    for (let i = 1; i <= document.pageCount; i += 1) {
+      const { width, height } = document.page(i);
+      pages.push({ width, height });
+    }
+    if (pages.length === 0) throw rejected('pdf_invalid', 'The PDF has no pages.');
+    return pages;
+  } catch (error) {
+    if (error instanceof PdfParseError) {
+      throw rejected('pdf_invalid', `The PDF cannot be read: ${error.message}`);
+    }
+    throw error;
+  }
+}
+
+/** A PDF kept as it is, for section backgrounds (adr/0146). */
+async function storePdf(
+  userId: string,
+  bytes: Uint8Array,
+  meta: { name: string; source: 'upload' | 'url-import'; sourceUrl?: string },
+): Promise<Static<typeof Asset>> {
+  const [first] = pdfPages(bytes);
+  const checksum = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+  const found = await transaction(async () => {
+    const [row] = await db.select().from(asset).where(eq(asset.checksum, checksum));
+    if (row?.deletedAt) {
+      const [back] = await db
+        .update(asset)
+        .set({ deletedAt: null })
+        .where(eq(asset.id, row.id))
+        .returning();
+      return back;
+    }
+    return row;
+  });
+  if (found) return shape(found);
+  const file = await storage.put(bytes, { folder: FOLDER });
+  const id = Bun.randomUUIDv7();
+  const row = await transaction(async () => {
+    const [inserted] = await db
+      .insert(asset)
+      .values({
+        id,
+        kind: 'pdf',
+        name: meta.name,
+        checksum,
+        originalKey: file.key,
+        normalizedKey: file.key,
+        mime: 'application/pdf',
+        width: Math.round(first?.width ?? 0),
+        height: Math.round(first?.height ?? 0),
+        bytes: bytes.length,
+        sourceFormat: 'pdf',
+        source: meta.source,
+        sourceUrl: meta.sourceUrl ?? null,
+        createdBy: userId,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted) {
+      await audit({
+        action: meta.source === 'upload' ? 'asset.uploaded' : 'asset.imported',
+        target: { type: 'asset', id },
+        changes: { name: { after: meta.name }, mime: { after: 'application/pdf' } },
+      });
+    }
+    return inserted;
+  });
+  if (row) {
+    await storage.keep(file.key);
+    return shape(row);
+  }
+  await storage.delete(file.key).catch(() => {});
+  const [winner] = await transaction(() =>
+    db.select().from(asset).where(eq(asset.checksum, checksum)),
+  );
+  return shape(winner as Row);
 }
 
 async function store(
@@ -68,6 +160,7 @@ async function store(
   original: Uint8Array,
   meta: { name: string; source: 'upload' | 'url-import'; sourceUrl?: string },
 ): Promise<Static<typeof Asset>> {
+  if (isPdf(original)) return storePdf(userId, original, meta);
   let clean: Awaited<ReturnType<typeof cleanInThread>>;
   try {
     clean = await cleanInThread(original);
@@ -176,6 +269,22 @@ export function assetIdsOf(template: unknown): string[] {
 }
 
 export const assetsService = {
+  /** Stores bytes another module has (an import's pictures and PDFs) as an uploaded asset. */
+  add(userId: string, bytes: Uint8Array, name: string): Promise<Static<typeof Asset>> {
+    return store(userId, bytes, { name, source: 'upload' });
+  },
+
+  /** The stored (normalized) file of an image or PDF asset of this workspace. */
+  async bytesOf(assetId: string): Promise<{ kind: 'image' | 'pdf'; data: Uint8Array }> {
+    const row = await transaction(() => activeRow(assetId));
+    const file = await storage.get(row.normalizedKey);
+    if (!file) throw new NotFoundException('The file is gone');
+    return {
+      kind: row.kind === 'pdf' ? 'pdf' : 'image',
+      data: new Uint8Array(await file.arrayBuffer()),
+    };
+  },
+
   async upload(userId: string, file: File, name?: string): Promise<Static<typeof Asset>> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     return store(userId, bytes, { name: name ?? (file.name || 'image'), source: 'upload' });
@@ -212,7 +321,7 @@ export const assetsService = {
   list(query: Static<typeof AssetQuery>): Promise<Static<typeof AssetPage>> {
     const limit = query.limit ?? 50;
     return transaction(async () => {
-      const filters = [eq(asset.kind, 'image'), isNull(asset.deletedAt)];
+      const filters = [inArray(asset.kind, ['image', 'pdf']), isNull(asset.deletedAt)];
       if (query.q) filters.push(ilike(asset.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
       if (query.before) filters.push(lt(asset.id, query.before));
       // Ids are UUIDv7, so they sort by creation time.
@@ -245,11 +354,13 @@ export const assetsService = {
     const file = key ? await storage.get(key) : null;
     if (!file) throw new NotFoundException('The file is gone');
     const type =
-      variant === 'thumb'
-        ? 'image/webp'
-        : variant === 'normalized'
-          ? row.mime
-          : 'application/octet-stream';
+      row.kind === 'pdf'
+        ? 'application/pdf'
+        : variant === 'thumb'
+          ? 'image/webp'
+          : variant === 'normalized'
+            ? row.mime
+            : 'application/octet-stream';
     return new Response(file.stream(), {
       headers: {
         'content-type': type,
