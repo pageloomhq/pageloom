@@ -20,6 +20,7 @@
         "@pageloom/engine": "workspace:*",
         "@pageloom/net": "workspace:*",
         "@pageloom/plugins": "workspace:*",
+        "@pageloom/print-images": "workspace:*",
         "@pageloom/worker": "workspace:*",
         "@sinclair/typebox": "0.34.52",
         "@temenosjs/api-keys": "1.1.0",

@@ -138,7 +138,8 @@ export async function safeFetch(
     if (signal.aborted) throw new SafeFetchError('TIMEOUT', `No answer within ${timeoutMs} ms.`);
     throw new SafeFetchError('NETWORK', error instanceof Error ? error.message : 'Network error.');
   }
-  if (response.status >= 300 && response.status < 400) {
+  // Redirects; 304 Not Modified (a conditional request's answer) and 300 are not.
+  if ([301, 302, 303, 307, 308].includes(response.status)) {
     await response.body?.cancel();
     const location = response.headers.get('location');
     const left = options.redirects ?? 0;

@@ -79,6 +79,7 @@ describe('safeFetch', () => {
       const path = new URL(request.url).pathname;
       if (path === '/redirect') return Response.redirect('http://127.0.0.1/', 302);
       if (path === '/hop') return new Response(null, { status: 301, headers: { location: '/' } });
+      if (path === '/same') return new Response(null, { status: 304 });
       if (path === '/loop')
         return new Response(null, { status: 302, headers: { location: '/loop' } });
       if (path === '/big') return new Response('x'.repeat(5000));
@@ -106,6 +107,7 @@ describe('safeFetch', () => {
   it('follows as many redirects as allowed, checking each target again', async () => {
     const answer = await safeFetch(`${base}/hop`, { ...local, redirects: 3 });
     expect(new TextDecoder().decode(answer.body)).toBe(`GET localhost:${server.port}`);
+    expect((await safeFetch(`${base}/same`, local)).status).toBe(304);
     expect(await code(safeFetch(`${base}/loop`, { ...local, redirects: 3 }))).toBe(
       'REDIRECT_REFUSED',
     );
