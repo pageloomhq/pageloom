@@ -26,6 +26,7 @@ async function readSettings(workspaceId: string): Promise<Settings> {
     .select({
       requireTwoFactor: workspaceSettings.requireTwoFactor,
       pdfExpiryDays: workspaceSettings.pdfExpiryDays,
+      creditsLowAt: workspaceSettings.creditsLowAt,
     })
     .from(workspaceSettings)
     .where(eq(workspaceSettings.tenantId, workspaceId));
@@ -81,6 +82,7 @@ export const workspacesService = {
       const changes: Partial<Settings> = {};
       if (patch.requireTwoFactor !== undefined) changes.requireTwoFactor = patch.requireTwoFactor;
       if (patch.pdfExpiryDays !== undefined) changes.pdfExpiryDays = patch.pdfExpiryDays;
+      if (patch.creditsLowAt !== undefined) changes.creditsLowAt = patch.creditsLowAt;
       if (Object.keys(changes).length > 0) {
         const before = await readSettings(workspaceId);
         await db
@@ -91,7 +93,7 @@ export const workspacesService = {
         await audit({
           action: 'workspace.settings_changed',
           target: { type: 'workspace', id: workspaceId },
-          changes: diff(before, after, ['requireTwoFactor', 'pdfExpiryDays']),
+          changes: diff(before, after, ['requireTwoFactor', 'pdfExpiryDays', 'creditsLowAt']),
         });
         return after;
       }

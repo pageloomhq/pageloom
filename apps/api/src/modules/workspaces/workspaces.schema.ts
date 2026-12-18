@@ -13,12 +13,15 @@ export const Workspace = t.Object({
 export const WorkspaceSettings = t.Object({
   requireTwoFactor: t.Boolean(),
   pdfExpiryDays: t.Integer(),
+  /** A `credits.low` webhook is sent when the balance falls below this; 0 turns it off. */
+  creditsLowAt: t.Integer(),
 });
 
 export const WorkspaceSettingsPatch = t.Partial(
   t.Object({
     requireTwoFactor: t.Boolean(),
     pdfExpiryDays: t.Integer({ minimum: 1, maximum: 365 }),
+    creditsLowAt: t.Integer({ minimum: 0, maximum: 100_000_000 }),
   }),
 );
 

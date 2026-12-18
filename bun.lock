@@ -18,6 +18,7 @@
         "@pageloom/core": "workspace:*",
         "@pageloom/db": "workspace:*",
         "@pageloom/engine": "workspace:*",
+        "@pageloom/net": "workspace:*",
         "@pageloom/plugins": "workspace:*",
         "@pageloom/worker": "workspace:*",
         "@sinclair/typebox": "0.34.52",
@@ -120,6 +121,9 @@
       "devDependencies": {
         "@types/css-tree": "3.2.0",
       },
+    },
+    "packages/net": {
+      "name": "@pageloom/net",
     },
     "packages/pdf": {
       "name": "@pageloom/pdf",
@@ -392,6 +396,8 @@
     "@pageloom/engine": ["@pageloom/engine@workspace:packages/engine"],
 
     "@pageloom/html": ["@pageloom/html@workspace:packages/html"],
+
+    "@pageloom/net": ["@pageloom/net@workspace:packages/net"],
 
     "@pageloom/pdf": ["@pageloom/pdf@workspace:packages/pdf"],
 

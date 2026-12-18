@@ -30,6 +30,14 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/templates/:templateId/publish': 'template.published',
   // Changes no data: a generation is recorded as usage and in the credit ledger (adr/0138).
   'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': 'none: usage and ledger',
+  'POST /v1/workspaces/:workspaceId/webhooks': 'webhook.created',
+  'PATCH /v1/workspaces/:workspaceId/webhooks/:endpointId': 'webhook.updated or webhook.resumed',
+  'DELETE /v1/workspaces/:workspaceId/webhooks/:endpointId': 'webhook.deleted',
+  'POST /v1/workspaces/:workspaceId/webhooks/:endpointId/rotate-secret': 'webhook.secret_rotated',
+  'POST /v1/workspaces/:workspaceId/webhooks/:endpointId/deliveries/:deliveryId/replay':
+    'webhook.replayed',
+  // Sends a test event; changes no settings.
+  'POST /v1/workspaces/:workspaceId/webhooks/:endpointId/test': 'none: test event',
   // A dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
 };

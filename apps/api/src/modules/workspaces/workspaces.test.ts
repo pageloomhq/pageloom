@@ -19,7 +19,11 @@ describe.skipIf(!hasDatabase)('workspaces', () => {
       expect.objectContaining({ id: ann.workspaceId, name: "Ann's workspace", role: 'owner' }),
     ]);
     const detail = await json(await ann.call(`/v1/workspaces/${ann.workspaceId}`));
-    expect(detail.settings).toEqual({ requireTwoFactor: false, pdfExpiryDays: 30 });
+    expect(detail.settings).toEqual({
+      requireTwoFactor: false,
+      pdfExpiryDays: 30,
+      creditsLowAt: 10,
+    });
   });
 
   it('needs a login', async () => {

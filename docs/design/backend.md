@@ -18,7 +18,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/templates/import` | HTML, pdfme, PDF form or bundle |
 | `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/assets` | Upload or import image, font, background PDF |
-| `POST /v1/webhooks` | Job, template, key and credit events |
+| `POST /v1/workspaces/:w/webhooks` | Endpoints for job, template and credit events (key events with keys); signed, retried 3 days, replay (adr/0140) |
 | `GET /v1/workspaces/:w/credits`, `.../usage` | Balance, plan, ledger and usage (adr/0138); `POST /v1/admin/workspaces/:w/credits` grants |
 | `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
 

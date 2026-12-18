@@ -30,6 +30,7 @@ import { creditsService } from '../credits/credits.service';
 import { GenerateError } from '../generate/generate.schema';
 import { dataErrors, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
+import { emitWebhook } from '../webhooks/webhooks.service';
 import { type Job, JobError, type NewJob } from './jobs.schema';
 
 type Row = typeof generationJob.$inferSelect;
@@ -106,6 +107,15 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           .set({ ...values, finishedAt: new Date(), inputKey: null })
           .where(eq(generationJob.id, jobId));
         await also?.();
+        if (values.status === 'failed') {
+          const failure = values.error as { code: string; record?: number };
+          await emitWebhook('job.failed', {
+            jobId,
+            templateId: row.templateId,
+            code: failure.code,
+            ...(failure.record !== undefined && { record: failure.record }),
+          });
+        }
       });
     const input = row.inputKey ? await storage.get(row.inputKey) : null;
     if (!input) {
@@ -152,8 +162,8 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           expiresAt: new Date(now.getTime() + started.expiryDays * 86_400_000),
         },
         // Charged in the same transaction that marks it succeeded, once per job (adr/0138).
-        () =>
-          creditsService.record(
+        async () => {
+          await creditsService.record(
             {
               source: `job:${jobId}`,
               pages: result.pages,
@@ -161,7 +171,16 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
               version: started.number,
             },
             { debit: true },
-          ),
+          );
+          await emitWebhook('job.succeeded', {
+            jobId,
+            templateId: row.templateId,
+            version: started.number,
+            output: row.output,
+            records: records.length,
+            pages: result.pages,
+          });
+        },
       );
     } catch (error) {
       // A record the engine refuses fails the job for good; anything else is tried again.
