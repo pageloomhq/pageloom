@@ -9,8 +9,8 @@ import { layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
+import { prepareRender } from '../../common/prepare';
 import { env } from '../../config/env';
-import { prepareRender } from '../assets/prepare';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {

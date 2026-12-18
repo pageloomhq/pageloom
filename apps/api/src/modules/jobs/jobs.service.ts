@@ -26,9 +26,9 @@ import {
 import { isTest, pinned } from '../../common/api-key';
 import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
+import { prepareRender } from '../../common/prepare';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
-import { prepareRender } from '../assets/prepare';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
 import { GenerateError } from '../generate/generate.schema';

@@ -12,9 +12,9 @@ import { SafeFetchError, safeFetch } from '@pageloom/net';
 import { AssetError as CleanError, cleanInThread, resampleTo } from '@pageloom/worker/assets';
 import { inArray } from 'drizzle-orm';
 import { cache, currentTenant, storage, transaction } from 'temenos';
-import { env } from '../../config/env';
-import { db } from '../../database/db';
-import { AssetError } from './assets.schema';
+import { env } from '../config/env';
+import { db } from '../database/db';
+import { AssetError } from '../modules/assets/assets.schema';
 
 export const MOST_INLINE_BYTES = 5 * 1024 * 1024;
 export const MOST_FETCH_BYTES = 15 * 1024 * 1024;

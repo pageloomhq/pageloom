@@ -3,10 +3,10 @@
 import { afterAll, describe, expect, it } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import { encodePng } from '@pageloom/print-images';
-import { hasDatabase } from '../../../test/env';
-import { json, type Session, signUp, startApp } from '../../../test/helpers';
+import { hasDatabase } from './env';
+import { json, type Session, signUp, startApp } from './helpers';
 
-const corpus = new URL('../../../../worker/test-files/assets/', import.meta.url);
+const corpus = new URL('../../worker/test-files/assets/', import.meta.url);
 const file = async (name: string) =>
   new Uint8Array(await Bun.file(new URL(name, corpus)).arrayBuffer());
 const ws = (s: Session) => `/v1/workspaces/${s.workspaceId}`;

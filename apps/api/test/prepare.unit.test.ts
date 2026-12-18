@@ -1,7 +1,7 @@
 // The template side of the preparation stage, without a database (adr/0143).
 import { describe, expect, it } from 'bun:test';
 import { build } from '@pageloom/core';
-import { scanTemplate } from './prepare';
+import { scanTemplate } from '../src/common/prepare';
 
 describe('scanTemplate', () => {
   it('finds linked images, bound fields and maxDpi caps, and takes maxDpi out', () => {
