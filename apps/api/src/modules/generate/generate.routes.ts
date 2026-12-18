@@ -6,7 +6,7 @@ import { GenerateBody, GenerateError, ValidateBody, Validation } from './generat
 import { generateService } from './generate.service';
 
 // Generating costs credits, so it takes an editor; viewers read templates only.
-const generate = workspaceAccess({ content: ['write'] });
+const generate = workspaceAccess({ content: ['write'] }, { key: 'generate' });
 
 export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   tag: 'Generate',
@@ -23,7 +23,7 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       params: TemplateParams,
       body: ValidateBody,
       // Any member may check data: a dry run is free and writes nothing.
-      guard: workspaceAccess(),
+      guard: workspaceAccess(undefined, { key: 'generate' }),
       response: Validation,
       bodyLimit: '10mb',
       idempotent: false,

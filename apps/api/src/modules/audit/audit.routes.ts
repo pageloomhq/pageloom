@@ -4,7 +4,7 @@ import { AuditPage, AuditQuery, Verification } from './audit.schema';
 import { auditService, sealAuditLog } from './audit.service';
 
 // Owners and admins only: the log names members and what they did.
-const read = workspaceAccess({ audit: ['read'] });
+const read = workspaceAccess({ audit: ['read'] }, { key: 'audit' });
 const params = t.Object({ workspaceId: t.String() });
 
 export const auditRoutes = routes('/v1/workspaces/:workspaceId/audit-events', { tag: 'Audit' })

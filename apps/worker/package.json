@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./render": "./src/render.ts",
     "./bulk": "./src/bulk.ts",
-    "./pool": "./src/pool.ts"
+    "./pool": "./src/pool.ts",
+    "./test-mark": "./src/test-mark.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

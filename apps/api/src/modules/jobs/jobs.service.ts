@@ -11,6 +11,7 @@ import {
   renderBulk,
 } from '@pageloom/worker/bulk';
 import { createRenderPool, type RenderPool, RenderTimeout } from '@pageloom/worker/pool';
+import { withTestMark } from '@pageloom/worker/test-mark';
 import { and, desc, eq } from 'drizzle-orm';
 import {
   job,
@@ -21,6 +22,7 @@ import {
   transaction,
   withTenant,
 } from 'temenos';
+import { isTest, pinned } from '../../common/api-key';
 import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
 import { env } from '../../config/env';
@@ -53,6 +55,7 @@ async function shape(row: Row, version: number): Promise<Static<typeof Job>> {
     pages: row.pages,
     size: row.fileSize,
     error: (row.error as Record<string, unknown> | null) ?? null,
+    test: row.test,
     createdAt: row.createdAt,
     finishedAt: row.finishedAt,
     expiresAt: row.expiresAt,
@@ -132,7 +135,10 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       const path = join(dir, row.output === 'zip' ? 'out.zip' : 'out.pdf');
       const now = new Date();
       const result = await renderBulk(path, {
-        template: JSON.parse(started.template),
+        // A test key's job is free and marked on every page (adr/0141).
+        template: row.test
+          ? withTestMark(JSON.parse(started.template))
+          : JSON.parse(started.template),
         profile: started.profile,
         now,
         records,
@@ -140,7 +146,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         nameField: row.nameField ?? undefined,
         maxPages: env.GENERATE_MAX_PAGES,
         pool: renderPool(),
-        templateKey: started.hash,
+        templateKey: row.test ? `${started.hash}:test` : started.hash,
         onProgress: async (done) => {
           if (done % PROGRESS_EVERY !== 0 || done === records.length) return;
           await transaction(() =>
@@ -169,6 +175,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
               pages: result.pages,
               templateId: row.templateId,
               version: started.number,
+              test: row.test,
             },
             { debit: true },
           );
@@ -232,7 +239,8 @@ export const jobsService = {
     if (most !== null && body.records.length > most) {
       throw CreditsError.PLAN_LIMIT(`This plan allows at most ${most} records in one job.`);
     }
-    const version = await templatesService.resolve(body.templateId, body);
+    const version = await templatesService.resolve(body.templateId, pinned(body));
+    const test = isTest();
     // Every record is checked before anything is queued (or billed); the first 100 problems are listed.
     const invalid: PageloomError[] = [];
     for (let i = 0; i < body.records.length && invalid.length < MOST_DATA_ERRORS; i += 1) {
@@ -249,7 +257,7 @@ export const jobsService = {
       });
     }
     // At least one page per record; the job's real pages are charged when it finishes.
-    await creditsService.require(body.records.length);
+    if (!test) await creditsService.require(body.records.length);
     const id = Bun.randomUUIDv7();
     const input = await storage.put(
       new Blob([JSON.stringify(body.records)], { type: 'application/json' }),
@@ -280,6 +288,7 @@ export const jobsService = {
           ),
           inputKey: input.key,
           createdBy: userId,
+          test,
         })
         .returning();
       // The records are document data: only their count is recorded.

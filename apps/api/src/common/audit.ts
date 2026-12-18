@@ -2,6 +2,7 @@
 // chained to the workspace's previous event: `hash = sha256(prevHash + canonical(event))`.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { auditEvent } from '@pageloom/db';
+import { currentApiKey } from '@temenosjs/api-keys';
 import { desc, sql } from 'drizzle-orm';
 import { Elysia } from 'elysia';
 import { currentTenant, currentUser, transaction, withTenant } from 'temenos';
@@ -116,12 +117,14 @@ export function audit(input: AuditInput, workspaceId = currentTenant()): Promise
         .orderBy(desc(auditEvent.seq))
         .limit(1);
       const user = currentUser();
+      const key = currentApiKey();
       const info = requests.getStore();
       const event = {
         seq: (last?.seq ?? 0) + 1,
         action: input.action,
-        actorId: input.actor ? input.actor.id : (user?.id ?? null),
-        actorType: input.actor?.type ?? (user ? 'user' : 'system'),
+        // A key is the actor of what it does (adr/0141); it acts for the member who made it.
+        actorId: input.actor ? input.actor.id : (key?.id ?? user?.id ?? null),
+        actorType: input.actor?.type ?? (key ? 'api_key' : user ? 'user' : 'system'),
         targetType: input.target.type,
         targetId: input.target.id ?? null,
         // As stored: JSON, so the hash can be checked again from the row.

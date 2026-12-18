@@ -41,6 +41,8 @@ export const Job = t.Object({
   pages: t.Union([t.Integer(), t.Null()]),
   size: t.Union([t.Integer(), t.Null()]),
   error: t.Union([t.Record(t.String(), t.Unknown()), t.Null()]),
+  /** Started with a test key: free, every page marked TEST. */
+  test: t.Boolean(),
   createdAt: t.Date(),
   finishedAt: t.Union([t.Date(), t.Null()]),
   expiresAt: t.Union([t.Date(), t.Null()]),

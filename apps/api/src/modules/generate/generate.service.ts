@@ -6,7 +6,9 @@ import {
 } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
 import { layoutVersion, renderVersion } from '@pageloom/worker/render';
+import { withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
+import { isTest, pinned } from '../../common/api-key';
 import { env } from '../../config/env';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
@@ -59,7 +61,9 @@ export const generateService = {
     body: Static<typeof GenerateBody>,
     options: { idempotencyKey?: string | undefined } = {},
   ): Promise<Response> {
-    const version = await templatesService.resolve(templateId, body);
+    const version = await templatesService.resolve(templateId, pinned(body));
+    // A test key's PDF is free and marked on every page (adr/0141).
+    const test = isTest();
     // Refused data is never rendered or billed.
     const invalid = dataErrors(version.template, body.data ?? null);
     if (invalid.length > 0)
@@ -74,7 +78,7 @@ export const generateService = {
         await writer.write(chunk.slice());
       },
       {
-        template: version.template,
+        template: test ? withTestMark(version.template) : version.template,
         data: (body.data ?? null) as JsonValue,
         profile: version.profile,
         now: new Date(),
@@ -91,18 +95,16 @@ export const generateService = {
     // Charged after layout, when the pages are known, and before any byte leaves (adr/0138).
     let held: Awaited<ReturnType<typeof creditsService.hold>>;
     try {
-      held = await creditsService.hold({
-        source: generateSource(options.idempotencyKey),
-        pages,
-        templateId,
-        version: version.number,
-      });
+      const source = generateSource(options.idempotencyKey);
+      held = test
+        ? { source, charged: false }
+        : await creditsService.hold({ source, pages, templateId, version: version.number });
     } catch (error) {
       writer.abort(error).catch(() => {});
       written.catch(() => {});
       throw error;
     }
-    const charge = { source: held.source, pages, templateId, version: version.number };
+    const charge = { source: held.source, pages, templateId, version: version.number, test };
     written
       .then(
         () =>
@@ -132,7 +134,7 @@ export const generateService = {
     templateId: string,
     body: Static<typeof ValidateBody>,
   ): Promise<Static<typeof Validation>> {
-    const version = await templatesService.resolve(templateId, body);
+    const version = await templatesService.resolve(templateId, pinned(body));
     const data = (body.data ?? null) as JsonValue;
     const errors = dataErrors(version.template, data);
     if (errors.length > 0 || !body.layout) {

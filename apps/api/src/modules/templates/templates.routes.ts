@@ -19,8 +19,8 @@ import {
 import { templatesService } from './templates.service';
 
 const read = workspaceAccess();
-const write = workspaceAccess({ content: ['write'] });
-const release = workspaceAccess({ content: ['release'] });
+const write = workspaceAccess({ content: ['write'] }, { key: 'templates' });
+const release = workspaceAccess({ content: ['release'] }, { key: 'release' });
 /** Staging is an editor's to change; production needs `release` (owners and admins). */
 // A guard sees the path as sent, before validation: anything but production takes `write`, and a
 // made-up environment is refused by validation afterwards.
