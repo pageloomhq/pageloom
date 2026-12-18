@@ -29,6 +29,8 @@ export interface PreparedRender {
   template: unknown;
   records: unknown[];
   images: { id: string; data: Uint8Array }[];
+  /** PDF assets that section backgrounds name (adr/0146). */
+  pdfs: { id: string; data: Uint8Array }[];
   /** Workspace font faces of the families the template names (adr/0144). */
   fonts: Awaited<ReturnType<typeof fontsService.facesOf>>;
 }
@@ -205,6 +207,24 @@ function inline(value: string, path: string): Uint8Array {
   return new Uint8Array(Buffer.from(value.slice(comma + 1), 'base64'));
 }
 
+/** The workspace's PDF assets by ID, deleted ones too (published versions keep rendering). */
+async function pdfsOf(ids: string[]): Promise<{ id: string; data: Uint8Array }[]> {
+  if (ids.length === 0) return [];
+  const rows = await transaction(() =>
+    db
+      .select({ id: asset.id, key: asset.normalizedKey })
+      .from(asset)
+      .where(and(inArray(asset.id, ids), eq(asset.kind, 'pdf'))),
+  );
+  const files = await Promise.all(
+    rows.map(async ({ id, key }) => {
+      const file = await storage.get(key);
+      return file ? { id, data: new Uint8Array(await file.arrayBuffer()) } : undefined;
+    }),
+  );
+  return files.filter((file) => file !== undefined);
+}
+
 /** Families of template fonts that are not built in: uploaded or copied into the workspace. */
 export function ownFontFamilies(template: unknown): string[] {
   const fonts = (template as { fonts?: unknown } | null)?.fonts;
@@ -242,6 +262,7 @@ export async function prepareRender(
     return id;
   };
 
+  const pdfIds = new Set<string>();
   // Linked template images.
   const linked = new Map<string, string>();
   for (const url of scan.urls) {
@@ -257,6 +278,8 @@ export async function prepareRender(
       return { kind: 'asset', assetId: linked.get(node.url) };
     }
     if (node.kind === 'asset' && typeof node.assetId === 'string') wanted.add(node.assetId);
+    const pdf = node.pdf as Json | undefined;
+    if (pdf && typeof pdf === 'object' && typeof pdf.assetId === 'string') pdfIds.add(pdf.assetId);
     return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, relink(v)]));
   };
   const prepared = relink(scan.template);
@@ -341,6 +364,7 @@ export async function prepareRender(
     template: prepared,
     records: preparedRecords,
     images: images.filter((image) => image !== undefined),
+    pdfs: await pdfsOf([...pdfIds]),
     fonts: await fontsService.facesOf(ownFontFamilies(template)),
   };
 }

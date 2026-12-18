@@ -11,6 +11,7 @@ import {
   type LaidOutDocument,
   layoutDocument,
   type MemoryImage,
+  type MemoryPdf,
   type PdfOptions,
   type ResourceProvider,
   renderError,
@@ -75,11 +76,13 @@ async function withOwn(
   shared: ResourceProvider,
   images: readonly MemoryImage[] | undefined,
   fonts: readonly OwnFont[] | undefined,
+  pdfs: readonly MemoryPdf[] | undefined,
 ): Promise<ResourceProvider> {
-  if ((!images || images.length === 0) && (!fonts || fonts.length === 0)) return shared;
+  if (!images?.length && !fonts?.length && !pdfs?.length) return shared;
   const own = await createMemoryResources(
     (fonts ?? []).map((font) => ({ ...font, scripts: [] })),
     images ?? [],
+    pdfs ?? [],
   );
   const families = new Set((fonts ?? []).map((font) => font.family));
   const hash = `${shared.hash()}+${own.hash()}`;
@@ -89,7 +92,7 @@ async function withOwn(
         ? own.font(ref, face)
         : shared.font(ref, face),
     fallbackFonts: (script, face, lang) => shared.fallbackFonts(script, face, lang),
-    pdfPage: (ref) => shared.pdfPage(ref),
+    pdfPage: (ref) => own.pdfPage(ref),
     image: (ref) => own.image(ref),
     hash: () => hash,
   };
@@ -111,6 +114,8 @@ export interface RenderRequest {
   images?: readonly MemoryImage[] | undefined;
   /** The workspace fonts the template names (adr/0144). */
   fonts?: readonly OwnFont[] | undefined;
+  /** The PDF assets section backgrounds name (adr/0146). */
+  pdfs?: readonly MemoryPdf[] | undefined;
 }
 
 export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
@@ -118,12 +123,12 @@ export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
 /** Writes the PDF to `sink` as it goes. Fails with a `RenderError` before the first byte if it can. */
 export async function renderVersion(
   sink: PdfChunkSink,
-  { template, data, profile, now, maxPages, onLaidOut, images, fonts }: RenderRequest,
+  { template, data, profile, now, maxPages, onLaidOut, images, fonts, pdfs }: RenderRequest,
 ): Promise<WrittenDocument> {
   const options = await renderResources();
   return writeDocument(sink, template, data, {
     ...options,
-    resources: await withOwn(options.resources, images, fonts),
+    resources: await withOwn(options.resources, images, fonts, pdfs),
     profile,
     now,
     beforeWrite(document, copied) {
@@ -144,11 +149,12 @@ export async function layoutVersion({
   now,
   images,
   fonts,
+  pdfs,
 }: Omit<RenderRequest, 'maxPages' | 'onLaidOut'>): Promise<LaidOutDocument> {
   const { subsetter: _, ...shared } = await renderResources();
   return layoutDocument(template, data, {
     ...shared,
-    resources: await withOwn(shared.resources, images, fonts),
+    resources: await withOwn(shared.resources, images, fonts, pdfs),
     profile,
     now,
   });

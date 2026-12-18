@@ -1,7 +1,13 @@
 // Bulk outputs (build item 3.3, adr/0136): one PDF per record in a zip, or every record's pages in
 // one merged PDF. The output is written to a file as it goes, so memory stays flat for a zip.
 import type { JsonValue } from '@pageloom/core';
-import { type MemoryImage, MOST_COPIED, mergePdfFiles, RenderError } from '@pageloom/engine';
+import {
+  type MemoryImage,
+  type MemoryPdf,
+  MOST_COPIED,
+  mergePdfFiles,
+  RenderError,
+} from '@pageloom/engine';
 import { Zip, ZipPassThrough } from 'fflate';
 import { type RenderPool, RenderTimeout } from './pool';
 import { type OwnFont, renderResources, renderVersion } from './render';
@@ -31,6 +37,8 @@ export interface BulkRequest {
   images?: readonly MemoryImage[] | undefined;
   /** The workspace fonts the template names (adr/0144). */
   fonts?: readonly OwnFont[] | undefined;
+  /** The PDF assets section backgrounds name (adr/0146). */
+  pdfs?: readonly MemoryPdf[] | undefined;
   /**
    * Each record's own template, data, images and fonts, for templates made per record such as
    * HTML templates (adr/0145); `key` names the template for the pool. A `RenderError` it throws
@@ -45,6 +53,7 @@ export interface RecordInput {
   data: JsonValue;
   images?: readonly MemoryImage[] | undefined;
   fonts?: readonly OwnFont[] | undefined;
+  pdfs?: readonly MemoryPdf[] | undefined;
 }
 
 export interface BulkResult {
@@ -96,6 +105,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
       data: request.records[i] as JsonValue,
       images: request.images,
       fonts: request.fonts,
+      pdfs: request.pdfs,
     };
     if (request.pool) {
       return await request.pool.render({
@@ -103,6 +113,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
         template: input.template,
         images: input.images,
         fonts: input.fonts,
+        pdfs: input.pdfs,
         data: input.data,
         profile: request.profile,
         now: request.now,
@@ -114,6 +125,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
       template: input.template,
       images: input.images,
       fonts: input.fonts,
+      pdfs: input.pdfs,
       data: input.data,
       profile: request.profile,
       now: request.now,

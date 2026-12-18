@@ -2,7 +2,8 @@ import { errors, t } from 'temenos';
 
 export const Asset = t.Object({
   id: t.String(),
-  kind: t.Literal('image'),
+  /** `pdf` for a PDF kept for section backgrounds (adr/0146); its size is that of page 1. */
+  kind: t.Union([t.Literal('image'), t.Literal('pdf')]),
   name: t.String(),
   /** SHA-256 of the normalized file. */
   checksum: t.String(),
