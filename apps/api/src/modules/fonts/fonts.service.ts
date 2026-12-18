@@ -284,6 +284,17 @@ export const fontsService = {
     });
   },
 
+  /** The families of the workspace's fonts, deleted ones left out. */
+  families(): Promise<string[]> {
+    return transaction(async () => {
+      const rows = await db
+        .selectDistinct({ name: asset.name })
+        .from(asset)
+        .where(and(eq(asset.kind, 'font'), isNull(asset.deletedAt)));
+      return rows.map((row) => row.name);
+    });
+  },
+
   async content(fontId: string): Promise<Response> {
     const row = await transaction(async () => {
       const [found] = await db

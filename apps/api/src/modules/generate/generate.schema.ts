@@ -18,7 +18,7 @@ export const ValidateBody = t.Object({
   layout: t.Optional(t.Boolean()),
 });
 
-const Problem = t.Object({
+export const Problem = t.Object({
   code: t.String(),
   message: t.String(),
   path: t.Optional(t.String()),

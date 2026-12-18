@@ -14,6 +14,7 @@ import { builtinPlugins } from '@pageloom/plugins';
 import { and, asc, desc, eq, max } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction } from 'temenos';
 import { audit } from '../../common/audit';
+import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
 import { db } from '../../database/db';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import {
@@ -37,8 +38,22 @@ const ENVIRONMENTS: Env[] = ['staging', 'production'];
 // Every query runs inside `transaction()`, where row-level security shows only this workspace's
 // rows; the routes reach this module only after `workspaceAccess()` checked membership.
 
-/** A template checked and in canonical form, or a 422 listing every problem. */
+/**
+ * A template checked and in canonical form, or a 422 listing every problem. An HTML template
+ * (`kind: 'html'`, adr/0145) is checked by the HTML reader; it is typed as a document only to pass
+ * through.
+ */
 function checked(input: unknown): TemplateDocument {
+  if (isHtmlDocument(input)) {
+    try {
+      return checkHtmlDocument(input) as unknown as TemplateDocument;
+    } catch (error) {
+      if (!(error instanceof HtmlProblems)) throw error;
+      throw TemplateError.TEMPLATE_INVALID(undefined, {
+        details: { errors: error.problems.map((problem) => ({ ...problem, stage: 'template' })) },
+      });
+    }
+  }
   const result = validateTemplate(input);
   if (!result.ok)
     throw TemplateError.TEMPLATE_INVALID(undefined, { details: { errors: result.errors } });
@@ -46,6 +61,11 @@ function checked(input: unknown): TemplateDocument {
 }
 
 const toJson = (doc: TemplateDocument) => JSON.stringify(doc);
+
+/** The linter reads designed templates; an HTML template's problems show when it renders. */
+const lint = (doc: TemplateDocument): LintIssue[] => (isHtmlDocument(doc) ? [] : lintTemplate(doc));
+
+const sha256 = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex');
 
 const issues = (list: LintIssue[]): Static<typeof LintIssueShape>[] =>
   list.map(({ code, severity, message, path }) => ({
@@ -118,6 +138,7 @@ async function summary(
   return {
     id: found.id,
     name: found.name,
+    kind: found.draft.startsWith('{"kind":"html"') ? 'html' : 'designed',
     draftRevision: found.draftRevision,
     latestVersion: latest?.number ?? null,
     environments,
@@ -170,7 +191,7 @@ export const templatesService = {
         target: { type: 'template', id: found.id },
         changes: { name: { after: found.name } },
       });
-      return { ...(await summary(found)), draft: doc, warnings: issues(lintTemplate(doc)) };
+      return { ...(await summary(found)), draft: doc, warnings: issues(lint(doc)) };
     });
   },
 
@@ -178,7 +199,7 @@ export const templatesService = {
     return transaction(async () => {
       const found = await row(templateId);
       const draft = JSON.parse(found.draft) as TemplateDocument;
-      return { ...(await summary(found)), draft, warnings: issues(lintTemplate(draft)) };
+      return { ...(await summary(found)), draft, warnings: issues(lint(draft)) };
     });
   },
 
@@ -206,7 +227,7 @@ export const templatesService = {
         target: { type: 'template', id: templateId },
         changes: { revision: { before: input.revision, after: saved.revision } },
       });
-      return { revision: saved.revision, warnings: issues(lintTemplate(doc)) };
+      return { revision: saved.revision, warnings: issues(lint(doc)) };
     });
   },
 
@@ -218,10 +239,13 @@ export const templatesService = {
     return transaction(async () => {
       const found = await row(templateId);
       const doc = checked(JSON.parse(found.draft));
-      const problems: (PageloomError | LintIssue)[] = lintTemplate(doc).filter(
+      const problems: (PageloomError | LintIssue)[] = lint(doc).filter(
         (issue) => issue.severity === 'error',
       );
-      const { requires, errors } = computeRequires(doc, builtinPlugins, engineVersion);
+      // An HTML template's blocks are made per record, so it records only the engine version.
+      const { requires, errors } = isHtmlDocument(doc)
+        ? { requires: { engine: engineVersion, plugins: {} }, errors: [] }
+        : computeRequires(doc, builtinPlugins, engineVersion);
       problems.push(...errors);
       if (problems.length > 0) {
         throw TemplateError.TEMPLATE_NOT_PUBLISHABLE(undefined, { details: { errors: problems } });
@@ -237,7 +261,7 @@ export const templatesService = {
           templateId,
           number: (latest?.number ?? 0) + 1,
           template: toJson(doc),
-          hash: await hashTemplate(doc),
+          hash: isHtmlDocument(doc) ? sha256(toJson(doc)) : await hashTemplate(doc),
           engineVersion,
           profile: LATEST_PROFILE.name,
           requires,

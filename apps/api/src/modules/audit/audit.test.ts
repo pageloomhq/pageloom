@@ -47,6 +47,9 @@ const AUDITED: Record<string, string> = {
     'webhook.replayed',
   // Sends a test event; changes no settings.
   'POST /v1/workspaces/:workspaceId/webhooks/:endpointId/test': 'none: test event',
+  // Like generating from a template: usage and ledger; a dry run changes nothing.
+  'POST /v1/workspaces/:workspaceId/html/render': 'none: usage and ledger',
+  'POST /v1/workspaces/:workspaceId/html/validate': 'none: dry run',
   // A dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
 };

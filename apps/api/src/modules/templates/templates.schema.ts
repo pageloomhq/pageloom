@@ -4,9 +4,10 @@ export const Environment = t.Union([t.Literal('staging'), t.Literal('production'
   description: 'Where a published version is served. The draft is the third environment.',
 });
 
-/** A template as model v2 JSON; checked by `validateTemplate`, not by this schema. */
+/** A template as model v2 JSON, or an HTML template; checked by the service, not by this schema. */
 const TemplateJson = t.Record(t.String(), t.Unknown(), {
-  description: 'A template, model v2 (docs/design/model.md)',
+  description:
+    'A template: model v2 (docs/design/model.md), or `{ kind: "html", html, css, header, footer, page, ... }` (adr/0145)',
 });
 
 export const LintIssue = t.Object({
@@ -19,6 +20,8 @@ export const LintIssue = t.Object({
 export const TemplateSummary = t.Object({
   id: t.String(),
   name: t.String(),
+  /** `html` for an HTML template, else `designed`. */
+  kind: t.Union([t.Literal('designed'), t.Literal('html')]),
   draftRevision: t.Integer(),
   latestVersion: t.Union([t.Integer(), t.Null()]),
   environments: t.Object({

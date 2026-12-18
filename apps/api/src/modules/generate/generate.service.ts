@@ -9,7 +9,7 @@ import { layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
-import { prepareRender } from '../../common/prepare';
+import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
 import { env } from '../../config/env';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
@@ -40,6 +40,20 @@ export function safeFileName(name: string | undefined): string {
   return named.toLowerCase().endsWith('.pdf') ? named : `${named}.pdf`;
 }
 
+/** The problems of an HTML document as engine-style errors. */
+export const htmlErrors = (error: HtmlProblems): PageloomError[] =>
+  error.problems.map((problem) => ({ ...problem, stage: 'render' }) as PageloomError);
+
+/** `prepareOne` with an HTML problem as the API's 422. */
+export async function ready(template: unknown, data: unknown): Promise<ReadyRender> {
+  try {
+    return await prepareOne(template, data);
+  } catch (error) {
+    if (!(error instanceof HtmlProblems)) throw error;
+    throw GenerateError.RENDER_FAILED(error.message, { details: { errors: htmlErrors(error) } });
+  }
+}
+
 /** A render failure from before the first byte, as the API's 422 with every engine error. */
 function failed(error: unknown): never {
   if (error instanceof RenderError) {
@@ -48,6 +62,97 @@ function failed(error: unknown): never {
     });
   }
   throw error;
+}
+
+export interface StreamInput {
+  workspaceId: string;
+  prepared: ReadyRender;
+  profile: string;
+  test: boolean;
+  fileName: string | undefined;
+  templateId?: string | undefined;
+  version?: number | undefined;
+  idempotencyKey: string | undefined;
+}
+
+async function streamPdf({
+  workspaceId,
+  prepared,
+  profile,
+  test,
+  fileName,
+  templateId,
+  version,
+  idempotencyKey,
+}: StreamInput): Promise<Response> {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const laidOut = Promise.withResolvers<number>();
+  const written = renderVersion(
+    async (chunk) => {
+      await writer.ready;
+      // The writer reuses its buffer.
+      await writer.write(chunk.slice());
+    },
+    {
+      // A test key's PDF is free and marked on every page (adr/0141).
+      template: test ? withTestMark(prepared.template) : prepared.template,
+      data: prepared.data as JsonValue,
+      profile,
+      now: new Date(),
+      maxPages: env.GENERATE_MAX_PAGES,
+      images: prepared.images,
+      fonts: prepared.fonts,
+      onLaidOut: (document) => laidOut.resolve(document.pages.length),
+    },
+  );
+  written.catch((error) => {
+    laidOut.reject(error);
+    // After the first byte the client sees a cut-off download.
+    writer.abort(error).catch(() => {});
+  });
+  const pages = await laidOut.promise.catch(failed);
+  let held: Awaited<ReturnType<typeof creditsService.hold>>;
+  const about = {
+    ...(templateId !== undefined && { templateId }),
+    ...(version !== undefined && { version }),
+  };
+  try {
+    const source = generateSource(idempotencyKey);
+    held = test
+      ? { source, charged: false }
+      : await creditsService.hold({ source, pages, ...about });
+  } catch (error) {
+    writer.abort(error).catch(() => {});
+    written.catch(() => {});
+    throw error;
+  }
+  const charge = { source: held.source, pages, ...about, test };
+  written
+    .then(
+      () =>
+        Promise.all([
+          writer.close(),
+          withTenant(workspaceId, () => creditsService.record(charge, { debit: false })),
+        ]),
+      // Not finished (an engine error, or the client went away): the credits go back.
+      () =>
+        held.charged
+          ? withTenant(workspaceId, () => creditsService.refund(held.source))
+          : undefined,
+    )
+    .catch((error) => console.error('generate: recording the outcome failed', error));
+  return new Response(readable, {
+    headers: {
+      'content-type': 'application/pdf',
+      'content-disposition': `attachment; filename="${safeFileName(fileName)}"`,
+      'x-pageloom-pages': String(pages),
+      ...(version !== undefined && { 'x-pageloom-version': String(version) }),
+      ...(prepared.warnings.length > 0 && {
+        'x-pageloom-warnings': warningsHeader(prepared.warnings),
+      }),
+    },
+  });
 }
 
 // The payload stays in memory and is never logged (docs/design/backend.md, "Privacy").
@@ -69,69 +174,26 @@ export const generateService = {
     const invalid = dataErrors(version.template, body.data ?? null);
     if (invalid.length > 0)
       throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
-    // Images become bytes before anything is rendered or charged (adr/0143).
-    const prepared = await prepareRender(version.template, [body.data ?? null]);
-    const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-    const writer = writable.getWriter();
-    const laidOut = Promise.withResolvers<number>();
-    const written = renderVersion(
-      async (chunk) => {
-        await writer.ready;
-        // The writer reuses its buffer.
-        await writer.write(chunk.slice());
-      },
-      {
-        template: test ? withTestMark(prepared.template) : prepared.template,
-        data: prepared.records[0] as JsonValue,
-        profile: version.profile,
-        now: new Date(),
-        maxPages: env.GENERATE_MAX_PAGES,
-        images: prepared.images,
-        fonts: prepared.fonts,
-        onLaidOut: (document) => laidOut.resolve(document.pages.length),
-      },
-    );
-    written.catch((error) => {
-      laidOut.reject(error);
-      // After the first byte the client sees a cut-off download.
-      writer.abort(error).catch(() => {});
+    // Images become bytes, and an HTML template a v2 one, before anything is rendered or charged.
+    const prepared = await ready(version.template, body.data ?? null);
+    return streamPdf({
+      workspaceId,
+      prepared,
+      profile: version.profile,
+      test,
+      fileName: body.fileName,
+      templateId,
+      version: version.number,
+      idempotencyKey: options.idempotencyKey,
     });
-    const pages = await laidOut.promise.catch(failed);
-    // Charged after layout, when the pages are known, and before any byte leaves (adr/0138).
-    let held: Awaited<ReturnType<typeof creditsService.hold>>;
-    try {
-      const source = generateSource(options.idempotencyKey);
-      held = test
-        ? { source, charged: false }
-        : await creditsService.hold({ source, pages, templateId, version: version.number });
-    } catch (error) {
-      writer.abort(error).catch(() => {});
-      written.catch(() => {});
-      throw error;
-    }
-    const charge = { source: held.source, pages, templateId, version: version.number, test };
-    written
-      .then(
-        () =>
-          Promise.all([
-            writer.close(),
-            withTenant(workspaceId, () => creditsService.record(charge, { debit: false })),
-          ]),
-        // Not finished (an engine error, or the client went away): the credits go back.
-        () =>
-          held.charged
-            ? withTenant(workspaceId, () => creditsService.refund(held.source))
-            : undefined,
-      )
-      .catch((error) => console.error('generate: recording the outcome failed', error));
-    return new Response(readable, {
-      headers: {
-        'content-type': 'application/pdf',
-        'content-disposition': `attachment; filename="${safeFileName(body.fileName)}"`,
-        'x-pageloom-pages': String(pages),
-        'x-pageloom-version': String(version.number),
-      },
-    });
+  },
+
+  /**
+   * Streams a prepared render as a PDF: laid out first, charged after layout when the pages are
+   * known and before any byte leaves (adr/0138), refunded if it does not finish.
+   */
+  async stream(input: StreamInput): Promise<Response> {
+    return streamPdf(input);
   },
 
   /** The free dry run: the data stage, then with `layout` the layout stage; never a PDF, never billed. */
@@ -145,13 +207,19 @@ export const generateService = {
     if (errors.length > 0 || !body.layout) {
       return { ok: errors.length === 0, version: version.number, errors, warnings: [] };
     }
-    const prepared = await prepareRender(version.template, [data]);
+    let prepared: ReadyRender;
+    try {
+      prepared = await prepareOne(version.template, data);
+    } catch (error) {
+      if (!(error instanceof HtmlProblems)) throw error;
+      return { ok: false, version: version.number, errors: htmlErrors(error), warnings: [] };
+    }
     try {
       const laidOut = await layoutVersion({
         template: prepared.template,
         images: prepared.images,
         fonts: prepared.fonts,
-        data: prepared.records[0] as JsonValue,
+        data: prepared.data as JsonValue,
         profile: version.profile,
         now: new Date(),
       });
@@ -159,7 +227,10 @@ export const generateService = {
         ok: true,
         version: version.number,
         errors: [],
-        warnings: laidOut.warnings,
+        warnings: [
+          ...prepared.warnings.map((warning) => ({ ...warning, stage: 'template' })),
+          ...laidOut.warnings,
+        ],
         pages: laidOut.pages.length,
       };
     } catch (error) {
