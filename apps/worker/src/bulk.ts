@@ -10,7 +10,7 @@ import {
 } from '@pageloom/engine';
 import { Zip, ZipPassThrough } from 'fflate';
 import { type RenderPool, RenderTimeout } from './pool';
-import { type OwnFont, renderResources, renderVersion } from './render';
+import { type OwnFont, type RenderOutput, renderResources, renderVersion } from './render';
 
 export type BulkOutput = 'zip' | 'merged';
 
@@ -39,6 +39,8 @@ export interface BulkRequest {
   fonts?: readonly OwnFont[] | undefined;
   /** The PDF assets section backgrounds name (adr/0146). */
   pdfs?: readonly MemoryPdf[] | undefined;
+  /** Post-processing of each record's file (adr/0148); not with a merged output. */
+  post?: RenderOutput | undefined;
   /**
    * Each record's own template, data, images and fonts, for templates made per record such as
    * HTML templates (adr/0145); `key` names the template for the pool. A `RenderError` it throws
@@ -114,6 +116,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
         images: input.images,
         fonts: input.fonts,
         pdfs: input.pdfs,
+        output: request.post,
         data: input.data,
         profile: request.profile,
         now: request.now,
@@ -126,6 +129,7 @@ async function renderRecord(request: BulkRequest, i: number): Promise<Rendered> 
       images: input.images,
       fonts: input.fonts,
       pdfs: input.pdfs,
+      output: request.post,
       data: input.data,
       profile: request.profile,
       now: request.now,

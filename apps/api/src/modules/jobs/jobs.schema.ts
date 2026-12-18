@@ -1,4 +1,5 @@
 import { errors, t } from 'temenos';
+import { PdfPost } from '../generate/generate.schema';
 import { Environment } from '../templates/templates.schema';
 
 /** Records one job may have. */
@@ -20,6 +21,11 @@ export const NewJob = t.Object({
   nameField: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   /** The name the finished file is offered under. */
   fileName: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  /**
+   * Post-processing of each record's PDF (adr/0148). With `merged`, only `watermark`. Kept
+   * encrypted with the records until the job has run.
+   */
+  pdf: t.Optional(PdfPost),
 });
 
 export const JobStatus = t.Union([

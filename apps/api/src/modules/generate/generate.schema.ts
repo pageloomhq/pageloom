@@ -1,6 +1,44 @@
 import { errors, t } from 'temenos';
 import { Environment } from '../templates/templates.schema';
 
+/** What is done to the finished file (adr/0148). Passwords are never stored or logged. */
+export const PdfPost = t.Object({
+  password: t.Optional(
+    t.Object({
+      /** Asked for when the file is opened; without it the file opens freely. */
+      user: t.Optional(t.String({ maxLength: 128 })),
+      /** Lifts every restriction. */
+      owner: t.String({ minLength: 1, maxLength: 128 }),
+      /** Allowed without the owner password; none: viewing only. */
+      permissions: t.Optional(
+        t.Array(
+          t.Union([
+            t.Literal('print'),
+            t.Literal('copy'),
+            t.Literal('modify'),
+            t.Literal('annotate'),
+          ]),
+          { maxItems: 4 },
+        ),
+      ),
+    }),
+  ),
+  /** PDF assets whose pages come before the document's, copied as they are. */
+  prepend: t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 20 })),
+  /** PDF assets whose pages come after. */
+  append: t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 20 })),
+  /** Text across the middle of the pages. */
+  watermark: t.Optional(
+    t.Object({
+      text: t.String({ minLength: 1, maxLength: 100 }),
+      opacity: t.Optional(t.Number({ minimum: 0.05, maximum: 1 })),
+      angle: t.Optional(t.Number({ minimum: -90, maximum: 90 })),
+      pages: t.Optional(t.Union([t.Literal('all'), t.Literal('first')])),
+      color: t.Optional(t.String({ pattern: '^#[0-9a-fA-F]{6}$' })),
+    }),
+  ),
+});
+
 export const GenerateBody = t.Object({
   environment: t.Optional(Environment),
   version: t.Optional(t.Integer({ minimum: 1 })),
@@ -8,6 +46,7 @@ export const GenerateBody = t.Object({
   data: t.Unknown({ description: 'Data JSON for the template' }),
   /** The name the file is offered under; characters other than letters, digits, `.`, `_` and `-` become `-`. */
   fileName: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  pdf: t.Optional(PdfPost),
 });
 
 export const ValidateBody = t.Object({
@@ -39,4 +78,8 @@ export const Validation = t.Object({
 export const GenerateError = errors({
   DATA_INVALID: [422, 'The data does not match the template; every problem is listed.'],
   RENDER_FAILED: [422, 'The document could not be rendered with this data.'],
+  OUTPUT_INVALID: [
+    422,
+    'A post-processing option cannot be used, such as a prepend that is not a PDF.',
+  ],
 });

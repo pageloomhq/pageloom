@@ -3,7 +3,7 @@
 import { parentPort } from 'node:worker_threads';
 import type { JsonValue } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
-import { type OwnFont, renderVersion } from './render';
+import { type OwnFont, type RenderOutput, renderVersion } from './render';
 
 export interface ThreadTask {
   id: number;
@@ -12,6 +12,7 @@ export interface ThreadTask {
   profile: string;
   now: number;
   maxPages: number;
+  output?: RenderOutput;
 }
 
 export type ThreadReply =
@@ -61,6 +62,7 @@ parentPort?.on(
         images: template.images,
         fonts: template.fonts,
         pdfs: template.pdfs,
+        output: task.output,
       });
       const pdf = new Uint8Array(Buffer.concat(chunks));
       const reply: ThreadReply = { id: task.id, ok: true, pdf, pages: written.pages.length };
