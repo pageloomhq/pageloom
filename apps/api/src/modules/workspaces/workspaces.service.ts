@@ -7,6 +7,7 @@ import {
   type Static,
   transaction,
 } from 'temenos';
+import { audit, diff } from '../../common/audit';
 import { db } from '../../database/db';
 import type {
   Workspace,
@@ -81,10 +82,18 @@ export const workspacesService = {
       if (patch.requireTwoFactor !== undefined) changes.requireTwoFactor = patch.requireTwoFactor;
       if (patch.pdfExpiryDays !== undefined) changes.pdfExpiryDays = patch.pdfExpiryDays;
       if (Object.keys(changes).length > 0) {
+        const before = await readSettings(workspaceId);
         await db
           .update(workspaceSettings)
           .set({ ...changes, updatedAt: new Date() })
           .where(eq(workspaceSettings.tenantId, workspaceId));
+        const after = await readSettings(workspaceId);
+        await audit({
+          action: 'workspace.settings_changed',
+          target: { type: 'workspace', id: workspaceId },
+          changes: diff(before, after, ['requireTwoFactor', 'pdfExpiryDays']),
+        });
+        return after;
       }
       return readSettings(workspaceId);
     });

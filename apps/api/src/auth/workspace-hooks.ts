@@ -2,6 +2,7 @@ import { member, organization, workspaceSettings } from '@pageloom/db';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { transaction, withTenant } from 'temenos';
+import { audit } from '../common/audit';
 import { env } from '../config/env';
 import { db } from '../database/db';
 import { creditsService } from '../modules/credits/credits.service';
@@ -81,5 +82,129 @@ export const guardWorkspaceAuthRoute = createAuthMiddleware(async (ctx) => {
       code: 'TWO_FACTOR_REQUIRED',
       message: 'This workspace requires two-factor authentication.',
     });
+  }
+});
+
+type Named = { id: string; [key: string]: unknown };
+
+/** Audit events for Better Auth's workspace changes (adr/0139); emails are kept, nothing secret. */
+export const auditWorkspaceHooks = {
+  afterCreateInvitation: async ({
+    invitation,
+    inviter,
+    organization,
+  }: {
+    invitation: Named;
+    inviter: Named;
+    organization: Named;
+  }) =>
+    audit(
+      {
+        action: 'invitation.created',
+        target: { type: 'invitation', id: invitation.id },
+        changes: { email: { after: invitation.email }, role: { after: invitation.role } },
+        actor: { id: inviter.id, type: 'user' },
+      },
+      organization.id,
+    ),
+  afterCancelInvitation: async ({
+    invitation,
+    cancelledBy,
+    organization,
+  }: {
+    invitation: Named;
+    cancelledBy: Named;
+    organization: Named;
+  }) =>
+    audit(
+      {
+        action: 'invitation.cancelled',
+        target: { type: 'invitation', id: invitation.id },
+        changes: { email: { before: invitation.email } },
+        actor: { id: cancelledBy.id, type: 'user' },
+      },
+      organization.id,
+    ),
+  afterAcceptInvitation: async ({
+    member,
+    user,
+    organization,
+  }: {
+    member: Named;
+    user: Named;
+    organization: Named;
+  }) =>
+    audit(
+      {
+        action: 'member.joined',
+        target: { type: 'member', id: member.id },
+        changes: { user: { after: user.id }, role: { after: member.role } },
+        actor: { id: user.id, type: 'user' },
+      },
+      organization.id,
+    ),
+  afterUpdateMemberRole: async ({
+    member,
+    previousRole,
+    organization,
+  }: {
+    member: Named;
+    previousRole: string;
+    organization: Named;
+  }) =>
+    audit(
+      {
+        action: 'member.role_changed',
+        target: { type: 'member', id: member.id },
+        changes: { role: { before: previousRole, after: member.role } },
+      },
+      organization.id,
+    ),
+  afterRemoveMember: async ({ member, organization }: { member: Named; organization: Named }) =>
+    audit(
+      {
+        action: 'member.removed',
+        target: { type: 'member', id: member.id },
+        changes: { user: { before: member.userId }, role: { before: member.role } },
+      },
+      organization.id,
+    ),
+  afterUpdateOrganization: async ({ organization }: { organization: Named | null }) => {
+    if (!organization) return;
+    await audit(
+      {
+        action: 'workspace.updated',
+        target: { type: 'workspace', id: organization.id },
+        changes: { name: { after: organization.name } },
+      },
+      organization.id,
+    );
+  },
+};
+
+/** Two-factor changes are security events in every workspace of the user. */
+export const auditSecurityRoute = createAuthMiddleware(async (ctx) => {
+  const action =
+    ctx.path === '/two-factor/enable'
+      ? 'member.two_factor_enabled'
+      : ctx.path === '/two-factor/disable'
+        ? 'member.two_factor_disabled'
+        : null;
+  if (!action) return;
+  const session = ctx.context.newSession ?? (await getSessionFromCtx(ctx));
+  if (!session) return;
+  const memberships = await db
+    .select({ id: member.id, workspaceId: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, session.user.id));
+  for (const m of memberships) {
+    await audit(
+      {
+        action,
+        target: { type: 'member', id: m.id },
+        actor: { id: session.user.id, type: 'user' },
+      },
+      m.workspaceId,
+    );
   }
 });

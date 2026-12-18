@@ -13,6 +13,7 @@ import { checkRequires, computeRequires, engineVersion, LATEST_PROFILE } from '@
 import { builtinPlugins } from '@pageloom/plugins';
 import { and, asc, desc, eq, max } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction } from 'temenos';
+import { audit } from '../../common/audit';
 import { db } from '../../database/db';
 import {
   type Deployment,
@@ -163,6 +164,11 @@ export const templatesService = {
         .values({ id: Bun.randomUUIDv7(), name: input.name, draft: toJson(doc), createdBy: userId })
         .returning();
       const found = created as typeof template.$inferSelect;
+      await audit({
+        action: 'template.created',
+        target: { type: 'template', id: found.id },
+        changes: { name: { after: found.name } },
+      });
       return { ...(await summary(found)), draft: doc, warnings: issues(lintTemplate(doc)) };
     });
   },
@@ -193,6 +199,12 @@ export const templatesService = {
           details: { revision: found.draftRevision },
         });
       }
+      // The draft itself is document content, so only its revision is recorded.
+      await audit({
+        action: 'template.draft_saved',
+        target: { type: 'template', id: templateId },
+        changes: { revision: { before: input.revision, after: saved.revision } },
+      });
       return { revision: saved.revision, warnings: issues(lintTemplate(doc)) };
     });
   },
@@ -231,7 +243,13 @@ export const templatesService = {
           publishedBy: userId,
         })
         .returning();
-      return versionSummary(created as typeof templateVersion.$inferSelect);
+      const version = created as typeof templateVersion.$inferSelect;
+      await audit({
+        action: 'template.published',
+        target: { type: 'template', id: templateId },
+        changes: { version: { after: version.number }, hash: { after: version.hash } },
+      });
+      return versionSummary(version);
     });
   },
 
@@ -291,6 +309,8 @@ export const templatesService = {
       await row(templateId);
       const found = await versionByNumber(templateId, number);
       if (!found) throw notFoundVersion(number);
+      const serving = (await history(templateId, environment)).at(-1);
+      const before = serving ? await versionNumber(serving.versionId) : null;
       const [created] = await db
         .insert(templateDeployment)
         .values({
@@ -301,6 +321,11 @@ export const templatesService = {
           deployedBy: userId,
         })
         .returning({ createdAt: templateDeployment.createdAt });
+      await audit({
+        action: 'template.deployed',
+        target: { type: 'template', id: templateId },
+        changes: { [environment]: { before, after: number } },
+      });
       return {
         environment,
         version: number,
@@ -334,9 +359,15 @@ export const templatesService = {
           deployedBy: userId,
         })
         .returning({ createdAt: templateDeployment.createdAt });
+      const back = await versionNumber(previous.versionId);
+      await audit({
+        action: 'template.rolled_back',
+        target: { type: 'template', id: templateId },
+        changes: { [environment]: { before: await versionNumber(current.versionId), after: back } },
+      });
       return {
         environment,
-        version: await versionNumber(previous.versionId),
+        version: back,
         rollback: true,
         createdAt: (created as { createdAt: Date }).createdAt,
       };

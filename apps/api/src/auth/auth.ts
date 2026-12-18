@@ -6,6 +6,8 @@ import { db } from '../database/db';
 import * as schema from '../database/schema';
 import { ac, roles } from './access';
 import {
+  auditSecurityRoute,
+  auditWorkspaceHooks,
   createPersonalWorkspace,
   createWorkspaceSettings,
   guardWorkspaceAuthRoute,
@@ -32,7 +34,7 @@ export const auth = betterAuth({
   // UUIDv7 ids everywhere: time-ordered, and valid temenos tenant ids for workspaces.
   advanced: { database: { generateId: () => Bun.randomUUIDv7() } },
   databaseHooks: { user: { create: { after: (user) => createPersonalWorkspace(user) } } },
-  hooks: { before: guardWorkspaceAuthRoute },
+  hooks: { before: guardWorkspaceAuthRoute, after: auditSecurityRoute },
   plugins: [
     organization({
       ac,
@@ -43,6 +45,7 @@ export const auth = betterAuth({
       organizationHooks: {
         afterCreateOrganization: async ({ organization }) =>
           createWorkspaceSettings(organization.id),
+        ...auditWorkspaceHooks,
       },
     }),
     twoFactor({ issuer: 'Pageloom' }),

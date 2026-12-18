@@ -21,6 +21,7 @@ import {
   transaction,
   withTenant,
 } from 'temenos';
+import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
@@ -262,6 +263,17 @@ export const jobsService = {
           createdBy: userId,
         })
         .returning();
+      // The records are document data: only their count is recorded.
+      await audit({
+        action: 'job.started',
+        target: { type: 'job', id },
+        changes: {
+          template: { after: body.templateId },
+          version: { after: version.number },
+          records: { after: body.records.length },
+          output: { after: body.output },
+        },
+      });
       return inserted as Row;
     });
     await queue.add(renderJob, { workspaceId, jobId: id }, { key: id });

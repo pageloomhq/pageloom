@@ -43,6 +43,13 @@
       "when": 1797567199900,
       "tag": "0005_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797580525493,
+      "tag": "0006_audit",
+      "breakpoints": true
     }
   ]
 }
