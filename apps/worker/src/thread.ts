@@ -19,13 +19,23 @@ export type ThreadReply =
   | { id: number; ok: false; errors?: RenderError['errors']; message: string };
 
 // The last template is kept parsed, so a job's records do not send it again.
-let template: { key: string; value: unknown } | undefined;
+let template:
+  | { key: string; value: unknown; images?: { id: string; data: Uint8Array }[] | undefined }
+  | undefined;
 
 parentPort?.on(
   'message',
-  async (task: ThreadTask & { templateKey: string; template?: unknown }) => {
+  async (
+    task: ThreadTask & {
+      templateKey: string;
+      template?: unknown;
+      images?: { id: string; data: Uint8Array }[];
+    },
+  ) => {
     try {
-      if (task.template !== undefined) template = { key: task.templateKey, value: task.template };
+      if (task.template !== undefined) {
+        template = { key: task.templateKey, value: task.template, images: task.images };
+      }
       if (template?.key !== task.templateKey)
         throw new Error('the template was not sent to this thread');
       const chunks: Uint8Array[] = [];
@@ -35,6 +45,7 @@ parentPort?.on(
         profile: task.profile,
         now: new Date(task.now),
         maxPages: task.maxPages,
+        images: template.images,
       });
       const pdf = new Uint8Array(Buffer.concat(chunks));
       const reply: ThreadReply = { id: task.id, ok: true, pdf, pages: written.pages.length };

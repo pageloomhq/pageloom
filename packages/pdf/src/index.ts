@@ -13,6 +13,7 @@ export { type Embedding, embeddingPermission } from './font/permission';
 export { type FontFaceInfo, fontFace } from './font/sfnt';
 export { ImageError } from './image/error';
 export { type ImageInfo, imageInfo, LONGEST_SIDE, MOST_PIXELS } from './image/info';
+export { decodePng, type Samples as PngSamples } from './image/png';
 export { forPreview } from './image/preview';
 export { linearizePdf } from './linearize';
 export { type PdfMetadata, PRODUCER } from './metadata';

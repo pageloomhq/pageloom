@@ -19,6 +19,8 @@ process.env.GENERATE_MAX_PAGES ??= '5';
 process.env.STARTING_CREDITS ??= '100';
 // Webhooks go to a local receiver, and retry quickly.
 process.env.WEBHOOK_ALLOW_PRIVATE ??= 'true';
+// Image imports from a local server.
+process.env.ASSET_ALLOW_PRIVATE ??= 'true';
 process.env.WEBHOOK_RETRY_SECONDS ??= '0.05,0.05';
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123';
 // Tests run the app on a real port, so Better Auth's cookies and the CSRF checks work as they do live.

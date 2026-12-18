@@ -9,6 +9,8 @@ export interface RenderTask {
   /** Names the template, so each thread is sent it once. */
   templateKey: string;
   template: unknown;
+  /** The template's asset images, sent with it. */
+  images?: readonly { id: string; data: Uint8Array }[] | undefined;
   data: JsonValue;
   profile: string;
   now: Date;
@@ -114,7 +116,7 @@ export function createRenderPool(options: RenderPoolOptions = {}): RenderPool {
           slot.worker.postMessage({
             id,
             templateKey: task.templateKey,
-            ...(sendTemplate && { template: task.template }),
+            ...(sendTemplate && { template: task.template, images: task.images }),
             data: task.data,
             profile: task.profile,
             now: task.now.getTime(),

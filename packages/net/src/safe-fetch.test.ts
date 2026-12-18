@@ -78,6 +78,9 @@ describe('safeFetch', () => {
     fetch(request) {
       const path = new URL(request.url).pathname;
       if (path === '/redirect') return Response.redirect('http://127.0.0.1/', 302);
+      if (path === '/hop') return new Response(null, { status: 301, headers: { location: '/' } });
+      if (path === '/loop')
+        return new Response(null, { status: 302, headers: { location: '/loop' } });
       if (path === '/big') return new Response('x'.repeat(5000));
       if (path === '/slow') return Bun.sleep(500).then(() => new Response('late'));
       return new Response(`${request.method} ${request.headers.get('host')}`);
@@ -98,6 +101,14 @@ describe('safeFetch', () => {
     expect(await code(safeFetch(`${base}/redirect`, local))).toBe('REDIRECT_REFUSED');
     expect(await code(safeFetch(`${base}/big`, { ...local, maxBytes: 100 }))).toBe('TOO_LARGE');
     expect(await code(safeFetch(`${base}/slow`, { ...local, timeoutMs: 100 }))).toBe('TIMEOUT');
+  });
+
+  it('follows as many redirects as allowed, checking each target again', async () => {
+    const answer = await safeFetch(`${base}/hop`, { ...local, redirects: 3 });
+    expect(new TextDecoder().decode(answer.body)).toBe(`GET localhost:${server.port}`);
+    expect(await code(safeFetch(`${base}/loop`, { ...local, redirects: 3 }))).toBe(
+      'REDIRECT_REFUSED',
+    );
   });
 
   it('refuses the same local server without allowPrivate', async () => {

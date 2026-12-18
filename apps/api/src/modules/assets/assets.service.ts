@@ -1,0 +1,302 @@
+// Image assets (build item 3.8a, adr/0142): uploaded or imported once, cleaned, deduplicated by the
+// SHA-256 of the normalized file, stored as original, normalized and thumbnail. Bytes are never
+// logged.
+import { asset, templateVersion } from '@pageloom/db';
+import { SafeFetchError, safeFetch } from '@pageloom/net';
+import { AssetError as CleanError, cleanImage } from '@pageloom/worker/assets';
+import { and, desc, eq, ilike, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { NotFoundException, type Static, storage, transaction } from 'temenos';
+import { audit } from '../../common/audit';
+import { env } from '../../config/env';
+import { db } from '../../database/db';
+import { type Asset, AssetError, type AssetPage, type AssetQuery } from './assets.schema';
+
+type Row = typeof asset.$inferSelect;
+
+/** Bytes one URL import may download (images design, 4.1). */
+export const MOST_IMPORT_BYTES = 15 * 1024 * 1024;
+const FOLDER = 'assets';
+
+function shape(row: Row): Static<typeof Asset> {
+  return {
+    id: row.id,
+    kind: 'image',
+    name: row.name,
+    checksum: row.checksum,
+    mime: row.mime,
+    width: row.width ?? 0,
+    height: row.height ?? 0,
+    hasAlpha: row.hasAlpha,
+    bytes: row.bytes,
+    sourceFormat: row.sourceFormat,
+    source: row.source as Static<typeof Asset>['source'],
+    createdAt: row.createdAt,
+  };
+}
+
+const rejected = (code: string, message: string) =>
+  AssetError.IMAGE_REJECTED(message, { details: { code } });
+
+/** Fetch failures as the codes of section 5.1. */
+function fetchFailed(error: unknown): never {
+  if (!(error instanceof SafeFetchError)) throw error;
+  switch (error.code) {
+    case 'TIMEOUT':
+      throw rejected('image_timeout', 'The image server did not answer within 10 seconds.');
+    case 'TOO_LARGE':
+      throw rejected('image_too_large', 'The image is larger than 15 MB.');
+    case 'ADDRESS_REFUSED':
+    case 'SCHEME_REFUSED':
+    case 'PORT_REFUSED':
+      throw rejected('image_blocked', 'Links to private or internal addresses are not allowed.');
+    default:
+      throw rejected('image_not_found', `The image could not be downloaded: ${error.message}`);
+  }
+}
+
+async function activeRow(assetId: string): Promise<Row> {
+  const [row] = await db
+    .select()
+    .from(asset)
+    .where(and(eq(asset.id, assetId), isNull(asset.deletedAt)));
+  if (!row) throw new NotFoundException('Asset not found');
+  return row;
+}
+
+async function store(
+  userId: string,
+  original: Uint8Array,
+  meta: { name: string; source: 'upload' | 'url-import'; sourceUrl?: string },
+): Promise<Static<typeof Asset>> {
+  let clean: Awaited<ReturnType<typeof cleanImage>>;
+  try {
+    clean = await cleanImage(original);
+  } catch (error) {
+    if (error instanceof CleanError) throw rejected(error.code, error.message);
+    throw error;
+  }
+  const checksum = new Bun.CryptoHasher('sha256').update(clean.data).digest('hex');
+  // The same file again is the same asset; a deleted one comes back.
+  const found = await transaction(async () => {
+    const [row] = await db.select().from(asset).where(eq(asset.checksum, checksum));
+    if (row?.deletedAt) {
+      const [back] = await db
+        .update(asset)
+        .set({ deletedAt: null })
+        .where(eq(asset.id, row.id))
+        .returning();
+      return back;
+    }
+    return row;
+  });
+  if (found) return shape(found);
+  // Bytes, not typed blobs: storage finds the type itself.
+  const put = (bytes: Uint8Array) => storage.put(bytes, { folder: FOLDER });
+  const [originalFile, normalizedFile, thumbFile] = await Promise.all([
+    put(original),
+    put(clean.data),
+    put(clean.thumbnail),
+  ]);
+  const id = Bun.randomUUIDv7();
+  const row = await transaction(async () => {
+    const [inserted] = await db
+      .insert(asset)
+      .values({
+        id,
+        kind: 'image',
+        name: meta.name,
+        checksum,
+        originalKey: originalFile.key,
+        normalizedKey: normalizedFile.key,
+        thumbKey: thumbFile.key,
+        mime: clean.mime,
+        width: clean.width,
+        height: clean.height,
+        hasAlpha: clean.hasAlpha,
+        bytes: clean.data.length,
+        sourceFormat: clean.source,
+        source: meta.source,
+        sourceUrl: meta.sourceUrl ?? null,
+        createdBy: userId,
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted) {
+      await audit({
+        action: meta.source === 'upload' ? 'asset.uploaded' : 'asset.imported',
+        target: { type: 'asset', id },
+        changes: {
+          name: { after: meta.name },
+          mime: { after: clean.mime },
+          bytes: { after: clean.data.length },
+        },
+      });
+    }
+    return inserted;
+  });
+  if (row) {
+    // Stored outside the transaction: claimed now that the row exists.
+    await Promise.all([originalFile, normalizedFile, thumbFile].map((f) => storage.keep(f.key)));
+    return shape(row);
+  }
+  // Another request stored the same file first: keep theirs.
+  await Promise.all(
+    [originalFile, normalizedFile, thumbFile].map((f) => storage.delete(f.key).catch(() => {})),
+  );
+  const [winner] = await transaction(() =>
+    db.select().from(asset).where(eq(asset.checksum, checksum)),
+  );
+  return shape(winner as Row);
+}
+
+/** The asset name from a URL's last path segment, or `image`. */
+function nameFromUrl(url: string): string {
+  try {
+    const last = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '');
+    return last.slice(0, 200) || 'image';
+  } catch {
+    return 'image';
+  }
+}
+
+/** The asset IDs a template names: `{ kind: 'asset', assetId }` anywhere in it. */
+export function assetIdsOf(template: unknown): string[] {
+  const ids = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) {
+      for (const item of value) walk(item);
+    } else if (value && typeof value === 'object') {
+      const node = value as Record<string, unknown>;
+      if (node.kind === 'asset' && typeof node.assetId === 'string') ids.add(node.assetId);
+      for (const item of Object.values(node)) walk(item);
+    }
+  };
+  walk(template);
+  return [...ids];
+}
+
+/**
+ * The normalized files of the assets a template uses, for a render in the current workspace
+ * (adr/0142). Deleted assets still render, so a published version never breaks; an ID the workspace
+ * does not have is left out, and the engine reports `image.not_found`.
+ */
+export async function templateImages(
+  template: unknown,
+): Promise<{ id: string; data: Uint8Array }[]> {
+  const ids = assetIdsOf(template);
+  if (ids.length === 0) return [];
+  const rows = await transaction(() =>
+    db.select({ id: asset.id, key: asset.normalizedKey }).from(asset).where(inArray(asset.id, ids)),
+  );
+  const files = await Promise.all(
+    rows.map(async ({ id, key }) => {
+      const file = await storage.get(key);
+      return file ? { id, data: new Uint8Array(await file.arrayBuffer()) } : undefined;
+    }),
+  );
+  return files.filter((f) => f !== undefined);
+}
+
+export const assetsService = {
+  async upload(userId: string, file: File, name?: string): Promise<Static<typeof Asset>> {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return store(userId, bytes, { name: name ?? (file.name || 'image'), source: 'upload' });
+  },
+
+  /** "Save a copy" of an image link: fetched once through the SSRF-safe fetcher. */
+  async import(userId: string, url: string, name?: string): Promise<Static<typeof Asset>> {
+    let body: Uint8Array;
+    try {
+      const response = await safeFetch(url, {
+        maxBytes: MOST_IMPORT_BYTES,
+        timeoutMs: 10_000,
+        redirects: 3,
+        headers: { 'user-agent': 'pageloom-fetcher/1.0', accept: 'image/*' },
+        allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+      });
+      if (response.status < 200 || response.status >= 300) {
+        throw rejected(
+          'image_not_found',
+          `The image could not be downloaded (${response.status}).`,
+        );
+      }
+      body = response.body;
+    } catch (error) {
+      fetchFailed(error);
+    }
+    return store(userId, body, {
+      name: name ?? nameFromUrl(url),
+      source: 'url-import',
+      sourceUrl: url,
+    });
+  },
+
+  list(query: Static<typeof AssetQuery>): Promise<Static<typeof AssetPage>> {
+    const limit = query.limit ?? 50;
+    return transaction(async () => {
+      const filters = [isNull(asset.deletedAt)];
+      if (query.q) filters.push(ilike(asset.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
+      if (query.before) filters.push(lt(asset.id, query.before));
+      // Ids are UUIDv7, so they sort by creation time.
+      const rows = await db
+        .select()
+        .from(asset)
+        .where(and(...filters))
+        .orderBy(desc(asset.id))
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      return {
+        assets: page.map(shape),
+        next: rows.length > limit ? (page[page.length - 1] as Row).id : null,
+      };
+    });
+  },
+
+  get(assetId: string): Promise<Static<typeof Asset>> {
+    return transaction(async () => shape(await activeRow(assetId)));
+  },
+
+  async content(assetId: string, variant: 'original' | 'normalized' | 'thumb' = 'normalized') {
+    const row = await transaction(() => activeRow(assetId));
+    const key =
+      variant === 'original'
+        ? row.originalKey
+        : variant === 'thumb'
+          ? row.thumbKey
+          : row.normalizedKey;
+    const file = key ? await storage.get(key) : null;
+    if (!file) throw new NotFoundException('The file is gone');
+    const type =
+      variant === 'thumb'
+        ? 'image/webp'
+        : variant === 'normalized'
+          ? row.mime
+          : 'application/octet-stream';
+    return new Response(file.stream(), {
+      headers: {
+        'content-type': type,
+        'cache-control': 'private, max-age=3600',
+        'x-content-type-options': 'nosniff',
+        ...(variant === 'original' && { 'content-disposition': 'attachment' }),
+      },
+    });
+  },
+
+  /**
+   * Soft delete, refused while a published version uses the asset; the files stay so that every
+   * version that ever used it can still render.
+   */
+  remove(assetId: string): Promise<void> {
+    return transaction(async () => {
+      const row = await activeRow(assetId);
+      const [used] = await db
+        .select({ id: templateVersion.id })
+        .from(templateVersion)
+        .where(sql`strpos(${templateVersion.template}, ${`"assetId":"${row.id}"`}) > 0`)
+        .limit(1);
+      if (used) throw AssetError.ASSET_IN_USE();
+      await db.update(asset).set({ deletedAt: new Date() }).where(eq(asset.id, row.id));
+      await audit({ action: 'asset.deleted', target: { type: 'asset', id: row.id } });
+    });
+  },
+};

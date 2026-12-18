@@ -32,8 +32,13 @@ export interface SafeFetchOptions {
   method?: 'GET' | 'POST' | 'HEAD';
   headers?: Record<string, string>;
   body?: string | Uint8Array;
-  /** Default 10 s. */
+  /** Default 10 s, for each request when redirects are followed. */
   timeoutMs?: number;
+  /**
+   * Redirects followed, each target checked again as a new request (images design, section 5:
+   * at most 3). Default 0: a 3xx is `REDIRECT_REFUSED`.
+   */
+  redirects?: number;
   /** Bytes of response body kept; more is `TOO_LARGE`. Default 1 MiB. */
   maxBytes?: number;
   /**
@@ -98,7 +103,10 @@ export async function checkUrl(
   return { url, address: addresses[0] as string };
 }
 
-/** Fetches `input` under the rules above. Never follows a redirect: a 3xx is `REDIRECT_REFUSED`. */
+/**
+ * Fetches `input` under the rules above. A 3xx is `REDIRECT_REFUSED` unless `redirects` allows
+ * following it; each target is checked from the start.
+ */
 export async function safeFetch(
   input: string,
   options: SafeFetchOptions = {},
@@ -132,6 +140,17 @@ export async function safeFetch(
   }
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel();
+    const location = response.headers.get('location');
+    const left = options.redirects ?? 0;
+    if (location && left > 0 && (options.method ?? 'GET') !== 'POST') {
+      let next: string;
+      try {
+        next = new URL(location, input).href;
+      } catch {
+        throw new SafeFetchError('URL_INVALID', 'The redirect points to an invalid URL.');
+      }
+      return safeFetch(next, { ...options, redirects: left - 1 });
+    }
     throw new SafeFetchError('REDIRECT_REFUSED', 'The server answered with a redirect.');
   }
   const chunks: Uint8Array[] = [];

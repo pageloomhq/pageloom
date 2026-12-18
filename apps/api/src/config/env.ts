@@ -37,5 +37,7 @@ export const env = defineEnv({
   /** Lets webhooks reach http and private addresses: local development and tests only. */
   WEBHOOK_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
   /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
+  /** Lets image imports reach http and private addresses: local development and tests only. */
+  ASSET_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });
