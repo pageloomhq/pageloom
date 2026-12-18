@@ -5,6 +5,7 @@ import { build, type TemplateDocument } from '@pageloom/core';
 import { SQL } from 'bun';
 import { hasDatabase } from '../../../test/env';
 import { json, type Session, signUp } from '../../../test/helpers';
+import { generateSource } from '../generate/generate.service';
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 const invoice: TemplateDocument = build.template(
@@ -115,15 +116,22 @@ describe.skipIf(!hasDatabase)('credits', () => {
     const ann = await signUp('Ann');
     const id = await published(ann);
     // An earlier attempt with this key was charged, then refunded because its PDF was not finished.
+    const body = { version: 1, data: { number: '1' } };
+    const { source } = generateSource('retry-me', {
+      route: 'generate',
+      templateId: id,
+      version: 1,
+      body,
+    });
     await asWorkspace(
       ann.workspaceId,
       (sql) => sql`insert into credit_ledger (id, amount, kind, source) values
-        (${Bun.randomUUIDv7()}, -1, 'debit', 'generate:key:retry-me'),
-        (${Bun.randomUUIDv7()}, 1, 'refund', 'generate:key:retry-me')`,
+        (${Bun.randomUUIDv7()}, -1, 'debit', ${source}),
+        (${Bun.randomUUIDv7()}, 1, 'refund', ${source})`,
     );
     const generate = async () => {
       const response = await ann.call(`${ws(ann)}/templates/${id}/generate`, {
-        body: { version: 1, data: { number: '1' } },
+        body,
         headers: { 'idempotency-key': 'retry-me' },
       });
       expect(response.status).toBe(200);
@@ -136,7 +144,79 @@ describe.skipIf(!hasDatabase)('credits', () => {
     const sources = (await json(await ann.call(`${ws(ann)}/credits`))).entries.map(
       (e: { kind: string; source: string }) => `${e.kind} ${e.source}`,
     );
-    expect(sources).toContain('debit generate:key:retry-me~1');
+    expect(sources).toContain(`debit ${source}~1`);
+  });
+
+  it('counts the records of unfinished jobs, so parallel jobs cannot overdraw', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann);
+    // A job still queued holds all but one of the credits.
+    await asWorkspace(
+      ann.workspaceId,
+      (
+        sql,
+      ) => sql`insert into generation_job (id, template_id, version_id, output, records, file_name)
+        select ${Bun.randomUUIDv7()}, ${id}, v.id, 'zip', ${STARTING - 1}, 'x.zip'
+        from template_version v where v.template_id = ${id}`,
+    );
+    const job = (records: number) =>
+      ann.call(`${ws(ann)}/jobs`, {
+        body: {
+          templateId: id,
+          version: 1,
+          output: 'zip',
+          records: Array.from({ length: records }, (_, i) => ({ number: String(i) })),
+        },
+      });
+    const refused = await job(2);
+    expect(refused.status).toBe(402);
+    expect((await json(refused)).details).toMatchObject({
+      balance: STARTING,
+      needed: STARTING + 1,
+    });
+    expect((await job(1)).status).toBe(201);
+  });
+
+  it('charges a PDF whose client went away, and replays it free under its key', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann);
+    const headers = { 'idempotency-key': 'gone-1' };
+    const body = { version: 1, data: { number: '1' } };
+    const cut = await ann.call(`${ws(ann)}/templates/${id}/generate`, { body, headers });
+    expect(cut.status).toBe(200);
+    await cut.body?.cancel();
+    await Bun.sleep(300);
+    expect(await balance(ann)).toBe(STARTING - 1);
+    const again = await ann.call(`${ws(ann)}/templates/${id}/generate`, { body, headers });
+    expect(again.status).toBe(200);
+    await again.arrayBuffer();
+    await Bun.sleep(100);
+    expect(await balance(ann)).toBe(STARTING - 1);
+  });
+
+  it('refuses an Idempotency-Key reused for another request, on any route', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann);
+    const headers = { 'idempotency-key': 'once' };
+    const first = await ann.call(`${ws(ann)}/templates/${id}/generate`, {
+      body: { version: 1, data: { number: '1' } },
+      headers,
+    });
+    expect(first.status).toBe(200);
+    await first.arrayBuffer();
+    const other = await ann.call(`${ws(ann)}/templates/${id}/generate`, {
+      body: { version: 1, data: { number: '2' } },
+      headers,
+    });
+    expect(other.status).toBe(422);
+    expect((await json(other)).code).toBe('IDEMPOTENCY_KEY_REUSED');
+    const html = await ann.call(`${ws(ann)}/html/render`, {
+      body: { document: { html: '<p>free?</p>' } },
+      headers,
+    });
+    expect(html.status).toBe(422);
+    await Bun.sleep(100);
+    expect(await balance(ann)).toBe(STARTING - 1);
   });
 
   it('charges a job its pages once, when it finishes', async () => {

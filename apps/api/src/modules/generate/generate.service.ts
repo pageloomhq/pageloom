@@ -29,11 +29,20 @@ export function dataErrors(template: unknown, data: unknown): PageloomError[] {
   return validateData(schema, data).errors;
 }
 
-/** What a direct generation is charged under: its Idempotency-Key, so a retry is not charged again. */
-export function generateSource(idempotencyKey: string | undefined): string {
-  if (!idempotencyKey) return `generate:${Bun.randomUUIDv7()}`;
-  const plain = /^[A-Za-z0-9._:-]{1,100}$/.test(idempotencyKey);
-  return `generate:key:${plain ? idempotencyKey : new Bun.CryptoHasher('sha256').update(idempotencyKey).digest('hex')}`;
+const sha256 = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex');
+
+/**
+ * What a direct generation is charged under: its Idempotency-Key and the request it came with, so
+ * a retry is not charged again and a key cannot be reused for another request (adr/0150). Both are
+ * hashed: the source holds only hex, never LIKE wildcards.
+ */
+export function generateSource(
+  idempotencyKey: string | undefined,
+  request: unknown = null,
+): { source: string; keyPrefix?: string } {
+  if (!idempotencyKey) return { source: `generate:${Bun.randomUUIDv7()}` };
+  const keyPrefix = `generate:key:${sha256(idempotencyKey)}:`;
+  return { source: `${keyPrefix}${sha256(JSON.stringify(request)).slice(0, 32)}`, keyPrefix };
 }
 
 /** A file name safe for Content-Disposition. */
@@ -117,6 +126,8 @@ export interface StreamInput {
   templateId?: string | undefined;
   version?: number | undefined;
   idempotencyKey: string | undefined;
+  /** What the key is bound to: the route and its body. */
+  request: unknown;
   pdf?: Static<typeof PdfPost> | undefined;
 }
 
@@ -129,6 +140,7 @@ async function streamPdf({
   templateId,
   version,
   idempotencyKey,
+  request,
   pdf,
 }: StreamInput): Promise<Response> {
   const post = await postProcessing(pdf);
@@ -136,11 +148,20 @@ async function streamPdf({
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
   const laidOut = Promise.withResolvers<number>();
+  // A client that goes away does not stop the render: the PDF is finished and charged, so a cut
+  // connection is never a free document; a retry with the same Idempotency-Key replays it free
+  // (adr/0150). Only an engine failure gives the credits back.
+  let gone = false;
   const written = renderVersion(
     async (chunk) => {
-      await writer.ready;
-      // The writer reuses its buffer.
-      await writer.write(chunk.slice());
+      if (gone) return;
+      try {
+        await writer.ready;
+        // The writer reuses its buffer.
+        await writer.write(chunk.slice());
+      } catch {
+        gone = true;
+      }
     },
     {
       // A test key's PDF is free and marked on every page (adr/0141).
@@ -168,10 +189,10 @@ async function streamPdf({
     ...(version !== undefined && { version }),
   };
   try {
-    const source = generateSource(idempotencyKey);
+    const { source, keyPrefix } = generateSource(idempotencyKey, request);
     held = test
       ? { source, charged: false }
-      : await creditsService.hold({ source, pages, ...about });
+      : await creditsService.hold({ source, pages, ...about }, { keyPrefix });
   } catch (error) {
     writer.abort(error).catch(() => {});
     written.catch(() => {});
@@ -182,10 +203,10 @@ async function streamPdf({
     .then(
       () =>
         Promise.all([
-          writer.close(),
+          gone ? undefined : writer.close().catch(() => {}),
           withTenant(workspaceId, () => creditsService.record(charge, { debit: false })),
         ]),
-      // Not finished (an engine error, or the client went away): the credits go back.
+      // Not finished (an engine error): the credits go back.
       () =>
         held.charged
           ? withTenant(workspaceId, () => creditsService.refund(held.source))
@@ -235,6 +256,7 @@ export const generateService = {
       templateId,
       version: version.number,
       idempotencyKey: options.idempotencyKey,
+      request: { route: 'generate', templateId, version: version.number, body },
       pdf: body.pdf,
     });
   },

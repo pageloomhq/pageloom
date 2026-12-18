@@ -6118,7 +6118,8 @@
                         "TEMPLATE_NOT_PUBLISHABLE",
                         "DATA_INVALID",
                         "RENDER_FAILED",
-                        "OUTPUT_INVALID"
+                        "OUTPUT_INVALID",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {
@@ -6838,7 +6839,8 @@
                         "TEMPLATE_NOT_PUBLISHABLE",
                         "DATA_INVALID",
                         "RENDER_FAILED",
-                        "OUTPUT_INVALID"
+                        "OUTPUT_INVALID",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {
@@ -7813,7 +7815,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "MERGED_TOO_MANY"
+                        "MERGED_TOO_MANY",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {
@@ -8350,7 +8353,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "MERGED_TOO_MANY"
+                        "MERGED_TOO_MANY",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {
@@ -8894,7 +8898,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "MERGED_TOO_MANY"
+                        "MERGED_TOO_MANY",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {
@@ -9272,6 +9277,43 @@
               }
             }
           },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
             "content": {
@@ -9636,6 +9678,43 @@
               }
             }
           },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
             "content": {
@@ -9676,476 +9755,6 @@
           }
         },
         "operationId": "getV1WorkspacesByWorkspaceIdUsage"
-      }
-    },
-    "/v1/admin/workspaces/{workspaceId}/credits": {
-      "post": {
-        "tags": [
-          "Admin"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "description": "Adds credits to a workspace. Platform admins only.",
-        "x-roles": [
-          "admin"
-        ],
-        "parameters": [
-          {
-            "name": "workspaceId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "amount",
-                  "note"
-                ],
-                "properties": {
-                  "amount": {
-                    "minimum": 1,
-                    "maximum": 10000000,
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 1,
-                        "maximum": 10000000,
-                        "type": "integer"
-                      }
-                    ]
-                  },
-                  "note": {
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "amount",
-                  "note"
-                ],
-                "properties": {
-                  "amount": {
-                    "minimum": 1,
-                    "maximum": 10000000,
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 1,
-                        "maximum": 10000000,
-                        "type": "integer"
-                      }
-                    ]
-                  },
-                  "note": {
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "type": "string"
-                  }
-                }
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "amount",
-                  "note"
-                ],
-                "properties": {
-                  "amount": {
-                    "minimum": 1,
-                    "maximum": 10000000,
-                    "anyOf": [
-                      {
-                        "format": "integer",
-                        "default": 0,
-                        "type": "string"
-                      },
-                      {
-                        "minimum": 1,
-                        "maximum": 10000000,
-                        "type": "integer"
-                      }
-                    ]
-                  },
-                  "note": {
-                    "minLength": 1,
-                    "maxLength": 200,
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "balance",
-                    "plan",
-                    "entries"
-                  ],
-                  "properties": {
-                    "balance": {
-                      "anyOf": [
-                        {
-                          "format": "integer",
-                          "default": 0,
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "plan": {
-                      "type": "string"
-                    },
-                    "entries": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "id",
-                          "amount",
-                          "kind",
-                          "source",
-                          "note",
-                          "createdAt"
-                        ],
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "amount": {
-                            "anyOf": [
-                              {
-                                "format": "integer",
-                                "default": 0,
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              }
-                            ]
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "grant",
-                              "debit",
-                              "refund",
-                              "adjust"
-                            ]
-                          },
-                          "source": {
-                            "type": "string"
-                          },
-                          "note": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "createdAt": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              {
-                                "format": "date",
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              }
-                            ]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed: every failing field is listed in `fields`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Validation failed: every failing field is listed in `fields`",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId",
-                    "fields"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 400,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "VALIDATION_FAILED",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "fields": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "properties": {
-                          "path": {
-                            "type": "string"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Not logged in",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 401,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "UNAUTHORIZED",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          },
-          "402": {
-            "description": "Response for status 402",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 402,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "CREDITS_EXHAUSTED",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Response for status 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 403,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "PLAN_LIMIT",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Not found",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 404,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "NOT_FOUND",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 500,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postV1AdminWorkspacesByWorkspaceIdCredits"
       }
     },
     "/v1/workspaces/{workspaceId}/audit-events": {
@@ -15124,6 +14733,43 @@
               }
             }
           },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
             "content": {
@@ -15584,6 +15230,43 @@
                         "KEY_INACTIVE",
                         "TOO_MANY_KEYS"
                       ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
                     },
                     "requestId": {
                       "type": "string"
@@ -16071,6 +15754,43 @@
               }
             }
           },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
             "content": {
@@ -16537,6 +16257,43 @@
                         "KEY_INACTIVE",
                         "TOO_MANY_KEYS"
                       ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
                     },
                     "requestId": {
                       "type": "string"
@@ -17093,6 +16850,43 @@
                         "KEY_INACTIVE",
                         "TOO_MANY_KEYS"
                       ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "IDEMPOTENCY_KEY_REUSED",
+                      "type": "string"
                     },
                     "requestId": {
                       "type": "string"
@@ -22477,7 +22271,8 @@
                       "enum": [
                         "DATA_INVALID",
                         "RENDER_FAILED",
-                        "OUTPUT_INVALID"
+                        "OUTPUT_INVALID",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {
@@ -22952,7 +22747,8 @@
                       "enum": [
                         "DATA_INVALID",
                         "RENDER_FAILED",
-                        "OUTPUT_INVALID"
+                        "OUTPUT_INVALID",
+                        "IDEMPOTENCY_KEY_REUSED"
                       ]
                     },
                     "requestId": {

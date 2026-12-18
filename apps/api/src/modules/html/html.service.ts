@@ -39,6 +39,7 @@ export const htmlService = {
       test: isTest(),
       fileName: body.fileName,
       idempotencyKey: options.idempotencyKey,
+      request: { route: 'html/render', body },
       pdf: body.pdf,
     });
   },

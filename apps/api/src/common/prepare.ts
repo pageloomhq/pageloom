@@ -6,6 +6,7 @@
 //   - `data:image/...;base64,` in bound data fields (5 MB decoded): cleaned.
 // Fetched and inline images get a made-up asset ID for this render only; `maxDpi` gives a smaller
 // copy, never a larger one. A failure is a 422 with the data path, before anything is billed.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { asset } from '@pageloom/db';
 import { presetSize } from '@pageloom/engine';
 import { SafeFetchError, safeFetch } from '@pageloom/net';
@@ -21,6 +22,36 @@ export const MOST_INLINE_BYTES = 5 * 1024 * 1024;
 export const MOST_FETCH_BYTES = 15 * 1024 * 1024;
 /** Distinct images one document may use (images design, 4.1). */
 export const MOST_IMAGES = 500;
+/** Links one document may fetch, in how many seconds and bytes in all (adr/0150). */
+export const MOST_REMOTE_IMAGES = 200;
+export const FETCH_SECONDS = 60;
+export const MOST_REMOTE_BYTES = 100 * 1024 * 1024;
+
+interface FetchBudget {
+  until: number;
+  bytes: number;
+  count: number;
+}
+const budgets = new AsyncLocalStorage<FetchBudget>();
+
+/**
+ * Runs `work` with one fetch budget for `documents` documents (at most 10 budgets' worth), so a
+ * request cannot keep the server fetching for long, free validations included. A budget already
+ * running is kept.
+ */
+export function withFetchBudget<T>(documents: number, work: () => Promise<T>): Promise<T> {
+  if (budgets.getStore()) return work();
+  const n = Math.min(10, Math.max(1, documents));
+  return budgets.run(
+    {
+      until: Date.now() + FETCH_SECONDS * 1000 * n,
+      bytes: MOST_REMOTE_BYTES * n,
+      count: MOST_REMOTE_IMAGES * n,
+    },
+    work,
+  );
+}
+
 /** Fetched images up to this size are kept in the cache for 24 hours. */
 const MOST_CACHED_BYTES = 2 * 1024 * 1024;
 const CACHE_SECONDS = 24 * 3600;
@@ -122,12 +153,30 @@ export async function fetchImage(url: string, path: string | undefined): Promise
   };
   if (cached?.etag) headers['if-none-match'] = cached.etag;
   if (cached?.modified) headers['if-modified-since'] = cached.modified;
+  const budget = budgets.getStore();
+  if (budget) {
+    if (budget.count <= 0) {
+      throw rejected(
+        'image_too_large',
+        `a document may fetch at most ${MOST_REMOTE_IMAGES} images`,
+        path,
+      );
+    }
+    if (budget.until - Date.now() <= 0) {
+      throw rejected(
+        'image_timeout',
+        `fetching images took longer than ${FETCH_SECONDS} seconds`,
+        path,
+      );
+    }
+    budget.count -= 1;
+  }
   let response: Awaited<ReturnType<typeof safeFetch>>;
   try {
     response = await safeFetch(url, {
       headers,
-      maxBytes: MOST_FETCH_BYTES,
-      timeoutMs: 10_000,
+      maxBytes: Math.max(1, Math.min(MOST_FETCH_BYTES, budget?.bytes ?? MOST_FETCH_BYTES)),
+      timeoutMs: Math.max(1, Math.min(10_000, budget ? budget.until - Date.now() : 10_000)),
       redirects: 3,
       allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
     });
@@ -151,6 +200,7 @@ export async function fetchImage(url: string, path: string | undefined): Promise
             : 'the image could not be downloaded';
     throw rejected(code, message, path);
   }
+  if (budget) budget.bytes -= response.body.length;
   if (response.status === 304 && cached) return Buffer.from(cached.data, 'base64');
   if (response.status < 200 || response.status >= 300) {
     throw rejected(
@@ -237,10 +287,11 @@ export function ownFontFamilies(template: unknown): string[] {
 }
 
 /** Prepares one render (or a job's records) in the current workspace. */
-export async function prepareRender(
-  template: unknown,
-  records: unknown[],
-): Promise<PreparedRender> {
+export function prepareRender(template: unknown, records: unknown[]): Promise<PreparedRender> {
+  return withFetchBudget(records.length, () => prepareWithin(template, records));
+}
+
+async function prepareWithin(template: unknown, records: unknown[]): Promise<PreparedRender> {
   const scan = scanTemplate(template);
   /** Images of this render by ID; `wanted` are workspace assets to read. */
   const own = new Map<string, Uint8Array>();

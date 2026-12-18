@@ -70,14 +70,44 @@ export const creditsService = {
   },
 
   /**
+   * Call inside the transaction that adds a job: refuses with 402 unless the balance covers
+   * `credits` plus what `unfinished()` counts (the queued and running jobs), so parallel jobs
+   * cannot overdraw it (adr/0150). The lock holds until that transaction ends.
+   */
+  async reserve(credits: number, unfinished: () => Promise<number>): Promise<void> {
+    await lockCredits();
+    const needed = Math.max(credits, 1) + (await unfinished());
+    const balance = await sumBalance();
+    if (balance < needed) {
+      throw CreditsError.CREDITS_EXHAUSTED(undefined, { details: { balance, needed } });
+    }
+  },
+
+  /**
    * Takes the credits of a direct generation before its first byte (402 when too few). The same
    * source charged before and not refunded is a replay: nothing is taken. One refunded is charged
    * again under `<source>~<n>`.
    */
-  hold(charge: Charge): Promise<Held> {
+  hold(charge: Charge, options: { keyPrefix?: string | undefined } = {}): Promise<Held> {
     const credits = charge.pages * (charge.weight ?? 1);
     return transaction(async () => {
       await lockCredits();
+      // The key was used before for another request: refused, never a free replay (adr/0150).
+      if (options.keyPrefix) {
+        const [other] = await db
+          .select({ source: creditLedger.source })
+          .from(creditLedger)
+          .where(
+            and(
+              eq(creditLedger.kind, 'debit'),
+              like(creditLedger.source, `${options.keyPrefix}%`),
+              sql`${creditLedger.source} <> ${charge.source}`,
+              sql`${creditLedger.source} not like ${`${charge.source}~%`}`,
+            ),
+          )
+          .limit(1);
+        if (other) throw CreditsError.IDEMPOTENCY_KEY_REUSED();
+      }
       const earlier = await db
         .select({ kind: creditLedger.kind, source: creditLedger.source })
         .from(creditLedger)
@@ -93,7 +123,10 @@ export const creditsService = {
           .select({ source: creditLedger.source })
           .from(creditLedger)
           .where(
-            and(eq(creditLedger.kind, 'refund'), like(creditLedger.source, `${charge.source}%`)),
+            and(
+              eq(creditLedger.kind, 'refund'),
+              sql`(${creditLedger.source} = ${charge.source} or ${creditLedger.source} like ${`${charge.source}~%`})`,
+            ),
           );
         const back = new Set(refunded.map((row) => row.source));
         const open = sources.find((source) => !back.has(source));

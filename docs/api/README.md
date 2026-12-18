@@ -165,6 +165,8 @@ try {
 | `CREDITS_EXHAUSTED` | 402 | Add credits |
 | `NOT_DEPLOYED` | 404 | Nothing is deployed to that environment |
 | `MISSING_SCOPE` | 403 | The key lacks a scope; `details.scope` names it |
+| `IDEMPOTENCY_KEY_REUSED` | 422 | This `Idempotency-Key` was used for a different request; use a new key |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | The same key is still running; retry shortly (the SDK does) |
 | `RATE_LIMITED` | 429 | Slow down; `Retry-After` says when |
 
 Codes never change; messages may. Quote `requestId` when you contact support.

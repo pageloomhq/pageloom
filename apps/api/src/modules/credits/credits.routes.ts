@@ -43,6 +43,7 @@ export const creditsAdminRoutes = routes('/v1/admin/workspaces/:workspaceId', {
     params: t.Object({ workspaceId: t.String() }),
     body: Grant,
     response: Credits,
-    detail: { description: 'Adds credits to a workspace. Platform admins only.' },
+    // Platform staff only: left out of the public reference (adr/0150).
+    detail: { description: 'Adds credits to a workspace. Platform admins only.', hide: true },
   },
 );
