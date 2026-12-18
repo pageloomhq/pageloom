@@ -17,7 +17,7 @@ export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   .post('/', ({ params, body, user }) => jobsService.create(params.workspaceId, user.id, body), {
     params: t.Object({ workspaceId: t.String() }),
     body: NewJob,
-    beforeHandle: start,
+    guard: start,
     response: Job,
     bodyLimit: '50mb',
     detail: {
@@ -27,11 +27,11 @@ export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   })
   .get('/', () => jobsService.list(), {
     params: t.Object({ workspaceId: t.String() }),
-    beforeHandle: read,
+    guard: read,
     response: t.Array(Job),
   })
   .get('/:jobId', ({ params }) => jobsService.get(params.jobId), {
     params: JobParams,
-    beforeHandle: read,
+    guard: read,
     response: Job,
   });

@@ -8,13 +8,13 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test --pass-with-no-tests",
-    "generate": "bun --bun drizzle-kit generate",
+    "generate": "drizzle-kit generate",
     "migrate": "bun run scripts/migrate.ts"
   },
   "dependencies": {
-    "@temenosjs/drizzle": "1.2.0",
+    "@temenosjs/drizzle": "1.2.1",
     "drizzle-orm": "0.45.4",
-    "temenos": "1.4.0"
+    "temenos": "1.5.0"
   },
   "devDependencies": {
     "drizzle-kit": "0.31.11"

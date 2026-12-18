@@ -22,15 +22,14 @@
         "@pageloom/worker": "workspace:*",
         "@sinclair/typebox": "0.34.52",
         "@temenosjs/better-auth": "1.1.0",
-        "@temenosjs/bullmq": "1.0.0",
-        "@temenosjs/drizzle": "1.2.0",
+        "@temenosjs/bullmq": "1.0.1",
+        "@temenosjs/drizzle": "1.2.1",
         "@temenosjs/redis": "1.1.0",
         "@temenosjs/s3": "1.0.0",
         "better-auth": "1.7.29",
-        "bullmq": "6.7.15",
         "drizzle-orm": "0.45.4",
         "elysia": "1.4.32",
-        "temenos": "1.4.0",
+        "temenos": "1.5.0",
       },
       "devDependencies": {
         "@elysiajs/eden": "1.4.9",
@@ -76,9 +75,9 @@
     "packages/db": {
       "name": "@pageloom/db",
       "dependencies": {
-        "@temenosjs/drizzle": "1.2.0",
+        "@temenosjs/drizzle": "1.2.1",
         "drizzle-orm": "0.45.4",
-        "temenos": "1.4.0",
+        "temenos": "1.5.0",
       },
       "devDependencies": {
         "drizzle-kit": "0.31.11",
@@ -420,9 +419,9 @@
 
     "@temenosjs/better-auth": ["@temenosjs/better-auth@1.1.0", "", { "peerDependencies": { "better-auth": "^1.7", "elysia": "^1.4", "temenos": "^1.1.0" } }, "sha512-T5J9CRa+rf5f3p3upiSLj4LD+8ssEYgSc9kCdcv7eOm/+DNszIR4SYm36Ii/gHnWY87WxrDFM0savUfnkR03aA=="],
 
-    "@temenosjs/bullmq": ["@temenosjs/bullmq@1.0.0", "", { "dependencies": { "bullmq": "^6.7.13", "ioredis": "^6.1.1" }, "peerDependencies": { "elysia": "^1.4", "temenos": "^1.0.0" } }, "sha512-FVUk8VmUG9xRWy+2KPKRbKqWzsie15GoWZvqgV+dvXi/KH6i4sXopYQlL2KT+A7z/XL48V/ZMty1LIvlRpUtFQ=="],
+    "@temenosjs/bullmq": ["@temenosjs/bullmq@1.0.1", "", { "dependencies": { "bullmq": "^6.7.11", "ioredis": "^6.1.1" }, "peerDependencies": { "elysia": "^1.4", "temenos": "^1.5.0" } }, "sha512-uv+AVatToF//O+5yNCkUZrZgjm72Y24k5VcjP7X3vSz69hwxWPmy1G1BrW8Dzf3Ks4gWkDbH5bGoGc5z1GYJIw=="],
 
-    "@temenosjs/drizzle": ["@temenosjs/drizzle@1.2.0", "", { "dependencies": { "drizzle-typebox": "^0.3.3" }, "peerDependencies": { "@libsql/client": ">=0.10", "@sinclair/typebox": ">=0.34.0 <1", "drizzle-orm": "^0.45", "elysia": "^1.4", "mysql2": ">=3", "temenos": "^1.2.0" }, "optionalPeers": ["@libsql/client", "mysql2"] }, "sha512-jRxtCIiARSphnpyi4w2NtKdvz+6MAH5/d+e8c1mX/8x//+ym93ZNCg08cmBo0LJs33G5x8Q9i0kbKQ3CBlH7PA=="],
+    "@temenosjs/drizzle": ["@temenosjs/drizzle@1.2.1", "", { "dependencies": { "drizzle-typebox": "^0.3.3" }, "peerDependencies": { "@libsql/client": ">=0.10", "@sinclair/typebox": ">=0.34.0 <1", "drizzle-orm": "^0.45", "elysia": "^1.4", "mysql2": ">=3", "temenos": "^1.5.0" }, "optionalPeers": ["@libsql/client", "mysql2"] }, "sha512-Omyq9c9pntbBhiSxubnpm9UtiIZQkUcLjk6P9PVAcNBNe0N6axqCIPUmVL7BrvjwzCUd5Pzpg4PaRS7WFv44yQ=="],
 
     "@temenosjs/redis": ["@temenosjs/redis@1.1.0", "", { "peerDependencies": { "elysia": "^1.4", "temenos": "^1.4.0" } }, "sha512-qVlT2LcQ04sAu+8o9h0BnkiXz4yIgPcS8Xmqx/IjjztN2+KFkvOTd9h9YWZ1xMt/NEO316dPVq6GGRXhGcJQ0g=="],
 
@@ -738,7 +737,7 @@
 
     "tagged-tag": ["tagged-tag@1.0.0", "", {}, "sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng=="],
 
-    "temenos": ["temenos@1.4.0", "", { "dependencies": { "@elysiajs/openapi": "^1.4.17", "croner": "^11.1.0", "libphonenumber-js": "^1.13.18", "oxc-parser": "^0.162.0" }, "peerDependencies": { "@elysiajs/eden": "^1.4", "@react-email/render": "^2", "@sinclair/typebox": ">=0.34.0 <1", "elysia": "^1.4", "react": "^19", "zod": "^4" }, "optionalPeers": ["@elysiajs/eden", "@react-email/render", "react", "zod"], "bin": { "tmn": "dist/cli/bin.js", "temenos": "dist/cli/bin.js" } }, "sha512-815YG555OABN7eZ6NPJS++ofnuVcd6uO4C76GXkBr2MyWF+cu8Ia140uI377ZOBqoT2HRqS/pCP5HB8inSC33A=="],
+    "temenos": ["temenos@1.5.0", "", { "dependencies": { "@elysiajs/openapi": "^1.4.17", "croner": "^11.0.0", "libphonenumber-js": "^1.13.18", "oxc-parser": ">=0.150.0 <0.170.0" }, "peerDependencies": { "@elysiajs/eden": "^1.4", "@react-email/render": "^2", "@sinclair/typebox": ">=0.34.0 <1", "elysia": "^1.4", "react": "^19", "zod": "^4" }, "optionalPeers": ["@elysiajs/eden", "@react-email/render", "react", "zod"], "bin": { "tmn": "dist/cli/bin.js", "temenos": "dist/cli/bin.js" } }, "sha512-TjpTTEnvtrL6CARQr/I5oHPLakg50jGLKe+26LvVpBXDw0oseVCPVvG1g3Ife8670+L4lvCv3hglLfwpwZkT3w=="],
 
     "toidentifier": ["toidentifier@1.0.1", "", {}, "sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA=="],
 

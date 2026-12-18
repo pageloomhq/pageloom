@@ -7,7 +7,6 @@ export const env = defineEnv({
   DATABASE_URL: t.String({ secret: true }),
   BETTER_AUTH_SECRET: t.String({ minLength: 32, secret: true }),
   BETTER_AUTH_URL: t.String({ default: 'http://localhost:3000' }),
-  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   /** Redis for the render queue (BullMQ). Without it, jobs run in this process from memory: tests only. */
   REDIS_URL: t.Optional(t.String({ secret: true })),
   /** The bucket for job inputs and finished files; without it, files go to local disk (`STORAGE_DIR`). */
@@ -21,5 +20,6 @@ export const env = defineEnv({
   RENDER_TIMEOUT_MS: t.Numeric({ default: 60_000, minimum: 1_000 }),
   /** Requests per minute from one address (temenos default 300); the tests, all from one address, raise it. */
   RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 300, minimum: 1 }),
+  /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });
