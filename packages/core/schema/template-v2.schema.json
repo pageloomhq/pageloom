@@ -3912,6 +3912,10 @@
             },
             "numbered": {
               "type": "boolean"
+            },
+            "binding": {
+              "minLength": 1,
+              "type": "string"
             }
           }
         },
@@ -8040,6 +8044,10 @@
               ]
             },
             "latex": {
+              "type": "string"
+            },
+            "binding": {
+              "minLength": 1,
               "type": "string"
             }
           }

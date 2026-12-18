@@ -6,4 +6,6 @@ export const formulaSchema = Type.Object({
   latex: Type.String(),
   display: Type.Literal('block'),
   numbered: Type.Optional(Type.Boolean()),
+  /** The data path the LaTeX comes from (adr/0147). */
+  binding: Type.Optional(Type.String({ minLength: 1 })),
 });

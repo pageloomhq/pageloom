@@ -152,7 +152,15 @@ export type BlockContent =
       maxDpi?: number;
       adjust?: ImageAdjust;
     }
-  | { t: 'formula'; mode: FormulaMode; latex: string; display: 'block'; numbered?: boolean }
+  | {
+      t: 'formula';
+      mode: FormulaMode;
+      latex: string;
+      /** The data path the LaTeX comes from; `latex` is then a sample (adr/0147). */
+      binding?: string;
+      display: 'block';
+      numbered?: boolean;
+    }
   | { t: 'qr' | 'barcode'; value: Value; symbology?: string; alt?: string }
   | {
       t: 'shape';

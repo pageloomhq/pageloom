@@ -22,6 +22,7 @@ function shownRuns(runs: readonly Run[], path: string) {
 export const runPaths = (runs: readonly Run[]): string[] =>
   runs.flatMap((run) => {
     if (run.r === 'field') return [run.path];
+    if (run.r === 'formula' && run.binding !== undefined) return [run.binding];
     return run.r === 'image' && run.source.kind === 'binding' ? [run.source.path] : [];
   });
 

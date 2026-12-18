@@ -235,7 +235,7 @@ export const block = union(
       latex: string,
       display: literal('block'),
     },
-    { ...baseOptional, numbered: boolean },
+    { ...baseOptional, numbered: boolean, binding: nonEmpty },
   ),
   object<Content<'qr' | 'barcode'>>()(
     { id, t: oneOfStrings('qr', 'barcode'), value },

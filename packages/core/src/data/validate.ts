@@ -1,6 +1,7 @@
 // Checks data against a template's data schema (adr/0137): every problem at once, with paths such as
 // `items[3].qty`, up to `MOST_DATA_ERRORS`. No user pattern runs here (patterns come with re2js, 2.9).
 import { ERROR_CODES, type ErrorCode, type PageloomError } from '../errors/catalog';
+import { parseLatex } from '../math/parse';
 import type { DataSchemaNode, DataType } from './schema';
 
 /** Problems listed at most; past this, one `data.limit` says there are more. */
@@ -131,6 +132,18 @@ export function validateData(schema: DataSchemaNode | undefined, data: unknown):
         });
       if (node.format === 'email' && !validEmail(value))
         fail('data.format', path, node, 'Expected an email address.', { format: 'email' });
+      if (node.format === 'latex' || node.format === 'latex-chem') {
+        // Chemistry is the inside of `\ce{…}`; positions count in the value itself.
+        const chem = node.format === 'latex-chem';
+        const parsed = parseLatex(chem ? `\\ce{${value}}` : value);
+        if (!parsed.ok) {
+          const position = Math.max(0, parsed.error.position - (chem ? 4 : 0));
+          fail('data.format', path, node, `${parsed.error.message} (at ${position})`, {
+            format: node.format,
+            position,
+          });
+        }
+      }
     }
     if (typeof value === 'number') {
       if (node.minimum !== undefined && value < node.minimum)

@@ -157,3 +157,37 @@ describe('checkDataSchema', () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe('formula formats (adr/0147)', () => {
+  const paper: DataSchemaNode = {
+    type: 'object',
+    properties: {
+      questions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            formula: { type: 'string', format: 'latex' },
+            reaction: { type: 'string', format: 'latex-chem' },
+          },
+        },
+      },
+    },
+  };
+
+  test('LaTeX and chemistry are read, with every problem and its position', () => {
+    expect(
+      validateData(paper, {
+        questions: [{ formula: '\\frac{x^2-1}{x+1}', reaction: '2H2 + O2 -> 2H2O' }],
+      }).errors,
+    ).toEqual([]);
+    const { errors } = validateData(paper, {
+      questions: [{ formula: '\\fracc{1}' }, { formula: 'x', reaction: 'H2O}' }],
+    });
+    expect(errors.map((e) => [e.path, e.code, e.details?.format])).toEqual([
+      ['questions[0].formula', 'data.format', 'latex'],
+      ['questions[1].reaction', 'data.format', 'latex-chem'],
+    ]);
+    expect(typeof errors[0]?.details?.position).toBe('number');
+  });
+});
