@@ -23,7 +23,8 @@ import { workspacesRoutes } from './modules/workspaces/workspaces.routes';
 
 // Plugins go first, then the modules (`tmn gen module <name>` adds them below).
 export const app = createApp({
-  docs: { title: 'Pageloom API' },
+  // The API reference is public in production too: developers read it at /docs (adr/0149).
+  docs: { title: 'Pageloom API', version: '1.0.0', enabled: true },
   // The workspace in `/v1/workspaces/:workspaceId/...` is the client's word: `workspaceAccess()`, the
   // guard on every such route, checks membership before anything else runs.
   tenant: tenantFromPath('/v1/workspaces'),

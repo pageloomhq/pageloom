@@ -1,14 +1,22 @@
 {
   "name": "@pageloom/sdk",
+  "description": "Typed client and CLI for the Pageloom API",
   "type": "module",
   "private": true,
   "exports": {
     ".": "./src/index.ts"
   },
+  "bin": {
+    "pageloom": "./dist/bin.js"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test --pass-with-no-tests",
-    "build": "bun build src/index.ts --outdir dist --format esm --target browser --packages external && tsc -p tsconfig.build.json"
+    "build": "bun build src/index.ts --outdir dist --format esm --target browser --packages external && bun build src/bin.ts --outdir dist --format esm --target node --packages external && tsc -p tsconfig.build.json",
+    "cli": "bun src/bin.ts"
   },
   "publishConfig": {
     "exports": {
