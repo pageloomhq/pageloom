@@ -3,7 +3,7 @@
 import { parentPort } from 'node:worker_threads';
 import type { JsonValue } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
-import { renderVersion } from './render';
+import { type OwnFont, renderVersion } from './render';
 
 export interface ThreadTask {
   id: number;
@@ -20,7 +20,12 @@ export type ThreadReply =
 
 // The last template is kept parsed, so a job's records do not send it again.
 let template:
-  | { key: string; value: unknown; images?: { id: string; data: Uint8Array }[] | undefined }
+  | {
+      key: string;
+      value: unknown;
+      images?: { id: string; data: Uint8Array }[] | undefined;
+      fonts?: OwnFont[] | undefined;
+    }
   | undefined;
 
 parentPort?.on(
@@ -30,11 +35,17 @@ parentPort?.on(
       templateKey: string;
       template?: unknown;
       images?: { id: string; data: Uint8Array }[];
+      fonts?: OwnFont[];
     },
   ) => {
     try {
       if (task.template !== undefined) {
-        template = { key: task.templateKey, value: task.template, images: task.images };
+        template = {
+          key: task.templateKey,
+          value: task.template,
+          images: task.images,
+          fonts: task.fonts,
+        };
       }
       if (template?.key !== task.templateKey)
         throw new Error('the template was not sent to this thread');
@@ -46,6 +57,7 @@ parentPort?.on(
         now: new Date(task.now),
         maxPages: task.maxPages,
         images: template.images,
+        fonts: template.fonts,
       });
       const pdf = new Uint8Array(Buffer.concat(chunks));
       const reply: ThreadReply = { id: task.id, ok: true, pdf, pages: written.pages.length };

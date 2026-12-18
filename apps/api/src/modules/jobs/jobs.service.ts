@@ -141,6 +141,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
       const parsed = prepared.template;
       const result = await renderBulk(path, {
         images: prepared.images,
+        fonts: prepared.fonts,
         // A test key's job is free and marked on every page (adr/0141).
         template: row.test ? withTestMark(parsed) : parsed,
         profile: started.profile,

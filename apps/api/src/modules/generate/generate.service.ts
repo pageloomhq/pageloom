@@ -87,6 +87,7 @@ export const generateService = {
         now: new Date(),
         maxPages: env.GENERATE_MAX_PAGES,
         images: prepared.images,
+        fonts: prepared.fonts,
         onLaidOut: (document) => laidOut.resolve(document.pages.length),
       },
     );
@@ -149,6 +150,7 @@ export const generateService = {
       const laidOut = await layoutVersion({
         template: prepared.template,
         images: prepared.images,
+        fonts: prepared.fonts,
         data: prepared.records[0] as JsonValue,
         profile: version.profile,
         now: new Date(),

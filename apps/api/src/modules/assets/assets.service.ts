@@ -58,7 +58,7 @@ async function activeRow(assetId: string): Promise<Row> {
   const [row] = await db
     .select()
     .from(asset)
-    .where(and(eq(asset.id, assetId), isNull(asset.deletedAt)));
+    .where(and(eq(asset.id, assetId), eq(asset.kind, 'image'), isNull(asset.deletedAt)));
   if (!row) throw new NotFoundException('Asset not found');
   return row;
 }
@@ -212,7 +212,7 @@ export const assetsService = {
   list(query: Static<typeof AssetQuery>): Promise<Static<typeof AssetPage>> {
     const limit = query.limit ?? 50;
     return transaction(async () => {
-      const filters = [isNull(asset.deletedAt)];
+      const filters = [eq(asset.kind, 'image'), isNull(asset.deletedAt)];
       if (query.q) filters.push(ilike(asset.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
       if (query.before) filters.push(lt(asset.id, query.before));
       // Ids are UUIDv7, so they sort by creation time.

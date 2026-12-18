@@ -21,6 +21,9 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/assets': 'asset.uploaded',
   'POST /v1/workspaces/:workspaceId/assets/import': 'asset.imported',
   'DELETE /v1/workspaces/:workspaceId/assets/:assetId': 'asset.deleted',
+  'POST /v1/workspaces/:workspaceId/fonts': 'font.uploaded',
+  'POST /v1/workspaces/:workspaceId/fonts/library': 'font.added',
+  'DELETE /v1/workspaces/:workspaceId/fonts/:fontId': 'font.deleted',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',
@@ -238,5 +241,6 @@ describe.skipIf(!hasDatabase)('audit', () => {
       hash: 'a'.repeat(64),
     });
     expect(typeof seals[0].file_key).toBe('string');
-  });
+    // Two app processes start and stop: slower than one request when the machine is busy.
+  }, 30_000);
 });

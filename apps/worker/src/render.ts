@@ -57,19 +57,37 @@ export function renderResources(): Promise<Shared> {
   return shared;
 }
 
+/** A workspace font face (uploaded or copied from Google Fonts, adr/0144). */
+export interface OwnFont {
+  id: string;
+  family: string;
+  weight: number;
+  style: 'normal' | 'italic';
+  data: Uint8Array;
+}
+
 /**
- * The shared fonts with a render's own images: asset images read by the caller (adr/0142), found by
- * their asset ID. Without images, the shared provider as it is.
+ * The shared fonts with a render's own images and fonts: asset images read by the caller
+ * (adr/0142), found by their asset ID, and workspace fonts (adr/0144), used for a template font
+ * that is not `builtin` when its family is among them. Without either, the shared provider as it is.
  */
-async function withImages(
+async function withOwn(
   shared: ResourceProvider,
   images: readonly MemoryImage[] | undefined,
+  fonts: readonly OwnFont[] | undefined,
 ): Promise<ResourceProvider> {
-  if (!images || images.length === 0) return shared;
-  const own = await createMemoryResources([], images);
+  if ((!images || images.length === 0) && (!fonts || fonts.length === 0)) return shared;
+  const own = await createMemoryResources(
+    (fonts ?? []).map((font) => ({ ...font, scripts: [] })),
+    images ?? [],
+  );
+  const families = new Set((fonts ?? []).map((font) => font.family));
   const hash = `${shared.hash()}+${own.hash()}`;
   return {
-    font: (ref, face) => shared.font(ref, face),
+    font: (ref, face) =>
+      ref.source !== 'builtin' && families.has(ref.family)
+        ? own.font(ref, face)
+        : shared.font(ref, face),
     fallbackFonts: (script, face, lang) => shared.fallbackFonts(script, face, lang),
     pdfPage: (ref) => shared.pdfPage(ref),
     image: (ref) => own.image(ref),
@@ -91,6 +109,8 @@ export interface RenderRequest {
   onLaidOut?: (document: LaidOutDocument) => void;
   /** The asset images the template uses, normalized (JPEG or PNG). */
   images?: readonly MemoryImage[] | undefined;
+  /** The workspace fonts the template names (adr/0144). */
+  fonts?: readonly OwnFont[] | undefined;
 }
 
 export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
@@ -98,12 +118,12 @@ export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
 /** Writes the PDF to `sink` as it goes. Fails with a `RenderError` before the first byte if it can. */
 export async function renderVersion(
   sink: PdfChunkSink,
-  { template, data, profile, now, maxPages, onLaidOut, images }: RenderRequest,
+  { template, data, profile, now, maxPages, onLaidOut, images, fonts }: RenderRequest,
 ): Promise<WrittenDocument> {
   const options = await renderResources();
   return writeDocument(sink, template, data, {
     ...options,
-    resources: await withImages(options.resources, images),
+    resources: await withOwn(options.resources, images, fonts),
     profile,
     now,
     beforeWrite(document, copied) {
@@ -123,11 +143,12 @@ export async function layoutVersion({
   profile,
   now,
   images,
+  fonts,
 }: Omit<RenderRequest, 'maxPages' | 'onLaidOut'>): Promise<LaidOutDocument> {
   const { subsetter: _, ...shared } = await renderResources();
   return layoutDocument(template, data, {
     ...shared,
-    resources: await withImages(shared.resources, images),
+    resources: await withOwn(shared.resources, images, fonts),
     profile,
     now,
   });

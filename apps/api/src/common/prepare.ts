@@ -10,11 +10,12 @@ import { asset } from '@pageloom/db';
 import { presetSize } from '@pageloom/engine';
 import { SafeFetchError, safeFetch } from '@pageloom/net';
 import { AssetError as CleanError, cleanInThread, resampleTo } from '@pageloom/worker/assets';
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { cache, currentTenant, storage, transaction } from 'temenos';
 import { env } from '../config/env';
 import { db } from '../database/db';
 import { AssetError } from '../modules/assets/assets.schema';
+import { fontsService } from '../modules/fonts/fonts.service';
 
 export const MOST_INLINE_BYTES = 5 * 1024 * 1024;
 export const MOST_FETCH_BYTES = 15 * 1024 * 1024;
@@ -28,6 +29,8 @@ export interface PreparedRender {
   template: unknown;
   records: unknown[];
   images: { id: string; data: Uint8Array }[];
+  /** Workspace font faces of the families the template names (adr/0144). */
+  fonts: Awaited<ReturnType<typeof fontsService.facesOf>>;
 }
 
 type Json = Record<string, unknown>;
@@ -203,6 +206,17 @@ function inline(value: string, path: string): Uint8Array {
 }
 
 /** Prepares one render (or a job's records) in the current workspace. */
+/** Families of template fonts that are not built in: uploaded or copied into the workspace. */
+export function ownFontFamilies(template: unknown): string[] {
+  const fonts = (template as { fonts?: unknown } | null)?.fonts;
+  if (!Array.isArray(fonts)) return [];
+  const names = new Set<string>();
+  for (const font of fonts as { family?: unknown; source?: unknown }[]) {
+    if (typeof font?.family === 'string' && font.source !== 'builtin') names.add(font.family);
+  }
+  return [...names];
+}
+
 export async function prepareRender(
   template: unknown,
   records: unknown[],
@@ -308,7 +322,7 @@ export async function prepareRender(
           db
             .select({ id: asset.id, key: asset.normalizedKey, checksum: asset.checksum })
             .from(asset)
-            .where(inArray(asset.id, ids)),
+            .where(and(inArray(asset.id, ids), eq(asset.kind, 'image'))),
         );
   const images = await Promise.all(
     rows.map(async ({ id, key, checksum }) => {
@@ -327,5 +341,6 @@ export async function prepareRender(
     template: prepared,
     records: preparedRecords,
     images: images.filter((image) => image !== undefined),
+    fonts: await fontsService.facesOf(ownFontFamilies(template)),
   };
 }

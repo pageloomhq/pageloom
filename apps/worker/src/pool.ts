@@ -3,6 +3,7 @@
 import { Worker } from 'node:worker_threads';
 import type { JsonValue } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
+import type { OwnFont } from './render';
 import type { ThreadReply } from './thread';
 
 export interface RenderTask {
@@ -11,6 +12,8 @@ export interface RenderTask {
   template: unknown;
   /** The template's asset images, sent with it. */
   images?: readonly { id: string; data: Uint8Array }[] | undefined;
+  /** The workspace fonts the template names, sent with it. */
+  fonts?: readonly OwnFont[] | undefined;
   data: JsonValue;
   profile: string;
   now: Date;
@@ -116,7 +119,11 @@ export function createRenderPool(options: RenderPoolOptions = {}): RenderPool {
           slot.worker.postMessage({
             id,
             templateKey: task.templateKey,
-            ...(sendTemplate && { template: task.template, images: task.images }),
+            ...(sendTemplate && {
+              template: task.template,
+              images: task.images,
+              fonts: task.fonts,
+            }),
             data: task.data,
             profile: task.profile,
             now: task.now.getTime(),
