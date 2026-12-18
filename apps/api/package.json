@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "doctor": "tmn doctor",
-    "openapi": "bun scripts/openapi.ts"
+    "openapi": "bun scripts/openapi.ts",
+    "load-test": "bun scripts/load-test.ts"
   },
   "dependencies": {
     "@pageloom/core": "workspace:*",

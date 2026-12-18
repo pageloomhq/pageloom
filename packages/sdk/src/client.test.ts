@@ -73,6 +73,24 @@ describe('Pageloom client', () => {
     expect(put.seen).toHaveLength(1);
   });
 
+  it('retries while the same Idempotency-Key is still running', async () => {
+    const { client, seen } = mock([
+      json({ code: 'IDEMPOTENCY_IN_PROGRESS', message: 'still running' }, 409, {
+        'retry-after': '0',
+      }),
+      json({ id: 'job_2', status: 'queued' }),
+    ]);
+    expect((await client.jobs.create({ templateId: 't', output: 'zip', records: [{}] })).id).toBe(
+      'job_2',
+    );
+    expect(seen).toHaveLength(2);
+    const other = mock([json({ code: 'NOTHING_TO_ROLL_BACK', message: 'no' }, 409)]);
+    await expect(other.client.templates.rollback('t', 'production')).rejects.toBeInstanceOf(
+      PageloomError,
+    );
+    expect(other.seen).toHaveLength(1);
+  });
+
   it('throws PageloomError with code, details and request id', async () => {
     const { client } = mock([
       json(

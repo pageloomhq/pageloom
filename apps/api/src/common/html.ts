@@ -12,7 +12,13 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { storage, transaction } from 'temenos';
 import { db } from '../database/db';
 import { fontsService } from '../modules/fonts/fonts.service';
-import { cleaned, fetchImage, type PreparedRender, prepareRender } from './prepare';
+import {
+  cleaned,
+  fetchImage,
+  type PreparedRender,
+  prepareRender,
+  withFetchBudget,
+} from './prepare';
 
 /** What an HTML document may set: layout options only. Output, signing and files are not stored. */
 export const HTML_KEYS = [
@@ -156,7 +162,11 @@ export interface HtmlRender {
 }
 
 /** One record's document as a v2 template, in the current workspace. Throws `HtmlProblems`. */
-export async function htmlToRender(doc: HtmlDocument, data: unknown): Promise<HtmlRender> {
+export function htmlToRender(doc: HtmlDocument, data: unknown): Promise<HtmlRender> {
+  return withFetchBudget(1, () => htmlWithin(doc, data));
+}
+
+async function htmlWithin(doc: HtmlDocument, data: unknown): Promise<HtmlRender> {
   const { kind: _, dataSchema: __, ...options } = doc;
   const ids = [...assetNames(options)];
   const rows =
@@ -229,7 +239,12 @@ export interface ReadyRender {
  * then either kind goes through the preparation stage (adr/0143). Throws `HtmlProblems` or the
  * preparation's `IMAGE_REJECTED`.
  */
-export async function prepareOne(template: unknown, data: unknown): Promise<ReadyRender> {
+export function prepareOne(template: unknown, data: unknown): Promise<ReadyRender> {
+  // One budget for the HTML pass and the preparation after it.
+  return withFetchBudget(1, () => prepareOneWithin(template, data));
+}
+
+async function prepareOneWithin(template: unknown, data: unknown): Promise<ReadyRender> {
   if (!isHtmlDocument(template)) {
     const prepared = await prepareRender(template, [data]);
     return {

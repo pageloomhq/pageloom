@@ -197,16 +197,17 @@ export class Pageloom {
         request.signal?.removeEventListener('abort', stop);
       }
       if (response.ok) return response;
-      if (RETRY_STATUS.has(response.status) && attempt < retries) {
-        await response.body?.cancel();
-        await sleep(this.#backoff(attempt, response.headers.get('retry-after')), request.signal);
-        continue;
-      }
       const text = await response.text();
       let parsed: unknown = text;
       try {
         parsed = JSON.parse(text);
       } catch {}
+      // The same key is still running (409 IDEMPOTENCY_IN_PROGRESS): its answer comes shortly.
+      const busy = (parsed as { code?: unknown } | null)?.code === 'IDEMPOTENCY_IN_PROGRESS';
+      if ((RETRY_STATUS.has(response.status) || busy) && attempt < retries) {
+        await sleep(this.#backoff(attempt, response.headers.get('retry-after')), request.signal);
+        continue;
+      }
       throw new PageloomError(response.status, parsed, response.headers.get('x-request-id'));
     }
   }

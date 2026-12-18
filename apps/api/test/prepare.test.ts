@@ -110,6 +110,19 @@ describe.skipIf(!hasDatabase)('image preparation', () => {
     expect(await balance(ann)).toBe(start);
   });
 
+  it('stops a document fetching more than its budget of links, unbilled', async () => {
+    const ann = await signUp('Ann');
+    const before = await balance(ann);
+    const html = Array.from(
+      { length: 201 },
+      (_, i) => `<img src="${at(`/logo.png?n=${i}`)}">`,
+    ).join('');
+    const answer = await ann.call(`${ws(ann)}/html/render`, { body: { document: { html } } });
+    expect(answer.status).toBe(422);
+    expect((await json(answer)).message).toContain('at most 200 images');
+    expect(await balance(ann)).toBe(before);
+  }, 60_000);
+
   it('makes a smaller copy for maxDpi, never a larger one', async () => {
     const ann = await signUp('Ann');
     const plain = await publish(ann, photoTemplate());

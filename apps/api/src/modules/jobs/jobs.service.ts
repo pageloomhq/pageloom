@@ -12,7 +12,7 @@ import {
 } from '@pageloom/worker/bulk';
 import { createRenderPool, type RenderPool, RenderTimeout } from '@pageloom/worker/pool';
 import { withStamp, withTestMark } from '@pageloom/worker/test-mark';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import {
   HttpException,
   job,
@@ -332,6 +332,20 @@ export const jobsService = {
       { folder: 'inputs', pii: true },
     );
     const row = await transaction(async () => {
+      if (!test) {
+        await creditsService.reserve(body.records.length, async () => {
+          const [open] = await db
+            .select({ records: sql<number>`coalesce(sum(${generationJob.records}), 0)::int` })
+            .from(generationJob)
+            .where(
+              and(
+                eq(generationJob.test, false),
+                inArray(generationJob.status, ['queued', 'running']),
+              ),
+            );
+          return open?.records ?? 0;
+        });
+      }
       const [found] = await db
         .select({ id: templateVersion.id })
         .from(templateVersion)

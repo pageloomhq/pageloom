@@ -39,4 +39,8 @@ export const CreditsError = errors({
     'The workspace has too few credits for this; add credits and try again.',
   ],
   PLAN_LIMIT: [403, "The workspace's plan does not allow this."],
+  IDEMPOTENCY_KEY_REUSED: [
+    422,
+    'This Idempotency-Key was used for another request; use a new key for new content.',
+  ],
 });
