@@ -21,6 +21,7 @@ import {
   selectedItems,
 } from './design-tools';
 import { FindHighlights } from './find-bar';
+import { blockById } from './formula-model';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { ImageHandles } from './images';
 import { openObjectAt } from './popups';
@@ -455,6 +456,13 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
     if (mode === 'design' && hit && tree.locked.has(hit)) {
       // A locked item is chosen from the outline, never on the page.
       select(null);
+      return;
+    }
+    // A double click on a formula block opens its editor (4.9).
+    if (count === 2 && hit && blockById(template as TemplateDocument, hit)?.t === 'formula') {
+      event.preventDefault();
+      select(hit);
+      useEditor.getState().editFormula(hit);
       return;
     }
     if (mode === 'design' && hit && items.has(hit)) {

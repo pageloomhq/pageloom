@@ -19,7 +19,21 @@ export type MathStyle = 'display' | 'text' | 'script' | 'scriptscript';
 export type MathItem =
   | { k: 'glyph'; glyph: number; text: string; x: number; y: number; size: number }
   /** A filled rectangle; `y` is its bottom. */
-  | { k: 'rule'; x: number; y: number; width: number; height: number };
+  | { k: 'rule'; x: number; y: number; width: number; height: number }
+  /**
+   * Editing only (`marks`): where a caret goes in a row of the tree. `index` -1 is the row's own box,
+   * `width` wide; other indexes are caret places before that item. Drawing skips marks.
+   */
+  | {
+      k: 'mark';
+      row: string;
+      index: number;
+      x: number;
+      y: number;
+      ascent: number;
+      descent: number;
+      width?: number;
+    };
 
 export interface MathBox {
   width: number;
@@ -37,6 +51,11 @@ export interface MathLayoutOptions {
   /** The text size in points. */
   size: number;
   style?: 'display' | 'text';
+  /**
+   * For the formula editor: a key for each row of the tree. Rows then carry caret marks, empty rows
+   * show as placeholder boxes and empty limits and root indexes keep their place.
+   */
+  marks?: ReadonlyMap<MathRow, string>;
 }
 
 export interface Context {
@@ -44,6 +63,7 @@ export interface Context {
   base: number;
   style: MathStyle;
   cramped: boolean;
+  marks?: ReadonlyMap<MathRow, string>;
 }
 
 const MOST_ASSEMBLY_PARTS = 200;
@@ -365,7 +385,7 @@ function radical(c: Context, body: MathRow, index: MathRow | undefined): MathBox
     kind: 'ord',
     items: parts,
   };
-  if (index && index.items.length > 0) {
+  if (index && (index.items.length > 0 || c.marks)) {
     const degree = layoutRow({ ...c, style: 'scriptscript' }, index);
     const before = k(c, 'radicalKernBeforeDegree');
     const after = k(c, 'radicalKernAfterDegree');
@@ -408,8 +428,9 @@ function bigOperator(
     }
     base = { ...onAxis(c, glyphBox(c, chosen, String.fromCodePoint(code), 'op')), simple: false };
   }
-  const upper = node.upper.items.length > 0 ? node.upper : sup;
-  const lower = node.lower.items.length > 0 ? node.lower : sub;
+  // While editing, empty limits keep their place unless a script stands in for them.
+  const upper = node.upper.items.length > 0 || (c.marks && !sup) ? node.upper : sup;
+  const lower = node.lower.items.length > 0 || (c.marks && !sub) ? node.lower : sub;
   const integral = node.name === 'int' || node.name === 'oint' || node.name === 'iint';
   if (!upper && !lower) return { ...base, kind: 'op' };
   if (!display || integral) {
@@ -489,9 +510,10 @@ function accent(c: Context, node: Extract<MathNode, { t: 'accent' }>): MathBox {
   const ink = font.box(glyph);
   const markAt = (font.topAccentAttachment(glyph) ?? (ink.left + ink.right) / 2) * scale;
   // Over one glyph, the font says where its accent goes; over more, the middle.
-  const [only] = body.items;
+  const drawn = body.items.filter((item) => item.k !== 'mark');
+  const [only] = drawn;
   let baseAt = body.width / 2;
-  if (body.simple && body.items.length === 1 && only?.k === 'glyph') {
+  if (body.simple && drawn.length === 1 && only?.k === 'glyph') {
     const attach = font.topAccentAttachment(only.glyph);
     if (attach !== undefined) baseAt = only.x + (attach * only.size) / font.unitsPerEm;
   }
@@ -539,12 +561,8 @@ function matrix(c: Context, node: Extract<MathNode, { t: 'matrix' }>): MathBox {
   const gapAfter = (col: number) =>
     aligned ? (col % 2 === 0 ? 0 : 2 * size) : node.kind === 'cases' ? 1 * size : 0.8 * size;
   // In aligned equations a right-hand side starts after an empty atom, so `&=` spaces the = as a relation.
-  const lead: MathNode = { t: 'text', v: '' };
   const cells = node.cells.map((cell, i) =>
-    layoutRow(
-      cellContext,
-      aligned && (i % node.cols) % 2 === 1 ? { items: [lead, ...cell.items] } : cell,
-    ),
+    layoutRow(cellContext, cell, aligned && (i % node.cols) % 2 === 1),
   );
   const widths = Array.from({ length: node.cols }, (_, col) =>
     Math.max(
@@ -661,13 +679,61 @@ function nodeBox(c: Context, node: MathNode): MathBox {
   }
 }
 
-function layoutRow(c: Context, row: MathRow): MathBox {
-  const atoms: MathBox[] = [];
+/** Caret places of a row while editing: before each item, and the row's box. */
+function rowMarks(
+  key: string,
+  box: MathBox,
+  starts: readonly { first: number; count: number; x: number; gap: number; base: number }[],
+  length: number,
+): MathItem[] {
+  const mark = (index: number, x: number, width?: number): MathItem => ({
+    k: 'mark',
+    row: key,
+    index,
+    x,
+    y: 0,
+    ascent: box.ascent,
+    descent: box.descent,
+    ...(width !== undefined && { width }),
+  });
+  const out = [mark(-1, 0, box.width)];
+  for (const atom of starts) {
+    // Between two atoms the caret stands in the middle of the space; scripts start after the base.
+    out.push(mark(atom.first, atom.x - atom.gap / 2));
+    for (let i = 1; i < atom.count; i++) out.push(mark(atom.first + i, atom.x + atom.base));
+  }
+  out.push(mark(length, box.width));
+  return out;
+}
+
+/** An empty slot while editing: a box the size of a small letter, for a dashed placeholder. */
+function placeholder(c: Context): MathBox {
+  const size = em(c);
+  return {
+    width: 0.6 * size,
+    ascent: 0.7 * size,
+    descent: 0.1 * size,
+    italic: 0,
+    kind: 'ord',
+    items: [],
+  };
+}
+
+function layoutRow(c: Context, row: MathRow, lead = false): MathBox {
+  const key = c.marks?.get(row);
+  if (key !== undefined && row.items.length === 0) {
+    const box = placeholder(c);
+    return { ...box, items: rowMarks(key, box, [], 0) };
+  }
+  const atoms: MathBox[] = lead ? [empty('ord')] : [];
+  const starts: { first: number; count: number; base: number }[] = [];
   const items = row.items;
   for (let i = 0; i < items.length; i++) {
     const node = items[i] as MathNode;
     if (node.t === 'sup' || node.t === 'sub') {
-      atoms.push(nodeBox(c, node));
+      const box = nodeBox(c, node);
+      starts.push({ first: i, count: 1, base: 0 });
+      atoms.push(box);
       continue;
     }
     // Scripts that follow attach to this atom: at most one of each.
@@ -681,11 +747,16 @@ function layoutRow(c: Context, row: MathRow): MathBox {
       else break;
     }
     let box: MathBox;
-    if (node.t === 'bigop') box = bigOperator(c, node, sup, sub);
-    else {
+    let base: number;
+    if (node.t === 'bigop') {
+      box = bigOperator(c, node, sup, sub);
+      base = key === undefined ? 0 : bigOperator(c, node).width;
+    } else {
       box = nodeBox(c, node);
+      base = box.width;
       if (sup || sub) box = { ...scripts(c, box, sup, sub), simple: false };
     }
+    starts.push({ first: i, count: j - i, base });
     atoms.push(box);
     i = j - 1;
   }
@@ -707,17 +778,38 @@ function layoutRow(c: Context, row: MathRow): MathBox {
     return { box, gap };
   });
   const packed = hpack(parts);
-  return {
+  const own = lead ? atoms.slice(1) : atoms;
+  const box: MathBox = {
     ...packed,
-    kind: atoms.length === 1 ? (kinds[0] ?? 'ord') : 'ord',
-    simple: atoms.length === 1 && atoms[0]?.simple === true,
+    kind: own.length === 1 ? (kinds[lead ? 1 : 0] ?? 'ord') : 'ord',
+    simple: own.length === 1 && own[0]?.simple === true,
   };
+  if (key === undefined) return box;
+  let x = 0;
+  const placed = parts.map((part) => {
+    x += part.gap;
+    const at = { x, gap: part.gap };
+    x += part.box.width;
+    return at;
+  });
+  const offset = lead ? 1 : 0;
+  const withX = starts.map((atom, i) => ({
+    ...atom,
+    ...(placed[i + offset] as { x: number; gap: number }),
+  }));
+  return { ...box, items: [...box.items, ...rowMarks(key, box, withX, items.length)] };
 }
 
 /** Lays a formula out: a box with its glyphs and rules, in points, y up from the baseline. */
 export function layoutMath(tree: MathRow, options: MathLayoutOptions): MathBox {
   return layoutRow(
-    { font: options.font, base: options.size, style: options.style ?? 'text', cramped: false },
+    {
+      font: options.font,
+      base: options.size,
+      style: options.style ?? 'text',
+      cramped: false,
+      ...(options.marks && { marks: options.marks }),
+    },
     tree,
   );
 }

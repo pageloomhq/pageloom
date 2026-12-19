@@ -13,12 +13,18 @@ import {
   type LaidOutDocument,
   type LoadedFont,
   layoutDocument,
+  layoutMath,
   loadFont,
+  type MathFont,
+  mathCommands,
+  mathFont,
   RenderError,
   type ResourceProvider,
 } from '@pageloom/engine';
 import { builtinPlugins } from '@pageloom/plugins';
 import { NOTO_FACES } from '@pageloom/print-fonts-noto';
+import type { FormulaMark } from '../editor/formula-model';
+import { rowKeys } from '../editor/formula-model';
 import { editView, TEXT_TYPES } from '../editor/text-view';
 import { lineGeometry } from './caret';
 import { createLazyFonts } from './font-provider';
@@ -363,9 +369,83 @@ function draw(request: Extract<EngineRequest, { kind: 'draw' }>) {
   );
 }
 
+// ---- The formula editor's drawing (adr/0159) ----
+
+const MATH_FILE = 'NotoSansMath-Regular.ttf';
+let math: Promise<{ font: MathFont; loaded: LoadedFont }> | undefined;
+const mathReady = () => {
+  math ??= fontBytes(MATH_FILE).then((data) => {
+    const source = { id: MATH_FILE, data };
+    const loadedFont = loadFont(source);
+    const font = mathFont(source, loadedFont);
+    if (!font) throw new Error('The math font has no MATH table.');
+    return { font, loaded: loadedFont };
+  });
+  return math;
+};
+
+async function formula(request: Extract<EngineRequest, { kind: 'formula' }>) {
+  const started = performance.now();
+  const { font, loaded: face } = await mathReady();
+  const box = layoutMath(request.tree, {
+    font,
+    size: request.size,
+    style: request.display ? 'display' : 'text',
+    marks: rowKeys(request.tree),
+  });
+  const pad = Math.round(request.size * 0.4);
+  const width = box.width + 2 * pad;
+  const height = box.ascent + box.descent + 2 * pad;
+  const baseline = pad + box.ascent;
+  const marks: FormulaMark[] = [];
+  for (const item of box.items) {
+    if (item.k !== 'mark') continue;
+    marks.push({
+      row: item.row,
+      index: item.index,
+      x: pad + item.x,
+      top: baseline - item.y - item.ascent,
+      bottom: baseline - item.y + item.descent,
+      ...(item.width !== undefined && { width: item.width }),
+    });
+  }
+  const commands = mathCommands(box, {
+    fontId: MATH_FILE,
+    x: pad,
+    baseline,
+    color: { kind: 'solid', color: [0, 0, 0] },
+  });
+  const canvas = new OffscreenCanvas(
+    Math.max(1, Math.ceil(width * request.scale)),
+    Math.max(1, Math.ceil(height * request.scale)),
+  );
+  const surface = canvas.getContext('2d');
+  if (!surface) throw new Error('No 2D canvas in this worker.');
+  drawCanvasPage(
+    surface as never,
+    { pageSize: { width, height }, commands, resources: { fonts: [MATH_FILE], images: [] } },
+    { fonts: [face], scale: request.scale, createPath: (data) => new Path2D(data) },
+  );
+  const bitmap = canvas.transferToImageBitmap();
+  post(
+    {
+      kind: 'formula-drawn',
+      id: request.id,
+      bitmap,
+      width,
+      height,
+      baseline,
+      marks,
+      ms: performance.now() - started,
+    },
+    [bitmap],
+  );
+}
+
 scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
   try {
     if (data.kind === 'layout') await layout(data);
+    else if (data.kind === 'formula') await formula(data);
     else if (data.kind === 'fonts') {
       lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
       // Text set in a stand-in before the list arrived can now load its own font.

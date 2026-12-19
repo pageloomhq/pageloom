@@ -114,6 +114,16 @@ function Properties({ pages }: { pages: PageInfo[] }) {
         </div>
       )}
       {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
+      {block.t === 'formula' && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          onClick={() => useEditor.getState().editFormula(block.id)}
+        >
+          Edit formula
+        </Button>
+      )}
       {table && table.binding === undefined && (
         <>
           <TableProperties selection={selection} />

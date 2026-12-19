@@ -1,6 +1,6 @@
 // The page side of the engine worker: promises for layouts and page bitmaps. Only the newest layout is
 // answered; an older one rejects with `StaleLayout`, which callers ignore.
-import type { JsonValue } from '@pageloom/core';
+import type { JsonValue, MathRow } from '@pageloom/core';
 import type { CatalogFace, EngineFailure, EngineReply, EngineRequest, PageInfo } from './protocol';
 
 export class StaleLayout extends Error {
@@ -33,6 +33,13 @@ export interface EngineClient {
     draw?: { pages: number[]; scale: number },
   ): Promise<Layout>;
   draw(layout: number, page: number, scale: number): Promise<{ bitmap: ImageBitmap; ms: number }>;
+  /** The formula editor's drawing of a math tree, with its caret marks (adr/0159). */
+  formula(
+    tree: MathRow,
+    size: number,
+    display: boolean,
+    scale: number,
+  ): Promise<Omit<Extract<EngineReply, { kind: 'formula-drawn' }>, 'kind' | 'id'>>;
   /** Resolves once the worker has loaded the engine and HarfBuzz. */
   ready: Promise<void>;
   /**
@@ -161,6 +168,20 @@ export function createEngineClient(
         }
       }
       return { id: reply.id, pages: reply.pages, ms: reply.ms };
+    },
+    async formula(tree, size, display, scale) {
+      const {
+        kind: _kind,
+        id: _id,
+        ...drawn
+      } = await send<'formula-drawn'>({
+        kind: 'formula',
+        tree,
+        size,
+        display,
+        scale,
+      } as never);
+      return drawn;
     },
     async draw(layout, page, scale) {
       const ready = early.get(`${layout}:${page}`);

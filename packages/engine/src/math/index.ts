@@ -10,4 +10,5 @@ export {
   type MathLayoutOptions,
   type MathStyle,
 } from './layout';
+export { mathToMathml } from './mathml';
 export { type MathConstants, type MathTable, readMathTable } from './ot-math';

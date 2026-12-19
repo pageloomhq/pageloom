@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type Block, parseLatex, type Run } from '@pageloom/core';
+import { mathToMathml } from '@pageloom/engine';
 import { htmlToTemplate } from './index';
 
 const page = (body: string) => `<!DOCTYPE html><html><head></head><body>${body}</body></html>`;
@@ -101,5 +102,38 @@ describe('MathML Core', () => {
       const latex = latexOf(math);
       expect(latex && parseLatex(latex).ok).toBe(true);
     }
+  });
+});
+
+describe('the studio mirror (mathToMathml) reads back as the same formula', () => {
+  test.each([
+    'x^2+y^2=r^2',
+    '\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}',
+    '\\sqrt[3]{8}',
+    '\\hat{x}+\\vec{AB}',
+    '\\sum_{i=1}^ni',
+    '\\begin{aligned} 2x & =4 \\\\ x & =2 \\end{aligned}',
+    '3.14\\times r',
+    '\\sin\\theta',
+  ])('%s', (latex) => {
+    const parsed = parseLatex(latex);
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const back = latexOf(mathToMathml(parsed.tree));
+    expect(back).toBeDefined();
+    const again = parseLatex(back ?? '');
+    expect(again.ok).toBe(true);
+    expect(back).toBe(latex);
+  });
+
+  test('brackets come back as brackets around the same content', () => {
+    const read = (latex: string) => {
+      const parsed = parseLatex(latex);
+      if (!parsed.ok) throw new Error(parsed.error.message);
+      return latexOf(mathToMathml(parsed.tree));
+    };
+    expect(read('\\left( a+b \\right)')).toBe('(a+b)');
+    expect(read('\\begin{pmatrix} 1 & 2 \\end{pmatrix}')).toBe(
+      '\\left( \\begin{matrix} 1 & 2 \\end{matrix} \\right)',
+    );
   });
 });

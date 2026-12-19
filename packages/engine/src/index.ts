@@ -28,11 +28,15 @@ export {
   formulaLatex,
   formulaProblem,
   layoutFormula,
+  layoutMath,
   type MathBox,
   type MathDrawOptions,
   type MathFont,
+  type MathItem,
   mathCommands,
+  mathFont,
   mathSymbolName,
+  mathToMathml,
 } from './math/index';
 export {
   LATEST_PROFILE,

@@ -202,3 +202,46 @@ test('aligned equations: left sides end, right sides start, at one line', () => 
   ).toBeGreaterThan(1);
   expect(equals[0]?.y).toBeGreaterThan(equals[1]?.y ?? 0);
 });
+
+test('editing marks: caret places for every row, placeholders for empty slots, nothing drawn', () => {
+  const parsed = parseLatex('x^2+\\frac{a}{}');
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  const tree = parsed.tree;
+  const keys = new Map([[tree, 'root']]);
+  const frac = tree.items[3];
+  if (frac?.t !== 'frac') throw new Error('no fraction');
+  keys.set(frac.num, 'num');
+  keys.set(frac.den, 'den');
+  const sup = tree.items[1];
+  if (sup?.t === 'sup') keys.set(sup.body, 'sup');
+  const plain = layoutMath(tree, { font, size: SIZE });
+  const marked = layoutMath(tree, { font, size: SIZE, marks: keys });
+  const marks = marked.items.filter((item) => item.k === 'mark');
+  const at = (row: string) => marks.filter((m) => m.k === 'mark' && m.row === row && m.index >= 0);
+  // Root: before x, before ^2 (after x), before +, before the fraction, at the end.
+  expect(at('root').map((m) => m.k === 'mark' && m.index)).toEqual([0, 1, 2, 3, 4]);
+  const xs = at('root').map((m) => m.x);
+  expect(xs).toEqual([...xs].sort((a, b) => a - b));
+  expect(xs.at(-1)).toBeCloseTo(marked.width);
+  // The empty denominator has a box to click and type in.
+  const den = marks.find((m) => m.k === 'mark' && m.row === 'den' && m.index === -1);
+  expect(den?.k === 'mark' && den.width).toBeGreaterThan(2);
+  expect(den?.y).toBeLessThan(0);
+  // Same glyphs and rules otherwise.
+  expect(
+    mathCommands(marked, {
+      fontId: 'math',
+      x: 0,
+      baseline: 0,
+      color: { kind: 'solid', color: { space: 'rgb', r: 0, g: 0, b: 0 } } as never,
+    }).length,
+  ).toBe(
+    mathCommands(plain, {
+      fontId: 'math',
+      x: 0,
+      baseline: 0,
+      color: { kind: 'solid', color: { space: 'rgb', r: 0, g: 0, b: 0 } } as never,
+    }).length,
+  );
+  expect(glyphs(marked).map((g) => g.text)).toEqual(glyphs(plain).map((g) => g.text));
+});
