@@ -1321,7 +1321,19 @@ try {
         .getByTestId('headings-outline')
         .getByRole('button', { name: /^Zorbo chapter, heading level 1/ });
       await entry.click();
-      await page.getByTestId('caret').waitFor();
+      // The text input holds the heading's text, with the caret at its start, and has the focus.
+      await page.waitForFunction(
+        () => {
+          const input = document.activeElement as HTMLTextAreaElement | null;
+          return (
+            input?.matches('[data-editor-input]') &&
+            input.value === 'Zorbo chapter' &&
+            input.selectionStart === 0
+          );
+        },
+        undefined,
+        { timeout: 10_000 },
+      );
       await page.keyboard.insertText('X');
       await saved();
       if (!(await texts()).includes('XZorbo chapter')) throw new Error('outline caret');
