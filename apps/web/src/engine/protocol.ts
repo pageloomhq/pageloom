@@ -26,6 +26,8 @@ export interface CatalogFace {
   style: 'normal' | 'italic';
   /** Same-origin URL of the file. */
   url: string;
+  /** Scripts the face is a fallback for, such as `Arab` or `Zmth` (math); built-in faces only. */
+  scripts?: readonly string[];
 }
 
 /** Where a block's box stands on a page, in points from the page's top-left corner. */

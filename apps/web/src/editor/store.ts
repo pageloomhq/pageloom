@@ -40,6 +40,16 @@ export interface TextSelection {
   focus: Pos;
 }
 
+/**
+ * A small editor over the text (spec sections 4 and 8): the `/` command menu, the field picker after
+ * two opening braces, the link editor and the formula editor. Offsets are model offsets in `block`.
+ */
+export type Popup =
+  | { kind: 'slash'; block: string; from: number }
+  | { kind: 'field'; block: string; from: number; replace?: boolean }
+  | { kind: 'link'; block: string; from: number; to: number; url: string }
+  | { kind: 'formula'; block: string; at: number; latex: string; replace: boolean };
+
 export type Save =
   | { state: 'saved' }
   | { state: 'saving' }
@@ -75,6 +85,7 @@ export interface EditorState {
   pending: MarksPatch | null;
   /** Font families that could not be loaded for the preview. */
   fontProblem: string[];
+  popup: Popup | null;
 
   load(template: TemplateDocument, revision: number): void;
   /**
@@ -99,6 +110,7 @@ export interface EditorState {
   setText(text: TextSelection | null, keepGoal?: boolean, byEdit?: boolean): void;
   setPending(pending: MarksPatch | null): void;
   setFontProblem(families: string[]): void;
+  setPopup(popup: Popup | null): void;
   setSection(id: string): void;
   setLeftTab(tab: LeftTab): void;
   setRightTab(tab: RightTab): void;
@@ -156,6 +168,7 @@ export const useEditor = create<EditorState>()(
     goalX: null,
     pending: null,
     fontProblem: [],
+    popup: null,
 
     load: (template, revision) =>
       set((state) => {
@@ -173,6 +186,7 @@ export const useEditor = create<EditorState>()(
         state.text = null;
         state.goalX = null;
         state.pending = null;
+        state.popup = null;
         endGroup();
       }),
 
@@ -221,6 +235,7 @@ export const useEditor = create<EditorState>()(
         state.version += 1;
         if (state.selection && !stillThere(previous, state.selection)) state.selection = null;
         state.text = caret as never;
+        state.popup = null;
         if (caret) state.selection = caret.focus.block;
       });
     },
@@ -276,7 +291,11 @@ export const useEditor = create<EditorState>()(
       }),
     setText: (text, keepGoal = false, byEdit = false) =>
       set((state) => {
-        if (!byEdit) endGroup();
+        if (!byEdit) {
+          endGroup();
+          // Moving the caret closes the menu or picker typed into the text.
+          state.popup = null;
+        }
         state.pending = null;
         state.text = text;
         if (!keepGoal) state.goalX = null;
@@ -287,6 +306,10 @@ export const useEditor = create<EditorState>()(
         // A formatting change ends the typing group (spec section 4).
         endGroup();
         state.pending = pending;
+      }),
+    setPopup: (popup) =>
+      set((state) => {
+        state.popup = popup as never;
       }),
     setFontProblem: (families) =>
       set((state) => {

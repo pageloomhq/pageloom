@@ -4,8 +4,38 @@
 /** Loaded before the first layout: Latin, Greek and Cyrillic in the built-in body face. */
 export const PREVIEW_FONTS = ['NotoSans-Regular.ttf', 'NotoSans-Bold.ttf'];
 
-/** Built-in faces the studio serves at /fonts/<file>, loaded on first use. */
-export const STUDIO_FONTS = [...PREVIEW_FONTS];
+/**
+ * Built-in faces the studio serves at /fonts/<file>: every bundled face, each loaded only when text in
+ * its script (or a formula, for the math font) first needs it. Mirrors assets/fonts/manifest.json.
+ */
+export const STUDIO_FONTS = [
+  ...PREVIEW_FONTS,
+  'NotoSansArabic-Regular.ttf',
+  'NotoSansArabic-Bold.ttf',
+  'NotoSansArmenian-Regular.ttf',
+  'NotoSansBengali-Regular.ttf',
+  'NotoSansDevanagari-Regular.ttf',
+  'NotoSansDevanagari-Bold.ttf',
+  'NotoSansEthiopic-Regular.ttf',
+  'NotoSansGeorgian-Regular.ttf',
+  'NotoSansGujarati-Regular.ttf',
+  'NotoSansGurmukhi-Regular.ttf',
+  'NotoSansHebrew-Regular.ttf',
+  'NotoSansKannada-Regular.ttf',
+  'NotoSansKhmer-Regular.ttf',
+  'NotoSansLao-Regular.ttf',
+  'NotoSansMalayalam-Regular.ttf',
+  'NotoSansMath-Regular.ttf',
+  'NotoSansMyanmar-Regular.ttf',
+  'NotoSansOriya-Regular.ttf',
+  'NotoSansSinhala-Regular.ttf',
+  'NotoSansSymbols-Regular.ttf',
+  'NotoSansSymbols2-Regular.ttf',
+  'NotoSansTamil-Regular.ttf',
+  'NotoSansTelugu-Regular.ttf',
+  'NotoSansThai-Regular.ttf',
+  'TwemojiMozilla-Regular.ttf',
+];
 
 /** The family text falls back to while its own font loads. */
 export const BODY_FAMILY = 'Noto Sans';

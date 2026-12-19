@@ -1,11 +1,19 @@
 // The left panel (docs/design/editor.md, "Panels and tools"): Add, Outline and Data.
-import { insertBlock, type Position, type TemplateDocument } from '@pageloom/core';
+import {
+  deleteText,
+  insertBlock,
+  insertField,
+  type Position,
+  type TemplateDocument,
+} from '@pageloom/core';
 import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/ui';
 import { useMemo } from 'react';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
 import { pageMarginsOf } from './page-setup';
+import { fieldPaths } from './popups';
 import { type LeftTab, useEditor } from './store';
 import { buildTree, type OutlineNode, sectionCanvas, type Tree } from './tree';
+import { ordered } from './typing';
 
 /** Where a new block goes in document mode: after the selected block, else at the end of the section. */
 function flowPosition(
@@ -181,17 +189,64 @@ function OutlinePanel() {
   );
 }
 
+/** Puts a field at the caret, replacing any selected text in its block. */
+function insertFieldAtCaret(path: string) {
+  const { template, text, run, setText } = useEditor.getState();
+  if (!template || !text) return;
+  const [from, to] = ordered(text);
+  const end = to.block === from.block ? to.offset : from.offset;
+  const target = { block: from.block };
+  if (
+    run((t) =>
+      insertField(deleteText(t, { target, from: from.offset, to: end }), {
+        target,
+        at: from.offset,
+        path,
+      }),
+    )
+  ) {
+    const caret = { block: from.block, offset: from.offset + 1 };
+    setText({ anchor: caret, focus: caret }, false, true);
+  }
+  document.querySelector<HTMLElement>('[data-editor-input]')?.focus({ preventScroll: true });
+}
+
 function DataPanel() {
   const template = useEditor((state) => state.template);
+  const editing = useEditor((state) => state.text !== null);
   const sample = template?.sampleData;
+  const paths = useMemo(() => (template ? fieldPaths(template) : []), [template]);
   return (
     <div className="grid gap-2 p-3">
       <p className="text-sm text-fg-muted">
-        The pages show this sample data. Editing data and fields arrives with the data panel.
+        {editing
+          ? 'Pick a field to put it at the caret. You can also type two opening braces in the text.'
+          : 'Click in the text, then pick a field to put it there.'}
       </p>
-      <pre className="max-h-[60vh] overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs">
-        {sample ? JSON.stringify(sample, null, 2) : 'No sample data yet.'}
-      </pre>
+      <ul aria-label="Data fields" className="grid gap-0.5">
+        {paths.map((path) => (
+          <li key={path}>
+            <button
+              type="button"
+              className="w-full truncate rounded-sm px-2 py-1 text-left font-mono text-sm hover:bg-surface-muted disabled:opacity-50"
+              disabled={!editing}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => insertFieldAtCaret(path)}
+            >
+              {path}
+            </button>
+          </li>
+        ))}
+        {paths.length === 0 && (
+          <li className="text-sm text-fg-muted">No fields in the sample data yet.</li>
+        )}
+      </ul>
+      <details>
+        <summary className="cursor-pointer text-sm text-fg-muted">Sample data</summary>
+        <pre className="max-h-[50vh] overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs">
+          {sample ? JSON.stringify(sample, null, 2) : 'No sample data yet.'}
+        </pre>
+      </details>
     </div>
   );
 }

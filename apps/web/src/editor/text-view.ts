@@ -105,8 +105,11 @@ export const TEXT_TYPES = new Set(['paragraph', 'heading']);
 export function editView(template: TemplateDocument): {
   template: TemplateDocument;
   editable: Set<string>;
+  /** The length of each editable block's shown text. */
+  lengths: Map<string, number>;
 } {
   const editable = new Set<string>();
+  const lengths = new Map<string, number>();
   const visit = (value: unknown, inRepeat: boolean): unknown => {
     if (Array.isArray(value)) return value.map((item) => visit(item, inRepeat));
     if (!value || typeof value !== 'object') return value;
@@ -115,8 +118,10 @@ export function editView(template: TemplateDocument): {
       const block = object as Block;
       if (!inRepeat && TEXT_TYPES.has(block.t)) {
         const runs = (block as { runs: Run[] }).runs;
-        if (segments(runs)) {
+        const segs = segments(runs);
+        if (segs) {
           editable.add(block.id);
+          lengths.set(block.id, displayLength(segs));
           return {
             ...block,
             runs: runs.map((run) =>
@@ -140,5 +145,6 @@ export function editView(template: TemplateDocument): {
       sections: visit(template.sections, false) as TemplateDocument['sections'],
     },
     editable,
+    lengths,
   };
 }

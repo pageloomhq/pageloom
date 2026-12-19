@@ -484,6 +484,131 @@ try {
     },
   );
 
+  await journey(
+    'writes lists, links, fields and formulas with shortcuts and menus',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Item = {
+        t: string;
+        style?: string;
+        paragraph?: { list?: { kind: string; level: number } };
+        runs?: {
+          r: string;
+          text?: string;
+          path?: string;
+          latex?: string;
+          marks?: Record<string, unknown>;
+        }[];
+      };
+      const blocks = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: { sections: { body: Item[] }[] };
+              }
+            ).draft.sections[0]?.body.filter((block) => block.runs) ?? [],
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(200);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const input = page.getByTestId('text-input');
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      // Markdown starts a bulleted list; Tab nests an item; Enter twice in an empty item leaves it.
+      await page.keyboard.type('- first');
+      await input.press('Enter');
+      await input.press('Tab');
+      await page.keyboard.type('second');
+      await input.press('Enter');
+      await input.press('Enter');
+      await input.press('Enter');
+      await saved();
+      let now = await blocks();
+      const lists = now.map((b) =>
+        b.paragraph?.list ? `${b.paragraph.list.kind}${b.paragraph.list.level}` : '-',
+      );
+      if (lists.slice(1, 4).join(',') !== 'bullet0,bullet1,-')
+        throw new Error(
+          `lists: ${JSON.stringify(lists)} ${JSON.stringify(now.map((b) => b.runs))}`,
+        );
+      if (now[2]?.runs?.[0]?.text !== 'second')
+        throw new Error(`nested: ${JSON.stringify(now[2])}`);
+      // The / menu: a numbered list.
+      await page.keyboard.type('/');
+      await page.keyboard.type('num');
+      await page.getByRole('dialog', { name: 'Insert' }).getByText('Numbered list').waitFor();
+      await input.press('Enter');
+      await page.keyboard.type('see docs');
+      // Ctrl+K links the selected word; the card at the caret removes it again.
+      for (let i = 0; i < 4; i++) await input.press('Shift+ArrowLeft');
+      await input.press('Control+k');
+      await page.getByRole('dialog', { name: 'Link' }).getByLabel('Link').fill('example.com');
+      await page.getByRole('dialog', { name: 'Link' }).getByLabel('Link').press('Enter');
+      await saved();
+      now = await blocks();
+      let item = now[3];
+      if (item?.paragraph?.list?.kind !== 'number')
+        throw new Error(`slash: ${JSON.stringify(item)}`);
+      const linked = item.runs?.find((run) => run.marks?.link);
+      if (linked?.text !== 'docs' || linked.marks?.link !== 'https://example.com/')
+        throw new Error(`link: ${JSON.stringify(item.runs)}`);
+      await input.press('ArrowLeft');
+      await page.getByRole('button', { name: 'Remove link' }).click();
+      await saved();
+      item = (await blocks())[3];
+      if (item?.runs?.some((run) => run.marks))
+        throw new Error(`unlink: ${JSON.stringify(item?.runs)}`);
+      // Two opening braces pick a field; the / menu inserts a formula.
+      await input.press('End');
+      await page.keyboard.type(' {{customer.name');
+      await page
+        .getByRole('dialog', { name: 'Insert a data field' })
+        .getByText('customer.name')
+        .waitFor();
+      await input.press('Enter');
+      await page.keyboard.type(' ');
+      await input.press('Enter');
+      await page.keyboard.type('/formula');
+      await input.press('Enter');
+      await page.getByLabel('LaTeX').fill('x^2+1');
+      await page.getByLabel('LaTeX').press('Enter');
+      await saved();
+      now = await blocks();
+      const field = now[3]?.runs?.find((run) => run.r === 'field');
+      const formula = now[4]?.runs?.find((run) => run.r === 'formula');
+      if (field?.path !== 'customer.name')
+        throw new Error(`field: ${JSON.stringify(now[3]?.runs)}`);
+      if (formula?.latex !== 'x^2+1') throw new Error(`formula: ${JSON.stringify(now[4])}`);
+      // The Data panel puts a field at the caret too.
+      await page.getByRole('tab', { name: 'Data' }).click();
+      await page
+        .getByRole('list', { name: 'Data fields' })
+        .getByRole('button', { name: 'customer.name' })
+        .click();
+      await saved();
+      now = await blocks();
+      if ((now[4]?.runs ?? []).filter((run) => run.r === 'field').length !== 1)
+        throw new Error(`panel: ${JSON.stringify(now[4]?.runs)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'lists-links.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

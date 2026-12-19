@@ -6,10 +6,16 @@ import { CommandError } from './error';
 import {
   addFont,
   clearFormatting,
+  indentList,
+  insertInline,
+  linkAt,
+  MAX_LIST_LEVEL,
   rangeMarks,
+  replaceInline,
   setParagraphFormat,
   setTextStyle,
   textStyleOf,
+  toggleList,
   toggleMark,
   updateStyleToMatch,
 } from './format';
@@ -186,4 +192,73 @@ test('commands leave their input as it was', () => {
     code(() => toggleMark(base, { target: { block: 'a' }, from: 0, to: 3, mark: 'bold' })),
   ).toBe('none');
   expect(CommandError).toBeDefined();
+});
+
+describe('lists', () => {
+  const items = doc([
+    { id: 'p', t: 'paragraph', runs: [{ r: 'text', text: 'One' }] },
+    { id: 'h', t: 'heading', level: 2, style: 'Heading 2', runs: [{ r: 'text', text: 'Two' }] },
+  ]);
+  const withStyle = { ...items, styles: { 'Heading 2': { size: 16 } } } as TemplateDocument;
+
+  test('toggles bullets on, keeps levels, and off again', () => {
+    const on = toggleList(withStyle, { ids: ['p', 'h'], kind: 'bullet' });
+    expect(block(on)).toMatchObject({
+      t: 'paragraph',
+      paragraph: { list: { kind: 'bullet', level: 0 } },
+    });
+    expect(block(on, 1)).toEqual({
+      id: 'h',
+      t: 'paragraph',
+      runs: [{ r: 'text', text: 'Two' }],
+      paragraph: { list: { kind: 'bullet', level: 0 } },
+    });
+    const deeper = indentList(on, { ids: ['p'], by: 1 });
+    const numbered = toggleList(deeper, { ids: ['p', 'h'], kind: 'number' });
+    expect(block(numbered).paragraph).toEqual({ list: { kind: 'number', level: 1 } });
+    const off = toggleList(numbered, { ids: ['p', 'h'], kind: 'number' });
+    expect(block(off)).toEqual(block(items));
+  });
+
+  test('indents up to level 5 and steps out of the list from level 0', () => {
+    let next = toggleList(items, { ids: ['p'], kind: 'number' });
+    for (let i = 0; i < 8; i++) next = indentList(next, { ids: ['p'], by: 1 });
+    expect(block(next).paragraph).toEqual({ list: { kind: 'number', level: MAX_LIST_LEVEL } });
+    for (let i = 0; i < 6; i++) next = indentList(next, { ids: ['p'], by: -1 });
+    expect(block(next)).toEqual(block(items));
+    expect(indentList(items, { ids: ['p'], by: 1 })).toBe(items);
+  });
+});
+
+describe('objects in text', () => {
+  test('inserts a formula and changes it', () => {
+    const formula = { r: 'formula', mode: 'math', latex: 'x^2' } as const;
+    const added = insertInline(base, { target: { block: 'b' }, at: 3, run: formula });
+    expect(block(added, 1).runs).toEqual([
+      { r: 'text', text: 'Sec' },
+      formula,
+      { r: 'text', text: 'ond' },
+    ]);
+    const changed = replaceInline(added, {
+      target: { block: 'b' },
+      at: 3,
+      run: { ...formula, latex: '\\frac{1}{2}' },
+    });
+    expect(block(changed, 1).runs[1]).toMatchObject({ latex: '\\frac{1}{2}' });
+    expect(code(() => replaceInline(added, { target: { block: 'b' }, at: 0, run: formula }))).toBe(
+      'command.invalid_position',
+    );
+  });
+
+  test('finds the link around an offset', () => {
+    const runs: Run[] = [
+      { r: 'text', text: 'see ' },
+      { r: 'text', text: 'the ', marks: { link: 'https://a.example' } },
+      { r: 'text', text: 'docs', marks: { link: 'https://a.example', bold: true } },
+      { r: 'text', text: '!' },
+    ];
+    expect(linkAt(runs, 5)).toEqual({ from: 4, to: 12, link: 'https://a.example' });
+    expect(linkAt(runs, 12)).toEqual({ from: 4, to: 12, link: 'https://a.example' });
+    expect(linkAt(runs, 1)).toBeNull();
+  });
 });

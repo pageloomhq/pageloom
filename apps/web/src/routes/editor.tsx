@@ -10,6 +10,7 @@ import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
 import { Pages, useLayout } from '../editor/pages';
+import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
 import { type Mode, useEditor } from '../editor/store';
 import { ApiError, templates } from '../lib/api';
@@ -236,6 +237,7 @@ function Editor() {
       <Toolbar name={detail.data.name} workspaceId={workspaceId} templateId={templateId} />
       <FormatBar workspaceId={workspaceId} />
       <Problem />
+      <Popups />
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">
         <LeftPanel />
         <main className="flex min-h-0 min-w-0 flex-col" aria-label="Pages">
