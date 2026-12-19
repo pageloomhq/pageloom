@@ -21,7 +21,8 @@ describe('text view', () => {
     expect(toModel(segs, 5)).toBe(3);
     expect(toModel(segs, 9)).toBe(4);
     expect(toModel(segs, 13)).toBe(6);
-    expect(segments([{ r: 'pageNumber' }])).toBeNull();
+    expect(segments([{ r: 'ref', target: 'x', show: 'page' }])).toBeNull();
+    expect(shownText([{ r: 'pageNumber' }, { r: 'pageCount' }])).toBe('{{page}}{{pages}}');
   });
 
   test('the edit view shows fields as chips, except inside a repeat', () => {
@@ -42,5 +43,18 @@ describe('text view', () => {
     const inner = (repeat as { children: { runs: Run[] }[] }).children[0];
     expect(inner?.runs[0]).toMatchObject({ r: 'field' });
     expect(editable.size).toBe(1);
+  });
+
+  test('page numbers show as chips only while headers and footers are edited', () => {
+    const footer = build.paragraph([build.text('Page '), build.pageNumber()], { id: 'foot' });
+    const template = build.template([
+      build.section([build.paragraph('Body', { id: 'body' })], { footer: { default: [footer] } }),
+    ]);
+    const plain = editView(template);
+    expect(plain.editable.has('foot')).toBe(false);
+    expect(plain.template.sections[0]?.footer?.default?.[0]).toEqual(footer);
+    const running = editView(template, true);
+    expect(running.editable.has('foot')).toBe(true);
+    expect(running.lengths.get('foot')).toBe('Page {{page}}'.length);
   });
 });

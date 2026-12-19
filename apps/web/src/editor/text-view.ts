@@ -9,6 +9,14 @@ export const FIELD_HIGHLIGHT = '#e0e7ff';
 
 export const fieldLabel = (path: string) => `{{${path}}}`;
 
+/** What a page number, page count or running title shows while its header or footer is edited. */
+export function pageAtomLabel(run: Run): string | null {
+  if (run.r === 'pageNumber') return '{{page}}';
+  if (run.r === 'pageCount') return '{{pages}}';
+  if (run.r === 'runningTitle') return '{{title}}';
+  return null;
+}
+
 export interface Segment {
   /** Index of the run. */
   run: number;
@@ -29,6 +37,7 @@ export function segments(runs: readonly Run[]): Segment[] | null {
     if (run.r === 'text') length = run.text.length;
     else if (run.r === 'field') length = fieldLabel(run.path).length;
     else if (run.r === 'now') length = fieldLabel('now').length;
+    else if (pageAtomLabel(run)) length = (pageAtomLabel(run) as string).length;
     else if (run.r === 'break' || run.r === 'formula' || run.r === 'image') length = 1;
     else return null;
     const modelLength = run.r === 'text' ? run.text.length : 1;
@@ -83,6 +92,8 @@ export function shownText(runs: readonly Run[]): string {
       if (run.r === 'text') return run.text;
       if (run.r === 'field') return fieldLabel(run.path);
       if (run.r === 'now') return fieldLabel('now');
+      const atom = pageAtomLabel(run);
+      if (atom) return atom;
       if (run.r === 'break') return '\n';
       return '\uFFFC';
     })
@@ -102,7 +113,11 @@ export const TEXT_TYPES = new Set(['paragraph', 'heading']);
  * The template as the designer lays it out: fields in text the person edits show as chips. Text inside a
  * repeat is shown with the sample data instead, as every copy differs.
  */
-export function editView(template: TemplateDocument): {
+export function editView(
+  template: TemplateDocument,
+  /** Headers and footers are being edited: page numbers and running titles show as chips. */
+  running = false,
+): {
   template: TemplateDocument;
   editable: Set<string>;
   /** The length of each editable block's shown text. */
@@ -119,7 +134,9 @@ export function editView(template: TemplateDocument): {
       if (!inRepeat && TEXT_TYPES.has(block.t)) {
         const runs = (block as { runs: Run[] }).runs;
         const segs = segments(runs);
-        if (segs) {
+        // Outside header and footer editing, page numbers are shown as on each page, not edited.
+        const hasAtoms = runs.some((run) => pageAtomLabel(run) !== null);
+        if (segs && (running || !hasAtoms)) {
           editable.add(block.id);
           lengths.set(block.id, displayLength(segs));
           // An empty paragraph takes no room in output; here it keeps one line so the caret has a
@@ -136,7 +153,9 @@ export function editView(template: TemplateDocument): {
                 ? asChip(fieldLabel(run.path), run.marks)
                 : run.r === 'now'
                   ? asChip(fieldLabel('now'), undefined)
-                  : run,
+                  : pageAtomLabel(run)
+                    ? asChip(pageAtomLabel(run) as string, undefined)
+                    : run,
             ),
           };
         }

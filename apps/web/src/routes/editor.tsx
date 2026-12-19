@@ -23,6 +23,8 @@ import { LeftPanel } from '../editor/left-panel';
 import { Pages, useLayout } from '../editor/pages';
 import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
+import { enterRunningHere, leaveRunning, useRunning } from '../editor/running';
+import { RunningBar } from '../editor/running-bar';
 import { type Mode, useEditor } from '../editor/store';
 import { getEngine } from '../engine/shared';
 import { ApiError, assets, templates } from '../lib/api';
@@ -83,6 +85,7 @@ function SaveState() {
 }
 
 function useShortcuts() {
+  const chord = useRef(0);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -95,7 +98,21 @@ function useShortcuts() {
       const mod = event.ctrlKey || event.metaKey;
       // The page's own text input takes undo from here: its edits are the template's.
       const ours = target instanceof HTMLElement && target.dataset.editorInput !== undefined;
-      if (event.key === 'F6') {
+      const running = useRunning.getState().running !== null;
+      if (chord.current && Date.now() - chord.current < 2000 && !mod) {
+        // Ctrl+Alt+O, then H for the header or F for the footer.
+        chord.current = 0;
+        const key = event.key.toLowerCase();
+        if (key === 'h' || key === 'f') {
+          event.preventDefault();
+          enterRunningHere(key === 'h' ? 'header' : 'footer');
+          return;
+        }
+      }
+      if (mod && event.altKey && event.key.toLowerCase() === 'o') {
+        event.preventDefault();
+        chord.current = Date.now();
+      } else if (event.key === 'F6') {
         // Between the editor's regions: top bar, formatting, left panel, pages (the text), right panel.
         event.preventDefault();
         cycleRegion(event.shiftKey ? -1 : 1);
@@ -124,7 +141,7 @@ function useShortcuts() {
         event.preventDefault();
         redo();
         announce('Redone');
-      } else if ((!typing || ours) && !mod && blockKey(event)) {
+      } else if ((!typing || ours) && !mod && !running && blockKey(event)) {
         event.preventDefault();
       } else if (mod && (event.key === '=' || event.key === '+')) {
         event.preventDefault();
@@ -134,10 +151,18 @@ function useShortcuts() {
         zoomOut();
       } else if (!typing && selection && formatShortcut(event)) {
         event.preventDefault();
-      } else if (!typing && selection && (event.key === 'Delete' || event.key === 'Backspace')) {
+      } else if (
+        !typing &&
+        !running &&
+        selection &&
+        (event.key === 'Delete' || event.key === 'Backspace')
+      ) {
         event.preventDefault();
         removeSelected();
-      } else if (!typing && event.key === 'Escape') select(null);
+      } else if (!typing && event.key === 'Escape') {
+        if (running) leaveRunning();
+        else select(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -290,6 +315,7 @@ function Editor() {
   useEffect(() => {
     if (!detail.data || loadedFor.current === templateId) return;
     loadedFor.current = templateId;
+    useRunning.setState({ running: null });
     useEditor.getState().load(detail.data.draft as TemplateDocument, detail.data.draftRevision);
   }, [detail.data, templateId]);
   const ready = useEditor((state) => state.template !== null) && loadedFor.current === templateId;
@@ -321,6 +347,7 @@ function Editor() {
     <div className="flex h-dvh flex-col">
       <Toolbar name={detail.data.name} workspaceId={workspaceId} templateId={templateId} />
       <FormatBar workspaceId={workspaceId} />
+      <RunningBar />
       <Problem />
       <Popups />
       <Announcer />

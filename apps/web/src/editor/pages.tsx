@@ -8,11 +8,14 @@ import type { PageInfo } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
+import { focusText } from './a11y';
 import { FindHighlights } from './find-bar';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { ImageHandles } from './images';
 import { openObjectAt } from './popups';
 import { Ruler, type RulerFrame } from './rulers';
+import { enterRunning, leaveRunning, runningBlocks, setRunningPages, useRunning } from './running';
+import { RunningFrame, runningZone } from './running-bar';
 import { useEditor } from './store';
 import { CellSelection, ColumnHandles } from './table-menu';
 import { buildIndex } from './text-index';
@@ -51,7 +54,7 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
         .layout(
           template,
           data,
-          true,
+          useRunning.getState().running ? 'running' : true,
           onScreen.scale > 0 ? { pages: onScreen.pages, scale: onScreen.scale } : undefined,
         )
         .then((next) => {
@@ -69,6 +72,12 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
     const stop = useEditor.subscribe((state, previous) => {
       if (state.template !== previous.template) request(state.template);
     });
+    // Page numbers in headers and footers show as chips only while those are edited.
+    const stopRunning = useRunning.subscribe((state, previous) => {
+      if (Boolean(state.running) !== Boolean(previous.running)) {
+        request(useEditor.getState().template);
+      }
+    });
     // Fonts load on first use without holding typing up: once they arrive, the pages are set again.
     getEngine().onFontsLoaded((failed) => {
       useEditor.getState().setFontProblem(failed);
@@ -77,6 +86,7 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
     return () => {
       newest = -1;
       stop();
+      stopRunning();
       getEngine().onFontsLoaded(null);
     };
   }, []);
@@ -162,7 +172,19 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   const opened = useRef<number | null>(performance.now());
   const scale = CSS_PX_PER_PT * zoom;
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
-  const textIndex = useMemo(() => buildIndex(layout), [layout]);
+  const running = useRunning((state) => state.running);
+  setRunningPages(layout?.pages ?? []);
+  const inRunning = useMemo(() => (template ? runningBlocks(template) : new Map()), [template]);
+  // The body and the headers and footers are edited apart: the other's text takes no caret.
+  const textIndex = useMemo(
+    () =>
+      buildIndex(layout, (block, page) => {
+        const area = inRunning.get(block);
+        if (!running) return area === undefined;
+        return area === running.area && page === running.page;
+      }),
+    [layout, inRunning, running],
+  );
   setTextIndex(textIndex);
   const area = useRef<HTMLTextAreaElement>(null);
   const dragging = useRef(false);
@@ -364,6 +386,33 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       Math.abs(event.clientY - last.y) < 4;
     const count = again ? last.count + 1 : 1;
     clicks.current = { count, at: event.timeStamp, x: event.clientX, y: event.clientY };
+    const zone = template ? runningZone(template, layout.pages, index, x, y) : null;
+    if (running) {
+      if (count === 2 && (!zone || zone !== running.area || index !== running.page)) {
+        // A double click elsewhere: back to the body, or to the header or footer clicked.
+        event.preventDefault();
+        if (zone) enterRunning(layout.pages, index, zone);
+        else leaveRunning();
+        return;
+      }
+      if (placeAt(index, x, y, event.shiftKey && count === 1)) {
+        event.preventDefault();
+        area.current?.focus({ preventScroll: true });
+        if (count === 2) selectUnit('word');
+        else if (count >= 3) selectUnit('block');
+        else {
+          dragging.current = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+      } else event.preventDefault();
+      return;
+    }
+    if (count === 2 && zone) {
+      event.preventDefault();
+      enterRunning(layout.pages, index, zone);
+      focusText();
+      return;
+    }
     // Document mode edits text where it is clicked; design mode on a double click.
     const editing = mode === 'document' || count >= 2;
     if (editing && placeAt(index, x, y, event.shiftKey && count === 1)) {
@@ -456,6 +505,9 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                   scale={scale}
                   canvasItems={tree?.canvasItems ?? NO_ITEMS}
                 />
+                {running && (
+                  <RunningFrame page={page} index={index} running={running} scale={scale} />
+                )}
                 <div className="pointer-events-none absolute inset-0">
                   <FindHighlights page={index} scale={scale} index={textIndex} />
                   <TextOverlay page={index} scale={scale} index={textIndex} />

@@ -1,11 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { fullTemplate, invoice } from '../model/testing/fixtures';
-import type { TemplateDocument } from '../model/types';
+import type { Block, TemplateDocument } from '../model/types';
 import { validateTemplate } from '../model/validate';
 import { removeBlock } from './blocks';
 import type { CommandError } from './error';
 import { getAt, survey } from './locate';
-import { updatePageSetup } from './sections';
+import {
+  enableHeaderVariant,
+  removeHeaderVariant,
+  setHeaderDistance,
+  setLinkToPrevious,
+  setPageNumbering,
+  updatePageSetup,
+} from './sections';
 
 const base = Object.freeze(structuredClone(invoice)) as TemplateDocument;
 const sectionId = base.sections[0]?.id as string;
@@ -97,5 +104,108 @@ describe('removeBlock', () => {
 
   test('refuses an unknown block', () => {
     expect(code(() => removeBlock(base, { id: 'nope' }))).toBe('command.unknown_target');
+  });
+});
+
+const para = (id: string, text: string): Block => ({
+  id,
+  t: 'paragraph',
+  runs: [{ r: 'text', text }],
+});
+const twoSections = (): TemplateDocument => ({
+  ...structuredClone(base),
+  sections: [
+    { ...(structuredClone(base.sections[0]) as TemplateDocument['sections'][number]) },
+    {
+      id: 'second',
+      page: { size: 'A4', margins: { top: 72, right: 72, bottom: 72, left: 72 } },
+      body: [],
+    },
+  ],
+});
+
+describe('header and footer variants', () => {
+  test('adds, replaces and removes variants, and leaves the input as it was', () => {
+    const before = JSON.stringify(base);
+    let next = enableHeaderVariant(base, {
+      section: sectionId,
+      area: 'header',
+      variant: 'default',
+      blocks: [para('hd', 'Head')],
+    });
+    next = enableHeaderVariant(next, {
+      section: sectionId,
+      area: 'header',
+      variant: 'first',
+      blocks: null,
+    });
+    expect(next.sections[0]?.header).toMatchObject({ default: [para('hd', 'Head')], first: null });
+    // Replacing a variant may reuse the IDs of what it replaces.
+    next = enableHeaderVariant(next, {
+      section: sectionId,
+      area: 'header',
+      variant: 'default',
+      blocks: [para('hd', 'Head 2')],
+    });
+    expect(validateTemplate(next).ok).toBe(true);
+    next = removeHeaderVariant(next, { section: sectionId, area: 'header', variant: 'first' });
+    expect(Object.keys(next.sections[0]?.header ?? {})).toEqual(['default']);
+    next = removeHeaderVariant(next, { section: sectionId, area: 'header', variant: 'default' });
+    expect(next.sections[0]?.header).toBeUndefined();
+    expect(JSON.stringify(base)).toBe(before);
+  });
+
+  test('refuses taken IDs, a default of nothing and unknown sections', () => {
+    const taken = survey(base).blocks.keys().next().value as string;
+    const args = { section: sectionId, area: 'footer', variant: 'even' } as const;
+    expect(code(() => enableHeaderVariant(base, { ...args, blocks: [para(taken, 'x')] }))).toBe(
+      'command.duplicate_id',
+    );
+    expect(
+      code(() => enableHeaderVariant(base, { ...args, variant: 'default', blocks: null })),
+    ).toBe('command.invalid_value');
+    expect(code(() => enableHeaderVariant(base, { ...args, section: 'nope', blocks: null }))).toBe(
+      'command.unknown_target',
+    );
+  });
+
+  test('sets the distance from the edge', () => {
+    const next = setHeaderDistance(base, { section: sectionId, area: 'footer', distance: 20 });
+    expect(next.sections[0]?.page.footerDistance).toBe(20);
+    expect(
+      code(() => setHeaderDistance(base, { section: sectionId, area: 'header', distance: -1 })),
+    ).toBe('command.invalid_value');
+  });
+
+  test('links and unlinks a later section; linking drops its own variants', () => {
+    let next = setLinkToPrevious(twoSections(), { section: 'second', link: false });
+    expect(next.sections[1]?.linkToPrevious).toBe(false);
+    next = enableHeaderVariant(next, {
+      section: 'second',
+      area: 'footer',
+      variant: 'default',
+      blocks: [para('f2', 'Own')],
+    });
+    next = setLinkToPrevious(next, { section: 'second', link: false });
+    expect(next.sections[1]?.footer?.default).toHaveLength(1);
+    next = setLinkToPrevious(next, { section: 'second', link: true });
+    expect(next.sections[1]).not.toHaveProperty('linkToPrevious');
+    expect(next.sections[1]).not.toHaveProperty('footer');
+    expect(code(() => setLinkToPrevious(base, { section: sectionId, link: false }))).toBe(
+      'command.invalid_value',
+    );
+  });
+});
+
+describe('setPageNumbering', () => {
+  test('starts a section at a number, or continues the count', () => {
+    let next = setPageNumbering(base, { section: sectionId, numbering: 'section', firstNumber: 5 });
+    expect(next.sections[0]).toMatchObject({ numbering: 'section', firstNumber: 5 });
+    next = setPageNumbering(next, { section: sectionId });
+    expect(next.sections[0]).not.toHaveProperty('numbering');
+    expect(next.sections[0]).not.toHaveProperty('firstNumber');
+    expect(code(() => setPageNumbering(base, { section: sectionId, firstNumber: 1.5 }))).toBe(
+      'command.invalid_value',
+    );
   });
 });

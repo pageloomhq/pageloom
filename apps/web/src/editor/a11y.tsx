@@ -186,22 +186,26 @@ export function TextMirror() {
 
 /** Puts keyboard focus back in the text, with a caret (in the selected block, else the first). */
 export function focusText() {
-  const state = useEditor.getState();
-  if (!state.text) {
+  const place = () => {
+    const state = useEditor.getState();
+    if (state.text) return;
     const index = textIndex();
     const id =
       state.selection && index.blocks.includes(state.selection) ? state.selection : index.blocks[0];
     if (id) state.setText({ anchor: { block: id, offset: 0 }, focus: { block: id, offset: 0 } });
-  }
-  // The input shows once React has drawn the caret: try for a few frames.
+  };
+  place();
+  // The input shows once React has drawn the caret, and the text only once the pages are laid out:
+  // try for a few frames.
   let tries = 0;
   const attempt = () => {
+    place();
     const input = document.querySelector<HTMLElement>('[data-editor-input]');
     if (input && input.style.display !== 'none') {
       input.focus({ preventScroll: true });
       if (document.activeElement === input) return;
     }
-    if (++tries < 30) requestAnimationFrame(attempt);
+    if (++tries < 120) requestAnimationFrame(attempt);
   };
   requestAnimationFrame(attempt);
 }

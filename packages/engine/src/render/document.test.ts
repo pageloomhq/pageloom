@@ -293,6 +293,38 @@ describe('layoutDocument', () => {
     expect(result.pages[1]?.header).toBeUndefined();
   });
 
+  test('every mix of first, even and last variants on 1, 2, 3 and 10 pages', async () => {
+    const kinds = ['first', 'even', 'last'] as const;
+    for (const pages of [1, 2, 3, 10]) {
+      const body: Block[] = Array.from({ length: pages }, (_, i) =>
+        paragraph('Body', { id: `p${i}`, ...(i > 0 && { breakBefore: 'page' as const }) }),
+      );
+      for (let mask = 0; mask < 8; mask++) {
+        const used = kinds.filter((_, bit) => mask & (1 << bit));
+        const variant = (area: string, kind: string) => [
+          paragraph(`${area}-${kind}`, { id: `${area}-${kind}` }),
+        ];
+        const set = (area: string) => ({
+          default: variant(area, 'default'),
+          ...Object.fromEntries(used.map((kind) => [kind, variant(area, kind)])),
+        });
+        const built = template({ header: set('H'), footer: set('F') }, body);
+        const result = await layoutDocument(built, data, options);
+        const words = result.displayLists.map((list) =>
+          textOf(list.commands.flatMap((c) => (c.op === 'text' ? [c.run] : []))),
+        );
+        const expected = words.map((_, i) => {
+          if (used.includes('last') && i === pages - 1) return 'last';
+          if (used.includes('first') && i === 0) return 'first';
+          if (used.includes('even') && (i + 1) % 2 === 0) return 'even';
+          return 'default';
+        });
+        expect(words).toHaveLength(pages);
+        expect(words).toEqual(expected.map((kind) => `H-${kind}BodyF-${kind}`));
+      }
+    }
+  });
+
   test('a linked section takes the header and footer variants it does not set', async () => {
     const built = template();
     const base = built.sections[0] as TemplateDocument['sections'][number];

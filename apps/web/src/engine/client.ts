@@ -29,7 +29,7 @@ export interface EngineClient {
   layout(
     template: unknown,
     data: JsonValue,
-    edit?: boolean,
+    edit?: boolean | 'running',
     draw?: { pages: number[]; scale: number },
   ): Promise<Layout>;
   draw(layout: number, page: number, scale: number): Promise<{ bitmap: ImageBitmap; ms: number }>;

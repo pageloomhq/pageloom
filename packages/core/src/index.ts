@@ -65,7 +65,18 @@ export {
   type TextTarget,
 } from './commands/inline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
-export { type UpdatePageSetupArgs, updatePageSetup } from './commands/sections';
+export {
+  type EnableHeaderVariantArgs,
+  enableHeaderVariant,
+  type RunningArea,
+  type RunningVariant,
+  removeHeaderVariant,
+  setHeaderDistance,
+  setLinkToPrevious,
+  setPageNumbering,
+  type UpdatePageSetupArgs,
+  updatePageSetup,
+} from './commands/sections';
 export {
   type CellRange,
   type ClearTableCellsArgs,
