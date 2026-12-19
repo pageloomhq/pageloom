@@ -1072,6 +1072,16 @@ try {
             element?.tagName
           );
         });
+      // Which wait timed out, in the error.
+      const step = async (name: string, wait: Promise<unknown>) => {
+        try {
+          await wait;
+        } catch (error) {
+          throw new Error(
+            `${name}: ${(error as Error).message.split('\n')[0]} (focus ${await focused()})`,
+          );
+        }
+      };
       const announced = async (text: RegExp) => {
         try {
           await page.getByTestId('announcer').filter({ hasText: text }).waitFor({ timeout: 5000 });
@@ -1093,7 +1103,7 @@ try {
       )
         throw new Error(`F6 2: ${await focused()}`);
       await page.keyboard.press('F6');
-      await page.getByTestId('caret').waitFor();
+      await step('caret after F6', page.getByTestId('caret').waitFor({ timeout: 10_000 }));
       if ((await focused()) !== 'Text') throw new Error(`F6 4: ${await focused()}`);
       // The text input says where the caret is; the mirror holds the text around it.
       const where = await page.locator('#caret-where').textContent();
@@ -1117,8 +1127,13 @@ try {
       await page.keyboard.press('Enter');
       await announced(/Bold on/);
       await page.keyboard.press('Escape');
-      await page.waitForFunction(
-        () => (document.activeElement as HTMLElement)?.dataset.testid === 'text-input',
+      await step(
+        'text after Escape',
+        page.waitForFunction(
+          () => (document.activeElement as HTMLElement)?.dataset.testid === 'text-input',
+          undefined,
+          { timeout: 10_000 },
+        ),
       );
       await page.keyboard.type('Keys');
       await saved();
@@ -1132,7 +1147,7 @@ try {
       await page.keyboard.press('ArrowDown');
       await announced(/selected/);
       await page.keyboard.press('Enter');
-      await page.getByTestId('caret').waitFor();
+      await step('caret after block Enter', page.getByTestId('caret').waitFor({ timeout: 10_000 }));
       if ((await focused()) !== 'Text') throw new Error(`block Enter: ${await focused()}`);
       // axe on the mirror, the toolbars and the panels.
       await page.addScriptTag({ path: axePath });
