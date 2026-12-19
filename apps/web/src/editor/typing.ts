@@ -4,6 +4,7 @@
 import {
   type Block,
   deleteText,
+  indentList,
   insertBreak,
   insertText,
   isControl,
@@ -12,9 +13,12 @@ import {
   marksAt,
   type Run,
   removeBlock,
+  setRunMarks,
+  setTextStyle,
   splitBlock,
   splitRuns,
   type TemplateDocument,
+  toggleList,
   walkTemplate,
 } from '@pageloom/core';
 import { measureStage } from '../rum/rum';
@@ -24,9 +28,22 @@ import { caretBox, EMPTY_INDEX, hitText, lineAt, type TextIndex, verticalMove } 
 import { segments, shownText, toDisplay, toModel } from './text-view';
 
 let current: TextIndex = EMPTY_INDEX;
+const indexListeners = new Set<() => void>();
 export const setTextIndex = (index: TextIndex) => {
+  if (index === current) return;
   current = index;
+  // Set while the pages render: listeners run after, not during, that render.
+  queueMicrotask(() => {
+    for (const listener of indexListeners) listener();
+  });
 };
+/** Called whenever a new layout's text index arrives: things placed at the caret move with it. */
+export function subscribeIndex(listener: () => void) {
+  indexListeners.add(listener);
+  return () => {
+    indexListeners.delete(listener);
+  };
+}
 export const textIndex = () => current;
 
 /** When the last edit was asked for, for the page-drawn measure. */
@@ -60,6 +77,17 @@ function setEcho(next: Echo | null) {
 export const clearEcho = () => {
   if (echo) setEcho(null);
 };
+
+export function blockOf(template: TemplateDocument, id: string): Block | undefined {
+  let found: Block | undefined;
+  walkTemplate(template, (node) => {
+    if (!found && node.kind === 'Block' && node.value.id === id) found = node.value as Block;
+  });
+  return found;
+}
+
+const listOf = (block: Block | undefined) =>
+  (block as { paragraph?: { list?: { level: number } } } | undefined)?.paragraph?.list;
 
 export function runsOf(template: TemplateDocument, id: string): Run[] | undefined {
   let found: Run[] | undefined;
@@ -180,7 +208,7 @@ export function typingMarks(template: TemplateDocument, at: Pos): Marks | undefi
     if (value === null) delete marks[key];
     else if (value !== undefined) marks[key] = value;
   }
-  return marks as Marks;
+  return Object.keys(marks).length > 0 ? (marks as Marks) : undefined;
 }
 
 type Edit = {
@@ -260,6 +288,16 @@ export function typeText(value: string) {
 }
 
 export function enter(lineBreak = false) {
+  const state = useEditor.getState();
+  if (!lineBreak && state.template && state.text && collapsed(state.text)) {
+    // Enter in an empty list item steps out one level, and out of the list from the first.
+    const at = state.text.focus;
+    const block = blockOf(state.template, at.block);
+    if (listOf(block) && (runsOf(state.template, at.block) ?? []).length === 0) {
+      edit((t) => indentList(t, { ids: [at.block], by: -1 }), at);
+      return;
+    }
+  }
   withoutSelection((template, at) => {
     const id = newId(template);
     if (!lineBreak) {
@@ -298,6 +336,18 @@ export function erase(direction: -1 | 1, word = false) {
   }
   const at = text.focus;
   const runs = runsOf(template, at.block) ?? [];
+  if (direction < 0 && at.offset === 0) {
+    // Backspace at the start of a list item or heading first removes the list level or the heading.
+    const block = blockOf(template, at.block);
+    if (listOf(block)) {
+      edit((t) => indentList(t, { ids: [at.block], by: -1 }), at);
+      return;
+    }
+    if (block?.t === 'heading') {
+      edit((t) => setTextStyle(t, { ids: [at.block], style: 'Normal' }), at);
+      return;
+    }
+  }
   const other = step(runs, at.offset, direction, word);
   if (other !== null) {
     const [from, to] = direction < 0 ? [other, at.offset] : [at.offset, other];
@@ -447,4 +497,124 @@ export function cutSelection(): string {
   const copied = selectedText();
   if (copied) erase(-1);
   return copied;
+}
+
+/** The text blocks the selection touches, in reading order. */
+export function touchedBlocks(): string[] {
+  const { text } = useEditor.getState();
+  if (!text) return [];
+  const [from, to] = ordered(text);
+  const first = current.blocks.indexOf(from.block);
+  const last = current.blocks.indexOf(to.block);
+  return first < 0 || last < 0 ? [from.block] : current.blocks.slice(first, last + 1);
+}
+
+/**
+ * Tab and Shift+Tab: list items move a level in or out; elsewhere Tab types a tab character. True if
+ * the key did something.
+ */
+export function tab(outdent: boolean): boolean {
+  const { template, text } = useEditor.getState();
+  if (!template || !text) return false;
+  const ids = touchedBlocks();
+  if (ids.some((id) => listOf(blockOf(template, id)))) {
+    const keep = text;
+    pendingKeystroke = performance.now();
+    if (useEditor.getState().run((t) => indentList(t, { ids, by: outdent ? -1 : 1 }))) {
+      useEditor.getState().setText(keep, false, true);
+    }
+    return true;
+  }
+  if (outdent) return false;
+  typeText('\t');
+  return true;
+}
+
+type BlockShortcut = {
+  pattern: RegExp;
+  apply: (t: TemplateDocument, id: string, m: RegExpExecArray) => TemplateDocument;
+};
+
+/** Markdown at the start of a paragraph, after a space (spec section 4). */
+const BLOCK_SHORTCUTS: BlockShortcut[] = [
+  {
+    pattern: /^(#{1,6})$/,
+    apply: (t, id, m) =>
+      setTextStyle(t, { ids: [id], style: `Heading ${(m[1] as string).length}` }),
+  },
+  { pattern: /^[-*]$/, apply: (t, id) => toggleList(t, { ids: [id], kind: 'bullet' }) },
+  { pattern: /^1[.)]$/, apply: (t, id) => toggleList(t, { ids: [id], kind: 'number' }) },
+  { pattern: /^\[ ?\]$/, apply: (t, id) => toggleList(t, { ids: [id], kind: 'check' }) },
+  { pattern: /^>$/, apply: (t, id) => setTextStyle(t, { ids: [id], style: 'Quote' }) },
+];
+
+/** `**bold**` and `_italic_` just typed, closing at the caret. */
+const MARK_SHORTCUTS: { pattern: RegExp; marker: number; mark: 'bold' | 'italic' }[] = [
+  { pattern: /\*\*([^*\uFFFC\s][^*\uFFFC]*?)\*\*$/, marker: 2, mark: 'bold' },
+  { pattern: /(?:^|[\s(])_([^_\uFFFC\s][^_\uFFFC]*?)_$/, marker: 1, mark: 'italic' },
+];
+
+/**
+ * What typing a character can start (spec section 4): Markdown shortcuts, the `/` menu in an empty
+ * paragraph, and the field picker after two opening braces. Each shortcut is its own undo step, so
+ * undo gives the typed characters back.
+ */
+export function afterTyping(typed: string) {
+  const { template, text, setPopup, popup } = useEditor.getState();
+  if (!template || !text || !collapsed(text)) return;
+  const at = text.focus;
+  const block = blockOf(template, at.block);
+  if (!block || (block.t !== 'paragraph' && block.t !== 'heading')) return;
+  const before = modelText(runsOf(template, at.block) ?? []).slice(0, at.offset);
+  if (typed === '/' && before === '/' && !popup) {
+    setPopup({ kind: 'slash', block: at.block, from: 0 });
+    return;
+  }
+  if (typed === '{' && before.endsWith('{{') && !popup) {
+    setPopup({ kind: 'field', block: at.block, from: at.offset - 2 });
+    return;
+  }
+  if (typed === ' ' && block.t === 'paragraph' && !popup) {
+    const head = before.slice(0, -1);
+    for (const shortcut of BLOCK_SHORTCUTS) {
+      const m = shortcut.pattern.exec(head);
+      if (!m) continue;
+      edit(
+        (t) =>
+          shortcut.apply(
+            deleteText(t, { target: { block: at.block }, from: 0, to: at.offset }),
+            at.block,
+            m,
+          ),
+        { block: at.block, offset: 0 },
+      );
+      return;
+    }
+  }
+  if (typed === '*' || typed === '_') {
+    for (const { pattern, marker, mark } of MARK_SHORTCUTS) {
+      const m = pattern.exec(before);
+      if (!m) continue;
+      const inner = (m[1] as string).length;
+      const end = at.offset;
+      const start = end - inner - 2 * marker;
+      edit(
+        (t) => {
+          const target = { block: at.block };
+          let next = deleteText(t, { target, from: end - marker, to: end });
+          next = deleteText(next, { target, from: start, to: start + marker });
+          return setRunMarks(next, {
+            target,
+            from: start,
+            to: start + inner,
+            marks: { [mark]: true },
+          });
+        },
+        { block: at.block, offset: start + inner },
+      );
+      // Text typed next is not bold or italic.
+      useEditor.getState().setPending({ [mark]: null });
+      return;
+    }
+  }
 }

@@ -5,10 +5,12 @@
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { formatShortcut } from './format';
+import { openLinkEditor, popupKey } from './popups';
 import { useEditor } from './store';
 import { caretBox, selectionRects, type TextIndex } from './text-index';
 import { shownText } from './text-view';
 import {
+  afterTyping,
   collapsed,
   cutSelection,
   displayOf,
@@ -21,6 +23,7 @@ import {
   selectAll,
   selectedText,
   subscribeEcho,
+  tab,
   textIndex,
   typeText,
 } from './typing';
@@ -170,6 +173,8 @@ export function TextInput({
         case 'insertFromDrop':
           event.preventDefault();
           if (data) typeText(data);
+          // Markdown shortcuts, the `/` menu and the field picker start from typed characters.
+          if (event.inputType === 'insertText' && data.length === 1) afterTyping(data);
           return;
         case 'insertParagraph':
           event.preventDefault();
@@ -229,6 +234,11 @@ export function TextInput({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (composing.current || event.isComposing) return;
+      // An open menu or picker takes its keys first.
+      if (popupKey(event)) {
+        event.preventDefault();
+        return;
+      }
       const mod = event.ctrlKey || event.metaKey;
       const word = event.altKey || (event.ctrlKey && !event.metaKey);
       const keys: Record<string, Parameters<typeof move>[0]> = {
@@ -247,6 +257,9 @@ export function TextInput({
         // A textarea reports Enter and Shift+Enter alike as a line break: tell them apart here.
         event.preventDefault();
         enter(event.shiftKey);
+      } else if (mod && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        openLinkEditor();
       } else if (formatShortcut(event)) {
         event.preventDefault();
       } else if (mod && event.key.toLowerCase() === 'a') {
@@ -257,10 +270,10 @@ export function TextInput({
         const { text, setText } = useEditor.getState();
         setText(null);
         if (text) useEditor.getState().select(text.focus.block);
-      } else if (event.key === 'Tab') {
-        // Tab stops and list indents come with E2 and E3; the focus stays in the text.
+      } else if (event.key === 'Tab' && !mod && !event.altKey) {
+        // List items move a level; elsewhere a tab. The focus stays in the text either way.
         event.preventDefault();
-        typeText('\t');
+        tab(event.shiftKey);
       }
     };
     // Plain-text clipboard (spec section 7; rich paste comes with E4).

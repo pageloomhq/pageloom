@@ -33,8 +33,14 @@ import {
   Check,
   ChevronDown,
   Highlighter,
+  IndentDecrease,
+  IndentIncrease,
   Italic,
+  Link2,
+  List,
+  ListChecks,
   ListCollapse,
+  ListOrdered,
   Minus,
   Plus,
   RemoveFormatting,
@@ -56,24 +62,29 @@ import {
 } from './font-catalog';
 import {
   applyFont,
+  applyList,
   applyMarks,
   applyStyle,
   clampSize,
   clearMarks,
   currentFont,
+  currentList,
   currentMarks,
   currentParagraph,
   currentSize,
   currentStyle,
   familyOf,
+  indent,
   MAX_SIZE,
   MIN_SIZE,
   matchStyle,
+  restartNumbering,
   setParagraph,
   stepSize,
   toggle,
   toggleScript,
 } from './format';
+import { openLinkEditor } from './popups';
 import { useEditor } from './store';
 
 /** Puts the focus back in the page's text, after the size box. */
@@ -562,6 +573,36 @@ function ColourMenu({
   );
 }
 
+function NumberedList({ pressed, disabled }: { pressed: boolean; disabled: boolean }) {
+  return (
+    <div className="flex items-center">
+      <Tool
+        label="Numbered list"
+        pressed={pressed}
+        onPress={() => applyList('number')}
+        disabled={disabled}
+      >
+        <ListOrdered />
+      </Tool>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild disabled={disabled || !pressed}>
+          <Button variant="ghost" size="icon" className="w-4" aria-label="Numbering options">
+            <ChevronDown aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent onCloseAutoFocus={returnFocus}>
+          <DropdownMenuItem onSelect={() => restartNumbering(1)}>
+            Restart numbering
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => restartNumbering(null)}>
+            Continue previous list
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 const SPACINGS = [1, 1.15, 1.5, 2];
 
 function SpacingMenu({
@@ -625,6 +666,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
   const marks = currentMarks(template);
   const paragraph = currentParagraph(template);
   const align = (paragraph.align as string | undefined) ?? 'start';
+  const list = currentList(template);
   return (
     <div
       role="toolbar"
@@ -716,6 +758,34 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         </Tool>
       ))}
       <SpacingMenu paragraph={paragraph} disabled={disabled} />
+      <Divider />
+      <Tool
+        label="Bulleted list"
+        pressed={list?.kind === 'bullet'}
+        onPress={() => applyList('bullet')}
+        disabled={disabled}
+      >
+        <List />
+      </Tool>
+      <NumberedList pressed={list?.kind === 'number'} disabled={disabled} />
+      <Tool
+        label="Checklist"
+        pressed={list?.kind === 'check'}
+        onPress={() => applyList('check')}
+        disabled={disabled}
+      >
+        <ListChecks />
+      </Tool>
+      <Tool label="Decrease indent" onPress={() => indent(-1)} disabled={disabled || !list}>
+        <IndentDecrease />
+      </Tool>
+      <Tool label="Increase indent" onPress={() => indent(1)} disabled={disabled || !list}>
+        <IndentIncrease />
+      </Tool>
+      <Divider />
+      <Tool label="Insert link" onPress={openLinkEditor} disabled={!text}>
+        <Link2 />
+      </Tool>
       <Divider />
       <Tool label="Clear formatting" onPress={clearMarks} disabled={disabled}>
         <RemoveFormatting />

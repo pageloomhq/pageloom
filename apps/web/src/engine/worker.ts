@@ -51,6 +51,7 @@ const builtinCatalog = (): CatalogFace[] =>
     weight: face.weight,
     style: face.style,
     url: `/fonts/${face.file}`,
+    scripts: face.scripts,
   }));
 
 // Fonts beyond the bundled ones load when a layout first needs them.
@@ -123,9 +124,37 @@ type Box = {
   children: Box[];
   lines?: LaidOutDocument['pages'][number]['content'][number]['box']['lines'];
 };
+/**
+ * How much text the engine set in front of each editable block's own: a list item's marker and tab
+ * (adr/0077). The editor's offsets start after it.
+ */
+function prefixes(laidOut: LaidOutDocument, lengths: ReadonlyMap<string, number>) {
+  const ends = new Map<string, number>();
+  const visit = (box: Box) => {
+    if (box.lines && lengths.has(box.id)) {
+      for (const line of box.lines) ends.set(box.id, Math.max(ends.get(box.id) ?? 0, line.end));
+    }
+    for (const child of box.children) visit(child);
+  };
+  for (const page of laidOut.pages) {
+    for (const root of [
+      ...page.underlay,
+      ...page.content.map((fragment) => fragment.box),
+      ...(page.header ? [page.header] : []),
+      ...(page.footer ? [page.footer] : []),
+      ...page.overlay,
+    ] as unknown as Box[])
+      visit(root);
+  }
+  // A block with no lines yet (an empty paragraph) has nothing in front of it.
+  const out = new Map<string, number>([...lengths.keys()].map((id) => [id, 0]));
+  for (const [id, end] of ends) out.set(id, Math.max(0, end - (lengths.get(id) ?? end)));
+  return out;
+}
+
 function boxesOf(
   roots: Box[],
-  editable: ReadonlySet<string>,
+  prefix: ReadonlyMap<string, number>,
 ): { boxes: PageBox[]; texts: PageText[] } {
   const boxes: PageBox[] = [];
   const texts: PageText[] = [];
@@ -134,23 +163,29 @@ function boxesOf(
     const x = dx + box.x;
     const y = dy + box.y;
     boxes.push({ id: box.id, x, y, width: box.width, height: box.height });
-    if (box.lines && TEXT_TYPES.has(box.type) && editable.has(box.id)) {
+    const skip = prefix.get(box.id);
+    if (box.lines && TEXT_TYPES.has(box.type) && skip !== undefined) {
       texts.push({
         id: box.id,
         x,
         y,
         width: box.width,
         height: box.height,
-        lines: box.lines.map(
-          (line): TextLine => ({
-            y: y + line.y,
-            height: line.height,
-            baseline: line.baseline,
-            start: line.start,
-            end: line.end,
-            xs: caretStops(line).map((value) => x + value),
+        lines: box.lines
+          .filter((line) => line.end >= skip)
+          .map((line): TextLine => {
+            const cut = Math.max(0, skip - line.start);
+            return {
+              y: y + line.y,
+              height: line.height,
+              baseline: line.baseline,
+              start: line.start + cut - skip,
+              end: line.end - skip,
+              xs: caretStops(line)
+                .slice(cut)
+                .map((value) => x + value),
+            };
           }),
-        ),
       });
     }
     for (const child of box.children) visit(child, x, y);
@@ -163,8 +198,9 @@ function boxesOf(
 function pagesOf(
   template: unknown,
   laidOut: LaidOutDocument,
-  editable: ReadonlySet<string>,
+  lengths: ReadonlyMap<string, number>,
 ): PageInfo[] {
+  const prefix = prefixes(laidOut, lengths);
   const sections = (template as { sections?: { body?: { id?: string }[] }[] }).sections ?? [];
   const sectionOf = new Map<string, number>();
   sections.forEach((section, index) => {
@@ -185,7 +221,7 @@ function pagesOf(
       width: page.size.width,
       height: page.size.height,
       section,
-      ...boxesOf(roots, editable),
+      ...boxesOf(roots, prefix),
     };
   });
 }
@@ -195,7 +231,7 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   const started = performance.now();
   const view = request.edit
     ? editView(request.template as TemplateDocument)
-    : { template: request.template, editable: new Set<string>() };
+    : { template: request.template, lengths: new Map<string, number>() };
   const laidOut = await layoutDocument(view.template, request.data, {
     plugins: builtinPlugins,
     resources: lazyFonts.provider(await ready()),
@@ -208,7 +244,7 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   post({
     kind: 'laid-out',
     id: request.id,
-    pages: pagesOf(request.template, laidOut, view.editable),
+    pages: pagesOf(request.template, laidOut, view.lengths),
     ms: performance.now() - started,
   });
   // The pages the editor shows are drawn right away, saving a round trip per keystroke.

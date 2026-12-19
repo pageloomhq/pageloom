@@ -4,6 +4,7 @@
 import type {
   Block,
   FontRef,
+  ListStyle,
   Marks,
   ParagraphFormat,
   Run,
@@ -12,7 +13,7 @@ import type {
 } from '../model/types';
 import { validateTemplate } from '../model/validate';
 import { CommandError } from './error';
-import { findText, type MarksPatch, setRunMarks, type TextTarget } from './inline';
+import { findText, type MarksPatch, replaceRuns, setRunMarks, type TextTarget } from './inline';
 import { findBlock, getAt, survey, updateAt } from './locate';
 import { splitRuns } from './text';
 
@@ -255,4 +256,131 @@ export function addFont(template: TemplateDocument, args: AddFontArgs): Template
     throw new CommandError('command.duplicate_id', { id: font.id });
   }
   return valid({ ...template, fonts: [...fonts, font] });
+}
+
+/** The deepest list level (tables-lists.md, "Lists: nested levels"). */
+export const MAX_LIST_LEVEL = 5;
+
+export type ToggleListArgs = { ids: readonly string[]; kind: 'bullet' | 'number' | 'check' };
+
+/**
+ * Makes paragraphs items of a bulleted, numbered or check list, keeping each one's level; where all of
+ * them already are items of that kind, they become plain paragraphs again. Headings become paragraphs
+ * first, as only paragraphs are list items.
+ */
+export function toggleList(template: TemplateDocument, args: ToggleListArgs): TemplateDocument {
+  const { kind } = args;
+  const blocks = args.ids.map((id) => textBlock(template, id).block);
+  const off = blocks.every((block) => block.paragraph?.list?.kind === kind);
+  let next = template;
+  for (const id of args.ids) {
+    const { trail, block } = textBlock(next, id);
+    next = updateAt(next, trail, () => {
+      const { level: _l, t: _t, paragraph = {}, ...rest } = block as TextBlock & { level?: number };
+      const { list, ...format } = paragraph;
+      const style =
+        block.t === 'heading' && rest.style && /^Heading [1-6]$/.test(rest.style)
+          ? undefined
+          : rest.style;
+      const { style: _s, ...others } = rest;
+      const own = off
+        ? format
+        : { ...format, list: { ...list, kind, level: list?.level ?? 0 } as ListStyle };
+      return {
+        ...others,
+        t: 'paragraph',
+        ...(style !== undefined && { style }),
+        ...(Object.keys(own).length > 0 && { paragraph: own }),
+      };
+    });
+  }
+  return valid(next);
+}
+
+export type IndentListArgs = { ids: readonly string[]; by: 1 | -1 };
+
+/**
+ * Moves list items a level in or out (Tab and Shift+Tab). Out of the first level, an item leaves the
+ * list. Paragraphs that are not list items are left as they are.
+ */
+export function indentList(template: TemplateDocument, args: IndentListArgs): TemplateDocument {
+  let next = template;
+  for (const id of args.ids) {
+    const { trail, block } = textBlock(next, id);
+    const list = block.paragraph?.list;
+    if (!list) continue;
+    const level = list.level + args.by;
+    if (level > MAX_LIST_LEVEL) continue;
+    next = updateAt(next, trail, () => {
+      const { paragraph = {}, ...rest } = block;
+      const { list: _, ...format } = paragraph;
+      const own = level < 0 ? format : { ...format, list: { ...list, level } };
+      return Object.keys(own).length > 0 ? { ...rest, paragraph: own } : rest;
+    });
+  }
+  return next === template ? template : valid(next);
+}
+
+export type InsertInlineArgs = {
+  target: TextTarget;
+  at: number;
+  /** A run that is not text: a formula, a line break, a page number or a reference. */
+  run: Exclude<Run, { r: 'text' } | { r: 'field' }>;
+};
+
+/** Inserts a formula or another object into text, where it stands as one character. */
+export function insertInline(template: TemplateDocument, args: InsertInlineArgs): TemplateDocument {
+  const text = findText(template, args.target);
+  const [before, after] = splitRuns(text.runs, args.at);
+  return valid(replaceRuns(template, text, [...before, args.run, ...after]));
+}
+
+export type ReplaceInlineArgs = {
+  target: TextTarget;
+  /** The offset of the object, which counts as one. */
+  at: number;
+  run: Exclude<Run, { r: 'text' }>;
+};
+
+/** Changes the object at an offset, such as a formula's LaTeX or a field's path. */
+export function replaceInline(
+  template: TemplateDocument,
+  args: ReplaceInlineArgs,
+): TemplateDocument {
+  const text = findText(template, args.target);
+  const [before, rest] = splitRuns(text.runs, args.at);
+  const [old, ...after] = rest;
+  if (!old || old.r === 'text') {
+    throw new CommandError('command.invalid_position', { target: args.target, at: args.at });
+  }
+  return valid(replaceRuns(template, text, [...before, args.run, ...after]));
+}
+
+/** The offsets of the link around an offset: the runs next to each other with the same `link`. */
+export function linkAt(
+  runs: readonly Run[],
+  offset: number,
+): { from: number; to: number; link: string } | null {
+  let start = 0;
+  const spans = runs.map((run) => {
+    const length = run.r === 'text' ? run.text.length : 1;
+    const span = {
+      from: start,
+      to: start + length,
+      link: run.r === 'text' || run.r === 'field' ? run.marks?.link : undefined,
+    };
+    start += length;
+    return span;
+  });
+  const at = spans.findIndex(
+    (span) =>
+      span.link !== undefined && span.from <= offset && offset <= span.to && span.to > span.from,
+  );
+  if (at < 0) return null;
+  const link = spans[at]?.link as string;
+  let first = at;
+  let last = at;
+  while (first > 0 && spans[first - 1]?.link === link) first -= 1;
+  while (last < spans.length - 1 && spans[last + 1]?.link === link) last += 1;
+  return { from: spans[first]?.from ?? 0, to: spans[last]?.to ?? 0, link };
 }

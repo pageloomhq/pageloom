@@ -9,6 +9,7 @@ import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
+import { openObjectAt } from './popups';
 import { Ruler, type RulerFrame } from './rulers';
 import { useEditor } from './store';
 import { buildIndex } from './text-index';
@@ -362,8 +363,9 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
     if (editing && placeAt(index, x, y, event.shiftKey && count === 1)) {
       event.preventDefault();
       area.current?.focus({ preventScroll: true });
-      if (count === 2) selectUnit('word');
-      else if (count >= 3) selectUnit('block');
+      if (count === 2) {
+        if (!openObjectAt(x)) selectUnit('word');
+      } else if (count >= 3) selectUnit('block');
       else {
         dragging.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);

@@ -65,3 +65,26 @@ describe('fonts loaded on first use', () => {
     ).toBe('Bold, italic');
   });
 });
+
+test('the studio serves every bundled face', async () => {
+  const { NOTO_FACES } = await import('@pageloom/print-fonts-noto');
+  const { STUDIO_FONTS } = await import('./fonts');
+  expect([...STUDIO_FONTS].sort()).toEqual(NOTO_FACES.map((face) => face.file).sort());
+});
+
+test('a math font is waited for; other scripts load in the background', async () => {
+  const fonts = createLazyFonts(async () => new Uint8Array([7]), 'Noto Sans');
+  fonts.setCatalog([
+    { ...face('math', 'Noto Sans Math'), scripts: ['Zmth'] },
+    { ...face('arab', 'Noto Sans Arabic'), scripts: ['Arab'] },
+  ]);
+  const provider = fonts.provider({
+    ...base,
+    fallbackFonts: async () => [],
+  } as unknown as ResourceProvider);
+  const normal = { weight: 400, style: 'normal' } as const;
+  expect((await provider.fallbackFonts('Zmth', normal)).map((f) => f.id)).toEqual(['math']);
+  expect(await provider.fallbackFonts('Arab', normal)).toEqual([]);
+  await fonts.settled();
+  expect((await provider.fallbackFonts('Arab', normal)).map((f) => f.id)).toEqual(['arab']);
+});

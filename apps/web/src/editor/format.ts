@@ -6,6 +6,8 @@ import {
   type Block,
   clearFormatting,
   type FontRef,
+  indentList,
+  type ListStyle,
   type Marks,
   type MarksPatch,
   type ParagraphPatch,
@@ -16,6 +18,7 @@ import {
   splitRuns,
   type TemplateDocument,
   textStyleOf,
+  toggleList,
   toggleMark,
   updateStyleToMatch,
   walkTemplate,
@@ -363,4 +366,36 @@ export function formatShortcut(event: KeyboardEvent): boolean {
     applyMarks({ size: clampSize(stepSize(size, event.code === 'Period' ? 1 : -1)) });
   } else return false;
   return true;
+}
+
+export const applyList = (kind: 'bullet' | 'number' | 'check') =>
+  onBlocks((t, ids) => toggleList(t, { ids, kind }));
+
+export const indent = (by: 1 | -1) => onBlocks((t, ids) => indentList(t, { ids, by }));
+
+/** The list kind all the selected blocks share, if any. */
+export function currentList(template: TemplateDocument): ListStyle | undefined {
+  const lists = selectedBlocks(template).map(
+    (id) =>
+      (blockById(template, id) as { paragraph?: { list?: ListStyle } } | undefined)?.paragraph
+        ?.list,
+  );
+  const [first] = lists;
+  return first && lists.every((list) => list?.kind === first.kind) ? first : undefined;
+}
+
+/** Numbering starts again at `start` from the first selected item, or continues the list before. */
+export function restartNumbering(start: number | null) {
+  const { template } = useEditor.getState();
+  if (!template) return;
+  const [id] = selectedBlocks(template);
+  const list = id
+    ? (blockById(template, id) as { paragraph?: { list?: ListStyle } } | undefined)?.paragraph?.list
+    : undefined;
+  if (!id || !list) return;
+  const { restart: _r, start: _s, ...rest } = list;
+  const next: ListStyle = start === null ? rest : { ...rest, restart: true, start };
+  const { run, text } = useEditor.getState();
+  run((t) => setParagraphFormat(t, { ids: [id], set: { list: next } }));
+  if (text) useEditor.getState().setText(text, false, true);
 }

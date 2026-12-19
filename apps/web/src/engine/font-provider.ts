@@ -5,6 +5,9 @@ import type { FontRef } from '@pageloom/core';
 import { type FontFace, nearestFace, type ResourceProvider } from '@pageloom/engine';
 import type { CatalogFace } from './protocol';
 
+/** The script of math fonts (adr/0117). */
+const MATH = 'Zmth';
+
 const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
@@ -86,6 +89,29 @@ export function createLazyFonts(
           if (near) return asFile(near, wanted);
           // Nothing of the body font yet: the base provider has the bundled faces.
           return base.font({ ...ref, family: body }, wanted);
+        },
+        async fallbackFonts(script, wanted, lang) {
+          const serving = catalog.filter(
+            (face) => face.scripts?.includes(script) && !broken.has(face.id),
+          );
+          const files = [];
+          for (const family of new Set(serving.map((face) => face.family))) {
+            const best = nearestFace(
+              serving.filter((face) => face.family === family),
+              wanted,
+            );
+            if (!best) continue;
+            if (!loaded.has(best.id)) {
+              start(best);
+              // Formulas cannot be set at all without a math font: wait for it.
+              if (script === MATH) await loading.get(best.id);
+            }
+            const ready = loaded.get(best.id);
+            if (ready) files.push(asFile(ready, wanted));
+          }
+          const own = await base.fallbackFonts(script, wanted, lang);
+          const ids = new Set(own.map((file) => file.id));
+          return [...own, ...files.filter((file) => !ids.has(file.id))];
         },
         hash: () => `studio:${[...loaded.keys()].sort().join(',')}`,
       };
