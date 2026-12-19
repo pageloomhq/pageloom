@@ -12,6 +12,14 @@ export {
   wrapInStack,
 } from './commands/blocks';
 export {
+  type CanvasItemSettings,
+  groupCanvasItems,
+  type LayerMove,
+  reorderCanvasItem,
+  setCanvasItem,
+  ungroupCanvasItems,
+} from './commands/canvas';
+export {
   type DeleteTextArgs,
   deleteText,
   type InsertBreakArgs,

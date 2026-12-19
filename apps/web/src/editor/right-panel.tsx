@@ -19,7 +19,7 @@ import {
 import { Trash2 } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import type { PageInfo } from '../engine/protocol';
-import { ArrangeSection } from './design-tools';
+import { ArrangeSection, ItemSettings } from './design-tools';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
 import { type RightTab, useEditor } from './store';
@@ -142,6 +142,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
           </div>
         </fieldset>
       )}
+      {frame && <ItemSettings id={selection} />}
       {frame && <ArrangeSection pages={pages} />}
       <Button variant="outline" onClick={removeSelected} className="w-fit">
         <Trash2 aria-hidden /> Delete block

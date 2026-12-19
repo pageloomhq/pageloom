@@ -24,6 +24,10 @@ export interface Tree {
   places: Map<string, Place>;
   /** Blocks standing directly on a canvas. */
   canvasItems: Set<string>;
+  /** Canvas items inside a group (a canvas standing on a canvas): picked with their group. */
+  grouped: Set<string>;
+  /** Locked canvas items and every block in them: not picked or moved on the page. */
+  locked: Set<string>;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -71,6 +75,9 @@ function snippet(block: Block): string {
 export function buildTree(template: TemplateDocument): Tree {
   const places = new Map<string, Place>();
   const canvasItems = new Set<string>();
+  const grouped = new Set<string>();
+  const locked = new Set<string>();
+  const canvases = new Map<string, { children: { locked?: boolean }[] }>();
   const nodes = new Map<string, OutlineNode>();
   const sections: Tree['sections'] = template.sections.map((section, index) => ({
     id: section.id,
@@ -111,14 +118,21 @@ export function buildTree(template: TemplateDocument): Tree {
       ...(onCanvas && { canvas: parent.node.id, index: trail.at(-2) as number }),
     };
     if (!places.has(block.id)) places.set(block.id, place);
-    if (onCanvas) canvasItems.add(block.id);
+    if (block.t === 'canvas') canvases.set(block.id, block as never);
+    if (onCanvas) {
+      canvasItems.add(block.id);
+      if (canvasItems.has(parent.node.id)) grouped.add(block.id);
+      if (canvases.get(parent.node.id)?.children[trail.at(-2) as number]?.locked)
+        locked.add(block.id);
+    }
+    if (stack.some((entry) => locked.has(entry.node.id))) locked.add(block.id);
 
     if (parent) parent.node.children.push(outline);
     else if (!inComponent && place.area === 'body')
       sections[sectionIndex as number]?.blocks.push(outline);
     stack.push({ trail: key, node: outline });
   });
-  return { sections, places, canvasItems };
+  return { sections, places, canvasItems, grouped, locked };
 }
 
 /** The first design canvas in a section's body, where design mode adds blocks. */

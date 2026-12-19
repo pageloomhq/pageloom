@@ -16,6 +16,7 @@ import {
   DesignOverlay,
   dragTo,
   endDrag,
+  pickable,
   selectedItems,
 } from './design-tools';
 import { FindHighlights } from './find-bar';
@@ -200,6 +201,8 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   const area = useRef<HTMLTextAreaElement>(null);
   const dragging = useRef(false);
   const designDrag = useRef(false);
+  /** An item pressed inside a multi-selection: chosen alone if the press was only a click. */
+  const pressed = useRef<string | null>(null);
   // Pointer events carry no click count, so it is kept here: 2 selects a word, 3 the paragraph.
   const clicks = useRef({ count: 0, at: 0, x: 0, y: 0 });
 
@@ -440,14 +443,14 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       return;
     }
     useEditor.getState().setText(null);
-    const hit = hitBlock(
-      page.boxes,
-      x,
-      y,
-      tree.places,
-      mode === 'design' ? tree.canvasItems : undefined,
-    );
-    if (mode === 'design' && hit && tree.canvasItems.has(hit)) {
+    const items = pickable(tree);
+    const hit = hitBlock(page.boxes, x, y, tree.places, mode === 'design' ? items : undefined);
+    if (mode === 'design' && hit && tree.locked.has(hit)) {
+      // A locked item is chosen from the outline, never on the page.
+      select(null);
+      return;
+    }
+    if (mode === 'design' && hit && items.has(hit)) {
       const chosen = selectedItems(tree);
       if (event.shiftKey) {
         // Shift+click adds an item to the selection or takes it out.
@@ -457,6 +460,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
         return;
       }
       if (!chosen.includes(hit)) select(hit);
+      pressed.current = chosen.includes(hit) && chosen.length > 1 ? hit : null;
       const margins = pageMargins(template as TemplateDocument, layout.pages, index);
       const ids = selectedItems(tree);
       if (beginMove({ page, index, content: contentArea(page, margins), scale }, ids, x, y)) {
@@ -489,7 +493,8 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
     if (designDrag.current) {
       designDrag.current = false;
       if (event.type === 'pointercancel') cancelDrag();
-      else endDrag();
+      else if (!endDrag() && pressed.current) select(pressed.current);
+      pressed.current = null;
     }
   };
 

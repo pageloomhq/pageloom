@@ -518,6 +518,10 @@
                   "type": "boolean",
                   "default": false
                 },
+                "locked": {
+                  "type": "boolean",
+                  "default": false
+                },
                 "pages": {
                   "type": "string",
                   "enum": [
@@ -588,6 +592,10 @@
                   "$ref": "#/$defs/Block"
                 },
                 "pushDown": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "locked": {
                   "type": "boolean",
                   "default": false
                 },
@@ -2958,6 +2966,10 @@
                     "$ref": "#/$defs/Block"
                   },
                   "pushDown": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "locked": {
                     "type": "boolean",
                     "default": false
                   }

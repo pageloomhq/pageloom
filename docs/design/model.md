@@ -66,7 +66,7 @@ type BlockCommon = {
 } & FlowOptions;                                                   // see pagination.md
 
 export type CanvasItem = { frame: { x: number; y: number; w: number; h: number; rotation: number };
-  block: Block; pushDown?: boolean };
+  block: Block; pushDown?: boolean; locked?: boolean };              // locked: studio only (adr/0156)
 export type PageItem = CanvasItem & { pages?: 'all' | 'first' | 'rest' | 'odd' | 'even' | 'last' };   // section's pages; odd/even of the document
 
 export type Run =
