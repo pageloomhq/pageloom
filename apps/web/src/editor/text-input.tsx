@@ -2,12 +2,15 @@
 // rich-text-editor.md, sections 5 and 6). The input is a textarea at the caret, holding the text of the
 // block being edited with the same selection, so input methods, autocorrect, copy and screen readers see
 // real text; every change it asks for becomes a command and the textarea is written back from the model.
+
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { formatShortcut } from './format';
 import { useEditor } from './store';
 import { caretBox, selectionRects, type TextIndex } from './text-index';
 import { shownText } from './text-view';
 import {
   collapsed,
+  cutSelection,
   displayOf,
   enter,
   erase,
@@ -16,6 +19,7 @@ import {
   ordered,
   runsOf,
   selectAll,
+  selectedText,
   subscribeEcho,
   textIndex,
   typeText,
@@ -146,7 +150,11 @@ export function TextInput({
       else if (caretBottom > view.bottom - 8) root.scrollTop += caretBottom - (view.bottom - 8);
     }
     if (!composing.current) writeBack(element);
-    if (document.activeElement !== element) element.focus({ preventScroll: true });
+    // Back to the text, unless the person is in another field (the size box, a dialog).
+    const active = document.activeElement;
+    if (active !== element && (!active || active === document.body || root.contains(active))) {
+      element.focus({ preventScroll: true });
+    }
   });
 
   useEffect(() => {
@@ -239,6 +247,8 @@ export function TextInput({
         // A textarea reports Enter and Shift+Enter alike as a line break: tell them apart here.
         event.preventDefault();
         enter(event.shiftKey);
+      } else if (formatShortcut(event)) {
+        event.preventDefault();
       } else if (mod && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         selectAll();
@@ -253,11 +263,33 @@ export function TextInput({
         typeText('\t');
       }
     };
+    // Plain-text clipboard (spec section 7; rich paste comes with E4).
+    const onCopy = (event: ClipboardEvent) => {
+      const copied = selectedText();
+      event.preventDefault();
+      if (copied) event.clipboardData?.setData('text/plain', copied);
+    };
+    const onCut = (event: ClipboardEvent) => {
+      event.preventDefault();
+      const copied = cutSelection();
+      if (copied) event.clipboardData?.setData('text/plain', copied);
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      event.preventDefault();
+      const pasted = event.clipboardData?.getData('text/plain') ?? '';
+      if (pasted) typeText(pasted.replace(/\r?\n$/, ''));
+    };
+    element.addEventListener('copy', onCopy);
+    element.addEventListener('cut', onCut);
+    element.addEventListener('paste', onPaste);
     element.addEventListener('beforeinput', onBeforeInput);
     element.addEventListener('compositionstart', onCompositionStart);
     element.addEventListener('compositionend', onCompositionEnd);
     element.addEventListener('keydown', onKeyDown);
     return () => {
+      element.removeEventListener('copy', onCopy);
+      element.removeEventListener('cut', onCut);
+      element.removeEventListener('paste', onPaste);
       element.removeEventListener('beforeinput', onBeforeInput);
       element.removeEventListener('compositionstart', onCompositionStart);
       element.removeEventListener('compositionend', onCompositionEnd);

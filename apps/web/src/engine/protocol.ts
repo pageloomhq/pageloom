@@ -13,7 +13,20 @@ export type EngineRequest =
       /** Pages to draw as soon as the layout is done, each answered with `drawn` under this ID. */
       draw?: { pages: number[]; scale: number };
     }
-  | { kind: 'draw'; id: number; layout: number; page: number; scale: number };
+  | { kind: 'draw'; id: number; layout: number; page: number; scale: number }
+  /** The faces the worker may load, replacing the list before. */
+  | { kind: 'fonts'; id: number; faces: CatalogFace[] };
+
+/** A font face the editor can load on first use: built in, or one of the workspace's fonts. */
+export interface CatalogFace {
+  /** Unique; the file's URL path also names it. */
+  id: string;
+  family: string;
+  weight: number;
+  style: 'normal' | 'italic';
+  /** Same-origin URL of the file. */
+  url: string;
+}
 
 /** Where a block's box stands on a page, in points from the page's top-left corner. */
 export interface PageBox {
@@ -69,4 +82,6 @@ export type EngineReply =
   | { kind: 'laid-out'; id: number; pages: PageInfo[]; ms: number }
   | { kind: 'drawn'; id: number; page: number; bitmap: ImageBitmap; ms: number }
   | { kind: 'stale'; id: number }
+  /** Fonts asked for by a layout have arrived: laying out again shows them. `failed` lists families. */
+  | { kind: 'fonts-loaded'; failed: string[] }
   | { kind: 'failed'; id: number; error: EngineFailure };

@@ -8,9 +8,12 @@ import {
   insertText,
   isControl,
   joinBlocks,
+  type Marks,
+  marksAt,
   type Run,
   removeBlock,
   splitBlock,
+  splitRuns,
   type TemplateDocument,
   walkTemplate,
 } from '@pageloom/core';
@@ -18,7 +21,7 @@ import { measureStage } from '../rum/rum';
 import { newId } from './catalog';
 import { type Pos, type TextSelection, useEditor } from './store';
 import { caretBox, EMPTY_INDEX, hitText, lineAt, type TextIndex, verticalMove } from './text-index';
-import { segments, toDisplay, toModel } from './text-view';
+import { segments, shownText, toDisplay, toModel } from './text-view';
 
 let current: TextIndex = EMPTY_INDEX;
 export const setTextIndex = (index: TextIndex) => {
@@ -151,17 +154,40 @@ function removeRange(from: Pos, to: Pos, index: TextIndex) {
   };
 }
 
-function setCaret(pos: Pos, keepGoal = false) {
-  useEditor.getState().setText({ anchor: pos, focus: pos }, keepGoal);
-}
-
-/** Applies a change and puts the caret where `caret` says, as one undo step. */
-function edit(change: (t: TemplateDocument) => TemplateDocument, caret: Pos | (() => Pos)) {
+/**
+ * Applies a change and puts the caret where `caret` says, as one undo step, or as part of the last one
+ * when `group` is the same (typing on in one block).
+ */
+function edit(
+  change: (t: TemplateDocument) => TemplateDocument,
+  caret: Pos | (() => Pos),
+  group?: string,
+) {
   pendingKeystroke = performance.now();
-  if (useEditor.getState().run(change)) setCaret(typeof caret === 'function' ? caret() : caret);
+  if (useEditor.getState().run(change, group)) {
+    const pos = typeof caret === 'function' ? caret() : caret;
+    useEditor.getState().setText({ anchor: pos, focus: pos }, false, true);
+  }
 }
 
-type Edit = { change: (t: TemplateDocument) => TemplateDocument; caret: () => Pos };
+/** The marks typed text takes: the text's before the caret, with the pending marks over them. */
+export function typingMarks(template: TemplateDocument, at: Pos): Marks | undefined {
+  const pending = useEditor.getState().pending;
+  const own = marksAt(runsOf(template, at.block) ?? [], at.offset);
+  if (!pending) return own;
+  const marks: Record<string, unknown> = { ...own };
+  for (const [key, value] of Object.entries(pending)) {
+    if (value === null) delete marks[key];
+    else if (value !== undefined) marks[key] = value;
+  }
+  return marks as Marks;
+}
+
+type Edit = {
+  change: (t: TemplateDocument) => TemplateDocument;
+  caret: () => Pos;
+  group?: string;
+};
 
 function withoutSelection(then: (template: TemplateDocument, at: Pos) => Edit) {
   const { text, template } = useEditor.getState();
@@ -169,7 +195,7 @@ function withoutSelection(then: (template: TemplateDocument, at: Pos) => Edit) {
   const [from, to] = ordered(text);
   const removal = collapsed(text) ? (t: TemplateDocument) => t : removeRange(from, to, current);
   const next = then(template, from);
-  edit((t) => next.change(removal(t)), next.caret);
+  edit((t) => next.change(removal(t)), next.caret, collapsed(text) ? next.group : undefined);
 }
 
 export function typeText(value: string) {
@@ -189,9 +215,11 @@ export function typeText(value: string) {
     requestAnimationFrame(() => measureStage('editor.keystroke', performance.now() - asked));
   } else clearEcho();
   // Pasted lines become paragraphs; a canvas item keeps them as line breaks.
-  withoutSelection((_, at) => {
+  withoutSelection((template, at) => {
     let caret = at;
     const ids: string[] = [];
+    const pending = useEditor.getState().pending;
+    const marks = pending ? (typingMarks(template, at) ?? null) : undefined;
     const change = (t: TemplateDocument) => {
       let next = t;
       lines.forEach((line, i) => {
@@ -212,6 +240,7 @@ export function typeText(value: string) {
             target: { block: caret.block },
             at: caret.offset,
             text: clean,
+            ...(marks !== undefined && { marks }),
           });
           caret = { block: caret.block, offset: caret.offset + clean.length };
         }
@@ -225,6 +254,7 @@ export function typeText(value: string) {
         return change(t);
       },
       caret: () => caret,
+      ...(lines.length === 1 && { group: `type:${at.block}` }),
     };
   });
 }
@@ -271,10 +301,11 @@ export function erase(direction: -1 | 1, word = false) {
   const other = step(runs, at.offset, direction, word);
   if (other !== null) {
     const [from, to] = direction < 0 ? [other, at.offset] : [at.offset, other];
-    edit((t) => deleteText(t, { target: { block: at.block }, from, to }), {
-      block: at.block,
-      offset: from,
-    });
+    edit(
+      (t) => deleteText(t, { target: { block: at.block }, from, to }),
+      { block: at.block, offset: from },
+      `delete:${direction}:${at.block}`,
+    );
     return;
   }
   // At the block's edge: join with the neighbouring block.
@@ -386,4 +417,34 @@ export function selectAll() {
     anchor: { block: first, offset: 0 },
     focus: { block: last, offset: modelText(runsOf(template, last) ?? []).length },
   });
+}
+
+/**
+ * The selected text as plain text (spec section 7, plain-text clipboard): blocks on their own lines,
+ * fields as `{{path}}`, objects such as formulas left out.
+ */
+export function selectedText(): string {
+  const { text, template } = useEditor.getState();
+  if (!text || !template || collapsed(text)) return '';
+  const [from, to] = ordered(text);
+  const blocks = current.blocks;
+  const first = blocks.indexOf(from.block);
+  const last = blocks.indexOf(to.block);
+  const ids = first < 0 || last < 0 ? [from.block] : blocks.slice(first, last + 1);
+  return ids
+    .map((id) => {
+      const runs = runsOf(template, id) ?? [];
+      const end = id === to.block ? to.offset : modelText(runs).length;
+      const [head] = splitRuns(runs, end);
+      const [, middle] = splitRuns(head, id === from.block ? from.offset : 0);
+      return shownText(middle).replaceAll('\uFFFC', '');
+    })
+    .join('\n');
+}
+
+/** Cut: the selection goes to the clipboard and from the text. */
+export function cutSelection(): string {
+  const copied = selectedText();
+  if (copied) erase(-1);
+  return copied;
 }

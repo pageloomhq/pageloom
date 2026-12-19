@@ -6,6 +6,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { formatShortcut } from '../editor/format';
+import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
 import { Pages, useLayout } from '../editor/pages';
 import { RightPanel, removeSelected } from '../editor/right-panel';
@@ -93,6 +95,8 @@ function useShortcuts() {
       } else if (mod && event.key === '-') {
         event.preventDefault();
         zoomOut();
+      } else if (!typing && selection && formatShortcut(event)) {
+        event.preventDefault();
       } else if (!typing && selection && (event.key === 'Delete' || event.key === 'Backspace')) {
         event.preventDefault();
         removeSelected();
@@ -230,6 +234,7 @@ function Editor() {
   return (
     <div className="flex h-dvh flex-col">
       <Toolbar name={detail.data.name} workspaceId={workspaceId} templateId={templateId} />
+      <FormatBar workspaceId={workspaceId} />
       <Problem />
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">
         <LeftPanel />
