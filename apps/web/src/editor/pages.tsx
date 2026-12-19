@@ -9,6 +9,7 @@ import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
+import { ImageHandles } from './images';
 import { openObjectAt } from './popups';
 import { Ruler, type RulerFrame } from './rulers';
 import { useEditor } from './store';
@@ -108,7 +109,10 @@ function Overlay({
 }) {
   const mode = useEditor((state) => state.mode);
   const selection = useEditor((state) => state.selection);
-  const selected = page.boxes.filter((box) => box.id === selection);
+  // A picture in the flow shows its own frame with handles instead.
+  const selected = page.boxes.filter(
+    (box) => box.id === selection && (!box.picture || canvasItems.has(box.id)),
+  );
   const frames = mode === 'design' ? page.boxes.filter((box) => canvasItems.has(box.id)) : [];
   const px = (points: number) => points * scale;
   return (
@@ -455,6 +459,11 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                   <TextOverlay page={index} scale={scale} index={textIndex} />
                   <CellSelection page={page} scale={scale} />
                   {mode === 'document' && <ColumnHandles page={page} scale={scale} />}
+                  <ImageHandles
+                    page={page}
+                    scale={scale}
+                    canvasItems={tree?.canvasItems ?? NO_ITEMS}
+                  />
                 </div>
               </div>
             ))}

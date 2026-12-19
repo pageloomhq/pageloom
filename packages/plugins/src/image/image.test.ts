@@ -92,6 +92,18 @@ describe('image', () => {
     expect(tall.result.pages).toHaveLength(1);
   });
 
+  test('takes the width asked for in the flow, larger or smaller, within the column (adr/0153)', async () => {
+    const larger = await lay([image('small', { width: 180 })]);
+    expect(larger.commands[0]).toMatchObject({ x: 20, width: 180, height: 90 });
+    const smaller = await lay([image('wide', { width: 50 })]);
+    expect(smaller.commands[0]).toMatchObject({ width: 50, height: 25 });
+    const capped = await lay([image('small', { width: 500 })]);
+    expect(capped.commands[0]).toMatchObject({ width: 200, height: 100 });
+    // A frame decides the size: the width is not used there.
+    const framed = await lay([canvas(image('small', { width: 30 }), 120, 60)]);
+    expect(framed.commands[0]).toMatchObject({ width: 120, height: 60 });
+  });
+
   test('fits a frame as asked', () => {
     const natural = { width: 120, height: 60 };
     const frame = { width: 100, height: 100 };

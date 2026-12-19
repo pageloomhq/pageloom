@@ -33,10 +33,19 @@ function naturalSize(block: ImageBlock, ctx: MeasureContext) {
   return { width: width * PIXEL, height: height * PIXEL };
 }
 
+/** The size the picture asks for in the flow: its own, or the block's `width` (adr/0153). */
+function flowSize(block: ImageBlock, ctx: MeasureContext) {
+  const natural = naturalSize(block, ctx);
+  if (block.width === undefined || !(natural.width > 0)) return natural;
+  return { width: block.width, height: (natural.height * block.width) / natural.width };
+}
+
 export const image: BlockPlugin<ImageBlock, ImageContent> = {
   apiVersion: 1,
   type: 'image',
-  version: 1,
+  // Version 2 adds `width` (adr/0153); a version 1 block has none and lays out as before.
+  version: 2,
+  migrate: (block) => block as ImageBlock,
   schema: imageSchema,
   defaults: { source: { kind: 'asset', assetId: '' } },
   // Resampling and adjusting happen before the engine, which is not built (item I3).
@@ -47,7 +56,7 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
   dataPaths: ({ source }) => (source.kind === 'binding' ? [source.path] : []),
   resources: (block, _, values) => [{ kind: 'image', source: sourceOf(block, { values }) }],
   measure(block, ctx) {
-    const { width } = naturalSize(block, ctx);
+    const { width } = flowSize(block, ctx);
     return { min: Math.min(width, NARROWEST), max: width };
   },
   layout(block, ctx, width) {
@@ -65,7 +74,7 @@ export const image: BlockPlugin<ImageBlock, ImageContent> = {
         const detail = 'The spacing of its style leaves the picture no room on a page.';
         throw renderError('render.block_too_tall', id, detail);
       }
-      const placed = inFlow(natural, width, room, align);
+      const placed = inFlow(flowSize(block, ctx), width, room, align);
       picture = { ...placed, y: spaceBefore };
       shown = picture;
       height = spaceBefore + placed.height + spaceAfter;

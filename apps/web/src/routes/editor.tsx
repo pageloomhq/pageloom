@@ -13,7 +13,8 @@ import { Pages, useLayout } from '../editor/pages';
 import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
 import { type Mode, useEditor } from '../editor/store';
-import { ApiError, templates } from '../lib/api';
+import { getEngine } from '../engine/shared';
+import { ApiError, assets, templates } from '../lib/api';
 
 /** Saves this long after the last change. */
 const SAVE_AFTER = 800;
@@ -219,6 +220,10 @@ function Editor() {
   const sectionIndex = useEditor((state) =>
     Math.max(0, state.template?.sections.findIndex((s) => s.id === section) ?? 0),
   );
+  // Pictures in the template load from the workspace's assets.
+  useEffect(() => {
+    getEngine().setAssets(assets.base(workspaceId));
+  }, [workspaceId]);
   const { layout, error } = useLayout();
   useAutosave(workspaceId, templateId);
   useShortcuts();

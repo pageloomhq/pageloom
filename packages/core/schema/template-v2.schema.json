@@ -3554,6 +3554,10 @@
             "alt": {
               "type": "string"
             },
+            "width": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
             "align": {
               "patternProperties": {
                 "^x-": {}

@@ -214,6 +214,7 @@ export const block = union(
       ...baseOptional,
       fit: withDefault(oneOfStrings('contain', 'cover', 'stretch', 'none'), 'contain'),
       alt: string,
+      width: positive,
       align: withDefault(
         object<{ x: 'start' | 'center' | 'end'; y: 'start' | 'center' | 'end' }>()(
           { x: edgeAlign, y: edgeAlign },

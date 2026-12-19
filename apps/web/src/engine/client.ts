@@ -46,6 +46,8 @@ export interface EngineClient {
   ): void;
   /** The workspace's font faces, which the worker loads when a layout first uses them. */
   setFonts(faces: CatalogFace[]): void;
+  /** Where the workspace's pictures are, for templates that show them. */
+  setAssets(base: string | null): void;
   /** Called when fonts a layout asked for have arrived (lay out again) or failed, by family. */
   onFontsLoaded(handler: ((failed: string[]) => void) | null): void;
   dispose(): void;
@@ -172,6 +174,11 @@ export function createEngineClient(
       }
       const reply = await send<'drawn'>({ kind: 'draw', layout, page, scale } as never);
       return { bitmap: reply.bitmap, ms: reply.ms };
+    },
+    setAssets(base) {
+      void started.then(() =>
+        worker.postMessage({ kind: 'assets', id: next++, base } satisfies EngineRequest),
+      );
     },
     setFonts(faces) {
       void started.then(() =>
