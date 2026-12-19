@@ -21,8 +21,9 @@ import { useId, useMemo } from 'react';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
 import { type RightTab, useEditor } from './store';
+import { BoundTableProperties, RowsFromData } from './table-data';
 import { TableProperties } from './table-props';
-import { cellAt } from './tables';
+import { cellAt, tableOf } from './tables';
 import { buildTree, typeLabel } from './tree';
 
 type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
@@ -64,6 +65,8 @@ function Properties() {
   const block = findBlock(template, selection);
   const place = tree.places.get(selection);
   if (!block || !place) return null;
+  const cellTable = cellAt(template, selection)?.table;
+  const table = block.t === 'table' ? block : cellTable ? tableOf(template, cellTable) : undefined;
   const frame =
     place.canvas !== undefined && place.index !== undefined
       ? canvasFrame(template, place.canvas, place.index)
@@ -108,9 +111,13 @@ function Properties() {
         </div>
       )}
       {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
-      {(block.t === 'table' || cellAt(template, selection)) && (
-        <TableProperties selection={selection} />
+      {table && table.binding === undefined && (
+        <>
+          <TableProperties selection={selection} />
+          <RowsFromData table={table.id} />
+        </>
       )}
+      {table && table.binding !== undefined && <BoundTableProperties block={table} />}
       {frame && (
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">Position and size</legend>
@@ -132,7 +139,6 @@ function Properties() {
           </div>
         </fieldset>
       )}
-      <p className="text-sm text-fg-muted">Data settings arrive with the data panel.</p>
       <Button variant="outline" onClick={removeSelected} className="w-fit">
         <Trash2 aria-hidden /> Delete block
       </Button>

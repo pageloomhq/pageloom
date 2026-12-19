@@ -85,6 +85,10 @@ test('a math font is waited for; other scripts load in the background', async ()
   const normal = { weight: 400, style: 'normal' } as const;
   expect((await provider.fallbackFonts('Zmth', normal)).map((f) => f.id)).toEqual(['math']);
   expect(await provider.fallbackFonts('Arab', normal)).toEqual([]);
+  const before = fonts.loadedCount();
   await fonts.settled();
+  // A second layout that waits after the first one sees nothing loading, but the count moved on.
+  expect(await fonts.settled()).toBe(false);
+  expect(fonts.loadedCount()).toBeGreaterThan(before);
   expect((await provider.fallbackFonts('Arab', normal)).map((f) => f.id)).toEqual(['arab']);
 });

@@ -1590,6 +1590,165 @@ try {
     },
   );
 
+  await journey(
+    'fills a table from data: columns, formats, row styles and columns from a list',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      // The studio shows sample data read-only: seed a list through the draft API, then reload.
+      await page.evaluate(
+        async ([w, t]) => {
+          const url = `/v1/workspaces/${w}/templates/${t}`;
+          const body = (await (await fetch(url)).json()) as {
+            draft: Record<string, unknown>;
+            draftRevision: number;
+          };
+          const template = {
+            ...body.draft,
+            sampleData: {
+              ...(body.draft.sampleData as object),
+              lines: [
+                { name: 'Paper', qty: 12, price: 4.5, sales: [3, 4] },
+                { name: 'Ink', qty: 2, price: 30, sales: [1, 1] },
+              ],
+              months: [{ label: 'Jan' }, { label: 'Feb' }],
+            },
+          };
+          const saved = await fetch(`${url}/draft`, {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ template, revision: body.draftRevision }),
+          });
+          if (!saved.ok) throw new Error(`seed: ${saved.status} ${await saved.text()}`);
+        },
+        [workspaceId, templateId],
+      );
+      await page.reload();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      type Column = {
+        path?: string;
+        format?: { type: string; currency?: string };
+        align?: string;
+        header?: unknown;
+      };
+      type Table = {
+        id: string;
+        t: string;
+        binding?: string;
+        rows?: unknown[];
+        columns: Column[];
+        rowStyleWhen?: { when: string; style: { bold?: boolean } }[];
+        columnsFrom?: { binding: string; cell: { path: string }[]; insertAfter?: string };
+      };
+      const tables = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: { sections: { body: Table[] }[] };
+              }
+            ).draft.sections[0]?.body.filter((block) => block.t === 'table') ?? [],
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const input = page.getByTestId('text-input');
+      const before = (await tables()).map((table) => table.id);
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('/');
+      await page.keyboard.type('table');
+      await page.getByRole('dialog', { name: 'Insert' }).getByText('Table').first().waitFor();
+      await input.press('Enter');
+      await saved();
+      // The caret is in the first header cell: name the column after a field.
+      await page.keyboard.type('Name');
+      await saved();
+      const added = (await tables()).find((table) => !before.includes(table.id));
+      if (!added) throw new Error('no table');
+      const find = async () => (await tables()).find((table) => table.id === added.id) as Table;
+
+      await page.getByRole('tab', { name: 'Properties' }).click();
+      const rowsFrom = page.getByRole('group', { name: 'Rows from data' });
+      await rowsFrom.getByLabel('List', { exact: true }).selectOption('lines');
+      await rowsFrom.getByRole('button', { name: 'Fill rows from lines' }).click();
+      await saved();
+      let table = await find();
+      if (
+        table.binding !== 'lines' ||
+        table.rows !== undefined ||
+        table.columns[0]?.path !== 'name'
+      )
+        throw new Error(`bind: ${JSON.stringify(table)}`);
+
+      const data = page.getByRole('region', { name: 'Table data' });
+      await data.getByLabel('Column 2 value', { exact: true }).selectOption('price');
+      await data.getByLabel('Column 2 format', { exact: true }).selectOption('currency');
+      await data.getByLabel('Column 2 alignment', { exact: true }).selectOption('end');
+      await data.getByLabel('Column 2 currency code', { exact: true }).fill('usd');
+      await data.getByLabel('Column 2 footer', { exact: true }).click();
+      await saved();
+      table = await find();
+      const second = table.columns[1];
+      if (
+        second?.path !== 'price' ||
+        second.format?.type !== 'currency' ||
+        second.format.currency !== 'USD' ||
+        second.align !== 'end'
+      )
+        throw new Error(`column: ${JSON.stringify(second)}`);
+
+      // A row style: a broken condition is not saved; a good one is.
+      await data.getByRole('button', { name: 'Add row style' }).click();
+      const condition = data.getByLabel('Rule 1 condition', { exact: true });
+      await condition.fill('qty >');
+      await data.getByText('Row styles').click();
+      await condition.fill('qty > 10');
+      await data.getByText('Row styles').click();
+      await saved();
+      table = await find();
+      if (table.rowStyleWhen?.[0]?.when !== 'qty > 10' || !table.rowStyleWhen[0].style.bold)
+        throw new Error(`rule: ${JSON.stringify(table.rowStyleWhen)}`);
+
+      // A column for each month, its values from each line's sales.
+      await data.getByLabel('A column for each item of a list').click();
+      await saved();
+      await data.getByLabel('Columns list', { exact: true }).selectOption('months');
+      await data.getByLabel('Columns go after', { exact: true }).selectOption('name');
+      await saved();
+      table = await find();
+      if (
+        table.columnsFrom?.binding !== 'months' ||
+        table.columnsFrom.cell[0]?.path !== 'sales.$column' ||
+        table.columnsFrom.insertAfter !== 'name'
+      )
+        throw new Error(`columnsFrom: ${JSON.stringify(table.columnsFrom)}`);
+      await page.locator('[data-page="0"] canvas').first().waitFor();
+      if (
+        await page
+          .getByRole('alert')
+          .filter({ hasText: /error|could not/i })
+          .count()
+      )
+        throw new Error('the page did not lay out');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'table-data.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
