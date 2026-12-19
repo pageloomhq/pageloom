@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import fc, { type Arbitrary } from 'fast-check';
 import { parseLatex } from './parse';
 import { serializeLatex } from './serialize';
-import { BIG_OPS, FUNCTIONS, GREEK, MATRIX_KINDS, SPACES, SYMBOLS } from './symbols';
+import { ACCENTS, BIG_OPS, FUNCTIONS, GREEK, MATRIX_KINDS, SPACES, SYMBOLS } from './symbols';
 import type { Delim, MathNode, MathRow } from './types';
 
 const parsed = (latex: string): MathRow => {
@@ -46,6 +46,9 @@ const { tree } = fc.letrec<{ row: MathRow; node: MathNode; tree: MathRow }>((tie
     row().map((body): MathNode => ({ t: 'sup', body })),
     row().map((body): MathNode => ({ t: 'sub', body })),
     row().map((body): MathNode => ({ t: 'sqrt', body })),
+    fc
+      .record({ kind: fc.constantFrom(...ACCENTS), body: row() })
+      .map((r): MathNode => ({ t: 'accent', ...r })),
     fc.record({ index: row(), body: row() }).map((r): MathNode => ({ t: 'root', ...r })),
     fc
       .record({ left: fc.constantFrom(...DELIMS), right: fc.constantFrom(...DELIMS), body: row() })
@@ -217,5 +220,31 @@ describe('errors', () => {
       ),
       { numRuns: 3000 },
     );
+  });
+});
+
+describe('accents and aligned equations (adr/0158)', () => {
+  test('every accent reads and writes; other spellings become the canonical one', () => {
+    expect(parsed('\\hat{x}').items[0]).toEqual({
+      t: 'accent',
+      kind: 'hat',
+      body: { items: [{ t: 'char', v: 'x' }] },
+    });
+    expect(canonical('\\vec v')).toBe('\\vec{v}');
+    expect(canonical('\\overline{AB}')).toBe('\\bar{AB}');
+    expect(canonical('\\widehat{xy}')).toBe('\\hat{xy}');
+    expect(canonical('\\widetilde{n}')).toBe('\\tilde{n}');
+    expect(canonical('\\overrightarrow{AB}')).toBe('\\vec{AB}');
+    expect(canonical('\\ddot{y}+\\dot{x}^2')).toBe('\\ddot{y}+\\dot{x}^2');
+    expect(errorOf('\\hat').message).toMatch(/accent/i);
+    // Object keys are not commands.
+    expect(errorOf('\\constructor{x}').message).toMatch(/Unknown command/);
+  });
+
+  test('aligned equations are a grid kind', () => {
+    const latex = '\\begin{aligned} 2x+3 & =7 \\\\ x & =2 \\end{aligned}';
+    const [grid] = parsed(latex).items;
+    expect(grid).toMatchObject({ t: 'matrix', kind: 'aligned', rows: 2, cols: 2 });
+    expect(canonical(latex)).toBe(latex);
   });
 });

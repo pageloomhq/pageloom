@@ -46,3 +46,12 @@ test('every corpus formula has spoken text', async () => {
     if (parsed.ok) expect(speakMath(parsed.tree).length).toBeGreaterThan(0);
   }
 });
+
+test('accents and aligned equations (adr/0158)', () => {
+  expect(say('\\vec{v}')).toBe('vector v');
+  expect(say('\\hat{x}')).toBe('x hat');
+  expect(say('\\ddot{y}')).toBe('y double dot');
+  expect(say('\\begin{aligned} 2x &= 4 \\\\ x &= 2 \\end{aligned}')).toBe(
+    '2 aligned equations; 2 x equals 4; x equals 2; end equations',
+  );
+});

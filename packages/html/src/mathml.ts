@@ -2,6 +2,7 @@
 // LaTeX like any other formula. Elements outside the subset are reported, and the formula falls back to
 // its text.
 import {
+  type AccentKind,
   type BigOpName,
   type Delim,
   FUNCTIONS,
@@ -35,6 +36,15 @@ const CLOSING = new Set([')', ']', '}', '|', '‖', '⟩']);
 /** Characters the parser reads as they are. */
 const PLAIN = new Set([..."+-=<>()[]|,;.:!?'/*@"]);
 /** Grouping elements whose children are simply a row. */
+/** The marks `<mover>` puts over a formula, by the accent they are. */
+const ACCENT_MARKS = new Map<string, AccentKind>([
+  ...['^', 'ˆ', '\u0302'].map((m) => [m, 'hat'] as const),
+  ...['¯', '‾', '_', '―', '\u0305'].map((m) => [m, 'bar'] as const),
+  ...['→', '\u20d7'].map((m) => [m, 'vec'] as const),
+  ...['˙', '.', '\u0307'].map((m) => [m, 'dot'] as const),
+  ...['¨', '..', '\u0308'].map((m) => [m, 'ddot'] as const),
+  ...['~', '˜', '\u0303'].map((m) => [m, 'tilde'] as const),
+]);
 const ROWS = new Set(['mrow', 'mstyle', 'mpadded', 'mphantom', 'menclose', 'math']);
 
 const isLetter = (c: string) => (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
@@ -185,7 +195,7 @@ class Reader {
       case 'mmultiscripts':
         return this.multiscripts(parts);
       case 'mtable':
-        return [this.table(parts)];
+        return [this.table(parts, element.attrs.get('columnalign'))];
       default:
         if (ROWS.has(element.tag)) return this.items(parts);
         throw new Unsupported(`the element ${element.tag}`);
@@ -195,6 +205,10 @@ class Reader {
   scripts(element: ElementNode, parts: ElementNode[]): MathNode[] {
     const tag = element.tag;
     const base = this.node(parts[0] ?? element);
+    if (tag === 'mover' && base.length > 0 && parts[1]?.tag === 'mo') {
+      const kind = ACCENT_MARKS.get(contentOf(parts[1]).trim());
+      if (kind) return [{ t: 'accent', kind, body: row(base) }];
+    }
     const lowerFirst =
       tag === 'msub' || tag === 'munder' || tag === 'msubsup' || tag === 'munderover';
     const lower = lowerFirst ? this.one(parts[1], tag) : undefined;
@@ -233,14 +247,17 @@ class Reader {
     return out;
   }
 
-  table(rows: ElementNode[]): MathNode {
+  table(rows: ElementNode[], align?: string): MathNode {
     const lines = rows.filter((line) => line.tag === 'mtr' || line.tag === 'mlabeledtr');
     const cells = lines.map((line) => elements(line.children).filter((cell) => cell.tag === 'mtd'));
     const cols = Math.max(1, ...cells.map((line) => line.length));
     if (lines.length === 0) throw new Unsupported('an empty table');
+    // Columns aligned right, left, right … are aligned equations, as LaTeX's aligned writes them.
+    const aligns = (align ?? '').split(' ').filter(Boolean);
+    const isAligned = cols > 1 && aligns[0] === 'right' && aligns[1] === 'left';
     return {
       t: 'matrix',
-      kind: 'matrix',
+      kind: isAligned ? 'aligned' : 'matrix',
       rows: lines.length,
       cols,
       cells: cells.flatMap((line) =>

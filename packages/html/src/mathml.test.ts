@@ -68,10 +68,27 @@ describe('MathML Core', () => {
   });
 
   test('outside the subset: reported, and the text shown instead', () => {
-    const result = convert(`<p>${m('<mover><mi>x</mi><mo>^</mo></mover>')}</p>`);
+    const result = convert(`<p>${m('<munder><mi>x</mi><mo>_</mo></munder>')}</p>`);
     const runs = (inner(result.template.sections[0]?.body[0]) as Block & { runs: Run[] }).runs;
-    expect(runs).toEqual([{ r: 'text', text: 'x^' }]);
+    expect(runs).toEqual([{ r: 'text', text: 'x_' }]);
     expect(result.unsupported.some((item) => item.startsWith('MathML:'))).toBe(true);
+  });
+
+  test('accents over a formula and aligned tables (adr/0158)', () => {
+    expect(latexOf(m('<mover><mi>x</mi><mo>^</mo></mover>'))).toBe('\\hat{x}');
+    expect(
+      latexOf(m('<mover accent="true"><mrow><mi>A</mi><mi>B</mi></mrow><mo>→</mo></mover>')),
+    ).toBe('\\vec{AB}');
+    expect(
+      latexOf(m('<mover><mi>x</mi><mo>¯</mo></mover><mover><mi>y</mi><mo>¨</mo></mover>')),
+    ).toBe('\\bar{x}\\ddot{y}');
+    expect(
+      latexOf(
+        m(
+          '<mtable columnalign="right left"><mtr><mtd><mi>x</mi></mtd><mtd><mo>=</mo><mn>2</mn></mtd></mtr></mtable>',
+        ),
+      ),
+    ).toBe('\\begin{aligned} x & =2 \\end{aligned}');
   });
 
   test('every formula read is valid LaTeX', () => {

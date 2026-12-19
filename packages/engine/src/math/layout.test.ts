@@ -162,3 +162,43 @@ test('typical formulas lay out well under 2 ms each when warm', () => {
   for (let i = 0; i < 200; i++) lay(formula, 'display');
   expect((performance.now() - started) / 200).toBeLessThan(2);
 });
+
+test('accents: the font mark over one glyph, a rule for bar, raised over tall bodies (adr/0158)', () => {
+  for (const kind of ['hat', 'vec', 'dot', 'ddot', 'tilde']) {
+    const box = lay(`\\${kind}{x}`);
+    const [base, mark] = glyphs(box);
+    expect(base?.text).toBe('𝑥');
+    expect(mark?.glyph).not.toBe(0);
+    expect(box.ascent).toBeGreaterThan(lay('x').ascent);
+  }
+  const bar = lay('\\bar{x}');
+  expect(rules(bar)).toHaveLength(1);
+  expect(rules(bar)[0]?.width).toBeCloseTo(lay('x').width);
+  // Over a capital the mark sits higher than over a small letter.
+  const markY = (latex: string) => glyphs(lay(latex))[1]?.y ?? 0;
+  expect(markY('\\hat{A}')).toBeGreaterThan(markY('\\hat{x}'));
+  // A wide body gets a wider form when the font has one, centred over it.
+  const wide = lay('\\widehat{xyz}');
+  const mark = glyphs(wide).at(-1);
+  expect(mark).toBeDefined();
+  expect(
+    Math.abs(
+      (mark?.x ?? 0) +
+        ((font.box(mark?.glyph ?? 0).right + font.box(mark?.glyph ?? 0).left) * pt(1)) / 2 -
+        wide.width / 2,
+    ),
+  ).toBeLessThan(wide.width / 2);
+});
+
+test('aligned equations: left sides end, right sides start, at one line', () => {
+  const box = lay('\\begin{aligned} 2x+3 &= 7 \\\\ x &= 2 \\end{aligned}', 'display');
+  const equals = glyphs(box).filter((g) => g.text === '=');
+  expect(equals).toHaveLength(2);
+  expect(equals[0]?.x).toBeCloseTo(equals[1]?.x ?? 0);
+  // The relation keeps its space after the left side.
+  const left = glyphs(box).filter((g) => g.text === '𝑥');
+  expect(
+    (equals[1]?.x ?? 0) - ((left[1]?.x ?? 0) + font.box(left[1]?.glyph ?? 0).advance * pt(1)),
+  ).toBeGreaterThan(1);
+  expect(equals[0]?.y).toBeGreaterThan(equals[1]?.y ?? 0);
+});

@@ -1,5 +1,5 @@
 // The commands of the supported LaTeX subset (docs/specs/math-chem-design.md, section 4).
-import type { BigOpName, Delim, MatrixKind, SpaceName } from './types';
+import type { AccentKind, BigOpName, Delim, MatrixKind, SpaceName } from './types';
 
 export const GREEK = [
   'alpha',
@@ -157,7 +157,18 @@ export const MATRIX_KINDS: readonly MatrixKind[] = [
   'Bmatrix',
   'matrix',
   'cases',
+  'aligned',
 ];
+
+export const ACCENTS: readonly AccentKind[] = ['hat', 'bar', 'vec', 'dot', 'ddot', 'tilde'];
+
+/** Other spellings of the accents, read on the way in; the canonical LaTeX uses the kind's name. */
+export const ACCENT_ALIASES: ReadonlyMap<string, AccentKind> = new Map([
+  ['overline', 'bar'],
+  ['widehat', 'hat'],
+  ['widetilde', 'tilde'],
+  ['overrightarrow', 'vec'],
+]);
 
 export const SPACES: readonly SpaceName[] = [',', ':', ';', '!', 'quad', 'qquad'];
 

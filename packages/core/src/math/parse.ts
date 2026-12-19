@@ -3,6 +3,8 @@
 // position and a plain message, and nothing is thrown out of `parseLatex`.
 import { chemTokens } from './chem';
 import {
+  ACCENT_ALIASES,
+  ACCENTS,
   ASCII_CHARS,
   BIG_OPS,
   DELIM_LATEX,
@@ -16,7 +18,15 @@ import {
   SYMBOL_SET,
   TEXT_ESCAPES,
 } from './symbols';
-import type { BigOpName, Delim, MathNode, MathRow, MatrixKind, SpaceName } from './types';
+import type {
+  AccentKind,
+  BigOpName,
+  Delim,
+  MathNode,
+  MathRow,
+  MatrixKind,
+  SpaceName,
+} from './types';
 
 export interface LatexError {
   /** Index of the code unit where the problem is, from 0. */
@@ -46,6 +56,7 @@ const TEXT_UNESCAPE = new Map(Object.entries(TEXT_ESCAPES).map(([c, latex]) => [
 const SPACE_SET = new Set<string>(SPACES);
 const BIG_OP_SET = new Set<string>(BIG_OPS);
 const MATRIX_SET = new Set<string>(MATRIX_KINDS);
+const ACCENT_SET = new Set<string>(ACCENTS);
 
 /** Where a row stops: the parser checks these after skipping whitespace. */
 type Stop = 'end' | 'brace' | 'bracket' | 'right' | 'cell';
@@ -187,6 +198,8 @@ class Parser {
     if (SYMBOL_SET.has(name)) return [{ t: 'sym', name }];
     if (FUNCTION_SET.has(name)) return [{ t: 'fn', name }];
     if (BIG_OP_SET.has(name)) return [this.bigop(name as BigOpName)];
+    const accent = ACCENT_SET.has(name) ? (name as AccentKind) : ACCENT_ALIASES.get(name);
+    if (accent) return [{ t: 'accent', kind: accent, body: this.argument('The accent') }];
     switch (name) {
       case 'frac':
       case 'dfrac':
