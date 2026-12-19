@@ -609,6 +609,87 @@ try {
     },
   );
 
+  await journey(
+    'builds a table: grid picker, Tab between cells, merge and column resizing',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Cell = { colspan?: number; blocks: { runs?: { r: string; text?: string }[] }[] } | null;
+      type Table = { t: string; columns: { width?: unknown }[]; rows: Cell[][] };
+      const table = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: { sections: { body: Table[] }[] };
+              }
+            ).draft.sections[0]?.body.find((block) => block.t === 'table'),
+          [workspaceId, templateId],
+        );
+      const textOf = (cell: Cell) =>
+        (cell?.blocks ?? [])
+          .flatMap((block) => block.runs ?? [])
+          .map((run) => run.text ?? '')
+          .join('');
+      const saved = async () => {
+        await page.waitForTimeout(200);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const input = page.getByTestId('text-input');
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('Control+End');
+      await input.press('Enter');
+      // The grid picker inserts a 2 by 3 table with the caret in its first cell.
+      await page.getByRole('button', { name: 'Table' }).click();
+      await page.getByRole('button', { name: '2 by 3 table' }).click();
+      for (const [i, word] of ['Item', 'Qty', 'Price', 'Pen', '2', '5', 'Total'].entries()) {
+        await page.keyboard.type(word);
+        if (i < 6) await input.press('Tab');
+      }
+      await saved();
+      let found = await table();
+      const texts = found?.rows.map((row) => row.map(textOf).join(','));
+      if (texts?.join('/') !== 'Item,Qty,Price/Pen,2,5/Total,,')
+        throw new Error(`cells: ${JSON.stringify(texts)}`);
+      // Shift+Right from the end of a cell reaches the next: a cell selection, merged from the menu.
+      await input.press('Shift+ArrowRight');
+      await page.getByTestId('cell-selection').first().waitFor();
+      await page.getByRole('button', { name: 'Table' }).click();
+      await page.getByRole('menuitem', { name: 'Merge cells' }).click();
+      await saved();
+      found = await table();
+      if (found?.rows[2]?.[0]?.colspan !== 2 || found.rows[2]?.[1] !== null)
+        throw new Error(`merge: ${JSON.stringify(found?.rows[2])}`);
+      // Dragging a column edge sets the widths in points.
+      const handle = await page.getByTestId('column-handle').first().boundingBox();
+      if (!handle) throw new Error('no column handle');
+      await page.mouse.move(handle.x + handle.width / 2, handle.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(handle.x + handle.width / 2 + 60, handle.y + 10, { steps: 5 });
+      await page.mouse.up();
+      await saved();
+      found = await table();
+      const widths = found?.columns.map((column) => column.width) ?? [];
+      if (
+        !widths.every((width) => typeof width === 'number') ||
+        (widths[0] as number) <= (widths[1] as number)
+      )
+        throw new Error(`widths: ${JSON.stringify(widths)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'table.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

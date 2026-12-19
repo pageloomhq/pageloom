@@ -7,6 +7,7 @@ import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStor
 import { formatShortcut } from './format';
 import { openLinkEditor, popupKey } from './popups';
 import { useEditor } from './store';
+import { cellRange } from './tables';
 import { caretBox, selectionRects, type TextIndex } from './text-index';
 import { shownText } from './text-view';
 import {
@@ -82,6 +83,8 @@ export function TextOverlay({
       </>
     );
   }
+  // A cell selection is drawn by the table tools.
+  if (cellRange(template, text)) return null;
   const [from, to] = ordered(text, index);
   const rects = selectionRects(
     index,

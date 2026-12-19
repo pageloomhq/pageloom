@@ -86,6 +86,7 @@ import {
 } from './format';
 import { openLinkEditor } from './popups';
 import { useEditor } from './store';
+import { TableMenu } from './table-menu';
 
 /** Puts the focus back in the page's text, after the size box. */
 const backToText = () =>
@@ -786,6 +787,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       <Tool label="Insert link" onPress={openLinkEditor} disabled={!text}>
         <Link2 />
       </Tool>
+      <TableMenu disabled={!text} />
       <Divider />
       <Tool label="Clear formatting" onPress={clearMarks} disabled={disabled}>
         <RemoveFormatting />

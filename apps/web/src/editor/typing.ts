@@ -24,6 +24,7 @@ import {
 import { measureStage } from '../rum/rum';
 import { newId } from './catalog';
 import { type Pos, type TextSelection, useEditor } from './store';
+import { cellAt, cellRange, clearCellRange, rangeBlocks, tabInTable } from './tables';
 import { caretBox, EMPTY_INDEX, hitText, lineAt, type TextIndex, verticalMove } from './text-index';
 import { segments, shownText, toDisplay, toModel } from './text-view';
 
@@ -220,6 +221,17 @@ type Edit = {
 function withoutSelection(then: (template: TemplateDocument, at: Pos) => Edit) {
   const { text, template } = useEditor.getState();
   if (!text || !template) return;
+  const range = cellRange(template, text);
+  if (range) {
+    // Typing over selected cells empties them and goes on in the first.
+    clearCellRange(range);
+    const after = useEditor.getState();
+    if (after.text && after.template && collapsed(after.text)) {
+      const next = then(after.template, after.text.focus);
+      edit(next.change, next.caret);
+    }
+    return;
+  }
   const [from, to] = ordered(text);
   const removal = collapsed(text) ? (t: TemplateDocument) => t : removeRange(from, to, current);
   const next = then(template, from);
@@ -289,6 +301,10 @@ export function typeText(value: string) {
 
 export function enter(lineBreak = false) {
   const state = useEditor.getState();
+  // In a table cell, Enter is a line break (tables-lists.md), except in a list item.
+  if (state.template && state.text && cellAt(state.template, state.text.focus.block)) {
+    if (!listOf(blockOf(state.template, state.text.focus.block))) lineBreak = true;
+  }
   if (!lineBreak && state.template && state.text && collapsed(state.text)) {
     // Enter in an empty list item steps out one level, and out of the list from the first.
     const at = state.text.focus;
@@ -330,6 +346,11 @@ export function erase(direction: -1 | 1, word = false) {
   const { text, template } = useEditor.getState();
   if (!text || !template) return;
   if (!collapsed(text)) {
+    const range = cellRange(template, text);
+    if (range) {
+      clearCellRange(range);
+      return;
+    }
     const [from, to] = ordered(text);
     edit(removeRange(from, to, current), from);
     return;
@@ -363,6 +384,11 @@ export function erase(direction: -1 | 1, word = false) {
   const i = blocks.indexOf(at.block);
   const neighbour = blocks[i + direction];
   if (!neighbour) return;
+  // Text never joins across a table cell's edge.
+  const here = cellAt(template, at.block);
+  const there = cellAt(template, neighbour);
+  const key = (place: typeof here) => (place ? `${place.table}:${place.row}:${place.col}` : '');
+  if (key(here) !== key(there)) return;
   const [first, second] = direction < 0 ? [neighbour, at.block] : [at.block, neighbour];
   const length = modelText(runsOf(template, first) ?? []).length;
   edit((t) => joinBlocks(t, { first, second }), { block: first, offset: length });
@@ -501,8 +527,10 @@ export function cutSelection(): string {
 
 /** The text blocks the selection touches, in reading order. */
 export function touchedBlocks(): string[] {
-  const { text } = useEditor.getState();
+  const { text, template } = useEditor.getState();
   if (!text) return [];
+  const range = template && cellRange(template, text);
+  if (range && template) return rangeBlocks(template, range);
   const [from, to] = ordered(text);
   const first = current.blocks.indexOf(from.block);
   const last = current.blocks.indexOf(to.block);
@@ -516,6 +544,7 @@ export function touchedBlocks(): string[] {
 export function tab(outdent: boolean): boolean {
   const { template, text } = useEditor.getState();
   if (!template || !text) return false;
+  if (tabInTable(outdent)) return true;
   const ids = touchedBlocks();
   if (ids.some((id) => listOf(blockOf(template, id)))) {
     const keep = text;

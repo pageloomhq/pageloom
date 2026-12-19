@@ -66,6 +66,32 @@ export {
 } from './commands/inline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
 export { type UpdatePageSetupArgs, updatePageSetup } from './commands/sections';
+export {
+  type CellRange,
+  type ClearTableCellsArgs,
+  cellOfBlock,
+  clearTableCells,
+  type DeleteTableColumnArgs,
+  type DeleteTableRowArgs,
+  deleteTableColumn,
+  deleteTableRow,
+  expandCellRange,
+  type InsertTableColumnArgs,
+  type InsertTableRowArgs,
+  insertTableColumn,
+  insertTableRow,
+  type MergeTableCellsArgs,
+  mergeTableCells,
+  newTable,
+  type PlacedCell,
+  type SetTableColumnWidthsArgs,
+  type SplitTableCellArgs,
+  setTableColumnWidths,
+  splitTableCell,
+  TABLE_PICKER,
+  tableCellAt,
+  tableCells,
+} from './commands/tables';
 export { splitRuns, textLength } from './commands/text';
 export type { PdfmeAsset } from './convert/pdfme/context';
 export { convertPdfme, type PdfmeOptions, type PdfmeResult } from './convert/pdfme/convert';
