@@ -772,6 +772,34 @@
       "type": "object",
       "default": {}
     },
+    "sampleSets": {
+      "type": "array",
+      "items": {
+        "patternProperties": {
+          "^x-": {}
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "default": []
+    },
     "meta": {
       "type": "object",
       "default": {}

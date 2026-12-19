@@ -13,12 +13,15 @@ export const LIMITS = {
   keyLength: 200,
   /** UTF-8 bytes of the compact sample data. */
   sampleDataBytes: 1_048_576,
+  /** Named sample sets, and the UTF-8 bytes of all of them, compact (adr/0157). */
+  sampleSets: 20,
+  sampleSetsBytes: 4_194_304,
 } as const;
 
 export const MAX_ERRORS = 100;
 
 /** Properties holding free JSON, in which `t` does not mark a block. */
-const FREE_JSON = new Set(['meta', 'sampleData', 'dataSchema', 'props']);
+const FREE_JSON = new Set(['meta', 'sampleData', 'sampleSets', 'dataSchema', 'props']);
 /** Maps whose keys are chosen by the author, so a key such as `meta` means nothing there. */
 const NAMED_MAPS = new Set(['styles', 'components']);
 
@@ -108,6 +111,16 @@ export function checkLimits(input: unknown): PageloomError[] {
     const bytes = new TextEncoder().encode(JSON.stringify(sample)).length;
     if (bytes > LIMITS.sampleDataBytes) {
       errors.push(templateError('template.sample_data_size', 'sampleData'));
+    }
+  }
+  const sets = (input as { sampleSets?: unknown } | null)?.sampleSets;
+  if (errors.length === 0 && sets !== undefined) {
+    const bytes = new TextEncoder().encode(JSON.stringify(sets)).length;
+    if (
+      bytes > LIMITS.sampleSetsBytes ||
+      (Array.isArray(sets) && sets.length > LIMITS.sampleSets)
+    ) {
+      errors.push(templateError('template.sample_data_size', 'sampleSets'));
     }
   }
   return errors;

@@ -102,5 +102,9 @@ export type TemplateDocument = {
   computed?: Record<string, string>;
   dataSchema?: DataSchema;
   sampleData?: JsonObject;
+  /** More named sample data, also the template's test cases (adr/0157). `sampleData` is the default. */
+  sampleSets?: SampleSet[];
   meta?: JsonObject;
 };
+
+export type SampleSet = { id: string; name: string; data: JsonObject };

@@ -4,12 +4,15 @@ import {
   calculationProblem,
   type DataSchemaNode,
   type JsonObject,
+  type JsonValue,
+  type SampleSet,
   setTemplateData,
   validateData,
 } from '@pageloom/core';
 import { Button, Checkbox, Input, NativeSelect } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
+import { getEngine } from '../engine/shared';
 import { announce } from './a11y';
 import {
   calculationValues,
@@ -18,15 +21,18 @@ import {
   type FieldPath,
   fieldsOf,
   freshName,
+  freshSetId,
   isRequired,
   kindOf,
   nodeAt,
+  previewData,
   removeField,
   renameField,
   schemaFromSample,
   setField,
   setRequired,
 } from './data-model';
+import { relayoutPreview } from './pages';
 import { useEditor } from './store';
 
 const KINDS: { kind: FieldKind; label: string }[] = [
@@ -310,21 +316,22 @@ function Rules({
 export function SampleEditor() {
   const template = useEditor((state) => state.template);
   const run = useEditor((state) => state.run);
-  const text = useMemo(
-    () => JSON.stringify(template?.sampleData ?? {}, null, 2),
-    [template?.sampleData],
-  );
+  const chosen = useEditor((state) => state.dataSet);
+  const setDataSet = useEditor((state) => state.setDataSet);
+  const pickId = useId();
+  const sets = template?.sampleSets ?? [];
+  const current = sets.find((set) => set.id === chosen);
+  const data = current ? current.data : template?.sampleData;
+  const text = useMemo(() => JSON.stringify(data ?? {}, null, 2), [data]);
   const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const problems = useMemo(
-    () =>
-      template?.dataSchema
-        ? validateData(template.dataSchema, template.sampleData ?? {}).errors
-        : [],
-    [template?.dataSchema, template?.sampleData],
+    () => (template?.dataSchema ? validateData(template.dataSchema, data ?? {}).errors : []),
+    [template?.dataSchema, data],
   );
   if (!template) return null;
   const value = draft && draft.base === text ? draft.value : text;
+  const saveSets = (next: SampleSet[]) => run((t) => setTemplateData(t, { sampleSets: next }));
   const apply = () => {
     let parsed: unknown;
     try {
@@ -337,7 +344,12 @@ export function SampleEditor() {
       setProblem('Sample data is an object, in braces.');
       return;
     }
-    if (run((t) => setTemplateData(t, { sampleData: parsed as JsonObject }))) {
+    const done = current
+      ? saveSets(
+          sets.map((set) => (set.id === current.id ? { ...set, data: parsed as JsonObject } : set)),
+        )
+      : run((t) => setTemplateData(t, { sampleData: parsed as JsonObject }));
+    if (done) {
       setProblem(null);
       setDraft(null);
       announce('Sample data applied');
@@ -346,6 +358,66 @@ export function SampleEditor() {
   return (
     <section className="grid gap-2" aria-label="Sample data">
       <h3 className="text-sm font-semibold">Sample data</h3>
+      <div className="grid gap-1">
+        <label htmlFor={pickId} className="text-xs">
+          Preview with
+        </label>
+        <NativeSelect
+          id={pickId}
+          className="h-7 text-xs"
+          value={current?.id ?? ''}
+          onChange={(event) => setDataSet(event.target.value || null)}
+        >
+          <option value="">Default sample</option>
+          {sets.map((set) => (
+            <option key={set.id} value={set.id}>
+              {set.name}
+            </option>
+          ))}
+        </NativeSelect>
+        <div className="flex flex-wrap gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={sets.length >= 20}
+            onClick={() => {
+              const id = freshSetId(template);
+              const name = `Set ${sets.length + 1}`;
+              if (saveSets([...sets, { id, name, data: (data ?? {}) as JsonObject }])) {
+                setDataSet(id);
+                announce(`${name} made from the data shown`);
+              }
+            }}
+          >
+            <Plus aria-hidden /> New set
+          </Button>
+          {current && (
+            <>
+              <Input
+                aria-label="Set name"
+                className="h-8 w-28 text-xs"
+                defaultValue={current.name}
+                key={current.id + current.name}
+                onBlur={(event) => {
+                  const name = event.target.value.trim();
+                  if (name && name !== current.name)
+                    saveSets(sets.map((set) => (set.id === current.id ? { ...set, name } : set)));
+                  else event.target.value = current.name;
+                }}
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  if (saveSets(sets.filter((set) => set.id !== current.id))) setDataSet(null);
+                }}
+              >
+                <Trash2 aria-hidden /> Delete set
+              </Button>
+            </>
+          )}
+        </div>
+      </div>
       <textarea
         aria-label="Sample data JSON"
         spellCheck={false}
@@ -384,7 +456,90 @@ export function SampleEditor() {
           )}
         </div>
       )}
+      <CheckSets />
     </section>
+  );
+}
+
+interface SetResult {
+  id: string;
+  name: string;
+  problems: number;
+  pages?: number;
+  error?: string;
+}
+
+/**
+ * Every sample set as a test case: its data checked against the schema, then laid out by the
+ * preview's engine. Problems and page counts per set.
+ */
+function CheckSets() {
+  const template = useEditor((state) => state.template);
+  const [results, setResults] = useState<SetResult[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!template) return null;
+  const check = async () => {
+    setBusy(true);
+    const all = [
+      { id: '', name: 'Default sample', data: template.sampleData ?? {} },
+      ...(template.sampleSets ?? []),
+    ];
+    const found: SetResult[] = [];
+    try {
+      for (const set of all) {
+        const errors = template.dataSchema
+          ? validateData(template.dataSchema, set.data).errors
+          : [];
+        const result: SetResult = { id: set.id, name: set.name, problems: errors.length };
+        if (errors.length === 0) {
+          try {
+            const laid = await getEngine().layout(template, set.data as JsonValue);
+            result.pages = laid.pages.length;
+          } catch (error) {
+            result.error = (error as Error).message;
+          }
+        }
+        found.push(result);
+      }
+    } finally {
+      // The checks took the worker's place: the preview lays out again.
+      relayoutPreview();
+      setBusy(false);
+    }
+    setResults(found);
+    const failing = found.filter((r) => r.problems || r.error).length;
+    announce(
+      failing
+        ? `${failing} of ${found.length} sets have problems`
+        : `All ${found.length} sets pass`,
+    );
+  };
+  return (
+    <div className="grid gap-1">
+      <Button variant="outline" size="sm" className="w-fit" disabled={busy} onClick={check}>
+        Check every set
+      </Button>
+      {results && (
+        <table className="text-xs" aria-label="Sample set results" data-testid="set-results">
+          <tbody>
+            {results.map((r) => (
+              <tr key={r.id || 'default'} data-set={r.id || 'default'}>
+                <th scope="row" className="pr-2 text-left font-normal">
+                  {r.name}
+                </th>
+                <td className={r.problems || r.error ? 'text-danger' : 'text-fg-muted'}>
+                  {r.problems
+                    ? `${r.problems} ${r.problems === 1 ? 'problem' : 'problems'}`
+                    : r.error
+                      ? r.error
+                      : `${r.pages} ${r.pages === 1 ? 'page' : 'pages'}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }
 
@@ -395,7 +550,11 @@ export function CalculationsEditor() {
   const [name, setName] = useState('');
   const [expression, setExpression] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
-  const values = useMemo(() => (template ? calculationValues(template) : new Map()), [template]);
+  const dataSet = useEditor((state) => state.dataSet);
+  const values = useMemo(
+    () => (template ? calculationValues(template, previewData(template, dataSet)) : new Map()),
+    [template, dataSet],
+  );
   if (!template) return null;
   const computed = template.computed ?? {};
   const save = (next: Record<string, string>) => run((t) => setTemplateData(t, { computed: next }));

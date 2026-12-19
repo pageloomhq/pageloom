@@ -13,6 +13,7 @@ export type TemplateDocument = {
   computed: Record<string, string>;         // named calculations: grandTotal = subtotal + tax - discount
   dataSchema: DataSchema;                   // see data.md
   sampleData: Record<string, unknown>;
+  sampleSets?: { id: string; name: string; data: Record<string, unknown> }[];   // named sets, also test cases (adr/0157)
 };
 
 export type Section = {

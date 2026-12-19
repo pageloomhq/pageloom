@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { TemplateDocument } from '../model/types';
+import { validateTemplate } from '../model/validate';
 import { calculationProblem, setTemplateData } from './data';
 
 const doc = (): TemplateDocument => ({
@@ -33,5 +34,23 @@ describe('template data settings', () => {
     expect(() => setTemplateData(doc(), { computed: { '1x': 'a' } })).toThrow();
     expect(() => setTemplateData(doc(), { computed: { x: 'a +' } })).toThrow();
     expect(calculationProblem('grand_total', 'subtotal + tax')).toBeNull();
+  });
+
+  test('named sample sets: unique ids, a name, object data; valid in the template', () => {
+    const sets = [
+      { id: 'short', name: 'Short', data: { qty: 1 } },
+      { id: 'long', name: 'Long', data: { qty: 900 } },
+    ];
+    const t = setTemplateData(doc(), { sampleSets: sets });
+    expect(t.sampleSets).toEqual(sets);
+    expect(validateTemplate(t).ok).toBe(true);
+    expect(() => setTemplateData(doc(), { sampleSets: [sets[0], sets[0]] as never })).toThrow();
+    expect(() =>
+      setTemplateData(doc(), { sampleSets: [{ id: 'x y', name: 'n', data: {} }] }),
+    ).toThrow();
+    expect(() =>
+      setTemplateData(doc(), { sampleSets: [{ id: 'a', name: ' ', data: {} }] }),
+    ).toThrow();
+    expect('sampleSets' in setTemplateData(t, { sampleSets: [] })).toBe(false);
   });
 });

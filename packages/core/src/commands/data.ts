@@ -3,14 +3,18 @@
 import { checkDataSchema, type DataSchemaNode } from '../data/schema';
 import { parseExpression } from '../expressions/parse';
 import { LIMITS } from '../model/limits';
-import type { JsonObject, TemplateDocument } from '../model/types';
+import type { JsonObject, SampleSet, TemplateDocument } from '../model/types';
 import { CommandError } from './error';
 
 export type TemplateDataArgs = {
   dataSchema?: DataSchemaNode | null;
   sampleData?: JsonObject | null;
   computed?: Record<string, string> | null;
+  /** Named sample sets (adr/0157); an empty list or `null` removes them. */
+  sampleSets?: SampleSet[] | null;
 };
+
+const SET_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /** A calculation's name: a plain name expressions can refer to. */
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -64,6 +68,30 @@ export function setTemplateData(
         if (problem) throw new CommandError('command.invalid_value', { computed: name, problem });
       }
       next.computed = computed;
+    }
+  }
+  if (args.sampleSets !== undefined) {
+    const sets = args.sampleSets;
+    if (sets === null || sets.length === 0) delete next.sampleSets;
+    else {
+      if (sets.length > LIMITS.sampleSets)
+        throw new CommandError('command.invalid_value', { sampleSets: 'too many' });
+      const ids = new Set<string>();
+      for (const set of sets) {
+        if (!SET_ID.test(set.id) || ids.has(set.id))
+          throw new CommandError('command.invalid_value', { sampleSet: set.id });
+        if (!set.name.trim())
+          throw new CommandError('command.invalid_value', { sampleSet: set.id, name: '' });
+        if (!set.data || typeof set.data !== 'object' || Array.isArray(set.data))
+          throw new CommandError('command.invalid_value', {
+            sampleSet: set.id,
+            data: 'not an object',
+          });
+        ids.add(set.id);
+      }
+      if (new TextEncoder().encode(JSON.stringify(sets)).length > LIMITS.sampleSetsBytes)
+        throw new CommandError('command.invalid_value', { sampleSets: 'too large' });
+      next.sampleSets = sets;
     }
   }
   return next;

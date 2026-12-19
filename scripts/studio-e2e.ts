@@ -1913,7 +1913,7 @@ try {
   );
 
   await journey(
-    'edits the data: sample data, schema rules, calculations; problems match the API',
+    'edits the data: sample data, schema rules, calculations, named sets; problems match the API',
     page,
     async () => {
       // A template of its own: the shared one's fields would not all be in this schema, and
@@ -2018,6 +2018,51 @@ try {
       await saved();
       const value = await calc.getByTestId('value-total').textContent();
       if (value?.trim() !== '= 11') throw new Error(`calculation: ${value}`);
+
+      // A named set: made from the data shown, edited on its own, previewed, and checked with the rest.
+      await page.getByRole('button', { name: 'New set' }).click();
+      await saved();
+      await page.getByLabel('Set name').fill('Big order');
+      await page.getByLabel('Set name').press('Tab');
+      await json.fill(
+        JSON.stringify({
+          customer: { name: 'Bo', email: 'bo@example.com' },
+          qty: 100,
+          lines: [{ sku: 'Z', price: 1 }],
+        }),
+      );
+      await page.getByRole('button', { name: 'Apply sample data' }).click();
+      await saved();
+      await calc.getByTestId('value-total').filter({ hasText: '= 100' }).waitFor();
+      await page.getByRole('button', { name: 'New set' }).click();
+      await saved();
+      await json.fill(JSON.stringify({ customer: { name: 'No email' }, qty: 0, lines: [] }));
+      await page.getByRole('button', { name: 'Apply sample data' }).click();
+      await saved();
+      await page.getByRole('button', { name: 'Check every set' }).click();
+      const results = page.getByTestId('set-results');
+      await results.waitFor();
+      const rows = await results.locator('tr').allTextContents();
+      if (
+        rows.length !== 3 ||
+        !/Default sample.*page/.test(rows[0] ?? '') ||
+        !/Big order.*page/.test(rows[1] ?? '') ||
+        !/problem/.test(rows[2] ?? '')
+      )
+        throw new Error(`set results: ${rows.join(' | ')}`);
+      // Back to the default sample.
+      await page.getByLabel('Preview with').selectOption('');
+      await calc.getByTestId('value-total').filter({ hasText: '= 11' }).waitFor();
+      const sets = await page.evaluate(
+        async ([w, t]) =>
+          (
+            (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+              draft: { sampleSets?: { name: string }[] };
+            }
+          ).draft.sampleSets?.map((set) => set.name) ?? [],
+        [workspaceId, templateId] as const,
+      );
+      if (sets.join(',') !== 'Big order,Set 2') throw new Error(`saved sets: ${sets.join(',')}`);
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'data-panel.png') });
       }

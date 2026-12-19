@@ -4,9 +4,11 @@ import {
   calculationValues,
   changeKind,
   freshName,
+  freshSetId,
   isRequired,
   kindOf,
   nodeAt,
+  previewData,
   removeField,
   renameField,
   schemaFromSample,
@@ -84,4 +86,17 @@ test('calculations show their values on the sample data, or why not', () => {
   expect(values.get('total')).toEqual({ value: '5' });
   expect(values.get('double')).toEqual({ value: '10' });
   expect(values.get('broken')).toHaveProperty('problem');
+});
+
+test('the preview shows the chosen set, else the default sample; new set ids are free', () => {
+  const template = {
+    formatVersion: 2,
+    sections: [],
+    sampleData: { qty: 1 },
+    sampleSets: [{ id: 'set1', name: 'Big', data: { qty: 300 } }],
+  } as unknown as TemplateDocument;
+  expect(previewData(template, 'set1')).toEqual({ qty: 300 });
+  expect(previewData(template, null)).toEqual({ qty: 1 });
+  expect(previewData(template, 'gone')).toEqual({ qty: 1 });
+  expect(freshSetId(template)).toBe('set2');
 });
