@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type JsonValue, MOST_DATA_ERRORS, type PageloomError } from '@pageloom/core';
-import { generationJob, templateVersion, workspaceSettings } from '@pageloom/db';
+import { generationJob, organization, templateVersion, workspaceSettings } from '@pageloom/db';
 import { RenderError } from '@pageloom/engine';
 import {
   type BulkOutput,
@@ -12,8 +12,9 @@ import {
 } from '@pageloom/worker/bulk';
 import { createRenderPool, type RenderPool, RenderTimeout } from '@pageloom/worker/pool';
 import { withStamp, withTestMark } from '@pageloom/worker/test-mark';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import {
+  cron,
   HttpException,
   job,
   NotFoundException,
@@ -281,6 +282,58 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
 export const renderJob = job('render-bulk', run, {
   retry: { attempts: 3, backoff: 'exponential', delay: 30 },
 });
+
+/** A job running this long has been given up by its worker (adr/0150). */
+export const STUCK_AFTER_MS = 2 * 3600 * 1000;
+
+/**
+ * Fails the jobs whose worker gave up after its last try: temenos has no final-failure hook yet, so
+ * they would stay `running`. Their records are deleted and `job.failed` is sent; nothing is charged.
+ */
+export async function failStuckJobs(now = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - STUCK_AFTER_MS);
+  const workspaces = await db.select({ id: organization.id }).from(organization);
+  let failed = 0;
+  for (const { id } of workspaces) {
+    failed += await withTenant(id, async () => {
+      const stuck = await transaction(() =>
+        db
+          .select()
+          .from(generationJob)
+          .where(and(eq(generationJob.status, 'running'), lt(generationJob.startedAt, before))),
+      );
+      for (const row of stuck) {
+        await transaction(async () => {
+          await db
+            .update(generationJob)
+            .set({
+              status: 'failed',
+              finishedAt: now,
+              inputKey: null,
+              error: { code: 'JOB_ABANDONED', message: 'The job stopped after its last try.' },
+            })
+            .where(and(eq(generationJob.id, row.id), eq(generationJob.status, 'running')));
+          await emitWebhook('job.failed', {
+            jobId: row.id,
+            templateId: row.templateId,
+            code: 'JOB_ABANDONED',
+          });
+        });
+        if (row.inputKey) await storage.delete(row.inputKey).catch(() => {});
+      }
+      return stuck.length;
+    });
+  }
+  return failed;
+}
+
+export const failStuckJobsCron = cron(
+  'fail-stuck-jobs',
+  '*/15 * * * *',
+  async function failStuck() {
+    await failStuckJobs();
+  },
+);
 
 // The records are kept only encrypted, and only until the job has run (docs/design/backend.md,
 // "Privacy"). They are never logged.

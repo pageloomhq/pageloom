@@ -128,3 +128,34 @@ describe.skipIf(!hasDatabase)('jobs', () => {
     expect((await stranger.call(jobs(stranger), { body })).status).toBe(404);
   });
 });
+
+describe.skipIf(!hasDatabase)('stuck jobs', () => {
+  it('fails a job whose worker gave up, once, without charging it', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann);
+    const { SQL } = await import('bun');
+    const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+    const jobId = Bun.randomUUIDv7();
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${ann.workspaceId}, true)`;
+      await tx`insert into generation_job (id, template_id, version_id, output, records, file_name, status, started_at)
+        select ${jobId}, ${id}, v.id, 'zip', 3, 'x.zip', 'running', now() - interval '3 hours'
+        from template_version v where v.template_id = ${id}`;
+    });
+    await sql.close();
+    const before = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`)))
+      .balance;
+    for (let run = 0; run < 2; run += 1) {
+      const cron = Bun.spawn(['bun', 'test/run-cron.ts', 'fail-stuck-jobs'], {
+        cwd: `${import.meta.dir}/../../..`,
+        env: process.env,
+        stderr: 'pipe',
+      });
+      expect(await cron.exited, await new Response(cron.stderr).text()).toBe(0);
+    }
+    const job = await json(await ann.call(`${jobs(ann)}/${jobId}`));
+    expect(job).toMatchObject({ status: 'failed', error: { code: 'JOB_ABANDONED' } });
+    const after = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`))).balance;
+    expect(after).toBe(before);
+  }, 60_000);
+});

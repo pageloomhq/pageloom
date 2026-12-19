@@ -1,5 +1,6 @@
 // The golden cases: the slice renders a template, and the spikes build their pages in code.
 import { join } from 'node:path';
+import { withStamp } from '../apps/worker/src/test-mark';
 import type { DisplayList } from '../packages/display-list/src/index';
 import { htmlToTemplate } from '../packages/html/src/index';
 import { type PrintOptions, printTemplate } from '../packages/print/src/index';
@@ -92,6 +93,37 @@ const folderCase = (
     return { pages: displayLists, fonts, pdf, images };
   },
 });
+
+/**
+ * Post-processing (adr/0148): a watermark placed by the worker, and a page of another PDF copied
+ * before the document's own. A password is not shown: its keys are random for each file.
+ */
+const postProcessing: GoldenCase = {
+  name: 'post-processing',
+  async build() {
+    const folder = join(import.meta.dir, '../tests/golden/invoice-values');
+    const read = (file: string) => Bun.file(join(folder, file)).json();
+    const [template, data] = await Promise.all([read('template.json'), read('data.json')]);
+    const cover = new Uint8Array(
+      await Bun.file(
+        join(import.meta.dir, '../tests/golden/backgrounds/assets/form.pdf'),
+      ).arrayBuffer(),
+    );
+    const stamped = withStamp(template, {
+      text: 'COPY',
+      opacity: 0.2,
+      angle: -30,
+      color: '#b91c1c',
+    });
+    const options = {
+      ...(await allFontOptions(await readAssets(folder), [])),
+      copied: { before: [cover], after: [] },
+    };
+    const { displayLists, pdf, images } = await renderDocument(options, stamped, data);
+    const fonts = (await allFontFiles()).map(({ file, data }) => ({ id: file, data }));
+    return { pages: displayLists, fonts, pdf, images };
+  },
+};
 
 /** A page of the HTML corpus, `tests/corpus/html/<file>.html`, through the HTML renderer. */
 const htmlCase = (file: string): GoldenCase => ({
@@ -336,6 +368,7 @@ export const CASES: GoldenCase[] = [
   goldenCase('text-shrink', async (resources) => textShrinkPage(resources.fonts), 8),
   math,
   chem,
+  postProcessing,
 ];
 
 /** Compared between canvas and PDF only; they have no approved snapshots. */
@@ -343,6 +376,9 @@ export const CASES: GoldenCase[] = [
 export const CANVAS_CASES: GoldenCase[] = [
   // The canvas shows the trim box, without the bleed and marks a printer gets (adr/0129).
   // It shows inks by the plain conversion, where a reader uses a colour profile (adr/0130).
-  ...CASES.filter(({ name }) => !['backgrounds', 'print-bleed', 'print-cmyk'].includes(name)),
+  // Copied pages are another file's, shown as a grey sheet like a background.
+  ...CASES.filter(
+    ({ name }) => !['backgrounds', 'print-bleed', 'print-cmyk', 'post-processing'].includes(name),
+  ),
   goldenCase('drawing', async (resources) => drawingPage(resources.fonts)),
 ];

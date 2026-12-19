@@ -34,9 +34,9 @@ the public API reference. Found and fixed:
 - **Low:** the platform admin grant route is hidden from `/docs`.
 
 Accepted for now: copied pages (`prepend`/`append`) are free and test keys may use them, because
-they are the workspace's own uploads. Job error rows keep the engine's messages. A job that fails
-three times with an unexpected error stays `running`, because temenos has no final-failure hook
-yet (reported upstream).
+they are the workspace's own uploads. Job error rows keep the engine's messages. Because temenos has no final-failure hook yet
+(reported upstream), a cron (`fail-stuck-jobs`, every 15 minutes) fails a job still `running` two
+hours after it started, with `JOB_ABANDONED`, deletes its records and sends `job.failed`.
 
 ## Load test
 
