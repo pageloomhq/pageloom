@@ -30,6 +30,10 @@ export interface LintIssue {
 export interface TemplateSummary {
   id: string;
   name: string;
+  /** `''` for the top, else folder names joined by `/`. */
+  folder: string;
+  /** Lower case labels. */
+  tags: string[];
   kind: 'designed' | 'html';
   draftRevision: number;
   latestVersion: number | null;

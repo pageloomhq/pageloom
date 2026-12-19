@@ -1,5 +1,15 @@
 // Calls to the Pageloom api from the studio: same origin (Vite proxies in development), with the Better
 // Auth session cookie. Errors keep the api's code so screens can explain them.
+import type {
+  Credits,
+  Deployment,
+  TemplateDetail,
+  TemplateSummary,
+  VersionSummary,
+} from '@pageloom/sdk';
+
+export type { Credits, Deployment, TemplateDetail, TemplateSummary, VersionSummary };
+
 export class ApiError extends Error {
   override name = 'ApiError';
   constructor(
@@ -11,23 +21,37 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
+type Query = Record<string, string | number | undefined>;
+
+export async function api<T>(
+  path: string,
+  init: { method?: string; body?: unknown; query?: Query } = {},
+): Promise<T> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(init.query ?? {})) {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  }
+  const url = params.size ? `${path}?${params}` : path;
+  const response = await fetch(url, {
+    method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
     credentials: 'same-origin',
-    headers: {
-      ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...init.headers,
-    },
+    headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { code?: string; message?: string };
+    const body = (await response.json().catch(() => ({}))) as {
+      code?: string;
+      message?: string;
+      error?: { code?: string; message?: string };
+    };
+    const error = body.error ?? body;
     throw new ApiError(
       response.status,
-      body.code ?? 'HTTP_ERROR',
-      body.message ?? response.statusText,
+      error.code ?? 'HTTP_ERROR',
+      error.message ?? response.statusText,
     );
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
 
@@ -35,5 +59,115 @@ export interface SessionInfo {
   user: { id: string; name: string; email: string };
 }
 
-/** The signed-in user, or null. */
-export const getSession = () => api<SessionInfo | null>('/api/auth/get-session');
+export interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  role: string;
+}
+
+export interface ApiKey {
+  id: string;
+  name: string;
+  mode: 'live' | 'test';
+  preview: string;
+  scopes: string[];
+  environment: 'staging' | 'production' | null;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  status: 'active' | 'expired' | 'revoked';
+}
+
+export interface AuditEvent {
+  id: string;
+  seq: number;
+  action: string;
+  actorId: string | null;
+  actorType: string;
+  targetType: string;
+  targetId: string | null;
+  changes: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export const SCOPES = ['read', 'generate', 'templates', 'release', 'webhooks', 'audit'] as const;
+export type Environment = 'staging' | 'production';
+
+const ws = (workspaceId: string) => `/v1/workspaces/${encodeURIComponent(workspaceId)}`;
+const tpl = (workspaceId: string, templateId: string) =>
+  `${ws(workspaceId)}/templates/${encodeURIComponent(templateId)}`;
+
+export const auth = {
+  session: () => api<SessionInfo | null>('/api/auth/get-session'),
+  signIn: (email: string, password: string) =>
+    api('/api/auth/sign-in/email', { body: { email, password } }),
+  signUp: (name: string, email: string, password: string) =>
+    api('/api/auth/sign-up/email', { body: { name, email, password } }),
+  signOut: () => api('/api/auth/sign-out', { body: {} }),
+};
+
+export const workspaces = {
+  list: () => api<Workspace[]>('/v1/workspaces'),
+};
+
+export const templates = {
+  list: (workspaceId: string, query: { q?: string; folder?: string; tag?: string } = {}) =>
+    api<TemplateSummary[]>(`${ws(workspaceId)}/templates`, { query }),
+  get: (workspaceId: string, templateId: string) =>
+    api<TemplateDetail>(tpl(workspaceId, templateId)),
+  create: (workspaceId: string, input: { name: string; folder?: string; tags?: string[] }) =>
+    api<TemplateDetail>(`${ws(workspaceId)}/templates`, { body: input }),
+  update: (
+    workspaceId: string,
+    templateId: string,
+    input: { name?: string; folder?: string; tags?: string[] },
+  ) => api<TemplateSummary>(tpl(workspaceId, templateId), { method: 'PATCH', body: input }),
+  publish: (workspaceId: string, templateId: string) =>
+    api<VersionSummary>(`${tpl(workspaceId, templateId)}/publish`, { method: 'POST' }),
+  versions: (workspaceId: string, templateId: string) =>
+    api<VersionSummary[]>(`${tpl(workspaceId, templateId)}/versions`),
+  deployments: (workspaceId: string, templateId: string) =>
+    api<Deployment[]>(`${tpl(workspaceId, templateId)}/deployments`),
+  deploy: (workspaceId: string, templateId: string, environment: Environment, version: number) =>
+    api<Deployment>(`${tpl(workspaceId, templateId)}/environments/${environment}`, {
+      method: 'PUT',
+      body: { version },
+    }),
+  rollback: (workspaceId: string, templateId: string, environment: Environment) =>
+    api<Deployment>(`${tpl(workspaceId, templateId)}/environments/${environment}/rollback`, {
+      method: 'POST',
+    }),
+};
+
+export const apiKeys = {
+  list: (workspaceId: string) => api<ApiKey[]>(`${ws(workspaceId)}/api-keys`),
+  create: (
+    workspaceId: string,
+    input: { name: string; mode: 'live' | 'test'; scopes: string[]; environment?: Environment },
+  ) => api<ApiKey & { key: string }>(`${ws(workspaceId)}/api-keys`, { body: input }),
+  renew: (workspaceId: string, keyId: string) =>
+    api<ApiKey & { key: string }>(`${ws(workspaceId)}/api-keys/${keyId}/renew`, { body: {} }),
+  revoke: (workspaceId: string, keyId: string) =>
+    api<ApiKey>(`${ws(workspaceId)}/api-keys/${keyId}`, { method: 'DELETE' }),
+};
+
+export const credits = {
+  get: (workspaceId: string) => api<Credits>(`${ws(workspaceId)}/credits`),
+};
+
+export const audit = {
+  list: (
+    workspaceId: string,
+    query: { action?: string | undefined; before?: number | undefined } = {},
+  ) =>
+    api<{ events: AuditEvent[]; next: number | null }>(`${ws(workspaceId)}/audit-events`, {
+      query: { ...query, limit: 50 },
+    }),
+  verify: (workspaceId: string) =>
+    api<{ ok: boolean; events: number; brokenAt: number | null }>(
+      `${ws(workspaceId)}/audit-events/verify`,
+    ),
+  exportUrl: (workspaceId: string) => `${ws(workspaceId)}/audit-events/export`,
+};

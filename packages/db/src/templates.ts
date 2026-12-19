@@ -1,6 +1,7 @@
 // Templates, their immutable published versions and what each environment serves (build item 3.2).
 // All are workspace-owned: `tenant_id` with row-level security (adr/0133).
 import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns';
+import { sql } from 'drizzle-orm';
 import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { organization, user } from './auth';
 
@@ -14,6 +15,10 @@ export const template = pgTable(
     id: text('id').primaryKey(),
     tenantId: workspace(),
     name: text('name').notNull(),
+    /** Where the dashboard files it: `''` for the top, else names joined by `/`, such as `Finance/Invoices`. */
+    folder: text('folder').notNull().default(''),
+    /** Free labels for filtering, lower case, without duplicates. */
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
     /** The draft: compact canonical JSON (model v2). */
     draft: text('draft').notNull(),
     /** Goes up by one on every save; a save names the revision it started from. */
@@ -22,7 +27,11 @@ export const template = pgTable(
     createdAt: time('created_at').notNull().defaultNow(),
     updatedAt: time('updated_at').notNull().defaultNow(),
   },
-  (t) => [index('template_tenant_idx').on(t.tenantId), tenantPolicy()],
+  (t) => [
+    index('template_tenant_idx').on(t.tenantId),
+    index('template_folder_idx').on(t.tenantId, t.folder),
+    tenantPolicy(),
+  ],
 ).enableRLS();
 
 /**

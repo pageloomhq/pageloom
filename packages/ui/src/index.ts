@@ -1,4 +1,5 @@
 // @pageloom/ui: the studio's UI kit (build item 4.1). Import '@pageloom/ui/styles.css' once in the app.
+export { Alert, type AlertProps } from './components/alert';
 export { Badge, type BadgeProps, badgeVariants } from './components/badge';
 export { Button, type ButtonProps, buttonVariants } from './components/button';
 export {
@@ -9,6 +10,7 @@ export {
   CardHeader,
   CardTitle,
 } from './components/card';
+export { Checkbox } from './components/checkbox';
 export {
   Dialog,
   DialogClose,
@@ -31,8 +33,18 @@ export {
 } from './components/dropdown-menu';
 export { Input } from './components/input';
 export { Label } from './components/label';
+export { NativeSelect } from './components/select';
 export { Separator } from './components/separator';
 export { Switch } from './components/switch';
+export {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './components/table';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
 export { ThemeMenu } from './components/theme-menu';
 export {

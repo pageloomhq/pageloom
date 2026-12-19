@@ -41,5 +41,6 @@ export async function withPage<T>(
   }
 }
 
+export type { Page } from 'playwright-core';
 /** The pinned Chromium driver, for checks that serve their own pages (such as the studio bench). */
 export { chromium } from 'playwright-core';

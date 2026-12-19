@@ -1,23 +1,128 @@
-// The studio's routes, written in code (no route generator). Each feature is its own lazy chunk, so the
-// first visit downloads only the shell and the screen it opens (docs/design/editor.md, "Loading").
+// The studio's routes, written in code (no route generator). Screens other than the template list are
+// lazy chunks, so the first visit downloads only the shell and the screen it opens (editor.md, "Loading").
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, createRouter } from '@tanstack/react-router';
-import { HomePage } from './routes/home';
-import { AppShell } from './shell';
+import {
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+  useRouterState,
+} from '@tanstack/react-router';
+import { useEffect } from 'react';
+import { sessionQuery, workspacesQuery } from './lib/queries';
+import { SignInPage, SignUpPage } from './routes/auth';
+import { TemplatesPage } from './routes/templates';
+import { RumOverlay } from './rum/overlay';
+import { setRumRoute } from './rum/rum';
+import { WorkspaceShell } from './shell';
+
+/** The template list's filters, kept in the address so a filtered list can be shared. */
+export interface TemplateSearch {
+  q?: string | undefined;
+  folder?: string | undefined;
+  tag?: string | undefined;
+}
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
-const rootRoute = createRootRouteWithContext<RouterContext>()({ component: AppShell });
+function Root() {
+  // Samples are filed under the matched route's pattern, never the filled-in path.
+  const pattern = useRouterState({ select: (state) => state.matches.at(-1)?.fullPath ?? '/' });
+  useEffect(() => setRumRoute(pattern), [pattern]);
+  return (
+    <>
+      <Outlet />
+      <RumOverlay />
+    </>
+  );
+}
 
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage });
+const rootRoute = createRootRouteWithContext<RouterContext>()({ component: Root });
+
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-in',
+  validateSearch: (search: Record<string, unknown>): { next?: string | undefined } =>
+    typeof search.next === 'string' && search.next.startsWith('/') ? { next: search.next } : {},
+  component: SignInPage,
+});
+
+const signUpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-up',
+  component: SignUpPage,
+});
+
+/** `/` opens the first workspace, or signing in. */
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  beforeLoad: async ({ context }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session) throw redirect({ to: '/sign-in' });
+    const [first] = await context.queryClient.fetchQuery(workspacesQuery);
+    if (!first) throw redirect({ to: '/preview' });
+    throw redirect({ to: '/w/$workspaceId/templates', params: { workspaceId: first.id } });
+  },
+});
+
+const workspaceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/w/$workspaceId',
+  beforeLoad: async ({ context, location }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session) throw redirect({ to: '/sign-in', search: { next: location.href } });
+    return { session };
+  },
+  component: WorkspaceShell,
+});
+
+const templatesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/templates',
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q?: string; folder?: string; tag?: string } => {
+    const out: { q?: string; folder?: string; tag?: string } = {};
+    for (const key of ['q', 'folder', 'tag'] as const) {
+      if (typeof search[key] === 'string' && search[key]) out[key] = search[key];
+    }
+    return out;
+  },
+  component: TemplatesPage,
+});
+
+const templateRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/templates/$templateId',
+}).lazy(() => import('./routes/template').then((module) => module.Route));
+
+const keysRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/keys' }).lazy(() =>
+  import('./routes/keys').then((module) => module.Route),
+);
+
+const usageRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/usage' }).lazy(() =>
+  import('./routes/usage').then((module) => module.Route),
+);
+
+const auditRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/audit' }).lazy(() =>
+  import('./routes/audit').then((module) => module.Route),
+);
 
 const previewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/preview' }).lazy(() =>
   import('./routes/preview').then((module) => module.Route),
 );
 
-const routeTree = rootRoute.addChildren([homeRoute, previewRoute]);
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  signInRoute,
+  signUpRoute,
+  workspaceRoute.addChildren([templatesRoute, templateRoute, keysRoute, usageRoute, auditRoute]),
+  previewRoute,
+]);
 
 export function createStudioRouter(queryClient: QueryClient) {
   return createRouter({ routeTree, context: { queryClient }, defaultPreload: 'intent' });

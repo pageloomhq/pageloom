@@ -10,8 +10,10 @@ import {
   ResolveQuery,
   TemplateDetail,
   TemplateError,
+  TemplateListQuery,
   TemplateParams,
   TemplateSummary,
+  TemplateUpdate,
   VersionDetail,
   VersionParams,
   VersionSummary,
@@ -31,8 +33,9 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   tag: 'Templates',
   errors: TemplateError,
 })
-  .get('/', () => templatesService.list(), {
+  .get('/', ({ query }) => templatesService.list(query), {
     params: t.Object({ workspaceId: t.String() }),
+    query: TemplateListQuery,
     guard: read,
     response: t.Array(TemplateSummary),
   })
@@ -47,6 +50,15 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     params: TemplateParams,
     guard: read,
     response: TemplateDetail,
+  })
+  .patch('/:templateId', ({ params, body }) => templatesService.update(params.templateId, body), {
+    params: TemplateParams,
+    body: TemplateUpdate,
+    guard: write,
+    response: TemplateSummary,
+    detail: {
+      description: 'Renames the template, moves it to another folder or changes its tags.',
+    },
   })
   .put(
     '/:templateId/draft',

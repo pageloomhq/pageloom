@@ -181,7 +181,12 @@ export class Pageloom {
       request.signal?.addEventListener('abort', stop, { once: true });
       let response: Response;
       try {
-        response = await o.fetch(url, { method, headers, body, signal: timeout.signal });
+        response = await o.fetch(url, {
+          method,
+          headers,
+          body: body ?? null,
+          signal: timeout.signal,
+        });
       } catch (failure) {
         if (request.signal?.aborted) throw failure;
         if (attempt >= retries) {
@@ -280,8 +285,12 @@ export interface ImportInput {
 }
 
 class Templates extends Part {
-  list(options: CallOptions = {}): Promise<TemplateSummary[]> {
-    return this.client.call('GET', this.path('/templates'), options);
+  /** Newest first; `folder` includes the folders inside it, `q` matches part of the name. */
+  list(
+    query: { q?: string; folder?: string; tag?: string } = {},
+    options: CallOptions = {},
+  ): Promise<TemplateSummary[]> {
+    return this.client.call('GET', this.path('/templates'), { ...options, query });
   }
 
   get(templateId: string, options: CallOptions = {}): Promise<TemplateDetail> {
@@ -289,10 +298,22 @@ class Templates extends Part {
   }
 
   create(
-    input: { name: string; template?: TemplateJson },
+    input: { name: string; template?: TemplateJson; folder?: string; tags?: string[] },
     options: CallOptions = {},
   ): Promise<TemplateDetail> {
     return this.client.call('POST', this.path('/templates'), { ...options, json: input });
+  }
+
+  /** Renames, moves to another folder or changes the tags. */
+  update(
+    templateId: string,
+    input: { name?: string; folder?: string; tags?: string[] },
+    options: CallOptions = {},
+  ): Promise<TemplateSummary> {
+    return this.client.call('PATCH', this.path(`/templates/${enc(templateId)}`), {
+      ...options,
+      json: input,
+    });
   }
 
   /** Saves the draft; `revision` is the one you started from (409 `DRAFT_CHANGED` otherwise). */

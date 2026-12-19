@@ -199,6 +199,45 @@ describe.skipIf(!hasDatabase)('templates', () => {
     expect((await ann.call(`${base(ann)}/${created.id}/resolve`)).status).toBe(400);
   });
 
+  it('files templates in folders with tags, and finds them by name, folder or tag', async () => {
+    const ann = await signUp('Ann');
+    const make = async (name: string, folder: string, tags: string[]) => {
+      const response = await ann.call(base(ann), { body: { name, folder, tags } });
+      expect(response.status).toBe(201);
+      return json(response);
+    };
+    const invoice = await make('Invoice 100%', 'Finance/Invoices', ['Billing', 'billing', ' EU ']);
+    expect(invoice.folder).toBe('Finance/Invoices');
+    expect(invoice.tags).toEqual(['billing', 'eu']);
+    await make('Quote', 'Finance', ['sales']);
+    await make('Letter', '', []);
+    await make('Financed loan', 'Finance-old', []);
+
+    const names = async (query: string) =>
+      (await json(await ann.call(`${base(ann)}${query}`)))
+        .map((t: { name: string }) => t.name)
+        .sort();
+    expect(await names('?folder=Finance')).toEqual(['Invoice 100%', 'Quote']);
+    expect(await names('?folder=Finance/Invoices')).toEqual(['Invoice 100%']);
+    expect(await names('?tag=BILLING')).toEqual(['Invoice 100%']);
+    expect(await names('?q=voice')).toEqual(['Invoice 100%']);
+    // `%` and `_` are matched as written.
+    expect(await names('?q=100%25')).toEqual(['Invoice 100%']);
+    expect(await names('?q=_')).toEqual([]);
+
+    for (const folder of ['/Finance', 'Finance/', 'a//b', 'a/b/c/d/e/f']) {
+      expect((await ann.call(base(ann), { body: { name: 'x', folder } })).status).toBe(400);
+    }
+
+    const moved = await ann.call(`${base(ann)}/${invoice.id}`, {
+      method: 'PATCH',
+      body: { name: 'Invoice', folder: 'Archive', tags: ['old'] },
+    });
+    expect(moved.status).toBe(200);
+    expect(await json(moved)).toMatchObject({ name: 'Invoice', folder: 'Archive', tags: ['old'] });
+    expect(await names('?folder=Archive')).toEqual(['Invoice']);
+  });
+
   it('lets viewers read but not write', async () => {
     const owner = await signUp('Olive');
     const viewer = await signUp('Victor');

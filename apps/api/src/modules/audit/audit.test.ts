@@ -32,6 +32,7 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/jobs': 'job.started',
   'PATCH /v1/workspaces/:workspaceId/settings': 'workspace.settings_changed',
   'POST /v1/workspaces/:workspaceId/templates': 'template.created',
+  'PATCH /v1/workspaces/:workspaceId/templates/:templateId': 'template.updated',
   'PUT /v1/workspaces/:workspaceId/templates/:templateId/draft': 'template.draft_saved',
   'PUT /v1/workspaces/:workspaceId/templates/:templateId/environments/:environment':
     'template.deployed',
