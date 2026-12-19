@@ -11,7 +11,7 @@ import {
 import { template, templateDeployment, templateVersion } from '@pageloom/db';
 import { checkRequires, computeRequires, engineVersion, LATEST_PROFILE } from '@pageloom/engine';
 import { builtinPlugins } from '@pageloom/plugins';
-import { and, asc, desc, eq, max } from 'drizzle-orm';
+import { and, arrayContains, asc, desc, eq, ilike, max, or, type SQL } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
@@ -22,9 +22,12 @@ import {
   type DraftSaved,
   type Environment,
   type LintIssue as LintIssueShape,
+  type NewTemplate,
   type TemplateDetail,
   TemplateError,
+  type TemplateListQuery,
   type TemplateSummary,
+  type TemplateUpdate,
   type VersionDetail,
   type VersionSummary,
 } from './templates.schema';
@@ -79,6 +82,14 @@ const issues = (list: LintIssue[]): Static<typeof LintIssueShape>[] =>
 function blank(): TemplateDocument {
   return build.template([build.section([])], { fonts: BUILTIN_FONTS });
 }
+
+/** Text for an `ilike` pattern, matched as written: `%`, `_` and `\\` lose their meaning. */
+const likeText = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
+
+/** Lower case, trimmed, each once, in the order given. */
+const cleanTags = (tags: readonly string[]) => [
+  ...new Set(tags.map((tag) => tag.trim().toLowerCase()).filter(Boolean)),
+];
 
 async function row(templateId: string) {
   const [found] = await db.select().from(template).where(eq(template.id, templateId));
@@ -138,6 +149,8 @@ async function summary(
   return {
     id: found.id,
     name: found.name,
+    folder: found.folder,
+    tags: found.tags,
     kind: found.draft.startsWith('{"kind":"html"') ? 'html' : 'designed',
     draftRevision: found.draftRevision,
     latestVersion: latest?.number ?? null,
@@ -166,9 +179,26 @@ async function versionByNumber(templateId: string, number: number) {
 }
 
 export const templatesService = {
-  async list(): Promise<Static<typeof TemplateSummary>[]> {
+  async list(
+    query: Static<typeof TemplateListQuery> = {},
+  ): Promise<Static<typeof TemplateSummary>[]> {
+    const where: SQL[] = [];
+    if (query.q) where.push(ilike(template.name, `%${likeText(query.q)}%`));
+    if (query.folder) {
+      where.push(
+        or(
+          eq(template.folder, query.folder),
+          ilike(template.folder, `${likeText(query.folder)}/%`),
+        ) as SQL,
+      );
+    }
+    if (query.tag) where.push(arrayContains(template.tags, [query.tag.toLowerCase()]));
     return transaction(async () => {
-      const rows = await db.select().from(template).orderBy(desc(template.updatedAt));
+      const rows = await db
+        .select()
+        .from(template)
+        .where(where.length ? and(...where) : undefined)
+        .orderBy(desc(template.updatedAt));
       const out = [];
       for (const found of rows) out.push(await summary(found));
       return out;
@@ -177,13 +207,20 @@ export const templatesService = {
 
   async create(
     userId: string,
-    input: { name: string; template?: Record<string, unknown> },
+    input: Static<typeof NewTemplate>,
   ): Promise<Static<typeof TemplateDetail>> {
     const doc = input.template === undefined ? blank() : checked(input.template);
     return transaction(async () => {
       const [created] = await db
         .insert(template)
-        .values({ id: Bun.randomUUIDv7(), name: input.name, draft: toJson(doc), createdBy: userId })
+        .values({
+          id: Bun.randomUUIDv7(),
+          name: input.name,
+          folder: input.folder ?? '',
+          tags: cleanTags(input.tags ?? []),
+          draft: toJson(doc),
+          createdBy: userId,
+        })
         .returning();
       const found = created as typeof template.$inferSelect;
       await audit({
@@ -192,6 +229,39 @@ export const templatesService = {
         changes: { name: { after: found.name } },
       });
       return { ...(await summary(found)), draft: doc, warnings: issues(lint(doc)) };
+    });
+  },
+
+  /** Renames, moves or relabels; only what changed is audited. */
+  async update(
+    templateId: string,
+    input: Static<typeof TemplateUpdate>,
+  ): Promise<Static<typeof TemplateSummary>> {
+    return transaction(async () => {
+      const before = await row(templateId);
+      const next = {
+        name: input.name ?? before.name,
+        folder: input.folder ?? before.folder,
+        tags: input.tags === undefined ? before.tags : cleanTags(input.tags),
+      };
+      const changes: Record<string, { before: unknown; after: unknown }> = {};
+      for (const key of ['name', 'folder', 'tags'] as const) {
+        if (JSON.stringify(before[key]) !== JSON.stringify(next[key])) {
+          changes[key] = { before: before[key], after: next[key] };
+        }
+      }
+      if (Object.keys(changes).length === 0) return summary(before);
+      const [updated] = await db
+        .update(template)
+        .set({ ...next, updatedAt: new Date() })
+        .where(eq(template.id, templateId))
+        .returning();
+      await audit({
+        action: 'template.updated',
+        target: { type: 'template', id: templateId },
+        changes,
+      });
+      return summary(updated as typeof template.$inferSelect);
     });
   },
 

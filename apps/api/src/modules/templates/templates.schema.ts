@@ -17,9 +17,26 @@ export const LintIssue = t.Object({
   path: t.Optional(t.String()),
 });
 
+/** `''` for the top, else up to 5 names joined by `/`. */
+export const Folder = t.String({
+  maxLength: 300,
+  pattern: '^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$',
+  description: 'Where the dashboard files the template: `""` for the top, or names joined by `/`.',
+});
+
+export const Tags = t.Array(
+  t.String({ minLength: 1, maxLength: 40, pattern: '^[^,\\x00-\\x1f]+$' }),
+  {
+    maxItems: 20,
+    description: 'Labels for filtering; stored lower case, without duplicates.',
+  },
+);
+
 export const TemplateSummary = t.Object({
   id: t.String(),
   name: t.String(),
+  folder: t.String(),
+  tags: t.Array(t.String()),
   /** `html` for an HTML template, else `designed`. */
   kind: t.Union([t.Literal('designed'), t.Literal('html')]),
   draftRevision: t.Integer(),
@@ -39,6 +56,23 @@ export const TemplateDetail = t.Composite([
 export const NewTemplate = t.Object({
   name: t.String({ minLength: 1, maxLength: 200 }),
   template: t.Optional(TemplateJson),
+  folder: t.Optional(Folder),
+  tags: t.Optional(Tags),
+});
+
+/** Renames, moves or relabels a template; the draft is saved with `PUT .../draft`. */
+export const TemplateUpdate = t.Object({
+  name: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  folder: t.Optional(Folder),
+  tags: t.Optional(Tags),
+});
+
+export const TemplateListQuery = t.Object({
+  /** Part of the name, any case. */
+  q: t.Optional(t.String({ maxLength: 200 })),
+  /** This folder and the folders inside it. */
+  folder: t.Optional(Folder),
+  tag: t.Optional(t.String({ maxLength: 40 })),
 });
 
 export const DraftSave = t.Object({

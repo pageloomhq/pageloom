@@ -1380,6 +1380,35 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 300,
+              "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+              "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1394,6 +1423,8 @@
                     "required": [
                       "id",
                       "name",
+                      "folder",
+                      "tags",
                       "kind",
                       "draftRevision",
                       "latestVersion",
@@ -1406,6 +1437,15 @@
                       },
                       "name": {
                         "type": "string"
+                      },
+                      "folder": {
+                        "type": "string"
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
                       },
                       "kind": {
                         "type": "string",
@@ -1788,6 +1828,23 @@
                     "patternProperties": {
                       "^(.*)$": {}
                     }
+                  },
+                  "folder": {
+                    "maxLength": 300,
+                    "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+                    "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "maxItems": 20,
+                    "description": "Labels for filtering; stored lower case, without duplicates.",
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "^[^,\\x00-\\x1f]+$",
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -1809,6 +1866,23 @@
                     "type": "object",
                     "patternProperties": {
                       "^(.*)$": {}
+                    }
+                  },
+                  "folder": {
+                    "maxLength": 300,
+                    "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+                    "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "maxItems": 20,
+                    "description": "Labels for filtering; stored lower case, without duplicates.",
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "^[^,\\x00-\\x1f]+$",
+                      "type": "string"
                     }
                   }
                 }
@@ -1832,6 +1906,23 @@
                     "patternProperties": {
                       "^(.*)$": {}
                     }
+                  },
+                  "folder": {
+                    "maxLength": 300,
+                    "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+                    "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "maxItems": 20,
+                    "description": "Labels for filtering; stored lower case, without duplicates.",
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "^[^,\\x00-\\x1f]+$",
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -1848,6 +1939,8 @@
                   "required": [
                     "id",
                     "name",
+                    "folder",
+                    "tags",
                     "kind",
                     "draftRevision",
                     "latestVersion",
@@ -1862,6 +1955,15 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "folder": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     },
                     "kind": {
                       "type": "string",
@@ -2273,6 +2375,8 @@
                   "required": [
                     "id",
                     "name",
+                    "folder",
+                    "tags",
                     "kind",
                     "draftRevision",
                     "latestVersion",
@@ -2287,6 +2391,15 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "folder": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     },
                     "kind": {
                       "type": "string",
@@ -2658,6 +2771,499 @@
           }
         },
         "operationId": "getV1WorkspacesByWorkspaceIdTemplatesByTemplateId"
+      },
+      "patch": {
+        "tags": [
+          "Templates"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Renames the template, moves it to another folder or changes its tags.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folder": {
+                    "maxLength": 300,
+                    "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+                    "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "maxItems": 20,
+                    "description": "Labels for filtering; stored lower case, without duplicates.",
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "^[^,\\x00-\\x1f]+$",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folder": {
+                    "maxLength": 300,
+                    "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+                    "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "maxItems": 20,
+                    "description": "Labels for filtering; stored lower case, without duplicates.",
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "^[^,\\x00-\\x1f]+$",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "folder": {
+                    "maxLength": 300,
+                    "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
+                    "description": "Where the dashboard files the template: `\"\"` for the top, or names joined by `/`.",
+                    "type": "string"
+                  },
+                  "tags": {
+                    "maxItems": 20,
+                    "description": "Labels for filtering; stored lower case, without duplicates.",
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "pattern": "^[^,\\x00-\\x1f]+$",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "folder",
+                    "tags",
+                    "kind",
+                    "draftRevision",
+                    "latestVersion",
+                    "environments",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "folder": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "designed",
+                        "html"
+                      ]
+                    },
+                    "draftRevision": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "latestVersion": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "environments": {
+                      "type": "object",
+                      "required": [
+                        "staging",
+                        "production"
+                      ],
+                      "properties": {
+                        "staging": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "production": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "updatedAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "PIN_ONE",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "NOT_DEPLOYED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT_CHANGED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchV1WorkspacesByWorkspaceIdTemplatesByTemplateId"
       }
     },
     "/v1/workspaces/{workspaceId}/templates/{templateId}/draft": {
@@ -22926,6 +23532,8 @@
                   "required": [
                     "id",
                     "name",
+                    "folder",
+                    "tags",
                     "kind",
                     "draftRevision",
                     "latestVersion",
@@ -22941,6 +23549,15 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "folder": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     },
                     "kind": {
                       "type": "string",

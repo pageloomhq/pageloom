@@ -63,6 +63,7 @@
         "@pageloom/engine": "workspace:*",
         "@pageloom/plugins": "workspace:*",
         "@pageloom/print-fonts-noto": "workspace:*",
+        "@pageloom/sdk": "workspace:*",
         "@pageloom/ui": "workspace:*",
         "@tanstack/react-query": "5.108.4",
         "@tanstack/react-router": "1.170.46",

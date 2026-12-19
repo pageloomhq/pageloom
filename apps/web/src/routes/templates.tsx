@@ -1,0 +1,386 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@pageloom/ui';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Folder, FolderOpen, Pencil, Plus, Search } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { ApiError, type TemplateSummary, templates } from '../lib/api';
+import { folderTree, parseTags, timeAgo } from '../lib/format';
+
+/** Name, folder and tags of a new template or one being changed. */
+function TemplateForm({
+  initial,
+  submitLabel,
+  pending,
+  error,
+  onSubmit,
+}: {
+  initial: { name: string; folder: string; tags: string[] };
+  submitLabel: string;
+  pending: boolean;
+  error: unknown;
+  onSubmit(value: { name: string; folder: string; tags: string[] }): void;
+}) {
+  const [name, setName] = useState(initial.name);
+  const [folder, setFolder] = useState(initial.folder);
+  const [tags, setTags] = useState(initial.tags.join(', '));
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    onSubmit({
+      name: name.trim(),
+      folder: folder
+        .split('/')
+        .map((part) => part.trim())
+        .filter(Boolean)
+        .join('/'),
+      tags: parseTags(tags),
+    });
+  };
+  return (
+    <form className="grid gap-3" onSubmit={submit}>
+      <div className="grid gap-1.5">
+        <Label htmlFor="template-name">Name</Label>
+        <Input
+          id="template-name"
+          required
+          maxLength={200}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="template-folder">Folder</Label>
+        <Input
+          id="template-folder"
+          placeholder="Finance/Invoices"
+          aria-describedby="folder-hint"
+          value={folder}
+          onChange={(e) => setFolder(e.target.value)}
+        />
+        <p id="folder-hint" className="text-xs text-fg-muted">
+          Leave empty for the top. Use / for folders inside folders.
+        </p>
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="template-tags">Tags</Label>
+        <Input
+          id="template-tags"
+          placeholder="billing, eu"
+          aria-describedby="tags-hint"
+          value={tags}
+          onChange={(e) => setTags(e.target.value)}
+        />
+        <p id="tags-hint" className="text-xs text-fg-muted">
+          Separate tags with commas.
+        </p>
+      </div>
+      {error ? (
+        <Alert variant="danger">
+          {error instanceof ApiError ? error.message : 'Something went wrong.'}
+        </Alert>
+      ) : null}
+      <DialogFooter>
+        <Button type="submit" disabled={pending}>
+          {submitLabel}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function NewTemplateDialog({ workspaceId, folder }: { workspaceId: string; folder: string }) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const create = useMutation({
+    mutationFn: (input: { name: string; folder: string; tags: string[] }) =>
+      templates.create(workspaceId, input),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ['templates', workspaceId] });
+      setOpen(false);
+      await navigate({
+        to: '/w/$workspaceId/templates/$templateId',
+        params: { workspaceId, templateId: created.id },
+      });
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button onClick={() => setOpen(true)}>
+        <Plus /> New template
+      </Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New template</DialogTitle>
+          <DialogDescription>It starts as a blank A4 page.</DialogDescription>
+        </DialogHeader>
+        <TemplateForm
+          initial={{ name: '', folder, tags: [] }}
+          submitLabel="Create"
+          pending={create.isPending}
+          error={create.error}
+          onSubmit={(value) => create.mutate(value)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function EditTemplateDialog({
+  workspaceId,
+  template,
+}: {
+  workspaceId: string;
+  template: TemplateSummary;
+}) {
+  const [open, setOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const update = useMutation({
+    mutationFn: (input: { name: string; folder: string; tags: string[] }) =>
+      templates.update(workspaceId, template.id, input),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['templates', workspaceId] });
+      setOpen(false);
+    },
+  });
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Rename or move ${template.name}`}
+        onClick={() => setOpen(true)}
+      >
+        <Pencil />
+      </Button>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit “{template.name}”</DialogTitle>
+          <DialogDescription>
+            Rename it, move it to another folder or change its tags.
+          </DialogDescription>
+        </DialogHeader>
+        <TemplateForm
+          initial={template}
+          submitLabel="Save"
+          pending={update.isPending}
+          error={update.error}
+          onSubmit={(value) => update.mutate(value)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type Filters = { q?: string; folder?: string; tag?: string };
+
+/** The filters without empty ones, so the address stays short. */
+function clean(filters: Record<string, string | undefined>): Filters {
+  const out: Filters = {};
+  for (const key of ['q', 'folder', 'tag'] as const) {
+    const value = filters[key];
+    if (value) out[key] = value;
+  }
+  return out;
+}
+
+function environmentBadges(template: TemplateSummary) {
+  const { staging, production } = template.environments;
+  return (
+    <span className="flex flex-wrap gap-1">
+      {production !== null && <Badge variant="success">production v{production}</Badge>}
+      {staging !== null && <Badge variant="outline">staging v{staging}</Badge>}
+      {production === null && staging === null && (
+        <Badge>
+          {template.latestVersion === null
+            ? 'Draft only'
+            : `v${template.latestVersion} not deployed`}
+        </Badge>
+      )}
+    </span>
+  );
+}
+
+export function TemplatesPage() {
+  const { workspaceId } = useParams({ from: '/w/$workspaceId' });
+  const search = useSearch({ from: '/w/$workspaceId/templates' });
+  const navigate = useNavigate({ from: '/w/$workspaceId/templates' });
+  const [text, setText] = useState(search.q ?? '');
+  // Search as the person types, a moment after they stop.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if ((search.q ?? '') !== text)
+        navigate({ search: (prev) => clean({ ...prev, q: text }), replace: true });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [text, search.q, navigate]);
+
+  const all = useQuery({
+    queryKey: ['templates', workspaceId],
+    queryFn: () => templates.list(workspaceId),
+  });
+  const filtered = useQuery({
+    queryKey: ['templates', workspaceId, search],
+    queryFn: () => templates.list(workspaceId, search),
+    placeholderData: (previous) => previous,
+  });
+  const folders = folderTree((all.data ?? []).map((template) => template.folder));
+  const tags = [...new Set((all.data ?? []).flatMap((template) => template.tags))].sort();
+  const pick = (next: { folder?: string | undefined; tag?: string | undefined }) =>
+    navigate({ search: (prev) => clean({ ...prev, ...next }) });
+
+  return (
+    <div className="grid h-full grid-cols-[13rem_1fr]">
+      <aside aria-label="Folders and tags" className="border-r p-3">
+        <h2 className="mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">Folders</h2>
+        <ul className="grid gap-0.5">
+          <li>
+            <button
+              type="button"
+              aria-current={search.folder === undefined ? 'true' : undefined}
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
+              onClick={() => pick({ folder: undefined })}
+            >
+              <FolderOpen className="size-4" aria-hidden /> All templates
+            </button>
+          </li>
+          {folders.map((folder) => {
+            const depth = folder.split('/').length - 1;
+            return (
+              <li key={folder}>
+                <button
+                  type="button"
+                  aria-current={search.folder === folder ? 'true' : undefined}
+                  className="flex w-full items-center gap-2 truncate rounded-md py-1 pr-2 text-left hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
+                  style={{ paddingLeft: `${0.5 + depth}rem` }}
+                  onClick={() => pick({ folder })}
+                >
+                  <Folder className="size-4 shrink-0" aria-hidden />
+                  <span className="truncate">{folder.split('/').at(-1)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {tags.length > 0 && (
+          <>
+            <h2 className="mt-4 mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">Tags</h2>
+            <div className="flex flex-wrap gap-1 px-2">
+              {tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  aria-pressed={search.tag === tag}
+                  className="rounded-sm border px-1.5 py-0.5 text-xs hover:bg-surface-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg"
+                  onClick={() => pick({ tag: search.tag === tag ? undefined : tag })}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </aside>
+      <section className="grid content-start gap-4 p-6" aria-labelledby="templates-title">
+        <div className="flex items-center gap-3">
+          <h1 id="templates-title" className="text-2xl font-semibold">
+            {search.folder ? search.folder.split('/').join(' / ') : 'Templates'}
+          </h1>
+          <span className="ml-auto" />
+          <div className="relative w-64">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-fg-muted"
+            />
+            <Input
+              aria-label="Search templates by name"
+              placeholder="Search by name"
+              className="pl-8"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+          </div>
+          <NewTemplateDialog workspaceId={workspaceId} folder={search.folder ?? ''} />
+        </div>
+        {filtered.isError ? (
+          <Alert variant="danger">
+            The templates could not be loaded: {(filtered.error as Error).message}
+          </Alert>
+        ) : filtered.data && filtered.data.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-10 text-center text-fg-muted">
+            {search.q || search.folder || search.tag
+              ? 'No template matches.'
+              : 'No templates yet. Create the first one.'}
+          </div>
+        ) : (
+          <Table aria-busy={filtered.isFetching}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Folder</TableHead>
+                <TableHead>Tags</TableHead>
+                <TableHead>Serving</TableHead>
+                <TableHead>Changed</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(filtered.data ?? []).map((template) => (
+                <TableRow key={template.id}>
+                  <TableCell>
+                    <Link
+                      to="/w/$workspaceId/templates/$templateId"
+                      params={{ workspaceId, templateId: template.id }}
+                      className="font-medium hover:underline"
+                    >
+                      {template.name}
+                    </Link>
+                    {template.kind === 'html' && (
+                      <Badge variant="outline" className="ml-2">
+                        HTML
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-fg-muted">{template.folder || '—'}</TableCell>
+                  <TableCell>
+                    <span className="flex flex-wrap gap-1">
+                      {template.tags.map((tag) => (
+                        <Badge key={tag}>{tag}</Badge>
+                      ))}
+                    </span>
+                  </TableCell>
+                  <TableCell>{environmentBadges(template)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-fg-muted">
+                    {timeAgo(template.updatedAt)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <EditTemplateDialog workspaceId={workspaceId} template={template} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+    </div>
+  );
+}

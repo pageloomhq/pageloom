@@ -39,7 +39,8 @@
     "playground": "bun run scripts/build-playground.ts --serve",
     "check:format": "bun run scripts/format-check.ts",
     "browser:install": "bun run --cwd packages/testing playwright-core install --only-shell chromium",
-    "bench:studio": "bun run scripts/studio-bench.ts"
+    "bench:studio": "bun run scripts/studio-bench.ts",
+    "e2e:studio": "bun run scripts/studio-e2e.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
