@@ -41,6 +41,22 @@ export const NOTO_FACES: readonly NotoFace[] = [
     sha256: '1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913',
   },
   {
+    file: 'NotoSans-Italic.ttf',
+    family: 'Noto Sans',
+    weight: 400,
+    style: 'italic',
+    scripts: ['Latn', 'Grek', 'Cyrl'],
+    sha256: '467e3f89eeca4108bb8710a2b9e0cf2281ac56d5b0609211a83776d0505eecb5',
+  },
+  {
+    file: 'NotoSans-BoldItalic.ttf',
+    family: 'Noto Sans',
+    weight: 700,
+    style: 'italic',
+    scripts: ['Latn', 'Grek', 'Cyrl'],
+    sha256: '1b602a9d6353be42c91df097a4857b69fa2696f26703d7a33b54a15d87c2622c',
+  },
+  {
     file: 'NotoSansDevanagari-Regular.ttf',
     family: 'Noto Sans Devanagari',
     weight: 400,

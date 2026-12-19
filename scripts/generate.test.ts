@@ -58,8 +58,9 @@ test('puts a time the file holds where it was asked, and none that is not', asyn
 
 test('reports what it used in place of what was asked for', async () => {
   const template = await Bun.file(join(slice, 'template.json')).json();
-  template.styles.title.italic = true;
-  const changed = join(dir, 'italic.json');
+  // No light face is bundled.
+  template.styles.title.weight = 300;
+  const changed = join(dir, 'light.json');
   await Bun.write(changed, JSON.stringify(template));
   const files = [changed, join(slice, 'data.json'), join(dir, 'e.pdf')];
   const summary = JSON.parse((await generate(...files, '--json')).out);

@@ -1,8 +1,9 @@
 # Fonts
 
 Noto fonts under the SIL Open Font License 1.1, static TrueType, taken from the releases' `hinted` builds
-(Oriya and Symbols 2 carry no hinting instructions there). Latin, Greek and Cyrillic, Devanagari and Arabic
-have a bold face as well; other scripts are set in their regular face, with a warning. There are no italics.
+(Oriya and Symbols 2 carry no hinting instructions there). Latin, Greek and Cyrillic (Noto Sans) also
+have italic, bold and bold italic faces, Devanagari and Arabic a bold face; other scripts are set in their regular
+face, with a warning.
 
 `manifest.json` lists every font: family, face, the scripts it is a fallback for (`Zsym` is symbols), the
 release and repository under github.com/notofonts it comes from, its licence file and the file's SHA-256. The

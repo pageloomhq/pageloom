@@ -54,7 +54,7 @@ test('the manifest lists every font file, once', () => {
 describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file, entry) => {
   test('is the listed file, with its licence', async () => {
     expect(await sha256Hex(await Bun.file(fontPath(file)).bytes())).toBe(entry.sha256);
-    const family = file.replace(/-(Regular|Bold)\.ttf$/, '');
+    const family = file.replace(/-(Regular|Bold|Italic|BoldItalic)\.ttf$/, '');
     const license = await Bun.file(fontPath(entry.license)).text();
     if (family === 'TwemojiMozilla') {
       // The emoji font: art under CC BY 4.0, built by Mozilla (adr/0124).
@@ -76,7 +76,10 @@ describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file
       style: entry.style,
     });
     const [release, version] = entry.release.split('-v');
-    expect(file).toBe(`${release}-${entry.weight === 700 ? 'Bold' : 'Regular'}.ttf`);
+    const face =
+      `${entry.weight === 700 ? 'Bold' : ''}${entry.style === 'italic' ? 'Italic' : ''}` ||
+      'Regular';
+    expect(file).toBe(`${release}-${face}.ttf`);
     expect(found.version).toStartWith(`Version ${version}`);
   });
 
@@ -152,7 +155,9 @@ test('sets every script in one document, each in a font for it', async () => {
     list.commands.flatMap((command) => (command.op === 'text' ? [command.run] : [])),
   );
   const used = new Set(runs.map((run) => run.fontId));
-  // The page asks for no bold.
-  for (const { file, weight } of MANIFEST) expect(used.has(file)).toBe(weight === 400);
+  // The page asks for no bold or italic.
+  for (const { file, weight, style } of MANIFEST) {
+    expect(used.has(file)).toBe(weight === 400 && style === 'normal');
+  }
   for (const run of runs) expect(run.glyphs).not.toContain(0);
 }, 30_000);
