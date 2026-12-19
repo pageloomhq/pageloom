@@ -1,0 +1,245 @@
+// The designer (build item 4.3, docs/design/editor.md): page in the middle, Add, Outline and Data on the
+// left, Properties and page setup on the right. Document and design mode are two views of one template.
+import type { TemplateDocument } from '@pageloom/core';
+import { Badge, Button, Tabs, TabsList, TabsTrigger } from '@pageloom/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
+import { ChevronLeft, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { LeftPanel } from '../editor/left-panel';
+import { Pages, useLayout } from '../editor/pages';
+import { RightPanel, removeSelected } from '../editor/right-panel';
+import { type Mode, useEditor } from '../editor/store';
+import { ApiError, templates } from '../lib/api';
+
+/** Saves this long after the last change. */
+const SAVE_AFTER = 800;
+
+function useAutosave(workspaceId: string, templateId: string) {
+  const version = useEditor((state) => state.version);
+  const save = useEditor((state) => state.save);
+  const queryClient = useQueryClient();
+  const busy = useRef(false);
+  useEffect(() => {
+    const state = useEditor.getState();
+    if (version === state.savedVersion || busy.current || save.state === 'conflict') return;
+    const timer = setTimeout(async () => {
+      const { template, revision } = useEditor.getState();
+      if (!template) return;
+      busy.current = true;
+      useEditor.getState().setSave({ state: 'saving' });
+      try {
+        const saved = await templates.saveDraft(workspaceId, templateId, template, revision);
+        useEditor.getState().saved(saved.revision, version);
+        void queryClient.invalidateQueries({ queryKey: ['templates', workspaceId] });
+      } catch (error) {
+        useEditor
+          .getState()
+          .setSave(
+            error instanceof ApiError && error.code === 'DRAFT_CHANGED'
+              ? { state: 'conflict' }
+              : { state: 'failed', message: (error as Error).message },
+          );
+      } finally {
+        busy.current = false;
+      }
+    }, SAVE_AFTER);
+    return () => clearTimeout(timer);
+  }, [version, save.state, workspaceId, templateId, queryClient]);
+
+  // Warn before leaving with changes not yet saved.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      const { version: now, savedVersion } = useEditor.getState();
+      if (now !== savedVersion) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+}
+
+function SaveState() {
+  const save = useEditor((state) => state.save);
+  const dirty = useEditor((state) => state.version !== state.savedVersion);
+  if (save.state === 'conflict') return <Badge variant="danger">Changed elsewhere</Badge>;
+  if (save.state === 'failed') return <Badge variant="danger">Not saved</Badge>;
+  if (save.state === 'saving' || dirty) return <Badge variant="outline">Saving…</Badge>;
+  return <Badge variant="outline">Saved</Badge>;
+}
+
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        target?.isContentEditable;
+      const { undo, redo, zoomIn, zoomOut, select, selection } = useEditor.getState();
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.key.toLowerCase() === 'z' && !typing) {
+        event.preventDefault();
+        if (event.shiftKey) redo();
+        else undo();
+      } else if (mod && event.key.toLowerCase() === 'y' && !typing) {
+        event.preventDefault();
+        redo();
+      } else if (mod && (event.key === '=' || event.key === '+')) {
+        event.preventDefault();
+        zoomIn();
+      } else if (mod && event.key === '-') {
+        event.preventDefault();
+        zoomOut();
+      } else if (!typing && selection && (event.key === 'Delete' || event.key === 'Backspace')) {
+        event.preventDefault();
+        removeSelected();
+      } else if (!typing && event.key === 'Escape') select(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
+function Toolbar({
+  name,
+  workspaceId,
+  templateId,
+}: {
+  name: string;
+  workspaceId: string;
+  templateId: string;
+}) {
+  const mode = useEditor((state) => state.mode);
+  const zoom = useEditor((state) => state.zoom);
+  const canUndo = useEditor((state) => state.past.length > 0);
+  const canRedo = useEditor((state) => state.future.length > 0);
+  const { setMode, undo, redo, zoomIn, zoomOut } = useEditor.getState();
+  return (
+    <header className="flex items-center gap-2 border-b bg-surface px-3 py-1.5">
+      <Link
+        to="/w/$workspaceId/templates/$templateId"
+        params={{ workspaceId, templateId }}
+        className="flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+        aria-label="Back to the template"
+      >
+        <ChevronLeft className="size-4" aria-hidden />
+      </Link>
+      <h1 className="max-w-64 truncate font-medium">{name}</h1>
+      <SaveState />
+      <span className="mx-1 h-5 w-px bg-border" />
+      <Button variant="ghost" size="icon" aria-label="Undo" onClick={undo} disabled={!canUndo}>
+        <Undo2 />
+      </Button>
+      <Button variant="ghost" size="icon" aria-label="Redo" onClick={redo} disabled={!canRedo}>
+        <Redo2 />
+      </Button>
+      <span className="flex-1" />
+      <Tabs
+        value={mode}
+        onValueChange={(value) => setMode(value as Mode)}
+        aria-label="Editing mode"
+      >
+        <TabsList>
+          <TabsTrigger value="document">Document</TabsTrigger>
+          <TabsTrigger value="design">Design</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <span className="flex-1" />
+      <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={zoomOut}>
+        <ZoomOut />
+      </Button>
+      <span className="w-12 text-center text-sm tabular-nums" aria-live="polite">
+        {Math.round(zoom * 100)} %
+      </span>
+      <Button variant="ghost" size="icon" aria-label="Zoom in" onClick={zoomIn}>
+        <ZoomIn />
+      </Button>
+    </header>
+  );
+}
+
+function Problem() {
+  const problem = useEditor((state) => state.problem);
+  const save = useEditor((state) => state.save);
+  if (save.state === 'conflict') {
+    return (
+      <div
+        role="alert"
+        className="flex items-center gap-3 border-b bg-warning/15 px-3 py-2 text-sm"
+      >
+        Someone else saved this draft since you opened it. Your latest changes are not saved.
+        <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
+          Load their version
+        </Button>
+      </div>
+    );
+  }
+  if (save.state === 'failed') {
+    return (
+      <div role="alert" className="border-b bg-danger/10 px-3 py-2 text-sm">
+        Saving failed: {save.message}
+      </div>
+    );
+  }
+  if (!problem) return null;
+  return (
+    <div role="status" className="border-b bg-warning/15 px-3 py-2 text-sm">
+      {problem}
+    </div>
+  );
+}
+
+function Editor() {
+  const { workspaceId, templateId } = useParams({ strict: false }) as {
+    workspaceId: string;
+    templateId: string;
+  };
+  const detail = useQuery({
+    queryKey: ['templates', workspaceId, templateId],
+    queryFn: () => templates.get(workspaceId, templateId),
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+  });
+  const loadedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!detail.data || loadedFor.current === templateId) return;
+    loadedFor.current = templateId;
+    useEditor.getState().load(detail.data.draft as TemplateDocument, detail.data.draftRevision);
+  }, [detail.data, templateId]);
+  const ready = useEditor((state) => state.template !== null) && loadedFor.current === templateId;
+  const section = useEditor((state) => state.section);
+  const sectionIndex = useEditor((state) =>
+    Math.max(0, state.template?.sections.findIndex((s) => s.id === section) ?? 0),
+  );
+  const { layout, error } = useLayout();
+  useAutosave(workspaceId, templateId);
+  useShortcuts();
+
+  if (detail.isError) {
+    return (
+      <p role="alert" className="p-6 text-danger">
+        The template could not be opened: {(detail.error as Error).message}
+      </p>
+    );
+  }
+  if (!detail.data || !ready) return <p className="p-6 text-fg-muted">Opening the template…</p>;
+  const page = layout?.pages.find((p) => p.section === sectionIndex) ?? null;
+  return (
+    <div className="flex h-dvh flex-col">
+      <Toolbar name={detail.data.name} workspaceId={workspaceId} templateId={templateId} />
+      <Problem />
+      <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">
+        <LeftPanel />
+        <main className="flex min-h-0 min-w-0 flex-col" aria-label="Pages">
+          <Pages layout={layout} error={error} />
+        </main>
+        <RightPanel pageSize={page ? { width: page.width, height: page.height } : null} />
+      </div>
+    </div>
+  );
+}
+
+export const Route = createLazyRoute('/w/$workspaceId/templates/$templateId/edit')({
+  component: Editor,
+});

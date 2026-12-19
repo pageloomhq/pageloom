@@ -17,7 +17,7 @@ import {
 } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
-import { ChevronLeft, Rocket, Undo2 } from 'lucide-react';
+import { ChevronLeft, PenLine, Rocket, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { ApiError, type Environment, templates } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
@@ -161,6 +161,14 @@ function TemplatePage() {
           ))}
         </span>
         <span className="ml-auto" />
+        <Button variant="outline" asChild>
+          <Link
+            to="/w/$workspaceId/templates/$templateId/edit"
+            params={{ workspaceId, templateId: template.id }}
+          >
+            <PenLine aria-hidden /> Open editor
+          </Link>
+        </Button>
         <Button onClick={() => publish.mutate()} disabled={publish.isPending}>
           Publish draft
         </Button>
@@ -169,7 +177,6 @@ function TemplatePage() {
         Draft revision {template.draftRevision}, changed {timeAgo(template.updatedAt)}.
         {template.warnings.length > 0 &&
           ` ${template.warnings.length} lint notes${errors ? `, ${errors} of them errors` : ''}.`}{' '}
-        The editor arrives in the next build step.
       </p>
       {publish.isError && <Alert variant="danger">{failure(publish.error)}</Alert>}
       {publish.isSuccess && (

@@ -17,7 +17,7 @@ import {
 import { builtinPlugins } from '@pageloom/plugins';
 import { NOTO_FACES } from '@pageloom/print-fonts-noto';
 import { PREVIEW_FONTS } from './fonts';
-import type { EngineFailure, EngineReply, EngineRequest } from './protocol';
+import type { EngineFailure, EngineReply, EngineRequest, PageBox, PageInfo } from './protocol';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (reply: EngineReply, transfer: Transferable[] = []) =>
@@ -58,6 +58,46 @@ function failure(error: unknown): EngineFailure {
   return { code: 'engine.failed', message: String((error as Error)?.message ?? error) };
 }
 
+/** The most boxes sent for one page: enough to select by pointer, small enough to post quickly. */
+const MOST_BOXES = 4000;
+
+type Box = { id: string; x: number; y: number; width: number; height: number; children: Box[] };
+
+function boxesOf(roots: Box[]): PageBox[] {
+  const out: PageBox[] = [];
+  const visit = (box: Box, dx: number, dy: number) => {
+    if (out.length >= MOST_BOXES) return;
+    const x = dx + box.x;
+    const y = dy + box.y;
+    out.push({ id: box.id, x, y, width: box.width, height: box.height });
+    for (const child of box.children) visit(child, x, y);
+  };
+  for (const root of roots) visit(root, 0, 0);
+  return out;
+}
+
+/** Each page's section: the section of the first top-level block on it, else the page before's. */
+function pagesOf(template: unknown, laidOut: LaidOutDocument): PageInfo[] {
+  const sections = (template as { sections?: { body?: { id?: string }[] }[] }).sections ?? [];
+  const sectionOf = new Map<string, number>();
+  sections.forEach((section, index) => {
+    for (const block of section.body ?? []) if (block.id) sectionOf.set(block.id, index);
+  });
+  let section = 0;
+  return laidOut.pages.map((page) => {
+    const first = page.content.find((fragment) => sectionOf.has(fragment.box.id));
+    if (first) section = sectionOf.get(first.box.id) as number;
+    const roots = [
+      ...page.underlay,
+      ...page.content.map((fragment) => fragment.box),
+      ...(page.header ? [page.header] : []),
+      ...(page.footer ? [page.footer] : []),
+      ...page.overlay,
+    ] as unknown as Box[];
+    return { width: page.size.width, height: page.size.height, section, boxes: boxesOf(roots) };
+  });
+}
+
 async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   latest = request.id;
   const started = performance.now();
@@ -72,7 +112,7 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   post({
     kind: 'laid-out',
     id: request.id,
-    pages: laidOut.pages.map(({ size }) => ({ width: size.width, height: size.height })),
+    pages: pagesOf(request.template, laidOut),
     ms: performance.now() - started,
   });
 }

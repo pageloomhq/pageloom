@@ -1,0 +1,127 @@
+// The template as the Outline panel shows it, and where blocks stand: in which section, on which canvas.
+import { type Block, type TemplateDocument, walkTemplate } from '@pageloom/core';
+
+export interface OutlineNode {
+  id: string;
+  type: string;
+  label: string;
+  children: OutlineNode[];
+}
+
+export interface Place {
+  /** Index of the section holding the block. */
+  section: number;
+  /** The canvas the block stands on directly, if any. */
+  canvas?: string;
+  /** Its index among the canvas's items. */
+  index?: number;
+  /** Header, footer, underlay or overlay, rather than the body. */
+  area: 'body' | 'header' | 'footer' | 'underlay' | 'overlay' | 'component';
+}
+
+export interface Tree {
+  sections: { id: string; label: string; blocks: OutlineNode[] }[];
+  places: Map<string, Place>;
+  /** Blocks standing directly on a canvas. */
+  canvasItems: Set<string>;
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  paragraph: 'Text',
+  heading: 'Heading',
+  list: 'List',
+  table: 'Table',
+  stack: 'Stack',
+  row: 'Row',
+  grid: 'Grid',
+  columns: 'Columns',
+  canvas: 'Design canvas',
+  image: 'Image',
+  formula: 'Formula',
+  qr: 'QR code',
+  barcode: 'Barcode',
+  shape: 'Shape',
+  signature: 'Signature',
+  formField: 'Form field',
+  chart: 'Chart',
+  keyValue: 'Key-value list',
+  address: 'Address',
+  repeat: 'Repeat',
+  if: 'Condition',
+  component: 'Component',
+  toc: 'Contents',
+  pageBreak: 'Page break',
+  horizontalRule: 'Line',
+  sectionBreak: 'Section break',
+};
+
+export const typeLabel = (type: string) => TYPE_LABELS[type] ?? type;
+
+/** A short preview of a block's own text, if it has any. */
+function snippet(block: Block): string {
+  const runs = (block as { runs?: { r: string; text?: string; path?: string }[] }).runs;
+  if (!runs) return '';
+  const text = runs
+    .map((run) => (run.r === 'text' ? run.text : run.r === 'field' ? `{{${run.path ?? ''}}}` : ''))
+    .join('')
+    .trim();
+  return text.length > 40 ? `${text.slice(0, 39)}…` : text;
+}
+
+export function buildTree(template: TemplateDocument): Tree {
+  const places = new Map<string, Place>();
+  const canvasItems = new Set<string>();
+  const nodes = new Map<string, OutlineNode>();
+  const sections: Tree['sections'] = template.sections.map((section, index) => ({
+    id: section.id,
+    label: `Section ${index + 1}`,
+    blocks: [],
+  }));
+  // The node of the nearest block around each trail position.
+  const stack: { trail: string; node: OutlineNode }[] = [];
+
+  walkTemplate(template, (node, _path, _scope, trail) => {
+    if (node.kind !== 'Block') return;
+    const key = trail.join('/');
+    while (stack.length > 0 && !key.startsWith(`${stack.at(-1)?.trail}/`)) stack.pop();
+    const block = node.value;
+    const text = snippet(block);
+    const outline: OutlineNode = {
+      id: block.id,
+      type: block.t,
+      label: text ? `${typeLabel(block.t)}: ${text}` : typeLabel(block.t),
+      children: [],
+    };
+    if (!nodes.has(block.id)) nodes.set(block.id, outline);
+
+    const [root, sectionIndex, area] = trail as (string | number)[];
+    const inComponent = root === 'components';
+    const parent = stack.at(-1);
+    const onCanvas =
+      parent?.node.type === 'canvas' &&
+      trail.at(-1) === 'block' &&
+      typeof trail.at(-2) === 'number';
+    const place: Place = {
+      section: inComponent ? -1 : (sectionIndex as number),
+      area: inComponent
+        ? 'component'
+        : area === 'header' || area === 'footer' || area === 'underlay' || area === 'overlay'
+          ? area
+          : 'body',
+      ...(onCanvas && { canvas: parent.node.id, index: trail.at(-2) as number }),
+    };
+    if (!places.has(block.id)) places.set(block.id, place);
+    if (onCanvas) canvasItems.add(block.id);
+
+    if (parent) parent.node.children.push(outline);
+    else if (!inComponent && place.area === 'body')
+      sections[sectionIndex as number]?.blocks.push(outline);
+    stack.push({ trail: key, node: outline });
+  });
+  return { sections, places, canvasItems };
+}
+
+/** The first design canvas in a section's body, where design mode adds blocks. */
+export function sectionCanvas(template: TemplateDocument, section: number): string | undefined {
+  return template.sections[section]?.body.find((block) => block.t === 'canvas')?.id;
+}

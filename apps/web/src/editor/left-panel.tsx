@@ -1,0 +1,227 @@
+// The left panel (docs/design/editor.md, "Panels and tools"): Add, Outline and Data.
+import { insertBlock, type Position, type TemplateDocument } from '@pageloom/core';
+import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/ui';
+import { useMemo } from 'react';
+import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
+import { pageMarginsOf } from './page-setup';
+import { type LeftTab, useEditor } from './store';
+import { buildTree, type OutlineNode, sectionCanvas, type Tree } from './tree';
+
+/** Where a new block goes in document mode: after the selected block, else at the end of the section. */
+function flowPosition(
+  template: TemplateDocument,
+  tree: Tree,
+  selection: string | null,
+  section: number,
+): Position {
+  const place = selection ? tree.places.get(selection) : undefined;
+  if (selection && place && !place.canvas && place.area === 'body') return { after: selection };
+  return { parent: { section: template.sections[section]?.id as string } };
+}
+
+function addBlock(kind: BlockKind) {
+  const { template, mode, selection, section, run, select } = useEditor.getState();
+  if (!template || !kind.create) return;
+  const tree = buildTree(template);
+  const sectionIndex = Math.max(
+    0,
+    template.sections.findIndex((s) => s.id === section),
+  );
+  const id = newId(template);
+  const block = kind.create(id);
+  if (mode === 'design' && !FLOW_ONLY.has(kind.id)) {
+    const place = selection ? tree.places.get(selection) : undefined;
+    const canvas = place?.canvas ?? sectionCanvas(template, place?.section ?? sectionIndex);
+    if (!canvas) {
+      useEditor.setState({ problem: 'This section has no design canvas yet. Add one first.' });
+      return;
+    }
+    const items =
+      (
+        template.sections.flatMap((s) => s.body).find((b) => b.id === canvas) as
+          | { children: unknown[] }
+          | undefined
+      )?.children.length ?? 0;
+    const margins = pageMarginsOf(template, place?.section ?? sectionIndex);
+    const step = (items % 10) * 12;
+    const ok = run((t) =>
+      insertBlock(t, {
+        block,
+        at: { parent: { block: canvas } },
+        frame: {
+          x: margins.left + step,
+          y: margins.top + step,
+          w: kind.size.w,
+          h: kind.size.h,
+          rotation: 0,
+        },
+      }),
+    );
+    if (ok) select(id);
+    return;
+  }
+  if (run((t) => insertBlock(t, { block, at: flowPosition(t, tree, selection, sectionIndex) }))) {
+    select(id);
+  }
+}
+
+function addCanvas() {
+  const { template, section, run, select } = useEditor.getState();
+  if (!template) return;
+  const id = newId(template);
+  const sectionId = section ?? template.sections[0]?.id;
+  if (!sectionId) return;
+  if (
+    run((t) =>
+      insertBlock(t, {
+        block: { id, t: 'canvas', height: 'page', children: [] } as never,
+        at: { parent: { section: sectionId } },
+      }),
+    )
+  ) {
+    select(id);
+  }
+}
+
+function AddPanel() {
+  const mode = useEditor((state) => state.mode);
+  const template = useEditor((state) => state.template);
+  const section = useEditor((state) => state.section);
+  const index = template
+    ? Math.max(
+        0,
+        template.sections.findIndex((s) => s.id === section),
+      )
+    : 0;
+  const needsCanvas = mode === 'design' && template && !sectionCanvas(template, index);
+  return (
+    <div className="grid gap-3 p-3">
+      <p className="text-sm text-fg-muted">
+        {mode === 'design'
+          ? 'Blocks are placed on the design canvas, where you can position them freely.'
+          : 'Blocks go after the selected block, or at the end of the section.'}
+      </p>
+      {needsCanvas && (
+        <Button variant="secondary" onClick={addCanvas}>
+          Add a design canvas
+        </Button>
+      )}
+      <ul className="grid grid-cols-2 gap-2" aria-label="Blocks to add">
+        {BLOCK_KINDS.filter((kind) => !(mode === 'design' && FLOW_ONLY.has(kind.id))).map(
+          (kind) => (
+            <li key={kind.id}>
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                disabled={!kind.create}
+                title={kind.later}
+                aria-label={kind.later ? `${kind.label}: ${kind.later}` : `Add ${kind.label}`}
+                onClick={() => addBlock(kind)}
+              >
+                {kind.label}
+              </Button>
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+function OutlineItems({ nodes, depth }: { nodes: OutlineNode[]; depth: number }) {
+  const selection = useEditor((state) => state.selection);
+  const select = useEditor((state) => state.select);
+  return (
+    <ul className="grid">
+      {nodes.map((node) => (
+        <li key={node.id}>
+          <button
+            type="button"
+            className={cn(
+              'w-full truncate rounded-sm px-2 py-1 text-left text-sm hover:bg-surface-muted',
+              node.id === selection && 'bg-primary/10 font-medium text-fg',
+            )}
+            style={{ paddingLeft: 8 + depth * 12 }}
+            aria-current={node.id === selection ? 'true' : undefined}
+            onClick={() => select(node.id)}
+          >
+            {node.label}
+          </button>
+          {node.children.length > 0 && <OutlineItems nodes={node.children} depth={depth + 1} />}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function OutlinePanel() {
+  const template = useEditor((state) => state.template);
+  const setSection = useEditor((state) => state.setSection);
+  const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
+  if (!tree) return null;
+  return (
+    <nav aria-label="Outline" className="grid gap-2 p-2">
+      {tree.sections.map((section) => (
+        <div key={section.id}>
+          <button
+            type="button"
+            className="px-2 text-xs font-semibold uppercase tracking-wide text-fg-muted"
+            onClick={() => setSection(section.id)}
+          >
+            {section.label}
+          </button>
+          {section.blocks.length === 0 ? (
+            <p className="px-2 py-1 text-sm text-fg-muted">Empty</p>
+          ) : (
+            <OutlineItems nodes={section.blocks} depth={0} />
+          )}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function DataPanel() {
+  const template = useEditor((state) => state.template);
+  const sample = template?.sampleData;
+  return (
+    <div className="grid gap-2 p-3">
+      <p className="text-sm text-fg-muted">
+        The pages show this sample data. Editing data and fields arrives with the data panel.
+      </p>
+      <pre className="max-h-[60vh] overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs">
+        {sample ? JSON.stringify(sample, null, 2) : 'No sample data yet.'}
+      </pre>
+    </div>
+  );
+}
+
+export function LeftPanel() {
+  const tab = useEditor((state) => state.leftTab);
+  const setTab = useEditor((state) => state.setLeftTab);
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as LeftTab)}
+      className="flex min-h-0 flex-col border-r bg-surface"
+      aria-label="Left panel"
+    >
+      <TabsList className="m-2">
+        <TabsTrigger value="add">Add</TabsTrigger>
+        <TabsTrigger value="outline">Outline</TabsTrigger>
+        <TabsTrigger value="data">Data</TabsTrigger>
+      </TabsList>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <TabsContent value="add">
+          <AddPanel />
+        </TabsContent>
+        <TabsContent value="outline">
+          <OutlinePanel />
+        </TabsContent>
+        <TabsContent value="data">
+          <DataPanel />
+        </TabsContent>
+      </div>
+    </Tabs>
+  );
+}

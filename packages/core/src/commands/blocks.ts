@@ -1,6 +1,7 @@
 // Block commands. Each is pure: it returns a new template and leaves its input as it was. New IDs
 // come from the caller.
 import type { Block, ContainerProps, TemplateDocument } from '../model/types';
+import { validateTemplate } from '../model/validate';
 import { checkValue } from './check';
 import { CommandError } from './error';
 import { checkPlacement, findBlock, getAt, subtree, survey, updateAt } from './locate';
@@ -133,4 +134,20 @@ export function wrapInStack(template: TemplateDocument, args: WrapInStackArgs): 
     copy.splice(first.index, slots.length, entry);
     return copy;
   });
+}
+
+export type RemoveBlockArgs = { id: string };
+
+/** Removes a block with everything in it; on a canvas, its item goes too. */
+export function removeBlock(template: TemplateDocument, args: RemoveBlockArgs): TemplateDocument {
+  const { trail } = findBlock(survey(template), args.id);
+  const slot = slotOf(trail);
+  const without = updateAt(template, slot.list, (list) =>
+    (list as unknown[]).filter((_, i) => i !== slot.index),
+  );
+  // A container may need what it holds, such as a row with a width for each side.
+  if (!validateTemplate(without).ok) {
+    throw new CommandError('command.invalid_position', { id: args.id });
+  }
+  return without;
 }

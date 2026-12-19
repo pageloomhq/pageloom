@@ -1,0 +1,162 @@
+// The right panel (docs/design/editor.md, "Panels and tools"): Properties of the selection, and page setup.
+import {
+  type Block,
+  moveBlock,
+  removeBlock,
+  type TemplateDocument,
+  updateBlock,
+  walkTemplate,
+} from '@pageloom/core';
+import {
+  Button,
+  Label,
+  NativeSelect,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@pageloom/ui';
+import { Trash2 } from 'lucide-react';
+import { useId, useMemo } from 'react';
+import { PageSetupPanel, UnitField } from './page-setup';
+import { type RightTab, useEditor } from './store';
+import { buildTree, typeLabel } from './tree';
+
+type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
+
+function findBlock(template: TemplateDocument, id: string): Block | undefined {
+  let found: Block | undefined;
+  walkTemplate(template, (node) => {
+    if (!found && node.kind === 'Block' && node.value.id === id) found = node.value;
+  });
+  return found;
+}
+
+function canvasFrame(template: TemplateDocument, canvas: string, index: number): Frame | undefined {
+  const block = findBlock(template, canvas) as { children?: { frame: Frame }[] } | undefined;
+  return block?.children?.[index]?.frame;
+}
+
+export function removeSelected() {
+  const { selection, run, select } = useEditor.getState();
+  if (!selection) return;
+  if (run((t) => removeBlock(t, { id: selection }))) select(null);
+}
+
+function Properties() {
+  const template = useEditor((state) => state.template);
+  const selection = useEditor((state) => state.selection);
+  const unit = useEditor((state) => state.unit);
+  const run = useEditor((state) => state.run);
+  const levelId = useId();
+  const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
+  if (!template || !tree) return null;
+  if (!selection) {
+    return (
+      <p className="p-3 text-sm text-fg-muted">
+        Select a block on the page or in the outline to see its properties.
+      </p>
+    );
+  }
+  const block = findBlock(template, selection);
+  const place = tree.places.get(selection);
+  if (!block || !place) return null;
+  const frame =
+    place.canvas !== undefined && place.index !== undefined
+      ? canvasFrame(template, place.canvas, place.index)
+      : undefined;
+  const setFrame = (change: Partial<Frame>) => {
+    if (!frame || place.canvas === undefined || place.index === undefined) return;
+    const canvas = place.canvas;
+    const index = place.index;
+    run((t) =>
+      moveBlock(t, {
+        id: selection,
+        to: { parent: { block: canvas }, index },
+        frame: { rotation: 0, ...frame, ...change } as never,
+      }),
+    );
+  };
+
+  return (
+    <section className="grid gap-4 p-3" aria-label="Properties">
+      <div>
+        <h2 className="font-medium">{typeLabel(block.t)}</h2>
+        <p className="font-mono text-xs text-fg-muted">{block.id}</p>
+      </div>
+      {block.t === 'heading' && (
+        <div className="grid gap-1">
+          <Label htmlFor={levelId}>Level</Label>
+          <NativeSelect
+            id={levelId}
+            value={String((block as { level?: number }).level ?? 1)}
+            onChange={(event) =>
+              run((t) =>
+                updateBlock(t, { id: selection, set: { level: Number(event.target.value) } }),
+              )
+            }
+          >
+            {[1, 2, 3, 4, 5, 6].map((level) => (
+              <option key={level} value={level}>
+                Heading {level}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      )}
+      {frame && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-sm font-medium">Position and size</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <UnitField label="X" points={frame.x} unit={unit} onCommit={(x) => setFrame({ x })} />
+            <UnitField label="Y" points={frame.y} unit={unit} onCommit={(y) => setFrame({ y })} />
+            <UnitField
+              label="Width"
+              points={frame.w}
+              unit={unit}
+              onCommit={(w) => setFrame({ w })}
+            />
+            <UnitField
+              label="Height"
+              points={frame.h}
+              unit={unit}
+              onCommit={(h) => setFrame({ h })}
+            />
+          </div>
+        </fieldset>
+      )}
+      <p className="text-sm text-fg-muted">
+        Text, style and data settings arrive with the text editor and the data panel.
+      </p>
+      <Button variant="outline" onClick={removeSelected} className="w-fit">
+        <Trash2 aria-hidden /> Delete block
+      </Button>
+    </section>
+  );
+}
+
+export function RightPanel({ pageSize }: { pageSize: { width: number; height: number } | null }) {
+  const tab = useEditor((state) => state.rightTab);
+  const setTab = useEditor((state) => state.setRightTab);
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as RightTab)}
+      className="flex min-h-0 flex-col border-l bg-surface"
+      aria-label="Right panel"
+    >
+      <TabsList className="m-2">
+        <TabsTrigger value="properties">Properties</TabsTrigger>
+        <TabsTrigger value="page">Page</TabsTrigger>
+      </TabsList>
+      <div className="min-h-0 flex-1 overflow-auto">
+        <TabsContent value="properties">
+          <Properties />
+        </TabsContent>
+        <TabsContent value="page">
+          <PageSetupPanel pageSize={pageSize} />
+        </TabsContent>
+      </div>
+    </Tabs>
+  );
+}
