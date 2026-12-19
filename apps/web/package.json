@@ -15,6 +15,7 @@
     "@pageloom/core": "workspace:*",
     "@pageloom/display-list": "workspace:*",
     "@pageloom/engine": "workspace:*",
+    "@pageloom/html": "workspace:*",
     "@pageloom/plugins": "workspace:*",
     "@pageloom/print-fonts-noto": "workspace:*",
     "@pageloom/sdk": "workspace:*",

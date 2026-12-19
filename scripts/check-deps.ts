@@ -42,6 +42,8 @@ const ALLOWED: Record<string, string[]> = {
     'core',
     'display-list',
     'engine',
+    // The HTML converter for rich paste, loaded on first use (adr/0154).
+    'html',
     'plugins',
     'print-fonts-noto',
     'ui',
