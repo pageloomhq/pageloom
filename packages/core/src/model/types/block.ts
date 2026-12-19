@@ -124,7 +124,13 @@ export type ContainerProps = {
 
 export type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
 
-export type CanvasItem = { frame: Frame; block: Block; pushDown?: boolean };
+export type CanvasItem = {
+  frame: Frame;
+  block: Block;
+  pushDown?: boolean;
+  /** The studio does not move, resize or select it on the page; output ignores it (adr/0156). */
+  locked?: boolean;
+};
 
 export type KeyValueItem = { label: Run[]; value: Run[] };
 

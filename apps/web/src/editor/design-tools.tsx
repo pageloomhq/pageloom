@@ -1,7 +1,16 @@
 // Design mode on the page (build item 4.5): drag selected canvas items (Alt: no snapping), resize the
 // selected one by its handles (Shift on a corner keeps the proportions), nudge with the arrow keys,
 // and align or distribute from the Arrange section. Changes are one undo step each.
-import { Button } from '@pageloom/ui';
+
+import type { TemplateDocument } from '@pageloom/core';
+import {
+  groupCanvasItems,
+  type LayerMove,
+  reorderCanvasItem,
+  setCanvasItem,
+  ungroupCanvasItems,
+} from '@pageloom/core';
+import { Button, Checkbox, Label } from '@pageloom/ui';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -11,11 +20,16 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
+  BringToFront,
+  Group,
+  SendToBack,
+  Ungroup,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { create } from 'zustand';
 import type { PageInfo } from '../engine/protocol';
 import { announce } from './a11y';
+import { newId } from './catalog';
 import {
   type AlignTo,
   alignChanges,
@@ -35,6 +49,7 @@ import {
 import { pageMargins } from './geometry';
 import { useEditor } from './store';
 import { buildTree, type Tree } from './tree';
+import { blockOf } from './typing';
 
 interface Preview {
   page: number;
@@ -45,10 +60,18 @@ interface Preview {
 /** What a drag shows before it is let go: the items' new places and the snap guides. */
 export const useDesignPreview = create<{ preview: Preview | null }>(() => ({ preview: null }));
 
-/** The selected block and the others selected with it, among the canvas items. */
+/** Canvas items picked and moved on the page: not inside a group, not locked. */
+export function pickable(tree: Tree): Set<string> {
+  return new Set(
+    [...tree.canvasItems].filter((id) => !tree.grouped.has(id) && !tree.locked.has(id)),
+  );
+}
+
+/** The selected block and the others selected with it, among the pickable canvas items. */
 export function selectedItems(tree: Tree): string[] {
   const { selection, also } = useEditor.getState();
-  return [selection, ...also].filter((id): id is string => !!id && tree.canvasItems.has(id));
+  const items = pickable(tree);
+  return [selection, ...also].filter((id): id is string => !!id && items.has(id));
 }
 
 const rectOf = (page: PageInfo, id: string): Rect | undefined => {
@@ -99,8 +122,9 @@ export function beginMove(frame: PageFrame, ids: readonly string[], x: number, y
   }
   if (rects.size === 0) return false;
   const tree = currentTree();
+  const items = tree ? pickable(tree) : new Set<string>();
   const others = frame.page.boxes
-    .filter((box) => tree?.canvasItems.has(box.id) && !rects.has(box.id))
+    .filter((box) => (items.has(box.id) || tree?.locked.has(box.id)) && !rects.has(box.id))
     .map((box) => ({ x: box.x, y: box.y, w: box.width, h: box.height }));
   session = {
     kind: 'move',
@@ -256,7 +280,8 @@ export function DesignOverlay({ frame }: { frame: PageFrame }) {
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
   if (mode !== 'design' || !tree) return null;
   const px = (points: number) => points * frame.scale;
-  const ids = [selection, ...also].filter((id): id is string => !!id && tree.canvasItems.has(id));
+  const items = pickable(tree);
+  const ids = [selection, ...also].filter((id): id is string => !!id && items.has(id));
   const shown = preview?.page === frame.index ? preview : null;
   const single = ids.length === 1 ? ids[0] : undefined;
   const singleRect = single && (shown?.rects.get(single) ?? rectOf(frame.page, single));
@@ -409,6 +434,119 @@ export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
           </Button>
         </fieldset>
       )}
+      {ids.length === 1 && (
+        <fieldset className="flex flex-wrap gap-1" aria-label="Layer">
+          {LAYERS.map(({ to, label }) => (
+            <Button
+              key={to}
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const id = ids[0] as string;
+                if (useEditor.getState().run((t) => reorderCanvasItem(t, { id, to })))
+                  announce(label);
+              }}
+            >
+              {to === 'front' && <BringToFront aria-hidden />}
+              {to === 'back' && <SendToBack aria-hidden />}
+              {label}
+            </Button>
+          ))}
+        </fieldset>
+      )}
+      {ids.length > 1 && (
+        <Button variant="outline" size="sm" className="w-fit" onClick={() => group(ids)}>
+          <Group aria-hidden /> Group
+        </Button>
+      )}
+      {ids.length === 1 && isGroup(template, tree, ids[0] as string) && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => ungroup(ids[0] as string)}
+        >
+          <Ungroup aria-hidden /> Ungroup
+        </Button>
+      )}
     </section>
+  );
+}
+
+const LAYERS: { to: LayerMove; label: string }[] = [
+  { to: 'front', label: 'Bring to front' },
+  { to: 'forward', label: 'Bring forward' },
+  { to: 'backward', label: 'Send backward' },
+  { to: 'back', label: 'Send to back' },
+];
+
+/** A canvas of fixed height standing on a canvas: a group (adr/0156). */
+function isGroup(template: TemplateDocument, tree: Tree, id: string): boolean {
+  const block = blockOf(template, id);
+  return tree.canvasItems.has(id) && block?.t === 'canvas' && typeof block.height === 'number';
+}
+
+function group(ids: string[]) {
+  const { run, select } = useEditor.getState();
+  let made = '';
+  const done = run((t) => {
+    made = newId(t);
+    return groupCanvasItems(t, { ids, groupId: made });
+  });
+  if (done) {
+    select(made);
+    announce(`Grouped ${ids.length} items`);
+  }
+}
+
+function ungroup(id: string) {
+  const { run, template, selectMany } = useEditor.getState();
+  const block = template && blockOf(template, id);
+  const inside =
+    block?.t === 'canvas'
+      ? (block.children as { block: { id: string } }[]).map((i) => i.block.id)
+      : [];
+  if (run((t) => ungroupCanvasItems(t, { id }))) {
+    selectMany(inside);
+    announce('Ungrouped');
+  }
+}
+
+/** A canvas item's own settings: locked on the page, and pushing items below when it grows. */
+export function ItemSettings({ id }: { id: string }) {
+  const template = useEditor((state) => state.template);
+  const run = useEditor((state) => state.run);
+  const lockId = useId();
+  const pushId = useId();
+  const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
+  const place = tree?.places.get(id);
+  if (!template || place?.canvas === undefined || place.index === undefined) return null;
+  const canvas = blockOf(template, place.canvas) as
+    | { children?: { locked?: boolean; pushDown?: boolean }[] }
+    | undefined;
+  const item = canvas?.children?.[place.index];
+  if (!item) return null;
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={lockId}
+          checked={item.locked === true}
+          onCheckedChange={(on) => {
+            if (run((t) => setCanvasItem(t, { id, locked: on === true })))
+              announce(on === true ? 'Locked' : 'Unlocked');
+          }}
+        />
+        <Label htmlFor={lockId}>Lock (not picked or moved on the page)</Label>
+      </div>
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={pushId}
+          checked={item.pushDown === true}
+          onCheckedChange={(on) => run((t) => setCanvasItem(t, { id, pushDown: on === true }))}
+        />
+        <Label htmlFor={pushId}>Push items below when it grows</Label>
+      </div>
+    </div>
   );
 }

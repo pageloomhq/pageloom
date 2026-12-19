@@ -117,13 +117,14 @@ const frame = object<Frame>()(
 
 export const canvasItem = object<CanvasItem>()(
   { frame, block: blockRef },
-  { pushDown: withDefault(boolean, false) },
+  { pushDown: withDefault(boolean, false), locked: withDefault(boolean, false) },
 );
 
 export const pageItem = object<PageItem>()(
   { frame, block: blockRef },
   {
     pushDown: withDefault(boolean, false),
+    locked: withDefault(boolean, false),
     pages: withDefault(oneOfStrings('all', 'first', 'rest', 'odd', 'even', 'last'), 'all'),
   },
 );

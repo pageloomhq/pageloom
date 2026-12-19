@@ -39,6 +39,14 @@ describe('canvas', () => {
     expect(b?.height).toBeGreaterThan(10);
   });
 
+  test('a group is a canvas of fixed height on a canvas; its items keep their places', async () => {
+    const group = canvas([{ frame: frame(0, 0, 50, 40), block: line('a') }], 60, 'g');
+    const [g] = await boxes([canvas([{ frame: frame(30, 20, 100, 60), block: group }])]);
+    const [a] = g?.children ?? [];
+    expect([g?.x, g?.y, g?.height]).toEqual([30, 20, 60]);
+    expect([a?.x, a?.y, a?.width]).toEqual([0, 0, 50]);
+  });
+
   test('pushes what asks for it by what grew above, and nothing else', async () => {
     const items = [
       at(0, lines('t', 5)),

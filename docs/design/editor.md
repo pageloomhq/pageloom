@@ -8,7 +8,7 @@ Type on the page; blocks flow onto new pages. Insert data fields as chips (type 
 
 ## Design mode
 
-Canvas with drag, resize, rotate, snapping to guides, margins and items; multi-select, align, distribute, group, lock, layers, rulers, zoom; "push items below when it grows".
+Canvas with drag, resize, rotate, snapping to guides, margins and items; multi-select, align, distribute, group, lock, layers, rulers, zoom; "push items below when it grows". Layers are the order of a canvas's items (later on top); a group is a canvas of fixed height standing on a canvas; a locked item cannot be picked, moved or resized on the page (adr/0156).
 
 ## Panels and tools
 

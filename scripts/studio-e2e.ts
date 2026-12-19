@@ -1750,7 +1750,7 @@ try {
   );
 
   await journey(
-    'arranges design items: drag with snapping, nudge, resize, multi-select, align',
+    'arranges design items: drag with snapping, nudge, resize, multi-select, align, group, layers, lock',
     page,
     async () => {
       await page.getByRole('link', { name: 'Open editor' }).click();
@@ -1865,11 +1865,48 @@ try {
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'design-tools.png') });
       }
-      // Delete takes both away.
+      // Group: one item framing both; Ungroup puts them back, both still selected.
+      await arrange.getByRole('button', { name: 'Group', exact: true }).click();
+      await saved();
+      type Group = Item & { block: { id: string; t?: string; children?: Item[] } };
+      const top = (await items()) as Group[];
+      const group = top.find((item) => item.block.t === 'canvas');
+      const inside = group?.block.children?.map((item) => item.block.id) ?? [];
+      if (!inside.includes(a) || !inside.includes(b) || top.some((item) => item.block.id === a))
+        throw new Error(`group: ${JSON.stringify(top.map((item) => item.block.id))}`);
+      await arrange.getByRole('button', { name: 'Ungroup', exact: true }).click();
+      await saved();
+      await arrange.getByText('(2 items)').waitFor();
+      let order = (await items()).map((item) => item.block.id);
+      if (!order.includes(a) || !order.includes(b)) throw new Error('ungroup');
+
+      // A click on one of them chooses it alone; Send to back puts it under every item.
+      box = await outline(b).boundingBox();
+      if (!box) throw new Error('no frame b');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await arrange.getByText('(2 items)').waitFor({ state: 'detached' });
+      await arrange.getByRole('button', { name: 'Send to back' }).click();
+      await saved();
+      order = (await items()).map((item) => item.block.id);
+      if (order[0] !== b) throw new Error(`layers: ${order.join(',')}`);
       await page.keyboard.press('Delete');
       await saved();
+
+      // Lock: the arrow keys leave it, and a click on the page passes through it.
+      box = await outline(a).boundingBox();
+      if (!box) throw new Error('no frame a');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.getByLabel('Lock (not picked or moved on the page)').click();
+      await saved();
+      start = await frame(a);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(400);
+      now = await frame(a);
+      if (now.x !== start.x) throw new Error('a locked item moved');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.getByText('Select a block on the page or in the outline').waitFor();
       const left = (await items()).map((item) => item.block.id);
-      if (left.includes(a) || left.includes(b)) throw new Error('delete kept items');
+      if (left.includes(b) || !left.includes(a)) throw new Error('delete or lock');
       await page.getByRole('radio', { name: 'Document' }).click();
       await page.getByRole('link', { name: 'Back to the template' }).click();
     },

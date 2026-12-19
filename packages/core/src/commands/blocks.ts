@@ -86,9 +86,11 @@ export function moveBlock(template: TemplateDocument, args: MoveBlockArgs): Temp
   const kept = source.canvas && target.canvas ? (old as Placement) : {};
   const frame = args.frame ?? kept.frame;
   const pushDown = args.pushDown ?? kept.pushDown;
+  const locked = args.locked ?? kept.locked;
   const placement: Placement = {
     ...(frame !== undefined && { frame }),
     ...(pushDown !== undefined && { pushDown }),
+    ...(locked !== undefined && { locked }),
   };
   return insertAt(without, target, entryFor(target, block, placement));
 }

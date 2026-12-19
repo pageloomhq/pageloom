@@ -22,7 +22,7 @@ export type Parent =
 /** `index` is counted in the list as it will receive the block; default at the end. */
 export type Position = { before: string } | { after: string } | { parent: Parent; index?: number };
 
-export type Placement = { frame?: Frame; pushDown?: boolean };
+export type Placement = { frame?: Frame; pushDown?: boolean; locked?: boolean };
 
 export type Target = {
   list: Trail;
@@ -121,16 +121,21 @@ export function slotOf(trail: Trail): { list: Trail; index: number; canvas: bool
 
 /** The entry to put in a list: the block itself, or a canvas item holding it. */
 export function entryFor(target: Target, block: Block, placement: Placement): Block | CanvasItem {
-  const { frame, pushDown } = placement;
+  const { frame, pushDown, locked } = placement;
   if (!target.canvas) {
-    if (frame !== undefined || pushDown !== undefined) {
+    if (frame !== undefined || pushDown !== undefined || locked !== undefined) {
       throw new CommandError('command.frame_not_allowed', { id: block.id });
     }
     return block;
   }
   if (frame === undefined) throw new CommandError('command.frame_required', { id: block.id });
   checkFrame(frame, pushDown);
-  return pushDown === undefined ? { frame, block } : { frame, block, pushDown };
+  return {
+    frame,
+    block,
+    ...(pushDown !== undefined && { pushDown }),
+    ...(locked !== undefined && { locked }),
+  };
 }
 
 function checkFrame(frame: Frame, pushDown: boolean | undefined): void {
