@@ -21,6 +21,8 @@ import { useId, useMemo } from 'react';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
 import { type RightTab, useEditor } from './store';
+import { TableProperties } from './table-props';
+import { cellAt } from './tables';
 import { buildTree, typeLabel } from './tree';
 
 type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
@@ -106,6 +108,9 @@ function Properties() {
         </div>
       )}
       {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
+      {(block.t === 'table' || cellAt(template, selection)) && (
+        <TableProperties selection={selection} />
+      )}
       {frame && (
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">Position and size</legend>

@@ -1500,6 +1500,96 @@ try {
     },
   );
 
+  await journey(
+    'formats a table: header rows, style presets, cell background and alignment, row height',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Cell = {
+        valign?: string;
+        background?: { color: string };
+        borders?: Record<string, { width: number }>;
+      };
+      type Table = {
+        id: string;
+        t: string;
+        headerRows?: number;
+        repeatHeaderRows?: boolean;
+        rowHeights?: { mode: string; value?: number }[];
+        rows?: (Cell | null)[][];
+      };
+      const tables = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: { sections: { body: Table[] }[] };
+              }
+            ).draft.sections[0]?.body.filter((block) => block.t === 'table') ?? [],
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const input = page.getByTestId('text-input');
+      const before = (await tables()).map((table) => table.id);
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('/');
+      await page.keyboard.type('table');
+      await page.getByRole('dialog', { name: 'Insert' }).getByText('Table').first().waitFor();
+      await input.press('Enter');
+      await saved();
+      const added = (await tables()).find((table) => !before.includes(table.id));
+      if (!added) throw new Error('no table');
+      const find = async () => (await tables()).find((table) => table.id === added.id) as Table;
+
+      // The caret's cell: its properties show in the right panel.
+      await page.getByRole('tab', { name: 'Properties' }).click();
+      const panel = page.getByRole('region', { name: 'Table' });
+      await panel.getByTestId('cell-scope').getByText('This cell').waitFor();
+      await panel.getByLabel('Header rows', { exact: true }).selectOption('2');
+      await panel.getByLabel('Repeat header rows on each page').click();
+      await panel.getByRole('button', { name: 'Middle' }).click();
+      await panel.getByLabel('Background', { exact: true }).fill('#ffeeaa');
+      await panel.getByLabel('Row height', { exact: true }).selectOption('exact');
+      await saved();
+      let table = await find();
+      const first = table.rows?.[0]?.[0];
+      if (table.headerRows !== 2 || table.repeatHeaderRows !== false)
+        throw new Error(`header: ${JSON.stringify(table)}`);
+      if (first?.valign !== 'middle' || first.background?.color !== '#ffeeaa')
+        throw new Error(`cell: ${JSON.stringify(first)}`);
+      if (table.rowHeights?.[0]?.mode !== 'exact')
+        throw new Error(`height: ${JSON.stringify(table.rowHeights)}`);
+
+      // Zebra: lines between rows and every other body row shaded; Grid goes back.
+      await panel.getByRole('button', { name: 'Zebra' }).click();
+      await saved();
+      table = await find();
+      if (table.rows?.[1]?.[0]?.borders?.left?.width !== 0)
+        throw new Error(`zebra: ${JSON.stringify(table.rows)}`);
+      await page.keyboard.press('Control+z');
+      await saved();
+      table = await find();
+      if (table.rows?.[1]?.[0]?.borders) throw new Error('undo zebra');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'table-props.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

@@ -13,7 +13,9 @@ import {
   insertTableRow,
   mergeTableCells,
   newTable,
+  setTableCellFormat,
   setTableColumnWidths,
+  setTableRowHeights,
   splitTableCell,
   tableCellAt,
 } from './tables';
@@ -262,5 +264,48 @@ describe('table commands', () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe('cell format and row heights', () => {
+  const solid = (color: string) => ({ kind: 'solid' as const, color });
+  test('sets and unsets the look of a range, grown to whole merges, keeping content', () => {
+    let t = doc([newTable('t', 3, 3)]);
+    t = mergeTableCells(t, { table: 't', from: { row: 1, col: 1 }, to: { row: 2, col: 2 } });
+    t = setTableCellFormat(t, {
+      table: 't',
+      from: { row: 0, col: 1 },
+      to: { row: 1, col: 1 },
+      set: { align: 'end', valign: 'middle', background: solid('#ffeeaa') },
+    });
+    const rows = table(t).rows ?? [];
+    expect(rows[0]?.[1]).toMatchObject({ align: 'end', valign: 'middle' });
+    expect(rows[1]?.[1]).toMatchObject({ align: 'end', rowspan: 2, colspan: 2 });
+    expect(rows[0]?.[0]).not.toHaveProperty('align');
+    expect(rows[2]?.[2]).toBeNull();
+    expect(validateTemplate(t).ok).toBe(true);
+    t = setTableCellFormat(t, {
+      table: 't',
+      from: { row: 0, col: 0 },
+      to: { row: 2, col: 2 },
+      unset: ['background', 'align'],
+    });
+    expect(table(t).rows?.[0]?.[1]).toEqual(
+      expect.not.objectContaining({ background: expect.anything() }),
+    );
+    expect(table(t).rows?.[0]?.[1]?.valign).toBe('middle');
+  });
+
+  test('row heights: auto drops the list, others fill it', () => {
+    let t = doc([newTable('t', 3, 2)]);
+    t = setTableRowHeights(t, { table: 't', from: 1, to: 2, height: { mode: 'exact', value: 30 } });
+    expect(table(t).rowHeights).toEqual([
+      { mode: 'auto' },
+      { mode: 'exact', value: 30 },
+      { mode: 'exact', value: 30 },
+    ]);
+    t = setTableRowHeights(t, { table: 't', from: 0, to: 2 });
+    expect(table(t)).not.toHaveProperty('rowHeights');
+    expect(() => setTableRowHeights(t, { table: 't', from: 2, to: 3 })).toThrow();
   });
 });

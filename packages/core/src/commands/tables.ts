@@ -4,7 +4,15 @@
 // rectangles and builds the grid again, so spans stay right however rows and columns move. New cells get
 // one empty paragraph each, with IDs `${idPrefix}-${n}`: the caller passes a prefix no block uses yet.
 // Each is pure: it returns a new template and leaves its input as it was.
-import type { Block, Column, TableCell, TableProps, TemplateDocument, Width } from '../model/types';
+import type {
+  Block,
+  Column,
+  RowHeight,
+  TableCell,
+  TableProps,
+  TemplateDocument,
+  Width,
+} from '../model/types';
 import { validateTemplate } from '../model/validate';
 import { CommandError } from './error';
 import { findBlock, getAt, survey, updateAt } from './locate';
@@ -429,4 +437,65 @@ export function newTable(id: string, rows: number, cols: number): TableBlock {
       Array.from({ length: cols }, () => emptyCell(`${id}-${n++}`)),
     ),
   };
+}
+
+/** What `setTableCellFormat` sets on cells: their look, not their content or span. */
+export type CellFormat = Pick<TableCell, 'align' | 'valign' | 'background' | 'borders'>;
+
+export type SetTableCellFormatArgs = {
+  table: string;
+  /** Values to set on every cell of the range (grown to whole merges). */
+  set?: CellFormat;
+  /** Settings to remove, so that the table's defaults apply. */
+  unset?: readonly (keyof CellFormat)[];
+} & CellRange;
+
+/** Sets the alignment, background or borders of the cells of a range. */
+export function setTableCellFormat(
+  template: TemplateDocument,
+  args: SetTableCellFormatArgs,
+): TemplateDocument {
+  return change(template, args.table, (table) => {
+    const { from, to } = expandCellRange(table, args);
+    const { cells, rows, cols } = tableCells(table);
+    const placed = cells.map((cell) => {
+      const within =
+        cell.row >= from.row && cell.row <= to.row && cell.col >= from.col && cell.col <= to.col;
+      if (!within) return cell;
+      const next = { ...cell.cell, ...args.set } as TableCell & Record<string, unknown>;
+      for (const key of args.unset ?? []) delete next[key];
+      return { ...cell, cell: next };
+    });
+    return { ...table, rows: build(placed, rows, cols, undefined) };
+  });
+}
+
+export type SetTableRowHeightsArgs = {
+  table: string;
+  /** The first and last row, from 0. */
+  from: number;
+  to: number;
+  /** `undefined` or `auto` leaves the rows' height to their content. */
+  height?: RowHeight;
+};
+
+/** Sets how tall the rows of a range are: auto, at least a height, or exactly a height. */
+export function setTableRowHeights(
+  template: TemplateDocument,
+  args: SetTableRowHeightsArgs,
+): TemplateDocument {
+  return change(template, args.table, (table) => {
+    const { rows } = tableCells(table);
+    if (args.from < 0 || args.to >= rows || args.from > args.to) {
+      throw outside(args.table, { from: args.from, to: args.to });
+    }
+    const auto = { mode: 'auto' as const };
+    const heights: RowHeight[] = Array.from(
+      { length: rows },
+      (_, r) => table.rowHeights?.[r] ?? auto,
+    );
+    for (let r = args.from; r <= args.to; r++) heights[r] = args.height ?? auto;
+    const { rowHeights: _, ...rest } = table;
+    return heights.every((h) => h.mode === 'auto') ? rest : { ...rest, rowHeights: heights };
+  });
 }
