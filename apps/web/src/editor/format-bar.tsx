@@ -1,5 +1,6 @@
 // The format bar (docs/design/editor.md, "Rich text"; fonts.md, "Font picker"): style, font, size, marks,
 // colours, alignment and spacing for the text selection, or for the next typed text at a caret.
+
 import { TEXT_STYLES, type TemplateDocument } from '@pageloom/core';
 import {
   Button,
@@ -51,6 +52,7 @@ import {
 } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react';
 import { ApiError, fonts } from '../lib/api';
+import { toolbarKey } from './a11y';
 import {
   libraryFaces,
   type MenuFamily,
@@ -152,7 +154,9 @@ function StyleMenu({ template, disabled }: { template: TemplateDocument; disable
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button variant="ghost" size="sm" className="w-32 justify-between" aria-label="Text style">
+        <Button variant="ghost" size="sm" className="w-32 justify-between">
+          {/* The name includes what the button shows (WCAG 2.5.3). */}
+          <span className="sr-only">Text style: </span>
           <span className="truncate">{style ?? ' '}</span>
           <ChevronDown aria-hidden />
         </Button>
@@ -213,7 +217,8 @@ function FontMenu({
       {/* Fonts uploaded elsewhere since the list was read show up when the menu opens. */}
       <DropdownMenu modal={false} onOpenChange={(open) => open && void query.refetch()}>
         <DropdownMenuTrigger asChild disabled={disabled}>
-          <Button variant="ghost" size="sm" className="w-36 justify-between" aria-label="Font">
+          <Button variant="ghost" size="sm" className="w-36 justify-between">
+            <span className="sr-only">Font: </span>
             <span
               className="truncate"
               style={css ? { fontFamily: `"${css}", system-ui` } : undefined}
@@ -673,6 +678,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
     <div
       role="toolbar"
       aria-label="Formatting"
+      onKeyDown={toolbarKey}
       className="flex flex-wrap items-center gap-0.5 border-b bg-surface px-3 py-1"
     >
       <StyleMenu template={template} disabled={disabled} />

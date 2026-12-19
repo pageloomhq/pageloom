@@ -17,3 +17,22 @@
     animation: none;
   }
 }
+
+/* High contrast (spec section 11): a selection and caret that stay visible on any colour. */
+[data-theme="contrast"] .pl-selection {
+  background-color: rgb(0 0 0 / 0.4);
+  mix-blend-mode: normal;
+  outline: 1px solid #000;
+}
+@media (forced-colors: active) {
+  .pl-selection {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    opacity: 0.5;
+    mix-blend-mode: normal;
+  }
+  .pl-caret {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

@@ -1,11 +1,20 @@
 // The designer (build item 4.3, docs/design/editor.md): page in the middle, Add, Outline and Data on the
 // left, Properties and page setup on the right. Document and design mode are two views of one template.
 import type { TemplateDocument } from '@pageloom/core';
-import { Badge, Button, Tabs, TabsList, TabsTrigger } from '@pageloom/ui';
+import { Badge, Button, cn } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import {
+  Announcer,
+  announce,
+  blockKey,
+  cycleRegion,
+  focusToolbar,
+  TextMirror,
+  useRovingToolbar,
+} from '../editor/a11y';
 import { setPasteWorkspace } from '../editor/clipboard';
 import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
@@ -85,13 +94,28 @@ function useShortcuts() {
       const mod = event.ctrlKey || event.metaKey;
       // The page's own text input takes undo from here: its edits are the template's.
       const ours = target instanceof HTMLElement && target.dataset.editorInput !== undefined;
-      if (mod && event.key.toLowerCase() === 'z' && (!typing || ours)) {
+      if (event.key === 'F6') {
+        // Between the editor's regions: top bar, formatting, left panel, pages (the text), right panel.
         event.preventDefault();
-        if (event.shiftKey) redo();
-        else undo();
+        cycleRegion(event.shiftKey ? -1 : 1);
+      } else if (event.key === 'F10' && event.altKey) {
+        event.preventDefault();
+        focusToolbar();
+      } else if (mod && event.key.toLowerCase() === 'z' && (!typing || ours)) {
+        event.preventDefault();
+        if (event.shiftKey) {
+          redo();
+          announce('Redone');
+        } else {
+          undo();
+          announce('Undone');
+        }
       } else if (mod && event.key.toLowerCase() === 'y' && (!typing || ours)) {
         event.preventDefault();
         redo();
+        announce('Redone');
+      } else if ((!typing || ours) && !mod && blockKey(event)) {
+        event.preventDefault();
       } else if (mod && (event.key === '=' || event.key === '+')) {
         event.preventDefault();
         zoomIn();
@@ -110,6 +134,53 @@ function useShortcuts() {
   }, []);
 }
 
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'document', label: 'Document' },
+  { value: 'design', label: 'Design' },
+];
+
+/** Document or Design: a view only. A radio group (it switches the view, it has no panels of its own). */
+function ModeSwitch({ mode, setMode }: { mode: Mode; setMode: (mode: Mode) => void }) {
+  const onKey = (event: React.KeyboardEvent) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const at = MODES.findIndex((item) => item.value === mode);
+    const next = MODES[(at + (event.key === 'ArrowRight' ? 1 : MODES.length - 1)) % MODES.length];
+    if (!next) return;
+    setMode(next.value);
+    (
+      event.currentTarget.querySelector(`[data-mode="${next.value}"]`) as HTMLElement | null
+    )?.focus();
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Editing mode"
+      className="inline-flex h-8 items-center gap-1 rounded-md bg-surface-muted p-1"
+      onKeyDown={onKey}
+    >
+      {MODES.map((item) => (
+        // biome-ignore lint/a11y/useSemanticElements: a segmented switch; ARIA radio buttons keep its look and arrow keys
+        <button
+          key={item.value}
+          type="button"
+          role="radio"
+          aria-checked={mode === item.value}
+          tabIndex={mode === item.value ? 0 : -1}
+          data-mode={item.value}
+          onClick={() => setMode(item.value)}
+          className={cn(
+            'inline-flex h-6 items-center rounded-sm px-2 text-sm font-medium text-fg-muted',
+            mode === item.value && 'bg-surface text-fg shadow-sm',
+          )}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Toolbar({
   name,
   workspaceId,
@@ -125,7 +196,10 @@ function Toolbar({
   const canRedo = useEditor((state) => state.future.length > 0);
   const { setMode, undo, redo, zoomIn, zoomOut } = useEditor.getState();
   return (
-    <header className="flex items-center gap-2 border-b bg-surface px-3 py-1.5">
+    <header
+      className="flex items-center gap-2 border-b bg-surface px-3 py-1.5"
+      data-region="editor-top"
+    >
       <Link
         to="/w/$workspaceId/templates/$templateId"
         params={{ workspaceId, templateId }}
@@ -144,16 +218,7 @@ function Toolbar({
         <Redo2 />
       </Button>
       <span className="flex-1" />
-      <Tabs
-        value={mode}
-        onValueChange={(value) => setMode(value as Mode)}
-        aria-label="Editing mode"
-      >
-        <TabsList>
-          <TabsTrigger value="document">Document</TabsTrigger>
-          <TabsTrigger value="design">Design</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <ModeSwitch mode={mode} setMode={setMode} />
       <span className="flex-1" />
       <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={zoomOut}>
         <ZoomOut />
@@ -230,6 +295,7 @@ function Editor() {
   const { layout, error } = useLayout();
   useAutosave(workspaceId, templateId);
   useShortcuts();
+  useRovingToolbar();
 
   if (detail.isError) {
     return (
@@ -246,6 +312,8 @@ function Editor() {
       <FormatBar workspaceId={workspaceId} />
       <Problem />
       <Popups />
+      <Announcer />
+      <TextMirror />
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">
         <LeftPanel />
         <main className="flex min-h-0 min-w-0 flex-col" aria-label="Pages">

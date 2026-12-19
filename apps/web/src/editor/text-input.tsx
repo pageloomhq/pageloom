@@ -4,6 +4,7 @@
 // real text; every change it asks for becomes a command and the textarea is written back from the model.
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { describeBlock } from './a11y';
 import { pastePlainNext, readClipboard, writeClipboard } from './clipboard';
 import { formatShortcut } from './format';
 import { openLinkEditor, popupKey } from './popups';
@@ -150,7 +151,7 @@ export function TextOverlay({
         <div
           key={`${rect.x}-${rect.y}`}
           data-testid="text-selection"
-          className="absolute bg-primary/25 mix-blend-multiply"
+          className="pl-selection absolute bg-primary/25 mix-blend-multiply"
           style={{
             left: px(rect.x),
             top: px(rect.y),
@@ -390,17 +391,23 @@ export function TextInput({
   }, [area]);
 
   return (
-    <textarea
-      ref={area}
-      data-testid="text-input"
-      data-editor-input
-      aria-label="Text"
-      aria-multiline="true"
-      autoComplete="off"
-      spellCheck={false}
-      className="pointer-events-none absolute top-0 left-0 h-4 w-px resize-none overflow-hidden border-0 p-0 text-[16px] leading-none opacity-0 outline-none"
-      style={{ display: text ? undefined : 'none' }}
-      tabIndex={text ? 0 : -1}
-    />
+    <>
+      <span id="caret-where" className="sr-only">
+        {text && template ? describeBlock(template, text.focus.block) : ''}
+      </span>
+      <textarea
+        ref={area}
+        data-testid="text-input"
+        data-editor-input
+        aria-label="Text"
+        aria-describedby="caret-where"
+        aria-multiline="true"
+        autoComplete="off"
+        spellCheck={false}
+        className="pointer-events-none absolute top-0 left-0 h-4 w-px resize-none overflow-hidden border-0 p-0 text-[16px] leading-none opacity-0 outline-none"
+        style={{ display: text ? undefined : 'none' }}
+        tabIndex={text ? 0 : -1}
+      />
+    </>
   );
 }
