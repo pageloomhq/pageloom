@@ -4,6 +4,7 @@ export { type LatexError, type LatexParse, parseLatex } from './parse';
 export { serializeLatex, serializeRow } from './serialize';
 export { speakMath } from './speech';
 export {
+  ACCENTS,
   BIG_OPS,
   FUNCTIONS,
   GREEK,

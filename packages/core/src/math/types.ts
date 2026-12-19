@@ -8,7 +8,18 @@ export interface MathRow {
 export type Delim = '(' | ')' | '[' | ']' | '{' | '}' | '|' | '‖' | '⟨' | '⟩' | '';
 
 /** Grids share one node; the kind decides brackets and alignment. */
-export type MatrixKind = 'pmatrix' | 'bmatrix' | 'vmatrix' | 'Bmatrix' | 'matrix' | 'cases';
+export type MatrixKind =
+  | 'pmatrix'
+  | 'bmatrix'
+  | 'vmatrix'
+  | 'Bmatrix'
+  | 'matrix'
+  | 'cases'
+  /** Equations lined up at `&`: columns alternate right and left aligned (adr/0158). */
+  | 'aligned';
+
+/** Marks over a formula (adr/0158). `\overline` reads as `bar`, `\widehat` as `hat` and so on. */
+export type AccentKind = 'hat' | 'bar' | 'vec' | 'dot' | 'ddot' | 'tilde';
 
 export type BigOpName = 'sum' | 'prod' | 'int' | 'oint' | 'iint' | 'lim';
 
@@ -30,6 +41,8 @@ export type MathNode =
   | { t: 'sup'; body: MathRow }
   | { t: 'sub'; body: MathRow }
   | { t: 'sqrt'; body: MathRow }
+  /** `\hat{…}`, `\bar{…}`, `\vec{…}`, `\dot{…}`, `\ddot{…}`, `\tilde{…}`. */
+  | { t: 'accent'; kind: AccentKind; body: MathRow }
   | { t: 'root'; index: MathRow; body: MathRow }
   /** `\left( … \right)`; an empty delimiter is `.`. */
   | { t: 'delim'; left: Delim; right: Delim; body: MathRow }
@@ -51,6 +64,7 @@ export function slots(node: MathNode): MathRow[] {
     case 'sup':
     case 'sub':
     case 'sqrt':
+    case 'accent':
     case 'delim':
       return [node.body];
     case 'root':

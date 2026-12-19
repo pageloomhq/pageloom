@@ -13,6 +13,9 @@ export interface GlyphBox {
   /** Above and below the baseline, positive up and down. */
   ascent: number;
   descent: number;
+  /** The ink's left and right edges from the origin. */
+  left: number;
+  right: number;
 }
 
 export interface MathFont {
@@ -50,6 +53,8 @@ export function mathFont(data: FontData, loaded: LoadedFont): MathFont | undefin
           advance: loaded.font.glyphHAdvance(glyph),
           ascent: extents ? Math.max(0, extents.yBearing) : 0,
           descent: extents ? Math.max(0, -(extents.yBearing + extents.height)) : 0,
+          left: extents ? extents.xBearing : 0,
+          right: extents ? extents.xBearing + extents.width : 0,
         };
         boxes.set(glyph, box);
       }

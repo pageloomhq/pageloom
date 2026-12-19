@@ -1,7 +1,7 @@
 // Math layout (adr/0115): TeX's rules (The TeXbook, appendix G) with every size and gap from the font's
 // MATH table. A pure function from the math tree to a box of glyphs and rules; nothing is drawn here.
 // Boxes measure in points, y up from the baseline.
-import type { MathNode, MathRow } from '@pageloom/core';
+import type { AccentKind, MathNode, MathRow } from '@pageloom/core';
 import {
   type AtomKind,
   atomSpace,
@@ -449,6 +449,73 @@ function bigOperator(
   return { width, ascent, descent, italic: 0, kind: 'op', items };
 }
 
+/** Combining marks, as math fonts draw accents; then spacing forms for fonts without them. */
+const ACCENT_CODES: Record<Exclude<AccentKind, 'bar'>, readonly number[]> = {
+  hat: [0x302, 0x2c6, 0x5e],
+  tilde: [0x303, 0x2dc, 0x7e],
+  dot: [0x307, 0x2d9],
+  ddot: [0x308, 0xa8],
+  vec: [0x20d7, 0x2192],
+};
+
+/** A mark over a formula (adr/0158): a rule for `bar`, else the font's accent, widened when it has wider forms. */
+function accent(c: Context, node: Extract<MathNode, { t: 'accent' }>): MathBox {
+  const body = layoutRow({ ...c, cramped: true }, node.body);
+  if (node.kind === 'bar') {
+    const gap = k(c, 'overbarVerticalGap');
+    const t = k(c, 'overbarRuleThickness');
+    return {
+      width: body.width,
+      ascent: body.ascent + gap + t + k(c, 'overbarExtraAscender'),
+      descent: body.descent,
+      italic: body.italic,
+      kind: 'ord',
+      items: [
+        ...body.items,
+        { k: 'rule', x: 0, y: body.ascent + gap, width: body.width, height: t },
+      ],
+    };
+  }
+  const font = c.font;
+  const scale = sizeOf(c) / font.unitsPerEm;
+  const code = ACCENT_CODES[node.kind].find((code) => font.glyph(code) !== undefined);
+  if (code === undefined) return body;
+  let glyph = font.glyph(code) as number;
+  // The widest form that still fits over the formula.
+  for (const variant of font.horizontal(glyph)?.variants ?? []) {
+    if (variant.advance * scale > body.width) break;
+    glyph = variant.glyph;
+  }
+  const ink = font.box(glyph);
+  const markAt = (font.topAccentAttachment(glyph) ?? (ink.left + ink.right) / 2) * scale;
+  // Over one glyph, the font says where its accent goes; over more, the middle.
+  const [only] = body.items;
+  let baseAt = body.width / 2;
+  if (body.simple && body.items.length === 1 && only?.k === 'glyph') {
+    const attach = font.topAccentAttachment(only.glyph);
+    if (attach !== undefined) baseAt = only.x + (attach * only.size) / font.unitsPerEm;
+  }
+  const shift = Math.max(0, body.ascent - k(c, 'accentBaseHeight'));
+  return {
+    width: body.width,
+    ascent: Math.max(body.ascent, shift + ink.ascent * scale),
+    descent: body.descent,
+    italic: body.italic,
+    kind: 'ord',
+    items: [
+      ...body.items,
+      {
+        k: 'glyph',
+        glyph,
+        text: String.fromCodePoint(code),
+        x: baseAt - markAt,
+        y: shift,
+        size: sizeOf(c),
+      },
+    ],
+  };
+}
+
 const BRACKETS: Record<string, [string, string]> = {
   pmatrix: ['(', ')'],
   bmatrix: ['[', ']'],
@@ -459,13 +526,26 @@ const BRACKETS: Record<string, [string, string]> = {
 };
 
 function matrix(c: Context, node: Extract<MathNode, { t: 'matrix' }>): MathBox {
-  const cellContext = { ...c, style: (c.style === 'display' ? 'text' : c.style) as MathStyle };
+  const aligned = node.kind === 'aligned';
+  // Aligned equations keep the display style; grids are set one size smaller.
+  const cellContext = {
+    ...c,
+    style: (c.style === 'display' && !aligned ? 'text' : c.style) as MathStyle,
+  };
   const size = em(c);
   const strutUp = 0.7 * size;
   const strutDown = 0.3 * size;
   const rowGap = 0.3 * size;
-  const columnGap = node.kind === 'cases' ? 1 * size : 0.8 * size;
-  const cells = node.cells.map((cell) => layoutRow(cellContext, cell));
+  const gapAfter = (col: number) =>
+    aligned ? (col % 2 === 0 ? 0 : 2 * size) : node.kind === 'cases' ? 1 * size : 0.8 * size;
+  // In aligned equations a right-hand side starts after an empty atom, so `&=` spaces the = as a relation.
+  const lead: MathNode = { t: 'text', v: '' };
+  const cells = node.cells.map((cell, i) =>
+    layoutRow(
+      cellContext,
+      aligned && (i % node.cols) % 2 === 1 ? { items: [lead, ...cell.items] } : cell,
+    ),
+  );
   const widths = Array.from({ length: node.cols }, (_, col) =>
     Math.max(
       0,
@@ -491,12 +571,20 @@ function matrix(c: Context, node: Extract<MathNode, { t: 'matrix' }>): MathBox {
     for (let col = 0; col < node.cols; col++) {
       const cell = cells[r * node.cols + col] as MathBox;
       const w = widths[col] ?? 0;
-      const dx = node.kind === 'cases' ? 0 : (w - cell.width) / 2;
+      const dx =
+        node.kind === 'cases'
+          ? 0
+          : aligned
+            ? col % 2 === 0
+              ? w - cell.width
+              : 0
+            : (w - cell.width) / 2;
       items.push(...moved(cell.items, x + dx, baselines[r] ?? 0));
-      x += w + columnGap;
+      x += w + gapAfter(col);
     }
   }
-  const width = widths.reduce((sum, w) => sum + w, 0) + columnGap * Math.max(0, node.cols - 1);
+  let width = widths.reduce((sum, w) => sum + w, 0);
+  for (let col = 0; col + 1 < node.cols; col++) width += gapAfter(col);
   const top = heights[0]?.up ?? 0;
   const bottom = -(baselines.at(-1) ?? 0) + (heights.at(-1)?.down ?? 0);
   const grid = onAxis(c, { width, ascent: top, descent: bottom, italic: 0, kind: 'ord', items });
@@ -538,6 +626,8 @@ function nodeBox(c: Context, node: MathNode): MathBox {
       return fraction(c, node);
     case 'sqrt':
       return radical(c, node.body, undefined);
+    case 'accent':
+      return accent(c, node);
     case 'root':
       return radical(c, node.body, node.index);
     case 'delim': {

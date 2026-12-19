@@ -1,7 +1,7 @@
 // Spoken text of a formula (adr/0120), for the alternative text of formulas in tagged PDFs and for screen
 // readers: the prototype's rules ("the fraction 1 over n squared, end fraction"). English only for now.
 import { type ChemToken, chemTokens } from './chem';
-import type { MathNode, MathRow } from './types';
+import type { AccentKind, MathNode, MathRow } from './types';
 
 const CHARS: Record<string, string> = {
   '+': 'plus',
@@ -93,6 +93,15 @@ const join = (parts: readonly string[]) =>
     .replace(/ {2,}/g, ' ')
     .trim();
 
+const ACCENT_WORDS: Record<AccentKind, string> = {
+  hat: 'hat',
+  bar: 'bar',
+  vec: '',
+  dot: 'dot',
+  ddot: 'double dot',
+  tilde: 'tilde',
+};
+
 function speakRow(row: MathRow): string {
   return join(row.items.map(speakNode));
 }
@@ -125,6 +134,10 @@ function speakNode(node: MathNode): string {
       return `sub ${speakRow(node.body)},`;
     case 'sqrt':
       return `the square root of ${speakRow(node.body)}, end root,`;
+    case 'accent': {
+      const body = speakRow(node.body);
+      return node.kind === 'vec' ? `vector ${body}` : `${body} ${ACCENT_WORDS[node.kind]}`;
+    }
     case 'root':
       return `the root of index ${speakRow(node.index)} of ${speakRow(node.body)}, end root,`;
     case 'delim': {
@@ -144,6 +157,10 @@ function speakNode(node: MathNode): string {
     }
     case 'matrix': {
       const rows = Array.from({ length: node.rows }, (_, r) => cellsOf(node, r));
+      if (node.kind === 'aligned') {
+        const said = rows.map((cells) => join(cells));
+        return `${node.rows} aligned equations; ${said.join('; ')}; end equations,`;
+      }
       if (node.kind === 'cases') {
         const said = rows.map(([value = '', ...rest]) =>
           rest.some(Boolean) ? `${value} if ${join(rest)}` : value,

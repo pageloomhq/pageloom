@@ -151,11 +151,12 @@ Record this decision as an ADR ("Formulas are stored as canonical LaTeX").
 | Functions | `\sin \cos \tan \sec \csc \cot \arcsin \arccos \arctan \sinh \cosh \tanh \log \ln \exp \max \min \det \gcd` |
 | Greek | all lowercase and the uppercase letters that differ from Latin |
 | Symbols | `\pm \mp \times \cdot \div \leq \geq \neq \approx \equiv \propto \infty \to \rightarrow \leftarrow \Rightarrow \partial \nabla \in \notin \subset \cup \cap \forall \exists \ldots \cdots \circ \angle \perp \parallel` |
-| Matrices and grids | `pmatrix`, `bmatrix`, `vmatrix`, `Bmatrix`, `matrix` and `cases` environments with `&` and `\\`; up to 10 × 10 in the editor, 50 × 50 from LaTeX |
+| Matrices and grids | `pmatrix`, `bmatrix`, `vmatrix`, `Bmatrix`, `matrix`, `cases` and `aligned` environments with `&` and `\\`; up to 10 × 10 in the editor, 50 × 50 from LaTeX |
+| Accents | `\hat \bar \vec \dot \ddot \tilde`; `\overline \widehat \widetilde \overrightarrow` read as these (adr/0158) |
 | Text | `\text{…}`, `\mathrm{…}` |
 | Spacing | `\, \; \: \! \quad \qquad` (accepted; layout uses its own spacing rules) |
 | Chemistry | whole formula `\ce{…}` with the mhchem subset in section 6 |
-| Later milestone | `aligned` and `array` environments (with column alignment and lines), accents (`\hat \bar \vec \dot`), `\overline`, `\underbrace` |
+| Later milestone | `array` environment (with column alignment and lines), `\underbrace` |
 
 **Parser requirements**
 

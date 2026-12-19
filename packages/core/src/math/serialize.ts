@@ -69,6 +69,8 @@ function node(n: MathNode, next: MathNode | undefined): string {
       return `_${argument(n.body)}`;
     case 'sqrt':
       return `\\sqrt${group(n.body)}`;
+    case 'accent':
+      return `\\${n.kind}${group(n.body)}`;
     case 'root': {
       // A ] in the index would end it: such an index goes in braces.
       const index = serializeRow(n.index);
