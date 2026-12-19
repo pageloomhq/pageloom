@@ -62,13 +62,73 @@ export interface CaretBox {
   x: number;
   y: number;
   height: number;
+  /** Where the text changes direction: the second place, at the end of the text before. */
+  alt?: number;
 }
+
+/** The second caret place of a line offset (index from the line's start), if it has one. */
+const altAt = (line: TextLine, at: number): number | undefined => {
+  const alt = line.alt;
+  if (!alt) return undefined;
+  for (let i = 0; i < alt.length; i += 2) if (alt[i] === at) return alt[i + 1];
+  return undefined;
+};
 
 export function caretBox(index: TextIndex, block: string, offset: number): CaretBox | undefined {
   const line = lineAt(index, block, offset);
   if (!line) return undefined;
   const at = Math.max(0, Math.min(offset - line.start, line.xs.length - 1));
-  return { page: line.page, x: line.xs[at] ?? 0, y: line.y, height: line.height };
+  const alt = altAt(line, at);
+  return {
+    page: line.page,
+    x: line.xs[at] ?? 0,
+    y: line.y,
+    height: line.height,
+    ...(alt !== undefined && { alt }),
+  };
+}
+
+/** A line whose text starts at its right: its base direction is right to left. */
+export const readsRightToLeft = (line: TextLine) =>
+  (line.xs[0] ?? 0) > (line.xs[line.xs.length - 1] ?? 0);
+
+/**
+ * The next caret place to the left (-1) or right (1) of a display offset on a line with right-to-left
+ * text, as drawn (spec section 6: arrows move visually). `fromX` picks between the two places of an
+ * offset where the direction changes; `allowed` keeps the caret at grapheme-cluster edges. Null at the
+ * line's visual edge.
+ */
+export function visualStep(
+  line: TextLine,
+  offset: number,
+  direction: -1 | 1,
+  allowed: (offset: number) => boolean,
+  fromX?: number,
+): { offset: number; x: number } | null {
+  const places: { offset: number; x: number }[] = [];
+  line.xs.forEach((x, i) => {
+    if (allowed(line.start + i)) places.push({ offset: line.start + i, x });
+  });
+  for (let i = 0; i < (line.alt?.length ?? 0); i += 2) {
+    const at = line.start + (line.alt?.[i] ?? 0);
+    if (allowed(at)) places.push({ offset: at, x: line.alt?.[i + 1] ?? 0 });
+  }
+  places.sort((a, b) => a.x - b.x || a.offset - b.offset);
+  const mine = places
+    .map((place, i) => ({ place, i }))
+    .filter(({ place }) => place.offset === offset);
+  if (mine.length === 0) return null;
+  const goal = fromX ?? line.xs[offset - line.start] ?? 0;
+  const here = mine.reduce((a, b) =>
+    Math.abs(b.place.x - goal) < Math.abs(a.place.x - goal) ? b : a,
+  ).i;
+  // A place at the same x (the end of one run is the start of the next) would not move the caret.
+  const x = places[here]?.x ?? goal;
+  for (let i = here + direction; i >= 0 && i < places.length; i += direction) {
+    const place = places[i];
+    if (place && place.offset !== offset && Math.abs(place.x - x) > 0.5) return place;
+  }
+  return null;
 }
 
 /** The offset on a line nearest to an x. */
@@ -139,13 +199,32 @@ export function selectionRects(
     const start = order === first ? Math.max(line.start, from.offset) : line.start;
     const end = order === last ? Math.min(line.end, to.offset) : line.end;
     if (start > end || (start === end && !(order < last && end === line.end))) continue;
+    const list = rects.get(line.page) ?? [];
+    rects.set(line.page, list);
+    if (line.spans) {
+      // A line with right-to-left text: each character where it is drawn, neighbours joined.
+      const parts: [number, number][] = [];
+      for (let at = start; at < end; at += 1) {
+        const i = at - line.start;
+        parts.push([line.spans[i * 2] ?? 0, line.spans[i * 2 + 1] ?? 0]);
+      }
+      parts.sort((a, b) => a[0] - b[0]);
+      let open: { x: number; y: number; width: number; height: number } | undefined;
+      for (const [left, right] of parts) {
+        if (open && left <= open.x + open.width + 0.5) {
+          open.width = Math.max(open.width, right - open.x);
+        } else {
+          open = { x: left, y: line.y, width: right - left, height: line.height };
+          list.push(open);
+        }
+      }
+      continue;
+    }
     const x1 = line.xs[start - line.start] ?? 0;
     // A selection that runs past a line's end shows a little of the gap, as word processors do.
     const pastEnd = end === line.end && (order < last || to.offset > line.end);
     const x2 = (line.xs[end - line.start] ?? x1) + (pastEnd ? 4 : 0);
-    const list = rects.get(line.page) ?? [];
     list.push({ x: Math.min(x1, x2), y: line.y, width: Math.abs(x2 - x1), height: line.height });
-    rects.set(line.page, list);
   }
   return rects;
 }

@@ -13,15 +13,19 @@ import { caretBox, selectionRects, type TextIndex } from './text-index';
 import { shownText } from './text-view';
 import {
   afterTyping,
+  caretPlace,
   collapsed,
   displayOf,
   enter,
   erase,
+  getComposition,
   getEcho,
   move,
   ordered,
   runsOf,
   selectAll,
+  setComposition,
+  subscribeComposition,
   subscribeEcho,
   tab,
   textIndex,
@@ -53,6 +57,38 @@ function EchoText({ page, scale, index }: { page: number; scale: number; index: 
   );
 }
 
+/** What an input method is composing, at the caret with an underline (spec section 5). */
+function CompositionText({
+  page,
+  scale,
+  index,
+}: {
+  page: number;
+  scale: number;
+  index: TextIndex;
+}) {
+  const composing = useSyncExternalStore(subscribeComposition, getComposition);
+  if (!composing?.text) return null;
+  const box = caretBox(index, composing.block, composing.display);
+  if (!box || box.page !== page) return null;
+  return (
+    <span
+      data-testid="composition"
+      className="absolute whitespace-pre bg-white text-black underline decoration-2 underline-offset-2"
+      style={{
+        left: box.x * scale,
+        top: box.y * scale,
+        height: box.height * scale,
+        lineHeight: `${box.height * scale}px`,
+        fontSize: (box.height / 1.25) * scale,
+        fontFamily: '"Noto Sans", system-ui, sans-serif',
+      }}
+    >
+      {composing.text}
+    </span>
+  );
+}
+
 /** The caret and selection drawn on one page. */
 export function TextOverlay({
   page,
@@ -65,18 +101,36 @@ export function TextOverlay({
 }) {
   const text = useEditor((state) => state.text);
   const template = useEditor((state) => state.template);
+  const composing = useSyncExternalStore(subscribeComposition, getComposition);
   if (!text || !template) return null;
   const px = (points: number) => points * scale;
   if (collapsed(text)) {
-    const box = caretBox(index, text.focus.block, displayOf(template, text.focus));
+    const display = displayOf(template, text.focus);
+    const found = caretBox(index, text.focus.block, display);
+    // Where the direction changes, the caret stands where the arrows brought it; the other place is faint.
+    const chosen = found?.alt !== undefined ? caretPlace(text.focus.block, display) : undefined;
+    const box =
+      found && chosen !== undefined && Math.abs(chosen - found.x) > 0.5
+        ? { ...found, x: chosen, alt: found.x }
+        : found;
+    const shown = box && box.page === page && !composing?.text;
     return (
       <>
         <EchoText page={page} scale={scale} index={index} />
-        {box && box.page === page && (
+        <CompositionText page={page} scale={scale} index={index} />
+        {shown && (
           <div
             data-testid="caret"
             className="pl-caret absolute w-[1.5px] bg-fg"
             style={{ left: px(box.x), top: px(box.y), height: px(box.height) }}
+          />
+        )}
+        {/* Where the text changes direction the caret has a second place, drawn fainter. */}
+        {shown && box.alt !== undefined && (
+          <div
+            data-testid="caret-alt"
+            className="pl-caret absolute w-px bg-fg/50"
+            style={{ left: px(box.alt), top: px(box.y), height: px(box.height) }}
           />
         )}
       </>
@@ -166,7 +220,14 @@ export function TextInput({
     const element = area.current;
     if (!element) return;
     const onBeforeInput = (event: InputEvent) => {
-      if (event.isComposing || event.inputType === 'insertCompositionText') return;
+      // The input method's own changes; its text is committed at compositionend.
+      if (
+        event.isComposing ||
+        event.inputType === 'insertCompositionText' ||
+        event.inputType === 'deleteCompositionText' ||
+        event.inputType === 'insertFromComposition'
+      )
+        return;
       const data = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
       switch (event.inputType) {
         case 'insertText':
@@ -223,10 +284,21 @@ export function TextInput({
       }
     };
     const onCompositionStart = () => {
+      // Composing over a selection replaces it: the selected text goes first, as one step of its own.
+      const before = useEditor.getState().text;
+      if (before && !collapsed(before)) erase(-1);
       composing.current = true;
+      const { text: at, template: now } = useEditor.getState();
+      if (at && now)
+        setComposition({ block: at.focus.block, display: displayOf(now, at.focus), text: '' });
+    };
+    const onCompositionUpdate = (event: CompositionEvent) => {
+      const current = getComposition();
+      if (current) setComposition({ ...current, text: event.data });
     };
     const onCompositionEnd = (event: CompositionEvent) => {
       composing.current = false;
+      setComposition(null);
       // The textarea already shows the composed text; the model takes it as one command.
       writeBackAfter(element, event.data);
     };
@@ -288,10 +360,13 @@ export function TextInput({
     };
     const onCut = (event: ClipboardEvent) => {
       event.preventDefault();
+      // No other command while an input method composes (spec section 5).
+      if (composing.current) return;
       if (event.clipboardData && writeClipboard(event.clipboardData)) erase(-1);
     };
     const onPaste = (event: ClipboardEvent) => {
       event.preventDefault();
+      if (composing.current) return;
       if (event.clipboardData) void readClipboard(event.clipboardData);
     };
     element.addEventListener('copy', onCopy);
@@ -299,6 +374,7 @@ export function TextInput({
     element.addEventListener('paste', onPaste);
     element.addEventListener('beforeinput', onBeforeInput);
     element.addEventListener('compositionstart', onCompositionStart);
+    element.addEventListener('compositionupdate', onCompositionUpdate);
     element.addEventListener('compositionend', onCompositionEnd);
     element.addEventListener('keydown', onKeyDown);
     return () => {
@@ -307,6 +383,7 @@ export function TextInput({
       element.removeEventListener('paste', onPaste);
       element.removeEventListener('beforeinput', onBeforeInput);
       element.removeEventListener('compositionstart', onCompositionStart);
+      element.removeEventListener('compositionupdate', onCompositionUpdate);
       element.removeEventListener('compositionend', onCompositionEnd);
       element.removeEventListener('keydown', onKeyDown);
     };

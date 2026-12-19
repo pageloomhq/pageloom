@@ -122,6 +122,13 @@ export function editView(template: TemplateDocument): {
         if (segs) {
           editable.add(block.id);
           lengths.set(block.id, displayLength(segs));
+          // An empty paragraph takes no room in output; here it keeps one line so the caret has a
+          // place (a zero-width space, after the shown text, so offsets are unchanged).
+          if (displayLength(segs) === 0) {
+            const first = runs[0];
+            const marks = first?.r === 'text' ? first.marks : undefined;
+            return { ...block, runs: [{ r: 'text', text: '\u200b', ...(marks && { marks }) }] };
+          }
           return {
             ...block,
             runs: runs.map((run) =>

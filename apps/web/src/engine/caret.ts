@@ -1,33 +1,54 @@
-// Caret positions in a laid-out line (docs/specs/rich-text-editor.md, section 6), from the glyph clusters
-// and the line's map to the block's text. Right-to-left runs are placed by their cluster edges; visual
-// caret movement across direction changes is milestone E5.
-import type { LineBox } from '@pageloom/engine';
+// Caret positions in a laid-out line (docs/specs/rich-text-editor.md, section 6), from the engine's
+// grapheme slices of the line (adr/0155). Offsets are the box's text offsets less the line's start.
+import { type LineBox, lineSlices } from '@pageloom/engine';
 
 type Line = Pick<LineBox, 'runs' | 'map' | 'start' | 'end'>;
 
-/** Caret x for each offset of a line, from the glyphs' clusters; offsets inside a cluster share it out. */
-export function caretStops(line: Line): number[] {
+/** What the editor needs of a line's text: caret x per offset, and for mixed lines more. */
+export interface LineGeometry {
+  /** For each offset from `start` to `end`, the x of a caret there, at the edge where its character begins. */
+  xs: number[];
+  /**
+   * Only for lines with right-to-left text: each offset's character as [left, right], flattened
+   * (`[l0, r0, l1, r1, …]`), so that a selection is drawn as several rectangles.
+   */
+  spans?: number[];
+  /**
+   * Only for lines with right-to-left text: offsets with a second caret place where the direction changes
+   * (the end of the text before), flattened as `[offset, x, …]`.
+   */
+  alt?: number[];
+}
+
+export function lineGeometry(line: Line): LineGeometry {
   const count = line.end - line.start;
+  const slices = lineSlices(line as LineBox);
   const xs: number[] = new Array(count + 1).fill(Number.NaN);
-  const map = line.map;
-  if (map) {
-    line.runs.forEach((run, i) => {
-      const base = map.runs[i] ?? -1;
-      if (base < 0) return;
-      const rtl = run.direction === 'rtl';
-      for (let g = 0; g < run.glyphs.length; g += 1) {
-        const at = (map.origin[base + (run.clusters[g] ?? 0)] ?? 0) - line.start;
-        if (at >= 0 && at <= count && Number.isNaN(xs[at] as number)) {
-          // Right to left, a cluster starts at its right edge: the next glyph's start, or the run's end.
-          xs[at] = rtl ? (g === 0 ? (map.ends[i] ?? 0) : (run.x[g - 1] ?? 0)) : (run.x[g] ?? 0);
-        }
+  const ends: number[] = new Array(count + 1).fill(Number.NaN);
+  const rtl = slices.some((slice) => slice.direction === 'rtl');
+  const spans: number[] | null = rtl ? new Array(count * 2).fill(Number.NaN) : null;
+  for (const slice of slices) {
+    const from = slice.from - line.start;
+    const to = slice.to - line.start;
+    const right = slice.direction === 'rtl';
+    // A character begins at its left edge in left-to-right text and at its right edge otherwise.
+    const lead = right ? slice.right : slice.left;
+    const trail = right ? slice.left : slice.right;
+    if (from >= 0 && from <= count && Number.isNaN(xs[from] as number)) xs[from] = lead;
+    if (to >= 0 && to <= count && Number.isNaN(ends[to] as number)) ends[to] = trail;
+    if (spans) {
+      for (let at = Math.max(0, from); at < Math.min(count, to); at += 1) {
+        spans[at * 2] = slice.left;
+        spans[at * 2 + 1] = slice.right;
       }
-      const endAt = (map.origin[base + run.text.length] ?? line.end) - line.start;
-      const endX = rtl ? (run.x[run.glyphs.length - 1] ?? 0) : (map.ends[i] ?? 0);
-      if (endAt >= 0 && endAt <= count && Number.isNaN(xs[endAt] as number)) xs[endAt] = endX;
-    });
+    }
   }
-  // Fill the gaps: inside a ligature, between the known edges; before the first, at the line's start.
+  // An offset no character begins at (the line's end) stands where the text before it ends.
+  for (let i = 0; i <= count; i += 1) {
+    if (Number.isNaN(xs[i] as number) && !Number.isNaN(ends[i] as number))
+      xs[i] = ends[i] as number;
+  }
+  // Fill the gaps (collapsed spaces, text with no glyph): between known edges, else the nearest.
   let last = -1;
   for (let i = 0; i <= count; i += 1) {
     if (Number.isNaN(xs[i] as number)) continue;
@@ -41,5 +62,20 @@ export function caretStops(line: Line): number[] {
   }
   if (last === -1) xs.fill(0);
   else for (let k = last + 1; k <= count; k += 1) xs[k] = xs[last] as number;
-  return xs;
+  if (!spans) return { xs };
+  const alt: number[] = [];
+  for (let at = 0; at < count; at += 1) {
+    if (Number.isNaN(spans[at * 2] as number)) {
+      spans[at * 2] = xs[at] as number;
+      spans[at * 2 + 1] = xs[at] as number;
+    }
+  }
+  for (let i = 1; i <= count; i += 1) {
+    const end = ends[i] as number;
+    if (!Number.isNaN(end) && Math.abs(end - (xs[i] as number)) > 0.5) alt.push(i, end);
+  }
+  return { xs, spans, ...(alt.length > 0 && { alt }) };
 }
+
+/** Caret x for each offset of a line. */
+export const caretStops = (line: Line): number[] => lineGeometry(line).xs;

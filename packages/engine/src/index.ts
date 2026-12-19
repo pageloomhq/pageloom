@@ -14,8 +14,12 @@ export {
   type CaretRect,
   createTextIndex,
   type Hit,
+  lineSlices,
+  lineStops,
   type Region,
   type SelectionRect,
+  type Slice,
+  type Stop,
   type TextIndex,
   type TextPosition,
 } from './edit';

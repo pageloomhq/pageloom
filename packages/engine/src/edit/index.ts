@@ -3,6 +3,8 @@
 import type { LayoutBox, LineBox, Page } from '../contracts';
 import { lineSlices, lineStops, type Slice, type Stop } from './stops';
 
+export { lineSlices, lineStops, type Slice, type Stop };
+
 /**
  * A place in the text of a box: the box's ID (its block's, or the block's with a suffix for boxes the
  * engine makes, such as a table cell) and a UTF-16 offset in the box's text. The commands layer converts
