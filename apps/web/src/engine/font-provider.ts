@@ -20,6 +20,8 @@ export interface LazyFonts {
   provider(base: ResourceProvider): ResourceProvider;
   /** Settles once every font asked for so far has loaded or failed; true if any loaded. */
   settled(): Promise<boolean>;
+  /** How many faces have loaded so far: a layout that failed can tell whether one arrived since. */
+  loadedCount(): number;
   /** Faces that could not be loaded, by family. */
   failed(): string[];
 }
@@ -124,6 +126,7 @@ export function createLazyFonts(
       }
       return any;
     },
+    loadedCount: () => loaded.size,
     failed: () => [
       ...new Set(catalog.filter((face) => broken.has(face.id)).map((face) => face.family)),
     ],

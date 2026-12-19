@@ -301,12 +301,15 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
       layoutCache,
     });
   let laidOut: LaidOutDocument;
+  const fontsBefore = lazyFonts.loadedCount();
   try {
     laidOut = await run();
   } catch (error) {
     // Text in a script whose font was still loading (the first Arabic or Hindi letter typed): wait for
-    // the fonts it asked for, then lay out once more.
-    if (!(await lazyFonts.settled())) throw error;
+    // the fonts it asked for, then lay out once more. Another layout may have waited for the same
+    // font already, so a font that arrived since this one began counts too.
+    const arrived = await lazyFonts.settled();
+    if (!arrived && lazyFonts.loadedCount() === fontsBefore) throw error;
     laidOut = await run();
   }
   afterFonts();
