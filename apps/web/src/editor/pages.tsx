@@ -8,6 +8,7 @@ import type { PageInfo } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
+import { FindHighlights } from './find-bar';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { ImageHandles } from './images';
 import { openObjectAt } from './popups';
@@ -456,6 +457,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                   canvasItems={tree?.canvasItems ?? NO_ITEMS}
                 />
                 <div className="pointer-events-none absolute inset-0">
+                  <FindHighlights page={index} scale={scale} index={textIndex} />
                   <TextOverlay page={index} scale={scale} index={textIndex} />
                   <CellSelection page={page} scale={scale} />
                   {mode === 'document' && <ColumnHandles page={page} scale={scale} />}

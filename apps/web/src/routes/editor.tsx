@@ -16,6 +16,7 @@ import {
   useRovingToolbar,
 } from '../editor/a11y';
 import { setPasteWorkspace } from '../editor/clipboard';
+import { FindBar, openFind, openWordCount, WordCount } from '../editor/find-bar';
 import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
@@ -98,6 +99,15 @@ function useShortcuts() {
         // Between the editor's regions: top bar, formatting, left panel, pages (the text), right panel.
         event.preventDefault();
         cycleRegion(event.shiftKey ? -1 : 1);
+      } else if (mod && !event.altKey && event.key.toLowerCase() === 'f' && !event.shiftKey) {
+        event.preventDefault();
+        openFind(false);
+      } else if (mod && !event.altKey && event.key.toLowerCase() === 'h' && !event.shiftKey) {
+        event.preventDefault();
+        openFind(true);
+      } else if (mod && event.shiftKey && event.key.toLowerCase() === 'c' && !event.altKey) {
+        event.preventDefault();
+        openWordCount();
       } else if (event.key === 'F10' && event.altKey) {
         event.preventDefault();
         focusToolbar();
@@ -220,6 +230,7 @@ function Toolbar({
       <span className="flex-1" />
       <ModeSwitch mode={mode} setMode={setMode} />
       <span className="flex-1" />
+      <WordCount />
       <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={zoomOut}>
         <ZoomOut />
       </Button>
@@ -316,7 +327,8 @@ function Editor() {
       <TextMirror />
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">
         <LeftPanel />
-        <main className="flex min-h-0 min-w-0 flex-col" aria-label="Pages">
+        <main className="relative flex min-h-0 min-w-0 flex-col" aria-label="Pages">
+          <FindBar />
           <Pages layout={layout} error={error} />
         </main>
         <RightPanel pageSize={page ? { width: page.width, height: page.height } : null} />

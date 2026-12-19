@@ -118,6 +118,12 @@ export const BLOCK_KINDS: BlockKind[] = [
     size: { w: 0, h: 0 },
   },
   {
+    id: 'toc',
+    label: 'Contents',
+    create: (id) => ({ id, t: 'toc', levels: [1, 2, 3] }),
+    size: { w: 0, h: 0 },
+  },
+  {
     id: 'image',
     label: 'Image',
     later: 'Images come with the asset library.',
@@ -145,7 +151,7 @@ export const BLOCK_KINDS: BlockKind[] = [
 ];
 
 /** Kinds that make no sense on a design canvas. */
-export const FLOW_ONLY = new Set(['pageBreak']);
+export const FLOW_ONLY = new Set(['pageBreak', 'toc']);
 
 /** Every ID in a template: section and block IDs share one space. */
 export function usedIds(template: TemplateDocument): Set<string> {
