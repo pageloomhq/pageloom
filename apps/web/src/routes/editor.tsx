@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { setPasteWorkspace } from '../editor/clipboard';
 import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
@@ -223,6 +224,8 @@ function Editor() {
   // Pictures in the template load from the workspace's assets.
   useEffect(() => {
     getEngine().setAssets(assets.base(workspaceId));
+    setPasteWorkspace(workspaceId);
+    return () => setPasteWorkspace(null);
   }, [workspaceId]);
   const { layout, error } = useLayout();
   useAutosave(workspaceId, templateId);

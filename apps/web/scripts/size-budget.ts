@@ -13,6 +13,8 @@ export const SIZE_BUDGETS = {
   /** The engine worker's code (its WebAssembly and fonts are counted apart). */
   worker: 600,
   wasm: 250,
+  /** The HTML converter, loaded on the first paste of HTML from another program. */
+  paste: 90,
 } as const;
 
 type Kind = keyof typeof SIZE_BUDGETS;
@@ -27,6 +29,7 @@ function kindOf(file: string): Kind | null {
   if (file.endsWith('.wasm')) return 'wasm';
   if (!file.endsWith('.js')) return null;
   if (file === entry) return 'entry';
+  if (file.startsWith('html-paste-')) return 'paste';
   return file.startsWith('worker-') ? 'worker' : 'route';
 }
 

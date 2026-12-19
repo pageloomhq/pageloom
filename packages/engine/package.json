@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./internal": "./src/internal.ts"
   },
+  "sideEffects": false,
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test --pass-with-no-tests",

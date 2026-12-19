@@ -780,6 +780,141 @@ try {
     },
   );
 
+  await journey(
+    'pastes from Word and spreadsheets, Markdown, and copies within the studio',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Item = {
+        id: string;
+        t: string;
+        level?: number;
+        paragraph?: { list?: { kind: string; level: number } };
+        runs?: { r: string; text?: string; marks?: Record<string, unknown> }[];
+        rows?: ({ blocks: { runs?: { text?: string }[] }[] } | null)[][];
+      };
+      const body = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: { sections: { body: Item[] }[] };
+              }
+            ).draft.sections[0]?.body ?? [],
+          [workspaceId, templateId],
+        );
+      const textOf = (item: Item | undefined) =>
+        (item?.runs ?? []).map((run) => run.text ?? '').join('');
+      const saved = async () => {
+        await page.waitForTimeout(200);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      // A paste event as the browser sends one, with the clipboard's types.
+      // It waits until the server has the change: HTML paste loads its converter first.
+      const paste = async (data: Record<string, string>) => {
+        const before = JSON.stringify(await body());
+        await dispatchPaste(data);
+        for (let i = 0; i < 75 && JSON.stringify(await body()) === before; i++)
+          await page.waitForTimeout(200);
+      };
+      const dispatchPaste = (data: Record<string, string>) =>
+        page.getByTestId('text-input').evaluate((element, types) => {
+          const transfer = new DataTransfer();
+          for (const [type, value] of Object.entries(types)) transfer.setData(type, value);
+          element.dispatchEvent(
+            new ClipboardEvent('paste', {
+              clipboardData: transfer,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        }, data);
+      const input = page.getByTestId('text-input');
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      // HTML from a word processor: a heading, a list with emphasis, and a link.
+      await paste({
+        'text/html':
+          '<h2 style="font-family:Arial;font-size:20pt">Quarterly notes</h2><ul><li><b>Revenue</b> up</li><li>Costs down</li></ul><p>See <a href="https://example.com/">the report</a></p>',
+        'text/plain': 'Quarterly notes\nRevenue up\nCosts down\nSee the report',
+      });
+      await saved();
+      let now = await body();
+      const at = now.findIndex((item) => textOf(item) === 'Quarterly notes');
+      const pasted = now.slice(at, at + 4);
+      const heading = pasted[0];
+      if (heading?.level !== 2 || textOf(heading) !== 'Quarterly notes')
+        throw new Error(`heading: ${JSON.stringify(pasted)}`);
+      const items = pasted.slice(1, 3).filter((item) => item.paragraph?.list?.kind === 'bullet');
+      if (items.length !== 2 || items[0]?.runs?.[0]?.marks?.bold !== true)
+        throw new Error(`list: ${JSON.stringify(items)}`);
+      const link = pasted.flatMap((item) => item.runs ?? []).find((run) => run.marks?.link);
+      if (link?.text !== 'the report') throw new Error(`link: ${JSON.stringify(pasted)}`);
+      // Cells from a spreadsheet make a table.
+      await input.press('Enter');
+      await paste({ 'text/plain': 'Item\tQty\nPen\t2\nInk\t5\n' });
+      await saved();
+      now = await body();
+      const grids = now
+        .filter((item) => item.t === 'table')
+        .map((table) =>
+          (table.rows ?? [])
+            .map((row) => row.map((cell) => cell?.blocks[0]?.runs?.[0]?.text ?? '').join(','))
+            .join('/'),
+        );
+      if (!grids.includes('Item,Qty/Pen,2/Ink,5'))
+        throw new Error(`grid: ${JSON.stringify(grids)}`);
+      // Markdown is read as Markdown, in the empty paragraph after the new table.
+      await paste({ 'text/plain': '## Next steps\n- [ ] call the printer\n- [x] send **proofs**' });
+      await saved();
+      now = await body();
+      const checks = now.filter((item) => item.paragraph?.list?.kind === 'check');
+      if (
+        checks.length !== 2 ||
+        !now.some((item) => item.t === 'heading' && textOf(item) === 'Next steps')
+      )
+        throw new Error(`markdown: ${JSON.stringify(now.slice(-4))}`);
+      // Copying the heading and pasting it back gives an equal heading with a new ID.
+      await input.press('ArrowUp');
+      await input.press('ArrowUp');
+      await input.press('Home');
+      await input.press('Shift+End');
+      const copied = await page.getByTestId('text-input').evaluate((element) => {
+        const transfer = new DataTransfer();
+        element.dispatchEvent(
+          new ClipboardEvent('copy', { clipboardData: transfer, bubbles: true, cancelable: true }),
+        );
+        return Object.fromEntries(transfer.types.map((type) => [type, transfer.getData(type)]));
+      });
+      if (
+        !copied['application/x-pageloom+json'] ||
+        !copied['text/html']?.includes('data-pageloom-fragment')
+      )
+        throw new Error(`copy: ${JSON.stringify(Object.keys(copied))}`);
+      await input.press('End');
+      await input.press('Enter');
+      await paste(copied);
+      await saved();
+      now = await body();
+      const copies = now.filter((item) => item.t === 'heading' && textOf(item) === 'Next steps');
+      if (copies.length !== 2 || copies[0]?.id === copies[1]?.id)
+        throw new Error(`round trip: ${JSON.stringify(copies)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'paste.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

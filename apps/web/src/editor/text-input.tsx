@@ -4,6 +4,7 @@
 // real text; every change it asks for becomes a command and the textarea is written back from the model.
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { pastePlainNext, readClipboard, writeClipboard } from './clipboard';
 import { formatShortcut } from './format';
 import { openLinkEditor, popupKey } from './popups';
 import { useEditor } from './store';
@@ -13,7 +14,6 @@ import { shownText } from './text-view';
 import {
   afterTyping,
   collapsed,
-  cutSelection,
   displayOf,
   enter,
   erase,
@@ -22,7 +22,6 @@ import {
   ordered,
   runsOf,
   selectAll,
-  selectedText,
   subscribeEcho,
   tab,
   textIndex,
@@ -265,6 +264,9 @@ export function TextInput({
         openLinkEditor();
       } else if (formatShortcut(event)) {
         event.preventDefault();
+      } else if (mod && event.shiftKey && event.key.toLowerCase() === 'v') {
+        // Ctrl+Shift+V: the paste that follows is plain text.
+        pastePlainNext();
       } else if (mod && event.key.toLowerCase() === 'a') {
         event.preventDefault();
         selectAll();
@@ -279,21 +281,18 @@ export function TextInput({
         tab(event.shiftKey);
       }
     };
-    // Plain-text clipboard (spec section 7; rich paste comes with E4).
+    // Plain text, HTML and our JSON (spec section 7).
     const onCopy = (event: ClipboardEvent) => {
-      const copied = selectedText();
       event.preventDefault();
-      if (copied) event.clipboardData?.setData('text/plain', copied);
+      if (event.clipboardData) writeClipboard(event.clipboardData);
     };
     const onCut = (event: ClipboardEvent) => {
       event.preventDefault();
-      const copied = cutSelection();
-      if (copied) event.clipboardData?.setData('text/plain', copied);
+      if (event.clipboardData && writeClipboard(event.clipboardData)) erase(-1);
     };
     const onPaste = (event: ClipboardEvent) => {
       event.preventDefault();
-      const pasted = event.clipboardData?.getData('text/plain') ?? '';
-      if (pasted) typeText(pasted.replace(/\r?\n$/, ''));
+      if (event.clipboardData) void readClipboard(event.clipboardData);
     };
     element.addEventListener('copy', onCopy);
     element.addEventListener('cut', onCut);
