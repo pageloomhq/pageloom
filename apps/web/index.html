@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pageloom Studio</title>
+    <script>
+      // The stored theme before the first paint, so a dark studio never flashes white.
+      try {
+        const c = localStorage.getItem('pageloom.theme');
+        const m = (q) => matchMedia(q).matches;
+        document.documentElement.dataset.theme =
+          c === 'light' || c === 'dark' || c === 'contrast'
+            ? c
+            : m('(prefers-contrast: more)') ? 'contrast' : m('(prefers-color-scheme: dark)') ? 'dark' : 'light';
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

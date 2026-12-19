@@ -17,6 +17,7 @@ import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
+import { rumRoutes } from './modules/rum/rum.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
 import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
 import { workspacesRoutes } from './modules/workspaces/workspaces.routes';
@@ -51,7 +52,8 @@ export const app = createApp({
   .use(assetsRoutes)
   .use(fontsRoutes)
   .use(htmlRoutes)
-  .use(importsRoutes);
+  .use(importsRoutes)
+  .use(rumRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

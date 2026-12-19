@@ -34,7 +34,18 @@
   "overrides": [
     {
       "includes": ["tests/corpus/**"],
-      "linter": { "rules": { "correctness": { "noUnknownFunction": "off" } } }
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnknownFunction": "off"
+          }
+        }
+      }
     }
-  ]
+  ],
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }

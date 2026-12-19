@@ -85,6 +85,13 @@
       "when": 1797612928366,
       "tag": "0011_font_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797640606110,
+      "tag": "0012_rum",
+      "breakpoints": true
     }
   ]
 }

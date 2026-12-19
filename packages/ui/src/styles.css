@@ -1,0 +1,68 @@
+/* The studio's stylesheet: Tailwind with its theme taken from the tokens. Apps import this once. */
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Class names in the kit's own components, wherever the app's build finds this file. */
+@source "./";
+
+@theme inline {
+  --color-bg: var(--pl-color-bg);
+  --color-surface: var(--pl-color-surface);
+  --color-surface-muted: var(--pl-color-surface-muted);
+  --color-canvas: var(--pl-color-canvas);
+  --color-fg: var(--pl-color-text);
+  --color-fg-muted: var(--pl-color-text-muted);
+  --color-border: var(--pl-color-border);
+  --color-ring: var(--pl-color-ring);
+  --color-primary: var(--pl-color-primary);
+  --color-primary-fg: var(--pl-color-primary-text);
+  --color-secondary: var(--pl-color-secondary);
+  --color-secondary-fg: var(--pl-color-secondary-text);
+  --color-danger: var(--pl-color-danger);
+  --color-danger-fg: var(--pl-color-danger-text);
+  --color-success: var(--pl-color-success);
+  --color-success-fg: var(--pl-color-success-text);
+  --color-warning: var(--pl-color-warning);
+  --color-warning-fg: var(--pl-color-warning-text);
+  --font-sans: var(--pl-font-sans);
+  --font-mono: var(--pl-font-mono);
+  --text-xs: var(--pl-text-xs);
+  --text-sm: var(--pl-text-sm);
+  --text-base: var(--pl-text-base);
+  --text-lg: var(--pl-text-lg);
+  --text-xl: var(--pl-text-xl);
+  --text-2xl: var(--pl-text-2xl);
+  --spacing: var(--pl-space-unit);
+  --radius-sm: var(--pl-radius-sm);
+  --radius-md: var(--pl-radius-md);
+  --radius-lg: var(--pl-radius-lg);
+  --shadow-sm: var(--pl-shadow-sm);
+  --shadow-md: var(--pl-shadow-md);
+  --shadow-page: var(--pl-shadow-page);
+  --ease-standard: var(--pl-ease);
+}
+
+@layer base {
+  html {
+    background: var(--pl-color-bg);
+    color: var(--pl-color-text);
+    font-family: var(--pl-font-sans);
+    font-size: 100%;
+  }
+  body {
+    font-size: var(--pl-text-base);
+    line-height: 1.5;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--pl-color-border);
+  }
+  :focus-visible {
+    outline: 2px solid var(--pl-color-ring);
+    outline-offset: 2px;
+  }
+  [data-theme="contrast"] :focus-visible {
+    outline-width: 3px;
+  }
+}
