@@ -5,8 +5,11 @@
 import { describe, expect, it } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import { unzipSync } from 'fflate';
+import { runWithContext } from 'temenos';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
+import { app } from '../../app';
+import { failStuckJobs } from './jobs.service';
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 const invoice: TemplateDocument = build.template(
@@ -146,12 +149,8 @@ describe.skipIf(!hasDatabase)('stuck jobs', () => {
     const before = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`)))
       .balance;
     for (let run = 0; run < 2; run += 1) {
-      const cron = Bun.spawn(['bun', 'test/run-cron.ts', 'fail-stuck-jobs'], {
-        cwd: `${import.meta.dir}/../../..`,
-        env: process.env,
-        stderr: 'pipe',
-      });
-      expect(await cron.exited, await new Response(cron.stderr).text()).toBe(0);
+      // As the cron runs it: work of the app outside a request.
+      await runWithContext(app, () => failStuckJobs());
     }
     const job = await json(await ann.call(`${jobs(ann)}/${jobId}`));
     expect(job).toMatchObject({ status: 'failed', error: { code: 'JOB_ABANDONED' } });

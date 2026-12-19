@@ -299,7 +299,7 @@ export const assetsService = {
         timeoutMs: 10_000,
         redirects: 3,
         headers: { 'user-agent': 'pageloom-fetcher/1.0', accept: 'image/*' },
-        allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+        allowPrivate: env.ASSET_ALLOW_PRIVATE,
       });
       if (response.status < 200 || response.status >= 300) {
         throw rejected(

@@ -4,7 +4,6 @@ import { drizzle } from '@temenosjs/drizzle';
 import { createApp, tenantFromPath } from 'temenos';
 import { findApiKey } from './auth/api-keys';
 import { auth } from './auth/auth';
-import { auditContext } from './common/audit';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
@@ -31,14 +30,13 @@ export const app = createApp({
   tenant: tenantFromPath('/v1/workspaces'),
   security: { rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' } },
 })
-  .use(auditContext)
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
   // Scripts and servers sign in with keys; a request with a key is answered by this plugin alone (adr/0141).
   .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test'] }))
   .use(cache)
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
-  .use(queue({ process: env.RUN_JOBS === 'true' }))
+  .use(queue({ process: env.RUN_JOBS }))
   .use(files)
   .use(workspacesRoutes)
   .use(templatesRoutes)
