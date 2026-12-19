@@ -78,6 +78,7 @@ export {
   updatePageSetup,
 } from './commands/sections';
 export {
+  type CellFormat,
   type CellRange,
   type ClearTableCellsArgs,
   cellOfBlock,
@@ -95,9 +96,13 @@ export {
   mergeTableCells,
   newTable,
   type PlacedCell,
+  type SetTableCellFormatArgs,
   type SetTableColumnWidthsArgs,
+  type SetTableRowHeightsArgs,
   type SplitTableCellArgs,
+  setTableCellFormat,
   setTableColumnWidths,
+  setTableRowHeights,
   splitTableCell,
   TABLE_PICKER,
   tableCellAt,
