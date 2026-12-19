@@ -6,7 +6,7 @@ import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
 import { sealAuditLog } from './modules/audit/audit.service';
-import { renderJob } from './modules/jobs/jobs.service';
+import { failStuckJobsCron, renderJob } from './modules/jobs/jobs.service';
 import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
 
 export const worker = createApp({ docs: { enabled: false } })
@@ -18,7 +18,8 @@ export const worker = createApp({ docs: { enabled: false } })
   .use(deliverWebhook)
   // A finished job emits webhook events here, so their deliveries are queued from here too.
   .use(webhookListeners)
-  .use(sealAuditLog);
+  .use(sealAuditLog)
+  .use(failStuckJobsCron);
 
 if (import.meta.main) {
   if (!env.REDIS_URL)

@@ -4,7 +4,7 @@ import { CreditsError } from '../credits/credits.schema';
 import { GenerateError } from '../generate/generate.schema';
 import { TemplateError } from '../templates/templates.schema';
 import { Job, JobError, JobParams, NewJob } from './jobs.schema';
-import { jobsService, renderJob } from './jobs.service';
+import { failStuckJobsCron, jobsService, renderJob } from './jobs.service';
 
 const read = workspaceAccess();
 // Jobs cost credits, so starting one takes an editor.
@@ -15,6 +15,7 @@ export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   errors: { ...TemplateError, ...GenerateError, ...JobError, ...CreditsError },
 })
   .use(renderJob)
+  .use(failStuckJobsCron)
   .post('/', ({ params, body, user }) => jobsService.create(params.workspaceId, user.id, body), {
     params: t.Object({ workspaceId: t.String() }),
     body: NewJob,
