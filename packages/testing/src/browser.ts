@@ -40,3 +40,6 @@ export async function withPage<T>(
     await browser.close();
   }
 }
+
+/** The pinned Chromium driver, for checks that serve their own pages (such as the studio bench). */
+export { chromium } from 'playwright-core';

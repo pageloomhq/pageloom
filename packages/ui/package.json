@@ -1,0 +1,45 @@
+{
+  "name": "@pageloom/ui",
+  "description": "Pageloom studio UI kit: tokens, themes and shadcn-style components",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css",
+    "./tokens.css": "./src/tokens.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests src/*.unit.test.ts",
+    "test:stories": "vitest run",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
+  },
+  "dependencies": {
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "1.87.0",
+    "radix-ui": "1.8.2",
+    "tailwind-merge": "3.7.3"
+  },
+  "peerDependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "11.0.2",
+    "@storybook/addon-vitest": "11.0.2",
+    "@storybook/react-vite": "11.0.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "storybook": "11.0.2",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

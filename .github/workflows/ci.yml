@@ -56,6 +56,22 @@ jobs:
       - run: bun run browser:install --with-deps
       - run: bun run check:canvas --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
+  # The studio (build item 4.1): stories as browser tests with axe, the size budget and the browser budgets.
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run browser:install --with-deps
+      - run: bun run --cwd packages/ui test:stories
+      - run: bun run --cwd apps/web build
+      - run: bun run --cwd apps/web check:size
+      - run: bun run bench:studio
+
   # The api against real PostgreSQL as the app role, so row-level security is tested as it runs (adr/0133).
   api:
     runs-on: ubuntu-24.04

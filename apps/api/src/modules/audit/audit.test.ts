@@ -53,6 +53,8 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/html/validate': 'none: dry run',
   // A dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
+  // Anonymous performance samples, not workspace data (adr/0152).
+  'POST /v1/rum': 'none: performance samples',
 };
 
 const ws = (s: Session) => `/v1/workspaces/${s.workspaceId}`;
