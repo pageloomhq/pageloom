@@ -21,6 +21,7 @@ exports[`the exported values are the ones listed 1`] = `
   "drawCanvasPage",
   "engineVersion",
   "firstStrong",
+  "forPreview",
   "formatValue",
   "formulaLatex",
   "formulaProblem",
