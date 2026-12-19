@@ -62,9 +62,7 @@ const shape = (row: EndpointRow): Static<typeof Endpoint> => ({
 
 async function checkedUrl(url: string): Promise<string> {
   try {
-    return (
-      await checkUrl(url, { allowPrivate: env.WEBHOOK_ALLOW_PRIVATE === 'true' })
-    ).url.toString();
+    return (await checkUrl(url, { allowPrivate: env.WEBHOOK_ALLOW_PRIVATE })).url.toString();
   } catch (error) {
     if (error instanceof SafeFetchError) {
       throw WebhookError.URL_REFUSED(error.message, { details: { reason: error.code } });
@@ -176,7 +174,7 @@ async function deliver({ workspaceId, deliveryId }: { workspaceId: string; deliv
           'pageloom-signature': signature.join(','),
         },
         maxBytes: MOST_ANSWER,
-        allowPrivate: env.WEBHOOK_ALLOW_PRIVATE === 'true',
+        allowPrivate: env.WEBHOOK_ALLOW_PRIVATE,
       });
       status = answer.status;
       if (status < 200 || status >= 300) error = `HTTP_${status}`;

@@ -35,7 +35,7 @@
         "better-auth": "1.7.29",
         "drizzle-orm": "0.45.4",
         "elysia": "1.4.32",
-        "temenos": "1.6.0",
+        "temenos": "1.7.0",
         "woff2-encoder": "2.0.0",
       },
       "devDependencies": {
@@ -117,7 +117,7 @@
       "dependencies": {
         "@temenosjs/drizzle": "1.3.0",
         "drizzle-orm": "0.45.4",
-        "temenos": "1.6.0",
+        "temenos": "1.7.0",
       },
       "devDependencies": {
         "drizzle-kit": "0.31.11",
@@ -1251,7 +1251,7 @@
 
     "tapable": ["tapable@2.3.5", "", {}, "sha512-d3v8XoKcB6f2Ez2phHYI8ywkzkSoApnmrgnEkd9JWSZAaWpUI9xWYJFpe1Qorw+iUCnPGAXSZzCQXxmsMib8IA=="],
 
-    "temenos": ["temenos@1.6.0", "", { "dependencies": { "@elysiajs/openapi": "^1.4.17", "croner": "^11.0.0", "libphonenumber-js": "^1.13.18", "oxc-parser": ">=0.150.0 <0.170.0" }, "peerDependencies": { "@elysiajs/eden": "^1.4", "@react-email/render": "^2", "@sinclair/typebox": ">=0.34.0 <1", "elysia": "^1.4", "react": "^19", "zod": "^4" }, "optionalPeers": ["@elysiajs/eden", "@react-email/render", "react", "zod"], "bin": { "tmn": "dist/cli/bin.js", "temenos": "dist/cli/bin.js" } }, "sha512-oF3IjqH7DOWb/Z9OOdU4YLa1kLRXyFtkP6OzUQavmkRr5l1cidQaHHzk5ADX+Y0tDtbY6GrTlbe3aoxC3qlSOQ=="],
+    "temenos": ["temenos@1.7.0", "", { "dependencies": { "@elysiajs/openapi": "^1.4.17", "croner": "^11.0.0", "libphonenumber-js": "^1.13.18", "oxc-parser": ">=0.150.0 <0.170.0" }, "peerDependencies": { "@elysiajs/eden": "^1.4", "@react-email/render": "^2", "@sinclair/typebox": ">=0.34.0 <1", "elysia": "^1.4", "react": "^19", "zod": "^4" }, "optionalPeers": ["@elysiajs/eden", "@react-email/render", "react", "zod"], "bin": { "tmn": "dist/cli/bin.js", "temenos": "dist/cli/bin.js" } }, "sha512-3iyguZrcaV5wqhaC2/oOFRz6TPtEusGFvPdcvuMmNJ0udsmn1XsbPsd/iaihKtmogLj/tNHTyiVnuTWqYOpJzA=="],
 
     "tinybench": ["tinybench@6.2.5", "", {}, "sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA=="],
 

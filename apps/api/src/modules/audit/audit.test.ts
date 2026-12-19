@@ -3,9 +3,11 @@
 import { describe, expect, it } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import { SQL } from 'bun';
+import { runWithContext } from 'temenos';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
 import { app } from '../../app';
+import { sealDay } from './audit.service';
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 const invoice: TemplateDocument = build.template(
@@ -231,12 +233,8 @@ describe.skipIf(!hasDatabase)('audit', () => {
     );
     // Twice: a second run changes nothing.
     for (let run = 0; run < 2; run += 1) {
-      const cron = Bun.spawn(['bun', 'test/run-cron.ts', 'seal-audit-log'], {
-        cwd: `${import.meta.dir}/../../..`,
-        env: process.env,
-        stderr: 'pipe',
-      });
-      expect(await cron.exited, await new Response(cron.stderr).text()).toBe(0);
+      // As the cron runs it: work of the app outside a request.
+      await runWithContext(app, () => sealDay(yesterday.toISOString().slice(0, 10)));
     }
     const seals = await asWorkspace(
       ann.workspaceId,

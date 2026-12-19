@@ -178,7 +178,7 @@ export async function fetchImage(url: string, path: string | undefined): Promise
       maxBytes: Math.max(1, Math.min(MOST_FETCH_BYTES, budget?.bytes ?? MOST_FETCH_BYTES)),
       timeoutMs: Math.max(1, Math.min(10_000, budget ? budget.until - Date.now() : 10_000)),
       redirects: 3,
-      allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+      allowPrivate: env.ASSET_ALLOW_PRIVATE,
     });
   } catch (error) {
     if (!(error instanceof SafeFetchError)) throw error;

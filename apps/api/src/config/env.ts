@@ -15,10 +15,10 @@ export const env = defineEnv({
   S3_ENDPOINT: t.Optional(t.String()),
   S3_REGION: t.String({ default: 'us-east-1' }),
   /**
-   * 'false': the api only adds jobs and the worker (`bun run worker`) runs them, as in production.
-   * 'true' (one process, local runs and tests): the api runs them too (adr/0136).
+   * false: the api only adds jobs and the worker (`bun run worker`) runs them, as in production.
+   * true (one process, local runs and tests): the api runs them too (adr/0136).
    */
-  RUN_JOBS: t.Union([t.Literal('true'), t.Literal('false')], { default: 'true' }),
+  RUN_JOBS: t.Boolean({ default: true }),
   /** The worker's port for `/health`, `/ready` and `/metrics`. */
   WORKER_PORT: t.Numeric({ default: 3001 }),
   /** Render threads per process for jobs; more throughput comes from more worker processes (adr/0136). */
@@ -35,9 +35,9 @@ export const env = defineEnv({
    */
   WEBHOOK_RETRY_SECONDS: t.String({ default: '60,300,1800,7200,21600,43200,86400,86400' }),
   /** Lets webhooks reach http and private addresses: local development and tests only. */
-  WEBHOOK_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
+  WEBHOOK_ALLOW_PRIVATE: t.Boolean({ default: false }),
   /** Lets image imports reach http and private addresses: local development and tests only. */
-  ASSET_ALLOW_PRIVATE: t.Union([t.Literal('true'), t.Literal('false')], { default: 'false' }),
+  ASSET_ALLOW_PRIVATE: t.Boolean({ default: false }),
   /**
    * The Google Fonts Developer API key for the font library (adr/0144). Without it the library
    * answers 503 `FONT_LIBRARY_UNAVAILABLE`; uploads and fonts already copied still work.

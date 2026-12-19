@@ -207,7 +207,7 @@ async function loadCatalog(): Promise<CatalogEntry[]> {
       maxBytes: 20 * 1024 * 1024,
       timeoutMs: 10_000,
       headers: { accept: 'application/json', 'user-agent': 'pageloom-fetcher/1.0' },
-      allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+      allowPrivate: env.ASSET_ALLOW_PRIVATE,
     });
     if (response.status !== 200) throw new Error(String(response.status));
     const body = JSON.parse(new TextDecoder().decode(response.body)) as { items?: unknown };
@@ -251,7 +251,7 @@ const libraryShape = (entry: CatalogEntry): Static<typeof LibraryFamily> => ({
 
 /** Only the hosts Google serves font files from, over https. */
 function fileUrl(raw: string): string {
-  const allowPrivate = env.ASSET_ALLOW_PRIVATE === 'true';
+  const allowPrivate = env.ASSET_ALLOW_PRIVATE;
   // The catalog may give http links; files are always fetched over https outside tests.
   const url = new URL(allowPrivate ? raw : raw.replace(/^http:\/\//, 'https://'));
   const hosts = env.GOOGLE_FONTS_FILE_HOSTS.split(',').map((host) => host.trim());
@@ -381,7 +381,7 @@ export const fontsService = {
           maxBytes: MOST_FONT_BYTES,
           timeoutMs: 20_000,
           headers: { 'user-agent': 'pageloom-fetcher/1.0' },
-          allowPrivate: env.ASSET_ALLOW_PRIVATE === 'true',
+          allowPrivate: env.ASSET_ALLOW_PRIVATE,
         });
         if (response.status !== 200) throw new Error(String(response.status));
         bytes = response.body;

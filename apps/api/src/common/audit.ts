@@ -1,36 +1,13 @@
 // The audit log (build item 3.6, adr/0139). `audit()` writes one event in the caller's transaction,
 // chained to the workspace's previous event: `hash = sha256(prevHash + canonical(event))`.
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { auditEvent } from '@pageloom/db';
 import { currentApiKey } from '@temenosjs/api-keys';
 import { desc, sql } from 'drizzle-orm';
-import { Elysia } from 'elysia';
-import { currentTenant, currentUser, transaction, withTenant } from 'temenos';
+import { currentRequest, currentTenant, currentUser, transaction, withTenant } from 'temenos';
 import { db } from '../database/db';
 
 /** The first event of a workspace chains to this. */
 export const GENESIS = '0'.repeat(64);
-
-interface RequestInfo {
-  requestId: string | null;
-  ip: string | null;
-}
-
-const requests = new AsyncLocalStorage<RequestInfo>();
-
-/**
- * Notes each request's id and client address for its audit events. temenos keeps both in its own
- * request context but does not export them yet, so this mirrors how it enters that context.
- */
-export const auditContext = new Elysia({ name: 'pageloom:audit-context' }).onRequest(
-  ({ request, set, server }) => {
-    const requestId = set.headers['x-request-id'];
-    requests.enterWith({
-      requestId: typeof requestId === 'string' ? requestId : null,
-      ip: server?.requestIP(request)?.address ?? null,
-    });
-  },
-);
 
 export type Changes = Record<string, { before?: unknown; after?: unknown }>;
 
@@ -118,7 +95,8 @@ export function audit(input: AuditInput, workspaceId = currentTenant()): Promise
         .limit(1);
       const user = currentUser();
       const key = currentApiKey();
-      const info = requests.getStore();
+      // The request's id and client address (behind a proxy, as `security.trustProxy` says).
+      const request = currentRequest();
       const event = {
         seq: (last?.seq ?? 0) + 1,
         action: input.action,
@@ -132,8 +110,8 @@ export function audit(input: AuditInput, workspaceId = currentTenant()): Promise
           input.changes && Object.keys(input.changes).length > 0
             ? (JSON.parse(JSON.stringify(input.changes)) as Changes)
             : null,
-        ip: info?.ip ?? null,
-        requestId: info?.requestId ?? null,
+        ip: request?.ip ?? null,
+        requestId: request?.id ?? null,
         // Milliseconds, as stored, so the hash can be checked again from the row.
         createdAt: new Date(Math.floor(Date.now())),
       };
