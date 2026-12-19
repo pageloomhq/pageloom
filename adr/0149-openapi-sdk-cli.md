@@ -43,8 +43,8 @@ reference page at `/docs`), off in production by default. `packages/sdk` was emp
 
 ## Consequences
 
-- Publishing the SDK to npm needs the owner's approval and a licence choice (the design calls it
-  "free"); it stays `private` until then.
+- The SDK is licensed Apache-2.0 (the owner's choice, 2026-12-19). It is published to npm with the
+  developer beta, after the owner's approval; it stays `private` until then.
 - Other languages can generate clients from `docs/api/openapi.json`.
 - The OpenAPI document repeats the error answers in every operation (about 1 MB); temenos may later
   move them to shared components.

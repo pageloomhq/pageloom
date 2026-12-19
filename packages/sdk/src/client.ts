@@ -534,7 +534,7 @@ class Fonts extends Part {
     return answer.families;
   }
 
-  /** Uploads a TTF or OTF face; `family` defaults to the family the file names. */
+  /** Uploads a TTF, OTF, WOFF or WOFF2 face; `family` defaults to the family the file names. */
   upload(
     file: Upload,
     input: { family?: string; fileName?: string } = {},

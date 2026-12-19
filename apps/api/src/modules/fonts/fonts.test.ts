@@ -3,8 +3,10 @@
 // while a published version names the family.
 import { afterAll, describe, expect, it } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
+import { compress } from 'woff2-encoder';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp, startApp } from '../../../test/helpers';
+import { toWoff } from '../../../test/woff';
 
 const fontDir = new URL('../../../../../assets/fonts/', import.meta.url);
 const font = async (name: string) =>
@@ -154,14 +156,33 @@ describe.skipIf(!hasDatabase)('fonts', () => {
     expect(missing.status).toBe(422);
   });
 
+  it('takes WOFF and WOFF2 files and keeps the font inside', async () => {
+    const ann = await signUp('Ann');
+    const bold = await font('NotoSans-Bold.ttf');
+    for (const [name, bytes] of [
+      ['bold.woff2', await compress(bold)],
+      ['bold.woff', toWoff(bold)],
+    ] as const) {
+      const response = await upload(ann, name, bytes, 'Web Sans');
+      expect(response.status).toBe(201);
+      expect(await json(response)).toMatchObject({
+        family: 'Web Sans',
+        weight: 700,
+        mime: 'font/ttf',
+      });
+    }
+  });
+
   it('refuses what is not a usable font with its code, and keeps viewers out', async () => {
     const ann = await signUp('Ann');
     const regular = await font('NotoSans-Regular.ttf');
     const web = regular.slice();
     web.set([0x77, 0x4f, 0x46, 0x32]);
+    // A WOFF2 header that claims a small font, over bytes that are not WOFF2.
+    new DataView(web.buffer).setUint32(16, 1000);
     for (const [bytes, code] of [
       [withFlags(regular, 0x2), 'font_embedding_forbidden'],
-      [web, 'font_web_format'],
+      [web, 'font_invalid'],
       [new TextEncoder().encode('not a font at all'), 'not_a_font'],
     ] as const) {
       const response = await upload(ann, 'x.ttf', bytes);

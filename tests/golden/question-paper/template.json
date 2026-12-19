@@ -1,0 +1,88 @@
+{
+  "formatVersion": 2,
+  "sections": [
+    {
+      "id": "s1",
+      "page": {
+        "size": "A4",
+        "margins": {
+          "top": 56.69,
+          "right": 56.69,
+          "bottom": 56.69,
+          "left": 56.69
+        }
+      },
+      "body": [
+        {
+          "id": "b1",
+          "t": "heading",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Question paper"
+            }
+          ],
+          "level": 1
+        },
+        {
+          "id": "b2",
+          "t": "paragraph",
+          "runs": [
+            {
+              "r": "text",
+              "text": "Answer every question. Show your working."
+            }
+          ]
+        },
+        {
+          "id": "b3",
+          "t": "repeat",
+          "binding": "questions",
+          "children": [
+            {
+              "id": "b4",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "field",
+                  "path": "text"
+                }
+              ]
+            },
+            {
+              "id": "b5",
+              "t": "formula",
+              "mode": "math",
+              "latex": "x",
+              "display": "block",
+              "binding": "formula"
+            },
+            {
+              "id": "b6",
+              "t": "paragraph",
+              "runs": [
+                {
+                  "r": "text",
+                  "text": "Balance: "
+                },
+                {
+                  "r": "formula",
+                  "mode": "chem",
+                  "latex": "",
+                  "binding": "reaction"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "id": "body",
+      "family": "Noto Sans",
+      "source": "builtin"
+    }
+  ]
+}

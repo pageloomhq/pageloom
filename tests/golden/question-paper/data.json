@@ -1,0 +1,24 @@
+{
+  "questions": [
+    {
+      "text": "1. Simplify.",
+      "formula": "\\frac{x^2-1}{x+1}",
+      "reaction": "H2 + O2 -> H2O"
+    },
+    {
+      "text": "2. Solve for x.",
+      "formula": "x^2 - 5x + 6 = 0",
+      "reaction": "Na + Cl2 -> NaCl"
+    },
+    {
+      "text": "3. Evaluate the integral.",
+      "formula": "\\int_0^1 x^2 \\, dx",
+      "reaction": "CH4 + O2 -> CO2 + H2O"
+    },
+    {
+      "text": "4. Find the sum.",
+      "formula": "\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}",
+      "reaction": "Fe + O2 -> Fe2O3"
+    }
+  ]
+}

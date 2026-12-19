@@ -192,6 +192,7 @@ export const CASES: GoldenCase[] = [
   folderCase('image-blocks'),
   folderCase('inline-images'),
   folderCase('formulas'),
+  folderCase('question-paper'),
   folderCase('backgrounds'),
   folderCase('page-sizes'),
   folderCase('page-margins'),
