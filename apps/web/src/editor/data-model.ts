@@ -174,13 +174,26 @@ export function schemaFromSample(value: JsonValue | undefined, depth = 0): DataS
   return { type: 'string' };
 }
 
+/** The data the preview shows: the chosen named set, else the default sample data. */
+export function previewData(template: TemplateDocument, set: string | null): JsonValue {
+  const chosen = set ? template.sampleSets?.find((s) => s.id === set) : undefined;
+  return (chosen?.data ?? template.sampleData ?? {}) as JsonValue;
+}
+
+/** A set id not used yet: set1, set2, … */
+export function freshSetId(template: TemplateDocument): string {
+  const used = new Set((template.sampleSets ?? []).map((s) => s.id));
+  for (let i = 1; ; i += 1) if (!used.has(`set${i}`)) return `set${i}`;
+}
+
 /** Each calculation's value on the sample data, or why it cannot be worked out. */
 export function calculationValues(
   template: TemplateDocument,
+  data: JsonValue = (template.sampleData ?? {}) as JsonValue,
 ): Map<string, { value: string } | { problem: string }> {
   const computed = template.computed ?? {};
   const results = new Map<string, { value: string } | { problem: string }>();
-  const calc = createCalculations(computed, (template.sampleData ?? {}) as JsonValue);
+  const calc = createCalculations(computed, data);
   for (const name of Object.keys(computed)) {
     try {
       results.set(name, { value: shown(calc.evaluate(parseExpression(name))) });

@@ -9,6 +9,7 @@ import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
 import { focusText } from './a11y';
+import { previewData } from './data-model';
 import {
   beginMove,
   cancelDrag,
@@ -48,6 +49,10 @@ const GAP = 24;
 /** The pages on screen and their scale, drawn together with the next layout. */
 const onScreen = { pages: [0] as number[], scale: 0 };
 
+let relayout: (() => void) | null = null;
+/** Lays the preview out again: after other layouts took the shared worker's place (sample set checks). */
+export const relayoutPreview = () => relayout?.();
+
 /** Lays out the template whenever it changes; the newest layout wins (older ones come back stale). */
 export function useLayout(): { layout: Layout | null; error: string | null } {
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -59,7 +64,7 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
     const request = (template: TemplateDocument | null) => {
       if (!template) return;
       const ask = ++newest;
-      const data = (template.sampleData ?? {}) as JsonValue;
+      const data = previewData(template, useEditor.getState().dataSet);
       getEngine()
         .layout(
           template,
@@ -80,8 +85,10 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
     };
     request(useEditor.getState().template);
     const stop = useEditor.subscribe((state, previous) => {
-      if (state.template !== previous.template) request(state.template);
+      if (state.template !== previous.template || state.dataSet !== previous.dataSet)
+        request(state.template);
     });
+    relayout = () => request(useEditor.getState().template);
     // Page numbers in headers and footers show as chips only while those are edited.
     const stopRunning = useRunning.subscribe((state, previous) => {
       if (Boolean(state.running) !== Boolean(previous.running)) {

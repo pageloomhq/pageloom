@@ -6,6 +6,7 @@ import type {
   HeaderFooterSet,
   PagePreset,
   PageSetup,
+  SampleSet,
   Section,
   TemplateDocument,
 } from '../types';
@@ -145,6 +146,8 @@ const fontRef = object<FontRef>()(
   },
 );
 
+const sampleSet = object<SampleSet>()({ id, name: string, data: jsonObject }, {});
+
 const document = object<TemplateDocument>()(
   { formatVersion: literal(2), sections: list(section) },
   {
@@ -154,6 +157,7 @@ const document = object<TemplateDocument>()(
     computed: withDefault(record(string), {}),
     dataSchema: withDefault(Type.Unsafe<DataSchemaNode>({ type: 'object' }), {}),
     sampleData: withDefault(jsonObject, {}),
+    sampleSets: withDefault(list(sampleSet), []),
     meta: withDefault(jsonObject, {}),
   },
 );

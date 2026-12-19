@@ -73,6 +73,8 @@ export interface EditorState {
   selection: string | null;
   /** More canvas items selected with the selected one (design mode, Shift+click or a marquee). */
   also: string[];
+  /** The named sample set the preview shows (adr/0157); null for the default sample data. */
+  dataSet: string | null;
   /** The section the page setup panel edits. */
   section: string | null;
   leftTab: LeftTab;
@@ -107,6 +109,7 @@ export interface EditorState {
   select(id: string | null): void;
   /** Selects several canvas items: the first is the selected block, the rest `also`. */
   selectMany(ids: readonly string[]): void;
+  setDataSet(id: string | null): void;
   /**
    * Sets the caret or text selection; the selected block follows its focus. Pending marks go, and
    * unless `byEdit` (the caret after a change), so does the undo group.
@@ -165,6 +168,7 @@ export const useEditor = create<EditorState>()(
     unit: 'mm',
     selection: null,
     also: [],
+    dataSet: null,
     section: null,
     leftTab: 'add',
     rightTab: 'page',
@@ -187,6 +191,7 @@ export const useEditor = create<EditorState>()(
         state.mode = defaultMode(template);
         state.selection = null;
         state.also = [];
+        state.dataSet = null;
         state.section = template.sections[0]?.id ?? null;
         state.problem = null;
         state.text = null;
@@ -297,6 +302,10 @@ export const useEditor = create<EditorState>()(
         state.also = [];
         if (id) state.rightTab = 'properties';
         if (state.text && state.text.focus.block !== id) state.text = null;
+      }),
+    setDataSet: (id) =>
+      set((state) => {
+        state.dataSet = id;
       }),
     selectMany: (ids) =>
       set((state) => {
