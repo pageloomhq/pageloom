@@ -1450,6 +1450,26 @@ try {
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'footer-editing.png') });
       }
+      // The section's page numbers can start again at a number.
+      const start = bar.getByLabel("Start this section's page numbers at");
+      await start.fill('5');
+      await start.press('Enter');
+      await saved();
+      const numbered = await page.evaluate(
+        async ([w, t]) =>
+          (
+            (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+              draft: { sections: { numbering?: string; firstNumber?: number }[] };
+            }
+          ).draft.sections[0],
+        [workspaceId, templateId],
+      );
+      if (numbered?.numbering !== 'section' || numbered.firstNumber !== 5)
+        throw new Error(`numbering: ${JSON.stringify(numbered)}`);
+      await start.fill('');
+      await start.press('Enter');
+      await saved();
+
       // A different last page: its own footer, turned off again.
       await bar.getByLabel('Different last page').click();
       await saved();

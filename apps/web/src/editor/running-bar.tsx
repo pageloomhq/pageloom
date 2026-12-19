@@ -9,6 +9,7 @@ import {
   type Run,
   type RunningArea,
   setHeaderDistance,
+  setPageNumbering,
   type TemplateDocument,
 } from '@pageloom/core';
 import {
@@ -26,7 +27,7 @@ import {
   Input,
 } from '@pageloom/ui';
 import { ChevronDown, X } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { PageInfo } from '../engine/protocol';
 import { focusText } from './a11y';
 import { pageMarginsOf } from './page-setup';
@@ -37,13 +38,14 @@ import {
   type Running,
   removeVariant,
   runningLabel,
+  runningPages,
   setLinked,
   toggleVariant,
   useRunning,
   variantBlocks,
 } from './running';
 import { useEditor } from './store';
-import { ordered } from './typing';
+import { ordered, subscribeIndex, textIndex } from './typing';
 import { toPoints, toUnit } from './units';
 
 const RUNNING_BOX = /\.(header|footer)\.(default|first|even|last)$/;
@@ -278,6 +280,8 @@ export function RunningBar() {
   const running = useRunning((state) => state.running);
   const template = useEditor((state) => state.template);
   const unit = useEditor((state) => state.unit);
+  // Laid out again after each change: the area's height is read from the pages.
+  useSyncExternalStore(subscribeIndex, textIndex);
   const gone = running && template ? !variantBlocks(template, running)?.length : false;
   useEffect(() => {
     // Undo took away what was being edited.
@@ -291,6 +295,11 @@ export function RunningBar() {
   const distance = page?.[key] ?? DISTANCE;
   const linked = sectionIndex > 0 && template.sections[sectionIndex]?.linkToPrevious !== false;
   const area = running.area === 'header' ? 'header' : 'footer';
+  const shown = runningPages()[running.page];
+  const box = shown && runningBox(shown, running.area);
+  const tall = shown && box ? box.height > shown.height * 0.4 : false;
+  const section = template.sections[sectionIndex];
+  const restart = section?.numbering === 'section' || section?.numbering === 'record';
   return (
     <div
       role="toolbar"
@@ -352,7 +361,47 @@ export function RunningBar() {
           }}
         />
       </span>
+      <span className="flex items-center gap-1.5 text-sm">
+        <span aria-hidden>Start numbering at</span>
+        <Input
+          type="number"
+          min={0}
+          step={1}
+          placeholder="Continue"
+          className="h-8 w-24"
+          aria-label="Start this section's page numbers at"
+          key={`${running.section}-${restart ? section?.firstNumber : ''}`}
+          defaultValue={restart ? (section?.firstNumber ?? 1) : ''}
+          onBlur={(event) => {
+            const raw = event.target.value.trim();
+            const value = Number(raw);
+            if (raw !== '' && (!Number.isInteger(value) || value < 0)) return;
+            useEditor
+              .getState()
+              .run((t) =>
+                setPageNumbering(
+                  t,
+                  raw === ''
+                    ? { section: running.section }
+                    : { section: running.section, numbering: 'section', firstNumber: value },
+                ),
+              );
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur();
+          }}
+        />
+      </span>
       <InsertMenu />
+      {tall && (
+        <span
+          role="alert"
+          className="rounded-sm bg-warning/30 px-1.5 text-sm"
+          data-testid="running-tall"
+        >
+          The {area} takes more than 40% of the page.
+        </span>
+      )}
       {running.variant !== 'default' && (
         <Button variant="ghost" size="sm" onClick={copyFromDefault}>
           Copy from default

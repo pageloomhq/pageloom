@@ -40,6 +40,7 @@ let pagesNow: readonly PageInfo[] = [];
 export const setRunningPages = (pages: readonly PageInfo[]) => {
   pagesNow = pages;
 };
+export const runningPages = () => pagesNow;
 
 /** Ctrl+Alt+O then H or F, the Add panel and the / menu: the header or footer of the caret's page. */
 export function enterRunningHere(area: RunningArea) {

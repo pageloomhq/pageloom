@@ -1,5 +1,12 @@
 // Section commands. Each is pure: it returns a new template and leaves its input as it was.
-import type { Block, HeaderFooterSet, PageSetup, Section, TemplateDocument } from '../model/types';
+import type {
+  Block,
+  HeaderFooterSet,
+  NumberScope,
+  PageSetup,
+  Section,
+  TemplateDocument,
+} from '../model/types';
 import { validateTemplate } from '../model/validate';
 import { CommandError } from './error';
 import { checkPlacement, subtree, survey, updateAt } from './locate';
@@ -132,6 +139,27 @@ export function setLinkToPrevious(
             ...(own.footer && { footer: own.footer }),
             linkToPrevious: false,
           };
+    }),
+  );
+}
+
+/**
+ * How a section numbers its pages: `numbering` `section` (or `record`) starts again at
+ * `firstNumber`; leaving both out continues the document's count.
+ */
+export function setPageNumbering(
+  template: TemplateDocument,
+  args: { section: string; numbering?: NumberScope; firstNumber?: number },
+): TemplateDocument {
+  const index = sectionIndex(template, args.section);
+  return checked(
+    updateAt(template, ['sections', index], (part) => {
+      const { numbering: _n, firstNumber: _f, ...rest } = part as Section;
+      return {
+        ...rest,
+        ...(args.numbering !== undefined && { numbering: args.numbering }),
+        ...(args.firstNumber !== undefined && { firstNumber: args.firstNumber }),
+      };
     }),
   );
 }

@@ -10,6 +10,7 @@ import {
   removeHeaderVariant,
   setHeaderDistance,
   setLinkToPrevious,
+  setPageNumbering,
   updatePageSetup,
 } from './sections';
 
@@ -191,6 +192,19 @@ describe('header and footer variants', () => {
     expect(next.sections[1]).not.toHaveProperty('linkToPrevious');
     expect(next.sections[1]).not.toHaveProperty('footer');
     expect(code(() => setLinkToPrevious(base, { section: sectionId, link: false }))).toBe(
+      'command.invalid_value',
+    );
+  });
+});
+
+describe('setPageNumbering', () => {
+  test('starts a section at a number, or continues the count', () => {
+    let next = setPageNumbering(base, { section: sectionId, numbering: 'section', firstNumber: 5 });
+    expect(next.sections[0]).toMatchObject({ numbering: 'section', firstNumber: 5 });
+    next = setPageNumbering(next, { section: sectionId });
+    expect(next.sections[0]).not.toHaveProperty('numbering');
+    expect(next.sections[0]).not.toHaveProperty('firstNumber');
+    expect(code(() => setPageNumbering(base, { section: sectionId, firstNumber: 1.5 }))).toBe(
       'command.invalid_value',
     );
   });

@@ -73,6 +73,7 @@ export {
   removeHeaderVariant,
   setHeaderDistance,
   setLinkToPrevious,
+  setPageNumbering,
   type UpdatePageSetupArgs,
   updatePageSetup,
 } from './commands/sections';
