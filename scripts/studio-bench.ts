@@ -73,7 +73,11 @@ try {
         timeout: 30_000,
       },
     );
-    await page.getByRole('link', { name: 'Open the preview' }).click();
+    // No api here, so the studio lands on signing in; open the editor with a client-side navigation.
+    await page.evaluate(() => {
+      history.pushState(history.state, '', '/preview');
+      dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+    });
     await page.waitForFunction(
       () => document.documentElement.dataset.previewReady === 'true',
       null,
