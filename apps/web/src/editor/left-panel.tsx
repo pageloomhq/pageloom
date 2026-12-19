@@ -11,6 +11,7 @@ import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/
 import { useMemo } from 'react';
 import { focusText } from './a11y';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
+import { CalculationsEditor, SampleEditor, SchemaEditor } from './data-panel';
 import { modelText } from './find';
 import { pageMarginsOf } from './page-setup';
 import { fieldPaths } from './popups';
@@ -294,7 +295,6 @@ function insertFieldAtCaret(path: string) {
 function DataPanel() {
   const template = useEditor((state) => state.template);
   const editing = useEditor((state) => state.text !== null);
-  const sample = template?.sampleData;
   const paths = useMemo(() => (template ? fieldPaths(template) : []), [template]);
   return (
     <div className="grid gap-2 p-3">
@@ -321,12 +321,11 @@ function DataPanel() {
           <li className="text-sm text-fg-muted">No fields in the sample data yet.</li>
         )}
       </ul>
-      <details>
-        <summary className="cursor-pointer text-sm text-fg-muted">Sample data</summary>
-        <pre className="max-h-[50vh] overflow-auto rounded-md bg-surface-muted p-2 font-mono text-xs">
-          {sample ? JSON.stringify(sample, null, 2) : 'No sample data yet.'}
-        </pre>
-      </details>
+      <div className="grid gap-4 border-t pt-3">
+        <SampleEditor />
+        <SchemaEditor />
+        <CalculationsEditor />
+      </div>
     </div>
   );
 }

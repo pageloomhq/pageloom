@@ -19,6 +19,7 @@ export {
   setCanvasItem,
   ungroupCanvasItems,
 } from './commands/canvas';
+export { calculationProblem, setTemplateData, type TemplateDataArgs } from './commands/data';
 export {
   type DeleteTextArgs,
   deleteText,

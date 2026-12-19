@@ -1912,6 +1912,119 @@ try {
     },
   );
 
+  await journey(
+    'edits the data: sample data, schema rules, calculations; problems match the API',
+    page,
+    async () => {
+      // A template of its own: the shared one's fields would not all be in this schema, and
+      // publishing checks that every field used is in it.
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Data rules' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      await page.getByRole('tab', { name: 'Data' }).click();
+      const sample = {
+        customer: { name: 'Ada' },
+        qty: 0,
+        lines: [
+          { sku: 'A', price: 2.5 },
+          { sku: 'A', price: 3 },
+        ],
+      };
+      const json = page.getByLabel('Sample data JSON');
+      await json.fill(JSON.stringify(sample, null, 2));
+      await page.getByRole('button', { name: 'Apply sample data' }).click();
+      await saved();
+      const schema = page.getByRole('region', { name: 'Data schema' });
+      await schema.getByRole('button', { name: 'Make from sample data' }).click();
+      await schema.getByRole('listitem', { name: 'Field lines', exact: true }).waitFor();
+      // Rules: qty at least 1, every sku differs, and a required field the data lacks.
+      const rules = (field: string) =>
+        schema
+          .getByRole('listitem', { name: `Field ${field}`, exact: true })
+          .locator('summary')
+          .first();
+      await rules('qty').click();
+      await schema.getByLabel('Smallest of qty').fill('1');
+      await schema.getByLabel('Smallest of qty').press('Tab');
+      await rules('lines').click();
+      await schema.getByLabel('Unique values in lines').selectOption('sku');
+      await schema.getByRole('button', { name: 'Add field to customer' }).click();
+      await schema.getByLabel('Name of customer.field').fill('email');
+      await schema.getByLabel('Name of customer.field').press('Tab');
+      await schema.getByLabel('customer.email is required').click();
+      await saved();
+      const studio = (
+        await page
+          .getByTestId('data-problems')
+          .locator('li')
+          .evaluateAll((items) =>
+            items.map(
+              (item) => `${item.getAttribute('data-path')} ${item.getAttribute('data-code')}`,
+            ),
+          )
+      ).sort();
+      if (studio.length !== 3) throw new Error(`studio problems: ${studio.join('; ')}`);
+
+      // The same data checked by the API, on the published draft, finds the same problems.
+      const api = await page.evaluate(
+        async ([w, t, data]) => {
+          const base = `/v1/workspaces/${w}/templates/${t}`;
+          const published = await fetch(`${base}/publish`, { method: 'POST' });
+          const publishedText = await published.clone().text();
+          const { number } = (await published.json()) as { number: number };
+          const checked = await fetch(`${base}/validate`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ version: number, data }),
+          });
+          const body = (await checked.json()) as { errors?: { path?: string; code: string }[] };
+          if (!body.errors) return [`publish ${published.status} ${publishedText}`];
+          return body.errors.map((e) => `${e.path} ${e.code}`).sort();
+        },
+        [workspaceId, templateId, sample] as const,
+      );
+      if (JSON.stringify(api) !== JSON.stringify(studio))
+        throw new Error(`studio ${studio.join('; ')} vs api ${api.join('; ')}`);
+
+      // Fixing the data clears them.
+      await json.fill(
+        JSON.stringify({
+          ...sample,
+          qty: 2,
+          customer: { name: 'Ada', email: 'ada@example.com' },
+          lines: [sample.lines[0], { sku: 'B', price: 3 }],
+        }),
+      );
+      await page.getByRole('button', { name: 'Apply sample data' }).click();
+      await page.getByTestId('data-ok').waitFor();
+
+      // A calculation and its value on the sample data.
+      const calc = page.getByRole('region', { name: 'Calculations' });
+      await calc.getByLabel('New calculation name').fill('total');
+      await calc.getByLabel('New calculation expression').fill('sum(lines, price) * qty');
+      await calc.getByRole('button', { name: 'Add calculation' }).click();
+      await saved();
+      const value = await calc.getByTestId('value-total').textContent();
+      if (value?.trim() !== '= 11') throw new Error(`calculation: ${value}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'data-panel.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
