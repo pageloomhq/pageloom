@@ -3,6 +3,7 @@
 // a build: bun run --cwd apps/web build
 // Usage: DATABASE_URL=postgres://pageloom_app:...@localhost:5432/pageloom bun run e2e:studio
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '../packages/testing/src/browser';
@@ -14,6 +15,12 @@ if (!existsSync(join(dist, 'index.html'))) {
   console.error('Build the studio first: bun run --cwd apps/web build');
   process.exit(1);
 }
+// axe-core comes with the approved @storybook/addon-a11y (packages/ui); the journeys use that copy.
+const axePath = createRequire(
+  createRequire(join(import.meta.dir, '../packages/ui/package.json')).resolve(
+    '@storybook/addon-a11y/package.json',
+  ),
+).resolve('axe-core/axe.min.js');
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) {
   console.error('Set DATABASE_URL to the app role connection.');
@@ -177,15 +184,15 @@ try {
       const before = await draft();
 
       // Switching mode is a view: the template and its revision stay as they were.
-      await page.getByRole('tab', { name: 'Design' }).click();
-      await page.getByRole('tab', { name: 'Document' }).click();
-      await page.getByRole('tab', { name: 'Design' }).click();
+      await page.getByRole('radio', { name: 'Design' }).click();
+      await page.getByRole('radio', { name: 'Document' }).click();
+      await page.getByRole('radio', { name: 'Design' }).click();
       await page.waitForTimeout(1500);
       const after = await draft();
       if (after.json !== before.json || after.revision !== before.revision) {
         throw new Error('switching mode changed the template');
       }
-      await page.getByRole('tab', { name: 'Document' }).click();
+      await page.getByRole('radio', { name: 'Document' }).click();
 
       // Page setup: landscape, then a margin, then undo the margin.
       await page.getByRole('tab', { name: 'Page' }).click();
@@ -214,7 +221,7 @@ try {
       await page.getByRole('button', { name: 'Heading: Heading' }).waitFor({ state: 'detached' });
 
       // Design mode: a canvas, then a QR code on it with a frame, and its position in the properties.
-      await page.getByRole('tab', { name: 'Design' }).click();
+      await page.getByRole('radio', { name: 'Design' }).click();
       await page.getByRole('tab', { name: 'Add' }).click();
       await page.getByRole('button', { name: 'Add a design canvas' }).click();
       await page.getByRole('button', { name: 'Add QR code' }).click();
@@ -433,7 +440,7 @@ try {
       if (doc.styles?.['Heading 1']?.size !== 20)
         throw new Error(`styles: ${JSON.stringify(doc.styles)}`);
       // A workspace font from the font menu: listed in the template, set as a mark, loaded by the worker.
-      await page.getByRole('button', { name: 'Font', exact: true }).click();
+      await page.getByRole('button', { name: /^Font:/ }).click();
       await page.getByRole('menuitem', { name: 'Brand Sans' }).click();
       await saved();
       doc = await draft();
@@ -441,12 +448,12 @@ try {
       if (!brand || (await first()).runs?.[0]?.marks?.font !== brand.id)
         throw new Error(`font: ${JSON.stringify(doc.fonts)}`);
       await page
-        .getByRole('button', { name: 'Font', exact: true })
+        .getByRole('button', { name: /^Font:/ })
         .getByText('Brand Sans')
         .waitFor();
       if (await page.getByText(/Could not load/).count()) throw new Error('font did not load');
       // More fonts: the library is not set up here, which the dialog says; My fonts lists the upload.
-      await page.getByRole('button', { name: 'Font', exact: true }).click();
+      await page.getByRole('button', { name: /^Font:/ }).click();
       await page.getByRole('menuitem', { name: 'More fonts…' }).click();
       await page.getByText(/not set up/).waitFor();
       await page.getByRole('region', { name: 'My fonts' }).getByText('Brand Sans').waitFor();
@@ -1026,6 +1033,139 @@ try {
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'scripts.png') });
       }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
+  await journey(
+    'works by keyboard alone, with a text mirror for screen readers, and passes axe',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      const first = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: {
+                  sections: {
+                    body: { runs?: { text?: string; marks?: { bold?: boolean } }[] }[];
+                  }[];
+                };
+              }
+            ).draft.sections[0]?.body[0],
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const focused = () =>
+        page.evaluate(() => {
+          const element = document.activeElement as HTMLElement | null;
+          return (
+            element?.getAttribute('aria-label') ??
+            element?.textContent?.split(':')[0] ??
+            element?.tagName
+          );
+        });
+      const announced = async (text: RegExp) => {
+        try {
+          await page.getByTestId('announcer').filter({ hasText: text }).waitFor({ timeout: 5000 });
+        } catch {
+          throw new Error(
+            `announced ${text}: "${await page.getByTestId('announcer').textContent()}"`,
+          );
+        }
+      };
+      // F6 goes round the regions: top bar, formatting (skipped while it has nothing to format), left
+      // panel, then the text.
+      await page.keyboard.press('F6');
+      if ((await focused()) !== 'Back to the template') throw new Error(`F6 1: ${await focused()}`);
+      await page.keyboard.press('F6');
+      if (
+        !(await page
+          .locator('[aria-label="Left panel"]')
+          .evaluate((e) => e.contains(document.activeElement)))
+      )
+        throw new Error(`F6 2: ${await focused()}`);
+      await page.keyboard.press('F6');
+      await page.getByTestId('caret').waitFor();
+      if ((await focused()) !== 'Text') throw new Error(`F6 4: ${await focused()}`);
+      // The text input says where the caret is; the mirror holds the text around it.
+      const where = await page.locator('#caret-where').textContent();
+      if (!where) throw new Error('no caret description');
+      const mirror = page.getByTestId('text-mirror');
+      if (!(await mirror.locator('[aria-current="true"]').count()))
+        throw new Error('mirror has no current block');
+      const snapshot = await mirror.ariaSnapshot();
+      if (!/heading|paragraph|list/.test(snapshot)) throw new Error(`mirror: ${snapshot}`);
+      // Alt+F10 to the toolbar, arrows to Bold, Enter turns it on, Escape back to the text.
+      await page.keyboard.press('Alt+F10');
+      if ((await focused()) !== 'Text style') throw new Error(`Alt+F10: ${await focused()}`);
+      for (let i = 0; i < 12 && (await focused()) !== 'Bold'; i++)
+        await page.keyboard.press('ArrowRight');
+      if ((await focused()) !== 'Bold') throw new Error(`arrows: ${await focused()}`);
+      // One Tab stop for the whole bar.
+      const tabbable = await page
+        .locator('[role="toolbar"][aria-label="Formatting"] [tabindex="0"]')
+        .count();
+      if (tabbable !== 1) throw new Error(`toolbar tab stops: ${tabbable}`);
+      await page.keyboard.press('Enter');
+      await announced(/Bold on/);
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(
+        () => (document.activeElement as HTMLElement)?.dataset.testid === 'text-input',
+      );
+      await page.keyboard.type('Keys');
+      await saved();
+      const typed = (await first())?.runs?.find((run) => run.text === 'Keys');
+      if (typed?.marks?.bold !== true)
+        throw new Error(`bold by keyboard: ${JSON.stringify((await first())?.runs)}`);
+      await page.keyboard.press('Control+z');
+      await announced(/Undone/);
+      // Escape selects the block; Down goes to the next; Enter edits its text.
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('ArrowDown');
+      await announced(/selected/);
+      await page.keyboard.press('Enter');
+      await page.getByTestId('caret').waitFor();
+      if ((await focused()) !== 'Text') throw new Error(`block Enter: ${await focused()}`);
+      // axe on the mirror, the toolbars and the panels.
+      await page.addScriptTag({ path: axePath });
+      const violations = await page.evaluate(async () => {
+        const axe = (
+          window as unknown as {
+            axe: {
+              run: (
+                c: unknown,
+                o: unknown,
+              ) => Promise<{
+                violations: { id: string; impact: string; nodes: { target: string[] }[] }[];
+              }>;
+            };
+          }
+        ).axe;
+        const result = await axe.run(
+          {
+            include: [
+              ['[data-testid="text-mirror"]'],
+              ['[role="toolbar"][aria-label="Formatting"]'],
+              ['[data-region="editor-top"]'],
+              ['[aria-label="Left panel"]'],
+              ['[aria-label="Right panel"]'],
+            ],
+          },
+          { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        );
+        return result.violations.map(
+          (v) => `${v.id} (${v.impact}): ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+        );
+      });
+      if (violations.length > 0) throw new Error(`axe: ${violations.join(' | ')}`);
       await page.getByRole('link', { name: 'Back to the template' }).click();
     },
   );

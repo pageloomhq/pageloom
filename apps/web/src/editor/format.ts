@@ -1,6 +1,7 @@
 // Formatting in the editor (docs/specs/rich-text-editor.md, milestone E2): the toolbar's and shortcuts'
 // actions on the text selection, or on the selected block when no text is selected. Each is one command
 // from @pageloom/core, so one undo step.
+
 import {
   addFont,
   type Block,
@@ -23,6 +24,7 @@ import {
   updateStyleToMatch,
   walkTemplate,
 } from '@pageloom/core';
+import { announce } from './a11y';
 import { useEditor } from './store';
 import { cellRange, rangeBlocks } from './tables';
 import { TEXT_TYPES } from './text-view';
@@ -199,7 +201,26 @@ function onRanges(change: (template: TemplateDocument, range: Range) => Template
   if (text) useEditor.getState().setText(text, false, true);
 }
 
+const MARK_NAMES = {
+  bold: 'Bold',
+  italic: 'Italic',
+  underline: 'Underline',
+  strike: 'Strikethrough',
+};
+
+/** Says a mark's new state (spec section 11, live announcements). */
+function announceMark(mark: keyof typeof MARK_NAMES) {
+  const template = useEditor.getState().template;
+  if (template)
+    announce(`${MARK_NAMES[mark]} ${currentMarks(template)[mark] === true ? 'on' : 'off'}`);
+}
+
 export function toggle(mark: 'bold' | 'italic' | 'underline' | 'strike') {
+  toggleMarkHere(mark);
+  announceMark(mark);
+}
+
+function toggleMarkHere(mark: 'bold' | 'italic' | 'underline' | 'strike') {
   const { template, text } = useEditor.getState();
   if (!template) return;
   if (text && collapsed(text)) {
@@ -262,10 +283,23 @@ function onBlocks(change: (template: TemplateDocument, ids: string[]) => Templat
   if (text) useEditor.getState().setText(text, false, true);
 }
 
-export const setParagraph = (set: ParagraphPatch) =>
-  onBlocks((t, ids) => setParagraphFormat(t, { ids, set }));
+const ALIGN_NAMES: Record<string, string> = {
+  start: 'Aligned left',
+  center: 'Centred',
+  end: 'Aligned right',
+  justify: 'Justified',
+};
 
-export const applyStyle = (style: string) => onBlocks((t, ids) => setTextStyle(t, { ids, style }));
+export const setParagraph = (set: ParagraphPatch) => {
+  onBlocks((t, ids) => setParagraphFormat(t, { ids, set }));
+  const align = (set as { align?: string }).align;
+  if (align && ALIGN_NAMES[align]) announce(ALIGN_NAMES[align]);
+};
+
+export const applyStyle = (style: string) => {
+  onBlocks((t, ids) => setTextStyle(t, { ids, style }));
+  announce(style);
+};
 
 export function matchStyle() {
   const { template } = useEditor.getState();
@@ -380,8 +414,14 @@ export function formatShortcut(event: KeyboardEvent): boolean {
   return true;
 }
 
-export const applyList = (kind: 'bullet' | 'number' | 'check') =>
+const LIST_NAMES = { bullet: 'Bulleted list', number: 'Numbered list', check: 'Checklist' };
+
+export const applyList = (kind: 'bullet' | 'number' | 'check') => {
   onBlocks((t, ids) => toggleList(t, { ids, kind }));
+  const template = useEditor.getState().template;
+  if (template)
+    announce(`${LIST_NAMES[kind]} ${currentList(template)?.kind === kind ? 'on' : 'off'}`);
+};
 
 export const indent = (by: 1 | -1) => onBlocks((t, ids) => indentList(t, { ids, by }));
 
