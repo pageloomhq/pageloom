@@ -168,26 +168,38 @@ const isBlank = (template: TemplateDocument, id: string) =>
   (runsOf(template, id) ?? []).every((run) => run.r === 'text' && run.text === '');
 
 /**
- * A new table at the caret: before an empty paragraph, which stays for the text after it; otherwise
- * after the caret's paragraph, with a new empty paragraph after the table. The caret goes to the first cell.
+ * A new block at the caret: before an empty paragraph, which stays for the text after it; otherwise
+ * after the caret's paragraph, with a new empty paragraph after the block. `create` gets a fresh ID.
  */
-export function insertTableAtCaret(rows: number, cols: number) {
+export function insertBlockAtCaret(
+  create: (id: string) => Block,
+  caret?: (id: string) => Pos | null,
+): string | null {
   const { template, text } = useEditor.getState();
-  if (!template || !text) return;
+  if (!template || !text) return null;
   const id = newId(template);
   const at = text.focus.block;
   const before = isBlank(template, at);
-  apply(
+  const done = apply(
     (t) => {
-      const table = newTable(id, rows, cols);
-      if (before) return insertBlock(t, { block: table, at: { before: at } });
-      const next = insertBlock(t, { block: table, at: { after: at } });
+      const block = create(id);
+      if (before) return insertBlock(t, { block, at: { before: at } });
+      const next = insertBlock(t, { block, at: { after: at } });
       return insertBlock(next, {
         block: { id: newId(next), t: 'paragraph', runs: [] },
         at: { after: id },
       });
     },
-    () => caretInCell(id, 0, 0),
+    caret ? () => caret(id) : undefined,
+  );
+  return done ? id : null;
+}
+
+/** A new table at the caret, with the caret in its first cell. */
+export function insertTableAtCaret(rows: number, cols: number) {
+  insertBlockAtCaret(
+    (id) => newTable(id, rows, cols),
+    (id) => caretInCell(id, 0, 0),
   );
 }
 

@@ -18,6 +18,7 @@ import {
 } from '@pageloom/ui';
 import { Trash2 } from 'lucide-react';
 import { useId, useMemo } from 'react';
+import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
 import { type RightTab, useEditor } from './store';
 import { buildTree, typeLabel } from './tree';
@@ -104,6 +105,7 @@ function Properties() {
           </NativeSelect>
         </div>
       )}
+      {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
       {frame && (
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium">Position and size</legend>
@@ -125,9 +127,7 @@ function Properties() {
           </div>
         </fieldset>
       )}
-      <p className="text-sm text-fg-muted">
-        Text, style and data settings arrive with the text editor and the data panel.
-      </p>
+      <p className="text-sm text-fg-muted">Data settings arrive with the data panel.</p>
       <Button variant="outline" onClick={removeSelected} className="w-fit">
         <Trash2 aria-hidden /> Delete block
       </Button>

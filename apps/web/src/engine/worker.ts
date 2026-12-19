@@ -9,6 +9,7 @@ import {
   createLayoutCache,
   createMemoryResources,
   drawCanvasPage,
+  forPreview,
   type LaidOutDocument,
   type LoadedFont,
   layoutDocument,
@@ -22,6 +23,7 @@ import { editView, TEXT_TYPES } from '../editor/text-view';
 import { caretStops } from './caret';
 import { createLazyFonts } from './font-provider';
 import { BODY_FAMILY, PREVIEW_FONTS, STUDIO_FONTS } from './fonts';
+import { createLazyImages } from './image-provider';
 import type {
   CatalogFace,
   EngineFailure,
@@ -56,6 +58,8 @@ const builtinCatalog = (): CatalogFace[] =>
 
 // Fonts beyond the bundled ones load when a layout first needs them.
 const lazyFonts = createLazyFonts((face) => bytesAt(face.url), BODY_FAMILY);
+// Pictures load on first use too; the layout waits for them, once.
+const lazyImages = createLazyImages(bytesAt);
 lazyFonts.setCatalog(builtinCatalog());
 let waitingForFonts = false;
 /** Once the fonts a layout asked for arrive, the editor is told to lay out again. */
@@ -101,7 +105,42 @@ function loaded(font: LaidOutDocument['fonts'][number]): LoadedFont {
 
 /** The newest layout asked for; an older one finishing later is stale. */
 let latest = 0;
-let current: { id: number; layout: LaidOutDocument; fonts: LoadedFont[] } | undefined;
+let current:
+  | {
+      id: number;
+      layout: LaidOutDocument;
+      fonts: LoadedFont[];
+      images: ReadonlyMap<string, ImageBitmap>;
+    }
+  | undefined;
+
+/** Pictures decoded for the canvas, by ID, kept while layouts use them. */
+const decoded = new Map<string, Promise<ImageBitmap | null>>();
+
+/** The layout's pictures, decoded as the PDF shows them: not turned, colours as they are. */
+async function decodeImages(
+  images: LaidOutDocument['images'],
+): Promise<ReadonlyMap<string, ImageBitmap>> {
+  const used = new Set(images.map((image) => image.id));
+  for (const [id, bitmap] of decoded) {
+    if (used.has(id)) continue;
+    decoded.delete(id);
+    void bitmap.then((done) => done?.close());
+  }
+  const out = new Map<string, ImageBitmap>();
+  for (const { id, data } of images) {
+    let found = decoded.get(id);
+    if (!found) {
+      found = createImageBitmap(new Blob([forPreview(data).slice()]), {
+        colorSpaceConversion: 'none',
+      }).catch(() => null);
+      decoded.set(id, found);
+    }
+    const bitmap = await found;
+    if (bitmap) out.set(id, bitmap);
+  }
+  return out;
+}
 
 function failure(error: unknown): EngineFailure {
   if (error instanceof RenderError) {
@@ -162,7 +201,21 @@ function boxesOf(
     if (boxes.length >= MOST_BOXES) return;
     const x = dx + box.x;
     const y = dy + box.y;
-    boxes.push({ id: box.id, x, y, width: box.width, height: box.height });
+    const shown =
+      box.type === 'image'
+        ? (box as { content?: { shown?: { x: number; y: number; width: number; height: number } } })
+            .content?.shown
+        : undefined;
+    boxes.push({
+      id: box.id,
+      x,
+      y,
+      width: box.width,
+      height: box.height,
+      ...(shown && {
+        picture: { x: x + shown.x, y: y + shown.y, width: shown.width, height: shown.height },
+      }),
+    });
     const skip = prefix.get(box.id);
     if (box.lines && TEXT_TYPES.has(box.type) && skip !== undefined) {
       texts.push({
@@ -234,13 +287,14 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
     : { template: request.template, lengths: new Map<string, number>() };
   const laidOut = await layoutDocument(view.template, request.data, {
     plugins: builtinPlugins,
-    resources: lazyFonts.provider(await ready()),
+    resources: lazyImages.provider(lazyFonts.provider(await ready())),
     fontCache,
     layoutCache,
   });
   afterFonts();
+  const images = await decodeImages(laidOut.images);
   if (request.id !== latest) return post({ kind: 'stale', id: request.id });
-  current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loaded) };
+  current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loaded), images };
   post({
     kind: 'laid-out',
     id: request.id,
@@ -277,6 +331,7 @@ function draw(request: Extract<EngineRequest, { kind: 'draw' }>) {
   surface.fillRect(0, 0, canvas.width, canvas.height);
   drawCanvasPage(surface as never, list, {
     fonts: current.fonts,
+    images: current.images,
     scale: request.scale,
     createPath: (data) => new Path2D(data),
   });
@@ -294,6 +349,9 @@ scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
       lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
       // Text set in a stand-in before the list arrived can now load its own font.
       post({ kind: 'fonts-loaded', failed: lazyFonts.failed() });
+    } else if (data.kind === 'assets') {
+      // Pages laid out before the pictures could load are laid out again.
+      if (lazyImages.setBase(data.base)) post({ kind: 'fonts-loaded', failed: lazyFonts.failed() });
     } else draw(data);
   } catch (error) {
     post({ kind: 'failed', id: data.id, error: failure(error) });

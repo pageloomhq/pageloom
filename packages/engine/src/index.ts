@@ -1,6 +1,8 @@
 // The engine's public API (docs/design/engine.md, "Public API"; adr/0056). Everything a host or a plugin
 // may use is exported here; `internal.ts` holds the rest, with no promise that it stays.
 
+// A picture's file as a canvas preview decodes it (`CanvasDrawOptions.images`; adr/0046).
+export { forPreview } from '@pageloom/pdf';
 // The canvas backend, for previews that match the PDF (adr/0112).
 export {
   type CanvasSurface,

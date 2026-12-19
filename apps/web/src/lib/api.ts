@@ -38,6 +38,10 @@ export async function api<T>(
     headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
+  return answer<T>(response);
+}
+
+async function answer<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
       code?: string;
@@ -53,6 +57,11 @@ export async function api<T>(
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** A multipart POST, as file uploads are. */
+async function upload<T>(path: string, form: FormData): Promise<T> {
+  return answer<T>(await fetch(path, { method: 'POST', credentials: 'same-origin', body: form }));
 }
 
 export interface SessionInfo {
@@ -221,4 +230,25 @@ export const fonts = {
     api<void>(`${ws(workspaceId)}/fonts/${encodeURIComponent(fontId)}`, { method: 'DELETE' }),
   contentUrl: (workspaceId: string, fontId: string) =>
     `${ws(workspaceId)}/fonts/${encodeURIComponent(fontId)}/content`,
+};
+
+/** An uploaded picture, cleaned once by the API (adr/0142). */
+export interface AssetInfo {
+  id: string;
+  kind: 'image' | 'pdf';
+  name: string;
+  mime: string;
+  /** In pixels. */
+  width: number;
+  height: number;
+}
+
+export const assets = {
+  upload: (workspaceId: string, file: File) => {
+    const form = new FormData();
+    form.set('file', file);
+    form.set('name', file.name.slice(0, 200) || 'Picture');
+    return upload<AssetInfo>(`${ws(workspaceId)}/assets`, form);
+  },
+  base: (workspaceId: string) => `${ws(workspaceId)}/assets`,
 };

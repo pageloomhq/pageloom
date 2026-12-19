@@ -84,6 +84,7 @@ import {
   toggle,
   toggleScript,
 } from './format';
+import { InsertPicture } from './images';
 import { openLinkEditor } from './popups';
 import { useEditor } from './store';
 import { TableMenu } from './table-menu';
@@ -788,6 +789,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Link2 />
       </Tool>
       <TableMenu disabled={!text} />
+      <InsertPicture workspaceId={workspaceId} disabled={!text} />
       <Divider />
       <Tool label="Clear formatting" onPress={clearMarks} disabled={disabled}>
         <RemoveFormatting />

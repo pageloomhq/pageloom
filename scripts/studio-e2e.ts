@@ -690,6 +690,96 @@ try {
     },
   );
 
+  await journey(
+    'puts a picture in the text, resizes it with a handle, and describes it',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Picture = {
+        t: string;
+        width?: number;
+        alt?: string;
+        source: { kind: string; assetId: string };
+        caption?: { runs: { text?: string }[] };
+      };
+      const picture = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: { sections: { body: Picture[] }[] };
+              }
+            ).draft.sections[0]?.body.find((block) => block.t === 'image'),
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(200);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const input = page.getByTestId('text-input');
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      // The picture is uploaded as an asset and selected at the caret.
+      await page.getByTestId('picture-file').setInputFiles({
+        name: 'logo.png',
+        mimeType: 'image/png',
+        buffer: readFileSync(join(root, 'tests/golden/image-blocks/assets/logo.png')),
+      });
+      const frame = page.getByTestId('picture-frame').first();
+      await frame.waitFor();
+      await saved();
+      let found = await picture();
+      if (found?.source.kind !== 'asset' || !found.source.assetId)
+        throw new Error(`inserted: ${JSON.stringify(found)}`);
+      // A corner handle makes it wider; the width is kept in points.
+      const before = await frame.boundingBox();
+      const handle = await page.getByTestId('picture-handle-bottom-right').first().boundingBox();
+      if (!before || !handle) throw new Error('no picture handle');
+      await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(handle.x + 30, handle.y + handle.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await saved();
+      found = await picture();
+      if (typeof found?.width !== 'number') throw new Error(`width: ${JSON.stringify(found)}`);
+      await page.waitForFunction(
+        (width) =>
+          (document.querySelector('[data-testid="picture-frame"]')?.getBoundingClientRect().width ??
+            0) >
+          width + 20,
+        before.width,
+      );
+      // Its description and caption are set in Properties.
+      await page.getByRole('tab', { name: 'Properties' }).click();
+      await page.getByLabel('Description').fill('The Pageloom logo');
+      await page.getByLabel('Description').press('Enter');
+      await page.getByLabel('Caption', { exact: true }).fill('Our logo');
+      await page.getByLabel('Caption', { exact: true }).press('Enter');
+      await saved();
+      found = await picture();
+      if (found?.alt !== 'The Pageloom logo' || found.caption?.runs[0]?.text !== 'Our logo')
+        throw new Error(`described: ${JSON.stringify(found)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'picture.png') });
+      }
+      // Delete removes the selected picture.
+      await page.mouse.click(handle.x - 20, handle.y - 10);
+      await page.keyboard.press('Delete');
+      await saved();
+      if (await picture()) throw new Error('picture not deleted');
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

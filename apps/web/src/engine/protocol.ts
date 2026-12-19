@@ -15,7 +15,9 @@ export type EngineRequest =
     }
   | { kind: 'draw'; id: number; layout: number; page: number; scale: number }
   /** The faces the worker may load, replacing the list before. */
-  | { kind: 'fonts'; id: number; faces: CatalogFace[] };
+  | { kind: 'fonts'; id: number; faces: CatalogFace[] }
+  /** Where the workspace's pictures are, as `/v1/workspaces/:w/assets`; null for none. */
+  | { kind: 'assets'; id: number; base: string | null };
 
 /** A font face the editor can load on first use: built in, or one of the workspace's fonts. */
 export interface CatalogFace {
@@ -37,6 +39,8 @@ export interface PageBox {
   y: number;
   width: number;
   height: number;
+  /** For a picture: where it shows inside the box, in page points (for its resize handles). */
+  picture?: { x: number; y: number; width: number; height: number };
 }
 
 /** A line of text the editor can place a caret in, in points from the page's top-left corner. */

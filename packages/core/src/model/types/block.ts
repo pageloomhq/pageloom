@@ -144,6 +144,8 @@ export type BlockContent =
   | {
       t: 'image';
       source: ImageSource;
+      /** Width in the flow, in points; the height keeps the proportions (adr/0153). */
+      width?: number;
       fit?: ImageFit;
       alt?: string;
       align?: { x: 'start' | 'center' | 'end'; y: 'start' | 'center' | 'end' };
