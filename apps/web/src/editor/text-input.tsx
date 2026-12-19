@@ -1,0 +1,282 @@
+// The caret, the text selection and the hidden input the editor types through (docs/specs/
+// rich-text-editor.md, sections 5 and 6). The input is a textarea at the caret, holding the text of the
+// block being edited with the same selection, so input methods, autocorrect, copy and screen readers see
+// real text; every change it asks for becomes a command and the textarea is written back from the model.
+import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEditor } from './store';
+import { caretBox, selectionRects, type TextIndex } from './text-index';
+import { shownText } from './text-view';
+import {
+  collapsed,
+  displayOf,
+  enter,
+  erase,
+  getEcho,
+  move,
+  ordered,
+  runsOf,
+  selectAll,
+  subscribeEcho,
+  textIndex,
+  typeText,
+} from './typing';
+
+/** Typed text not yet on the engine's page, drawn at the caret (spec section 2, optimistic echo). */
+function EchoText({ page, scale, index }: { page: number; scale: number; index: TextIndex }) {
+  const echo = useSyncExternalStore(subscribeEcho, getEcho);
+  if (!echo) return null;
+  const box = caretBox(index, echo.block, echo.display);
+  if (!box || box.page !== page) return null;
+  const size = (box.height / 1.25) * scale;
+  return (
+    <span
+      data-testid="echo"
+      className="absolute whitespace-pre bg-white text-black"
+      style={{
+        left: box.x * scale,
+        top: box.y * scale,
+        height: box.height * scale,
+        lineHeight: `${box.height * scale}px`,
+        fontSize: size,
+        fontFamily: '"Noto Sans", system-ui, sans-serif',
+      }}
+    >
+      {echo.text}
+    </span>
+  );
+}
+
+/** The caret and selection drawn on one page. */
+export function TextOverlay({
+  page,
+  scale,
+  index,
+}: {
+  page: number;
+  scale: number;
+  index: TextIndex;
+}) {
+  const text = useEditor((state) => state.text);
+  const template = useEditor((state) => state.template);
+  if (!text || !template) return null;
+  const px = (points: number) => points * scale;
+  if (collapsed(text)) {
+    const box = caretBox(index, text.focus.block, displayOf(template, text.focus));
+    return (
+      <>
+        <EchoText page={page} scale={scale} index={index} />
+        {box && box.page === page && (
+          <div
+            data-testid="caret"
+            className="pl-caret absolute w-[1.5px] bg-fg"
+            style={{ left: px(box.x), top: px(box.y), height: px(box.height) }}
+          />
+        )}
+      </>
+    );
+  }
+  const [from, to] = ordered(text, index);
+  const rects = selectionRects(
+    index,
+    { block: from.block, offset: displayOf(template, from) },
+    { block: to.block, offset: displayOf(template, to) },
+  ).get(page);
+  return (
+    <>
+      {rects?.map((rect) => (
+        <div
+          key={`${rect.x}-${rect.y}`}
+          data-testid="text-selection"
+          className="absolute bg-primary/25 mix-blend-multiply"
+          style={{
+            left: px(rect.x),
+            top: px(rect.y),
+            width: px(rect.width),
+            height: px(rect.height),
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
+/** Keeps the textarea's text and selection equal to the model's. */
+function writeBack(area: HTMLTextAreaElement) {
+  const { text, template } = useEditor.getState();
+  if (!text || !template) return;
+  const value = shownText(runsOf(template, text.focus.block) ?? []);
+  if (area.value !== value) area.value = value;
+  if (text.anchor.block === text.focus.block) {
+    const a = displayOf(template, text.anchor);
+    const f = displayOf(template, text.focus);
+    area.setSelectionRange(Math.min(a, f), Math.max(a, f), a <= f ? 'forward' : 'backward');
+  }
+}
+
+export function TextInput({
+  scroller,
+  scale,
+  area,
+}: {
+  scroller: RefObject<HTMLDivElement | null>;
+  scale: number;
+  area: RefObject<HTMLTextAreaElement | null>;
+}) {
+  const text = useEditor((state) => state.text);
+  const template = useEditor((state) => state.template);
+  const composing = useRef(false);
+
+  // Follow the caret: position, text and selection.
+  useLayoutEffect(() => {
+    const element = area.current;
+    const root = scroller.current;
+    if (!element || !root || !text || !template) return;
+    const box = caretBox(textIndex(), text.focus.block, displayOf(template, text.focus));
+    const page = box && root.querySelector<HTMLElement>(`[data-page="${box.page}"]`);
+    if (box && page) {
+      const view = root.getBoundingClientRect();
+      const rect = page.getBoundingClientRect();
+      const left = rect.left - view.left + root.scrollLeft + box.x * scale;
+      const top = rect.top - view.top + root.scrollTop + box.y * scale;
+      element.style.transform = `translate(${left}px, ${top}px)`;
+      // Scrolled into view after every command (section 6).
+      const caretTop = rect.top + box.y * scale;
+      const caretBottom = caretTop + box.height * scale;
+      if (caretTop < view.top + 8) root.scrollTop -= view.top + 8 - caretTop;
+      else if (caretBottom > view.bottom - 8) root.scrollTop += caretBottom - (view.bottom - 8);
+    }
+    if (!composing.current) writeBack(element);
+    if (document.activeElement !== element) element.focus({ preventScroll: true });
+  });
+
+  useEffect(() => {
+    const element = area.current;
+    if (!element) return;
+    const onBeforeInput = (event: InputEvent) => {
+      if (event.isComposing || event.inputType === 'insertCompositionText') return;
+      const data = event.data ?? event.dataTransfer?.getData('text/plain') ?? '';
+      switch (event.inputType) {
+        case 'insertText':
+        case 'insertReplacementText':
+        case 'insertFromPaste':
+        case 'insertFromDrop':
+          event.preventDefault();
+          if (data) typeText(data);
+          return;
+        case 'insertParagraph':
+          event.preventDefault();
+          enter();
+          return;
+        case 'insertLineBreak':
+          event.preventDefault();
+          enter(true);
+          return;
+        case 'deleteContentBackward':
+          event.preventDefault();
+          erase(-1);
+          return;
+        case 'deleteContentForward':
+          event.preventDefault();
+          erase(1);
+          return;
+        case 'deleteWordBackward':
+          event.preventDefault();
+          erase(-1, true);
+          return;
+        case 'deleteWordForward':
+          event.preventDefault();
+          erase(1, true);
+          return;
+        case 'deleteByCut':
+        case 'deleteContent':
+        case 'deleteSoftLineBackward':
+        case 'deleteHardLineBackward':
+          event.preventDefault();
+          erase(-1);
+          return;
+        case 'historyUndo':
+          event.preventDefault();
+          useEditor.getState().undo();
+          return;
+        case 'historyRedo':
+          event.preventDefault();
+          useEditor.getState().redo();
+          return;
+        default:
+          // Anything else is refused rather than left to change the textarea alone.
+          event.preventDefault();
+      }
+    };
+    const onCompositionStart = () => {
+      composing.current = true;
+    };
+    const onCompositionEnd = (event: CompositionEvent) => {
+      composing.current = false;
+      // The textarea already shows the composed text; the model takes it as one command.
+      writeBackAfter(element, event.data);
+    };
+    const writeBackAfter = (area: HTMLTextAreaElement, data: string) => {
+      if (data) typeText(data);
+      else writeBack(area);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (composing.current || event.isComposing) return;
+      const mod = event.ctrlKey || event.metaKey;
+      const word = event.altKey || (event.ctrlKey && !event.metaKey);
+      const keys: Record<string, Parameters<typeof move>[0]> = {
+        ArrowLeft: 'left',
+        ArrowRight: 'right',
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        Home: 'home',
+        End: 'end',
+      };
+      const key = keys[event.key];
+      if (key) {
+        event.preventDefault();
+        move(key, event.shiftKey, (key === 'left' || key === 'right') && word);
+      } else if (event.key === 'Enter' && !mod) {
+        // A textarea reports Enter and Shift+Enter alike as a line break: tell them apart here.
+        event.preventDefault();
+        enter(event.shiftKey);
+      } else if (mod && event.key.toLowerCase() === 'a') {
+        event.preventDefault();
+        selectAll();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        const { text, setText } = useEditor.getState();
+        setText(null);
+        if (text) useEditor.getState().select(text.focus.block);
+      } else if (event.key === 'Tab') {
+        // Tab stops and list indents come with E2 and E3; the focus stays in the text.
+        event.preventDefault();
+        typeText('\t');
+      }
+    };
+    element.addEventListener('beforeinput', onBeforeInput);
+    element.addEventListener('compositionstart', onCompositionStart);
+    element.addEventListener('compositionend', onCompositionEnd);
+    element.addEventListener('keydown', onKeyDown);
+    return () => {
+      element.removeEventListener('beforeinput', onBeforeInput);
+      element.removeEventListener('compositionstart', onCompositionStart);
+      element.removeEventListener('compositionend', onCompositionEnd);
+      element.removeEventListener('keydown', onKeyDown);
+    };
+  }, [area]);
+
+  return (
+    <textarea
+      ref={area}
+      data-testid="text-input"
+      data-editor-input
+      aria-label="Text"
+      aria-multiline="true"
+      autoComplete="off"
+      spellCheck={false}
+      className="pointer-events-none absolute top-0 left-0 h-4 w-px resize-none overflow-hidden border-0 p-0 text-[16px] leading-none opacity-0 outline-none"
+      style={{ display: text ? undefined : 'none' }}
+      tabIndex={text ? 0 : -1}
+    />
+  );
+}

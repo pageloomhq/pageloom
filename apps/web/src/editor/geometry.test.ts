@@ -3,7 +3,13 @@ import { build } from '@pageloom/core';
 import type { PageInfo } from '../engine/protocol';
 import { hitBlock, pageMargins } from './geometry';
 
-const page = (section: number): PageInfo => ({ width: 600, height: 800, section, boxes: [] });
+const page = (section: number): PageInfo => ({
+  width: 600,
+  height: 800,
+  section,
+  boxes: [],
+  texts: [],
+});
 
 describe('page geometry', () => {
   test('first-page margins and mirrored pages', () => {

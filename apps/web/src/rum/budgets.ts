@@ -7,6 +7,8 @@ export const BUDGETS = {
   'preview.first-page': 500,
   /** One page drawn again in the worker. */
   'preview.page-render': 50,
+  /** Keystroke to the page drawn again with it. */
+  'editor.keystroke': 16,
 } as const;
 
 export type Stage = keyof typeof BUDGETS;

@@ -26,6 +26,18 @@ export function defaultMode(template: TemplateDocument): Mode {
   return template.sections.length > 0 && canvases ? 'design' : 'document';
 }
 
+/** A place in a block's text: model offset (UTF-16, a field counting as one). */
+export interface Pos {
+  block: string;
+  offset: number;
+}
+
+/** A text selection; anchor and focus are equal for a caret. */
+export interface TextSelection {
+  anchor: Pos;
+  focus: Pos;
+}
+
 export type Save =
   | { state: 'saved' }
   | { state: 'saving' }
@@ -53,6 +65,10 @@ export interface EditorState {
   rightTab: RightTab;
   /** Why the last command was refused. */
   problem: string | null;
+  /** The caret or text selection, while editing text. */
+  text: TextSelection | null;
+  /** The x, in points, Up and Down keep to. */
+  goalX: number | null;
 
   load(template: TemplateDocument, revision: number): void;
   /** Applies a command; false, with `problem` set, if it refused. */
@@ -67,10 +83,15 @@ export interface EditorState {
   zoomOut(): void;
   setUnit(unit: Unit): void;
   select(id: string | null): void;
+  /** Sets the caret or text selection; the selected block follows its focus. */
+  setText(text: TextSelection | null, keepGoal?: boolean): void;
   setSection(id: string): void;
   setLeftTab(tab: LeftTab): void;
   setRightTab(tab: RightTab): void;
 }
+
+/** The caret before each change, by the template it changed: undo puts it back. */
+const caretBefore = new WeakMap<object, TextSelection | null>();
 
 const clampZoom = (zoom: number) => Math.min(4, Math.max(0.25, zoom));
 
@@ -111,6 +132,8 @@ export const useEditor = create<EditorState>()(
     leftTab: 'add',
     rightTab: 'page',
     problem: null,
+    text: null,
+    goalX: null,
 
     load: (template, revision) =>
       set((state) => {
@@ -125,6 +148,8 @@ export const useEditor = create<EditorState>()(
         state.selection = null;
         state.section = template.sections[0]?.id ?? null;
         state.problem = null;
+        state.text = null;
+        state.goalX = null;
       }),
 
     run: (change) => {
@@ -140,6 +165,7 @@ export const useEditor = create<EditorState>()(
         return false;
       }
       if (next === current) return true;
+      caretBefore.set(current, get().text);
       set((state) => {
         state.past = [...state.past.slice(-(HISTORY - 1)), current] as never;
         state.future = [];
@@ -147,22 +173,25 @@ export const useEditor = create<EditorState>()(
         state.version += 1;
         state.problem = null;
         if (state.selection && !stillThere(next, state.selection)) state.selection = null;
+        if (state.text && !stillThere(next, state.text.focus.block)) state.text = null;
       });
       return true;
     },
 
-    undo: () =>
+    undo: () => {
+      const previous = get().past.at(-1);
+      if (!previous || !get().template) return;
+      const caret = caretBefore.get(previous) ?? null;
       set((state) => {
-        const previous = state.past.at(-1);
-        if (!previous || !state.template) return;
-        state.future = [state.template, ...state.future] as never;
+        state.future = [state.template as TemplateDocument, ...state.future] as never;
         state.past = state.past.slice(0, -1);
-        state.template = previous;
+        state.template = previous as never;
         state.version += 1;
-        if (state.selection && !stillThere(previous as TemplateDocument, state.selection)) {
-          state.selection = null;
-        }
-      }),
+        if (state.selection && !stillThere(previous, state.selection)) state.selection = null;
+        state.text = caret as never;
+        if (caret) state.selection = caret.focus.block;
+      });
+    },
 
     redo: () =>
       set((state) => {
@@ -172,6 +201,7 @@ export const useEditor = create<EditorState>()(
         state.future = rest;
         state.template = next;
         state.version += 1;
+        state.text = null;
       }),
 
     saved: (revision, version) =>
@@ -208,6 +238,13 @@ export const useEditor = create<EditorState>()(
       set((state) => {
         state.selection = id;
         if (id) state.rightTab = 'properties';
+        if (state.text && state.text.focus.block !== id) state.text = null;
+      }),
+    setText: (text, keepGoal = false) =>
+      set((state) => {
+        state.text = text;
+        if (!keepGoal) state.goalX = null;
+        if (text) state.selection = text.focus.block;
       }),
     setSection: (id) =>
       set((state) => {

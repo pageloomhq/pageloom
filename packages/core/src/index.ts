@@ -11,6 +11,20 @@ export {
   type WrapInStackArgs,
   wrapInStack,
 } from './commands/blocks';
+export {
+  type DeleteTextArgs,
+  deleteText,
+  type InsertBreakArgs,
+  type InsertTextArgs,
+  insertBreak,
+  insertText,
+  isControl,
+  type JoinBlocksArgs,
+  joinBlocks,
+  marksAt,
+  type SplitBlockArgs,
+  splitBlock,
+} from './commands/editing';
 export { CommandError, type CommandErrorCode } from './commands/error';
 export {
   type InsertFieldArgs,

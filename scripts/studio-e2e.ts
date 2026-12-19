@@ -246,6 +246,104 @@ try {
     },
   );
 
+  await journey('types, moves, selects and deletes text on the page', page, async () => {
+    await page.getByRole('link', { name: 'Open editor' }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+    const [, workspaceId, templateId] =
+      new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+    const texts = () =>
+      page.evaluate(
+        async ([w, t]) => {
+          const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+          const body = (await response.json()) as {
+            draft: { sections: { body: { t: string; runs?: { r: string; text?: string }[] }[] }[] };
+          };
+          return (body.draft.sections[0]?.body ?? [])
+            .filter((block) => block.t === 'paragraph')
+            .map((block) => (block.runs ?? []).map((run) => run.text ?? `<${run.r}>`).join(''));
+        },
+        [workspaceId, templateId],
+      );
+    const saved = async () => {
+      await page.waitForTimeout(200);
+      await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+    };
+    // Click just inside the first paragraph: the caret goes before its first letter.
+    const guide = await page.locator('[data-page="0"] [data-testid="margin-guide"]').boundingBox();
+    if (!guide) throw new Error('no margin guide');
+    await page.mouse.click(guide.x + 1, guide.y + 6);
+    await page.getByTestId('caret').waitFor();
+    await page.keyboard.type('Hello ');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Second line');
+    await saved();
+    let now = await texts();
+    if (now[0] !== 'Hello Text' || now[1] !== 'Second line')
+      throw new Error(`typed: ${JSON.stringify(now)}`);
+
+    // Select back to the line's start and replace; then delete it all and join the paragraphs.
+    await page.keyboard.press('Shift+Home');
+    await page.getByTestId('text-selection').first().waitFor();
+    await page.keyboard.type('Two');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Shift+ArrowLeft');
+    await page.keyboard.press('Backspace');
+    await saved();
+    now = await texts();
+    if (now[1] !== 'To') throw new Error(`replaced: ${JSON.stringify(now)}`);
+    await page.keyboard.press('End');
+    for (let i = 0; i < 3; i += 1) await page.keyboard.press('Backspace');
+    await saved();
+    now = await texts();
+    if (now.join('|') !== 'Hello Text') throw new Error(`joined: ${JSON.stringify(now)}`);
+
+    // Undo goes back a step with the caret where it was; the toolbar redoes it.
+    await page.keyboard.press('Control+z');
+    await saved();
+    now = await texts();
+    if (now.join('|') !== 'Hello Text|') throw new Error(`undo: ${JSON.stringify(now)}`);
+    await page.getByRole('button', { name: 'Redo' }).click();
+    await saved();
+    now = await texts();
+    if (now.join('|') !== 'Hello Text') throw new Error(`redo: ${JSON.stringify(now)}`);
+
+    // A double click selects a word; typing replaces it.
+    const box = await page.locator('[data-page="0"] [data-testid="margin-guide"]').boundingBox();
+    if (!box) throw new Error('no margin guide');
+    await page.mouse.dblclick(box.x + 12, box.y + 6);
+    await page.getByTestId('text-selection').first().waitFor();
+    await page.keyboard.type('Hi');
+    await saved();
+    now = await texts();
+    if (now[0] !== 'Hi Text') throw new Error(`word: ${JSON.stringify(now)}`);
+    // Typing at a person's pace, for the keystroke-to-screen measure.
+    await page.evaluate(() => performance.clearMarks('pageloom:editor.keystroke'));
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and some more words typed at a steady pace', { delay: 90 });
+    const keystrokes = await page.evaluate(() =>
+      performance
+        .getEntriesByName('pageloom:editor.keystroke')
+        .map((entry) => Math.round((entry as PerformanceMark).detail.ms)),
+    );
+    console.log(`keystroke to screen (echo), ms: ${keystrokes.sort((a, b) => a - b).join(' ')}`);
+    const stages = await page.evaluate(() =>
+      ['pageloom:editor.layout', 'pageloom:preview.page-render', 'pageloom:editor.page'].map(
+        (name) =>
+          performance
+            .getEntriesByName(name)
+            .slice(-40)
+            .map((entry) => Math.round((entry as PerformanceMark).detail.ms))
+            .sort((a, b) => a - b)
+            .join(' '),
+      ),
+    );
+    console.log(`layout in worker, ms: ${stages[0]}`);
+    console.log(`page drawn in worker, ms: ${stages[1]}`);
+    console.log(`keystroke to the engine's page, ms: ${stages[2]}`);
+    await page.getByRole('link', { name: 'Back to the template' }).click();
+  });
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

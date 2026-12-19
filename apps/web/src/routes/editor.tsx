@@ -78,11 +78,13 @@ function useShortcuts() {
         target?.isContentEditable;
       const { undo, redo, zoomIn, zoomOut, select, selection } = useEditor.getState();
       const mod = event.ctrlKey || event.metaKey;
-      if (mod && event.key.toLowerCase() === 'z' && !typing) {
+      // The page's own text input takes undo from here: its edits are the template's.
+      const ours = target instanceof HTMLElement && target.dataset.editorInput !== undefined;
+      if (mod && event.key.toLowerCase() === 'z' && (!typing || ours)) {
         event.preventDefault();
         if (event.shiftKey) redo();
         else undo();
-      } else if (mod && event.key.toLowerCase() === 'y' && !typing) {
+      } else if (mod && event.key.toLowerCase() === 'y' && (!typing || ours)) {
         event.preventDefault();
         redo();
       } else if (mod && (event.key === '=' || event.key === '+')) {

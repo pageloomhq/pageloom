@@ -10,6 +10,7 @@ export const RUM_METRICS = [
   'studio.usable',
   'preview.first-page',
   'preview.page-render',
+  'editor.keystroke',
 ] as const;
 
 export const RumSample = t.Object({

@@ -7,37 +7,69 @@ import { type Layout, StaleLayout } from '../engine/client';
 import type { PageInfo } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
+import './editor.css';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { Ruler, type RulerFrame } from './rulers';
 import { useEditor } from './store';
+import { buildIndex } from './text-index';
+import { TextInput, TextOverlay } from './text-input';
 import { buildTree } from './tree';
+import {
+  clearEcho,
+  clearKeystroke,
+  pendingKeystroke,
+  placeAt,
+  selectUnit,
+  setTextIndex,
+} from './typing';
+
+const NO_ITEMS: ReadonlySet<string> = new Set();
 
 /** Page gap in CSS pixels. */
 const GAP = 24;
 
+/** The pages on screen and their scale, drawn together with the next layout. */
+const onScreen = { pages: [0] as number[], scale: 0 };
+
 /** Lays out the template whenever it changes; the newest layout wins (older ones come back stale). */
 export function useLayout(): { layout: Layout | null; error: string | null } {
-  const template = useEditor((state) => state.template);
   const [layout, setLayout] = useState<Layout | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Straight from the store, not from an effect: an effect would wait for the next paint, a frame
+  // later than the keystroke that changed the template.
   useEffect(() => {
-    if (!template) return;
-    let cancelled = false;
-    const data = (template.sampleData ?? {}) as JsonValue;
-    getEngine()
-      .layout(template, data)
-      .then((next) => {
-        if (cancelled) return;
-        setLayout(next);
-        setError(null);
-      })
-      .catch((caught: Error) => {
-        if (!cancelled && !(caught instanceof StaleLayout)) setError(caught.message);
-      });
-    return () => {
-      cancelled = true;
+    let newest = 0;
+    const request = (template: TemplateDocument | null) => {
+      if (!template) return;
+      const ask = ++newest;
+      const data = (template.sampleData ?? {}) as JsonValue;
+      getEngine()
+        .layout(
+          template,
+          data,
+          true,
+          onScreen.scale > 0 ? { pages: onScreen.pages, scale: onScreen.scale } : undefined,
+        )
+        .then((next) => {
+          if (ask !== newest) return;
+          // For the developer overlay and benchmarks; not sent as a real-user sample.
+          performance.mark('pageloom:editor.layout', { detail: { ms: next.ms } });
+          setLayout(next);
+          setError(null);
+        })
+        .catch((caught: Error) => {
+          if (ask === newest && !(caught instanceof StaleLayout)) setError(caught.message);
+        });
     };
-  }, [template]);
+    request(useEditor.getState().template);
+    const stop = useEditor.subscribe((state, previous) => {
+      if (state.template !== previous.template) request(state.template);
+    });
+    return () => {
+      newest = -1;
+      stop();
+    };
+  }, []);
   return { layout, error };
 }
 
@@ -58,19 +90,18 @@ function Overlay({
   index,
   margins,
   scale,
-  template,
+  canvasItems,
 }: {
   page: PageInfo;
   index: number;
   margins: { top: number; right: number; bottom: number; left: number };
   scale: number;
-  template: TemplateDocument;
+  canvasItems: ReadonlySet<string>;
 }) {
   const mode = useEditor((state) => state.mode);
   const selection = useEditor((state) => state.selection);
-  const tree = useMemo(() => buildTree(template), [template]);
   const selected = page.boxes.filter((box) => box.id === selection);
-  const frames = mode === 'design' ? page.boxes.filter((box) => tree.canvasItems.has(box.id)) : [];
+  const frames = mode === 'design' ? page.boxes.filter((box) => canvasItems.has(box.id)) : [];
   const px = (points: number) => points * scale;
   return (
     <div className="pointer-events-none absolute inset-0" data-page-overlay={index}>
@@ -118,6 +149,12 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   const opened = useRef<number | null>(performance.now());
   const scale = CSS_PX_PER_PT * zoom;
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
+  const textIndex = useMemo(() => buildIndex(layout), [layout]);
+  setTextIndex(textIndex);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const dragging = useRef(false);
+  // Pointer events carry no click count, so it is kept here: 2 selects a word, 3 the paragraph.
+  const clicks = useRef({ count: 0, at: 0, x: 0, y: 0 });
 
   // Which pages are on screen.
   useEffect(() => {
@@ -138,6 +175,30 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
     for (const element of root.querySelectorAll('[data-page]')) observer.observe(element);
     return () => observer.disconnect();
   }, [layout]);
+
+  // A page drawn together with a new layout goes on screen at once, before React renders that layout.
+  useEffect(() => {
+    const engine = getEngine();
+    engine.onEarlyPage((layoutId, index, { bitmap, ms }) => {
+      const target = canvases.current.get(index);
+      const ratio = window.devicePixelRatio || 1;
+      if (!target || Math.abs(onScreen.scale - scale * ratio) > 1e-6) return false;
+      target.width = bitmap.width;
+      target.height = bitmap.height;
+      target.getContext('bitmaprenderer')?.transferFromImageBitmap(bitmap);
+      drawn.current.set(index, `${layoutId}@${scale * ratio}`);
+      measureStage('preview.page-render', ms);
+      clearEcho();
+      if (pendingKeystroke !== null) {
+        performance.mark('pageloom:editor.page', {
+          detail: { ms: performance.now() - pendingKeystroke },
+        });
+        clearKeystroke();
+      }
+      return true;
+    });
+    return () => engine.onEarlyPage(null);
+  }, [scale]);
 
   // Draw visible pages first, then their neighbours; let go of the bitmaps of pages further away.
   const visibleKey = visible.join(',');
@@ -171,6 +232,13 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
         target.getContext('bitmaprenderer')?.transferFromImageBitmap(result.bitmap);
         drawn.current.set(index, key);
         measureStage('preview.page-render', result.ms);
+        clearEcho();
+        if (pendingKeystroke !== null) {
+          performance.mark('pageloom:editor.page', {
+            detail: { ms: performance.now() - pendingKeystroke },
+          });
+          clearKeystroke();
+        }
         if (opened.current !== null) {
           measureStage('preview.first-page', performance.now() - opened.current);
           opened.current = null;
@@ -254,16 +322,62 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       element.scrollIntoView({ block: 'nearest' });
   }, [selection, layout]);
 
+  const pointIn = (clientX: number, clientY: number) => {
+    const element = document
+      .elementsFromPoint(clientX, clientY)
+      .find((found) => (found as HTMLElement).dataset?.page !== undefined) as
+      | HTMLElement
+      | undefined;
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    return {
+      page: Number(element.dataset.page),
+      x: (clientX - rect.left) / scale,
+      y: (clientY - rect.top) / scale,
+    };
+  };
+
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>, index: number) => {
-    if (!layout || !tree) return;
+    if (!layout || !tree || event.button !== 0) return;
     const page = layout.pages[index];
     if (!page) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - rect.left) / scale;
     const y = (event.clientY - rect.top) / scale;
+    const last = clicks.current;
+    const again =
+      event.timeStamp - last.at < 500 &&
+      Math.abs(event.clientX - last.x) < 4 &&
+      Math.abs(event.clientY - last.y) < 4;
+    const count = again ? last.count + 1 : 1;
+    clicks.current = { count, at: event.timeStamp, x: event.clientX, y: event.clientY };
+    // Document mode edits text where it is clicked; design mode on a double click.
+    const editing = mode === 'document' || count >= 2;
+    if (editing && placeAt(index, x, y, event.shiftKey && count === 1)) {
+      event.preventDefault();
+      area.current?.focus({ preventScroll: true });
+      if (count === 2) selectUnit('word');
+      else if (count >= 3) selectUnit('block');
+      else {
+        dragging.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
+    useEditor.getState().setText(null);
     select(
       hitBlock(page.boxes, x, y, tree.places, mode === 'design' ? tree.canvasItems : undefined),
     );
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragging.current) return;
+    const point = pointIn(event.clientX, event.clientY);
+    if (point) placeAt(point.page, point.x, point.y, true);
+  };
+
+  const onPointerUp = () => {
+    dragging.current = false;
   };
 
   return (
@@ -280,7 +394,10 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
         className="relative min-h-0 overflow-auto"
         data-testid="page-area"
         onPointerDown={(event) => {
-          if (event.target === event.currentTarget) select(null);
+          if (event.target === event.currentTarget) {
+            useEditor.getState().setText(null);
+            select(null);
+          }
         }}
       >
         {error && (
@@ -289,6 +406,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
           </p>
         )}
         {!layout && !error && <p className="p-6 text-fg-muted">Laying out the pages…</p>}
+        <TextInput scroller={scroller} scale={scale} area={area} />
         {layout && template && (
           <div className="flex w-max min-w-full flex-col items-center p-6" style={{ gap: GAP }}>
             {layout.pages.map((page, index) => (
@@ -300,8 +418,15 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                 role="img"
                 aria-label={`Page ${index + 1} of ${layout.pages.length}`}
                 className="relative shrink-0 bg-white shadow-page"
-                style={{ width: page.width * scale, height: page.height * scale }}
                 onPointerDown={(event) => onPointerDown(event, index)}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                style={{
+                  width: page.width * scale,
+                  height: page.height * scale,
+                  cursor: mode === 'document' ? 'text' : 'default',
+                }}
               >
                 <canvas
                   ref={(element) => {
@@ -315,8 +440,11 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                   index={index}
                   margins={pageMargins(template, layout.pages, index)}
                   scale={scale}
-                  template={template}
+                  canvasItems={tree?.canvasItems ?? NO_ITEMS}
                 />
+                <div className="pointer-events-none absolute inset-0">
+                  <TextOverlay page={index} scale={scale} index={textIndex} />
+                </div>
               </div>
             ))}
           </div>
