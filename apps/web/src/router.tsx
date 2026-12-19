@@ -112,6 +112,16 @@ const auditRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/a
   import('./routes/audit').then((module) => module.Route),
 );
 
+/** The designer takes the whole window, so it stands outside the workspace frame. */
+const editorRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/w/$workspaceId/templates/$templateId/edit',
+  beforeLoad: async ({ context, location }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session) throw redirect({ to: '/sign-in', search: { next: location.href } });
+  },
+}).lazy(() => import('./routes/editor').then((module) => module.Route));
+
 const previewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/preview' }).lazy(() =>
   import('./routes/preview').then((module) => module.Route),
 );
@@ -121,6 +131,7 @@ const routeTree = rootRoute.addChildren([
   signInRoute,
   signUpRoute,
   workspaceRoute.addChildren([templatesRoute, templateRoute, keysRoute, usageRoute, auditRoute]),
+  editorRoute,
   previewRoute,
 ]);
 

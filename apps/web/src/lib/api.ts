@@ -124,6 +124,11 @@ export const templates = {
     templateId: string,
     input: { name?: string; folder?: string; tags?: string[] },
   ) => api<TemplateSummary>(tpl(workspaceId, templateId), { method: 'PATCH', body: input }),
+  saveDraft: (workspaceId: string, templateId: string, template: unknown, revision: number) =>
+    api<{ revision: number; warnings: TemplateDetail['warnings'] }>(
+      `${tpl(workspaceId, templateId)}/draft`,
+      { method: 'PUT', body: { template, revision } },
+    ),
   publish: (workspaceId: string, templateId: string) =>
     api<VersionSummary>(`${tpl(workspaceId, templateId)}/publish`, { method: 'POST' }),
   versions: (workspaceId: string, templateId: string) =>

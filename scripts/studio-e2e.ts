@@ -108,6 +108,11 @@ try {
   const page = await context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !/Failed to load resource/.test(message.text())) {
+      errors.push(message.text().split('\n')[0] ?? '');
+    }
+  });
   const email = `e2e-${Date.now()}@example.com`;
 
   await journey('a new person signs up and lands in their workspace', page, async () => {
@@ -148,7 +153,102 @@ try {
     },
   );
 
+  await journey(
+    'designs a template: modes keep it, page setup, blocks, undo, autosave',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForURL('**/edit');
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.getByTestId('ruler-horizontal').waitFor();
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      const draft = () =>
+        page.evaluate(
+          async ([w, t]) => {
+            const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+            const body = (await response.json()) as { draft: unknown; draftRevision: number };
+            return { json: JSON.stringify(body.draft), revision: body.draftRevision };
+          },
+          [workspaceId, templateId],
+        );
+      const saved = () =>
+        page.getByText('Saved', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+      const before = await draft();
+
+      // Switching mode is a view: the template and its revision stay as they were.
+      await page.getByRole('tab', { name: 'Design' }).click();
+      await page.getByRole('tab', { name: 'Document' }).click();
+      await page.getByRole('tab', { name: 'Design' }).click();
+      await page.waitForTimeout(1500);
+      const after = await draft();
+      if (after.json !== before.json || after.revision !== before.revision) {
+        throw new Error('switching mode changed the template');
+      }
+      await page.getByRole('tab', { name: 'Document' }).click();
+
+      // Page setup: landscape, then a margin, then undo the margin.
+      await page.getByRole('tab', { name: 'Page' }).click();
+      await page.getByLabel('Orientation').selectOption('landscape');
+      const first = page.locator('[data-page="0"]');
+      await page.waitForFunction(() => {
+        const box = document.querySelector('[data-page="0"]')?.getBoundingClientRect();
+        return box !== undefined && box.width > box.height;
+      });
+      await page.getByLabel('Top', { exact: true }).fill('40');
+      await page.getByLabel('Top', { exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Undo' }).click();
+      if ((await page.getByLabel('Top', { exact: true }).inputValue()) === '40') {
+        throw new Error('undo kept the margin');
+      }
+      await saved();
+
+      // Add blocks in document mode, select one from the outline, delete it with the keyboard.
+      await page.getByRole('tab', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add Heading' }).click();
+      await page.getByRole('button', { name: 'Add Text' }).click();
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Heading: Heading' }).click();
+      await page.locator('[data-selected]').first().waitFor();
+      await page.getByRole('button', { name: 'Heading: Heading' }).press('Delete');
+      await page.getByRole('button', { name: 'Heading: Heading' }).waitFor({ state: 'detached' });
+
+      // Design mode: a canvas, then a QR code on it with a frame, and its position in the properties.
+      await page.getByRole('tab', { name: 'Design' }).click();
+      await page.getByRole('tab', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add a design canvas' }).click();
+      await page.getByRole('button', { name: 'Add QR code' }).click();
+      await page.locator('[data-frame]').first().waitFor();
+      await page.getByLabel('X', { exact: true }).fill('30');
+      await page.getByLabel('X', { exact: true }).press('Enter');
+      await saved();
+
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'editor-design.png') });
+      }
+
+      // What was saved is what the editor shows after a reload.
+      const final = await draft();
+      const json = JSON.parse(final.json) as {
+        sections: { page: { orientation?: string }; body: { t: string }[] }[];
+      };
+      const section = json.sections[0];
+      if (section?.page.orientation !== 'landscape') throw new Error('orientation not saved');
+      const types = section.body.map((block) => block.t).join(',');
+      if (!types.includes('paragraph') || !types.includes('canvas') || types.includes('heading')) {
+        throw new Error(`unexpected blocks saved: ${types}`);
+      }
+      await page.reload();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await first.waitFor();
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+      await page.waitForURL(/\/templates\/[^/]+$/);
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
     await page.getByRole('link', { name: 'Templates' }).first().click();
     await page.getByRole('button', { name: 'New template' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Offer letter');

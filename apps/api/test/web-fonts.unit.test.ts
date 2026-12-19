@@ -11,11 +11,13 @@ const ttf = new Uint8Array(
   ).arrayBuffer(),
 );
 const MB = 1024 * 1024;
+// WOFF2 compression of a whole font takes seconds: made once for every test here.
+const woff2 = await compress(ttf);
 
 describe('web fonts', () => {
   it('unpacks WOFF and WOFF2 to a font that reads as the original', async () => {
     const family = fontFace(ttf)?.family;
-    for (const packed of [toWoff(ttf), await compress(ttf)]) {
+    for (const packed of [toWoff(ttf), woff2]) {
       expect(webFontFormat(packed)).not.toBeNull();
       expect(packed.length).toBeLessThan(ttf.length);
       const font = await unpackWebFont(packed, 30 * MB);
@@ -25,7 +27,7 @@ describe('web fonts', () => {
   });
 
   it('refuses a file that claims too large a font before decoding it', async () => {
-    for (const packed of [toWoff(ttf), await compress(ttf)]) {
+    for (const packed of [toWoff(ttf), woff2]) {
       const failure = await unpackWebFont(packed, 1000).catch((e: unknown) => e);
       expect(failure).toBeInstanceOf(WebFontError);
       expect((failure as WebFontError).code).toBe('font_too_large');

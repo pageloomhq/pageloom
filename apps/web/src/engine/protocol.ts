@@ -6,10 +6,23 @@ export type EngineRequest =
   | { kind: 'layout'; id: number; template: unknown; data: JsonValue }
   | { kind: 'draw'; id: number; layout: number; page: number; scale: number };
 
+/** Where a block's box stands on a page, in points from the page's top-left corner. */
+export interface PageBox {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface PageInfo {
   /** In points. */
   width: number;
   height: number;
+  /** The index in the template of the section the page belongs to. */
+  section: number;
+  /** The boxes of the blocks on the page, outermost first, for selecting by pointer. */
+  boxes: PageBox[];
 }
 
 export interface EngineFailure {

@@ -4,6 +4,8 @@ export {
   insertBlock,
   type MoveBlockArgs,
   moveBlock,
+  type RemoveBlockArgs,
+  removeBlock,
   type UpdateBlockArgs,
   updateBlock,
   type WrapInStackArgs,
@@ -19,6 +21,7 @@ export {
   type TextTarget,
 } from './commands/inline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
+export { type UpdatePageSetupArgs, updatePageSetup } from './commands/sections';
 export { textLength } from './commands/text';
 export type { PdfmeAsset } from './convert/pdfme/context';
 export { convertPdfme, type PdfmeOptions, type PdfmeResult } from './convert/pdfme/convert';
