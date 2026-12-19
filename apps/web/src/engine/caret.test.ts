@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { caretStops } from './caret';
+import { caretStops, lineGeometry } from './caret';
 
 const run = (text: string, xs: number[], clusters: number[], direction: 'ltr' | 'rtl' = 'ltr') =>
   ({
@@ -34,5 +34,34 @@ describe('caret stops', () => {
 
   test('an empty line has one stop', () => {
     expect(caretStops({ start: 0, end: 0, runs: [] })).toEqual([0]);
+  });
+
+  // "ab سلام cd" as the engine lays it out: the Arabic glyphs are drawn left to right, last letter first.
+  const mixed = {
+    start: 0,
+    end: 10,
+    runs: [
+      run('ab ', [0, 6, 13], [0, 1, 2]),
+      run('سلام', [16, 21, 25, 28], [3, 2, 1, 0], 'rtl'),
+      run(' ', [36], [0]),
+      run('cd', [39, 44], [0, 1]),
+    ],
+    map: {
+      origin: new Uint32Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+      runs: [0, 3, 7, 8],
+      ends: [16, 36, 39, 51],
+    },
+  };
+
+  test('right-to-left letters begin at their right edge', () => {
+    expect(caretStops(mixed)).toEqual([0, 6, 13, 36, 28, 25, 21, 36, 39, 44, 51]);
+  });
+
+  test('a mixed line has spans per character and a second caret where the direction changes', () => {
+    const geometry = lineGeometry(mixed);
+    expect(geometry.spans?.slice(6, 8)).toEqual([28, 36]);
+    expect(geometry.spans?.slice(12, 14)).toEqual([16, 21]);
+    expect(geometry.alt).toEqual([3, 16, 7, 16]);
+    expect(lineGeometry({ ...mixed, end: 3, runs: mixed.runs.slice(0, 1) }).spans).toBeUndefined();
   });
 });

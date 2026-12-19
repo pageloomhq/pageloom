@@ -29,6 +29,8 @@ exports[`the exported values are the ones listed 1`] = `
   "isVersion",
   "layoutDocument",
   "layoutFormula",
+  "lineSlices",
+  "lineStops",
   "loadFont",
   "mathCommands",
   "mathSymbolName",

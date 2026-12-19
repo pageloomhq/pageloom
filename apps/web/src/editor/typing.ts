@@ -25,7 +25,16 @@ import { measureStage } from '../rum/rum';
 import { newId } from './catalog';
 import { type Pos, type TextSelection, useEditor } from './store';
 import { cellAt, cellRange, clearCellRange, rangeBlocks, tabInTable } from './tables';
-import { caretBox, EMPTY_INDEX, hitText, lineAt, type TextIndex, verticalMove } from './text-index';
+import {
+  caretBox,
+  EMPTY_INDEX,
+  hitText,
+  lineAt,
+  readsRightToLeft,
+  type TextIndex,
+  verticalMove,
+  visualStep,
+} from './text-index';
 import { segments, shownText, toDisplay, toModel } from './text-view';
 
 let current: TextIndex = EMPTY_INDEX;
@@ -74,6 +83,28 @@ function setEcho(next: Echo | null) {
   echo = next;
   for (const listener of echoListeners) listener();
 }
+/**
+ * The text an input method is composing (spec section 5), shown at the caret with an underline until
+ * it is committed as one command. Unlike the echo, a new page does not clear it.
+ */
+export interface Composition {
+  block: string;
+  /** Display offset where the composed text goes. */
+  display: number;
+  text: string;
+}
+let composition: Composition | null = null;
+const compositionListeners = new Set<() => void>();
+export const getComposition = () => composition;
+export function subscribeComposition(listener: () => void) {
+  compositionListeners.add(listener);
+  return () => compositionListeners.delete(listener);
+}
+export function setComposition(next: Composition | null) {
+  composition = next;
+  for (const listener of compositionListeners) listener();
+}
+
 /** The engine's page has arrived: the real text replaces the echo. */
 export const clearEcho = () => {
   if (echo) setEcho(null);
@@ -409,7 +440,16 @@ export function move(
     const [from, to] = ordered(text);
     focus = key === 'left' ? from : to;
   } else if (key === 'left' || key === 'right') {
-    const direction = key === 'left' ? -1 : 1;
+    const visual = !word ? visualMove(template, text.focus, key === 'left' ? -1 : 1) : undefined;
+    if (visual) {
+      state.setText({ anchor: extend ? text.anchor : visual, focus: visual });
+      return;
+    }
+    // Word moves, and leaving a line, go in reading order: left is backwards in left-to-right text.
+    const display = displayOf(template, text.focus);
+    const line = lineAt(current, text.focus.block, display);
+    const flip = line && readsRightToLeft(line) ? -1 : 1;
+    const direction = ((key === 'left' ? -1 : 1) * flip) as -1 | 1;
     const runs = runsOf(template, text.focus.block) ?? [];
     const next = step(runs, text.focus.offset, direction, word);
     if (next !== null) focus = { block: text.focus.block, offset: next };
@@ -447,6 +487,46 @@ export function move(
   }
   if (!focus) return;
   state.setText({ anchor: extend ? text.anchor : focus, focus }, keepGoal);
+}
+
+/** The caret's x after a visual move, to tell apart the two places where the direction changes. */
+let visualX: { block: string; offset: number; x: number } | null = null;
+
+/** Where to draw a caret at a display offset that has two places: the one a visual move went to. */
+export const caretPlace = (block: string, display: number): number | undefined =>
+  visualX && visualX.block === block && visualX.offset === display ? visualX.x : undefined;
+
+/**
+ * Left or right as drawn, on a line with right-to-left text (spec section 6), staying at grapheme
+ * edges. At the line's visual edge it goes on to the end of the line in reading order; null when the
+ * line runs left to right only or the caret is already there (the logical move takes over).
+ */
+function visualMove(template: TemplateDocument, focus: Pos, direction: -1 | 1): Pos | null {
+  const display = displayOf(template, focus);
+  const line = lineAt(current, focus.block, display);
+  if (!line?.spans) return null;
+  const runs = runsOf(template, focus.block) ?? [];
+  const text = modelText(runs);
+  const edges = new Set([...graphemes.segment(text)].map((s) => s.index).concat(text.length));
+  const segs = segments(runs);
+  const allowed = (at: number) => {
+    const model = segs ? toModel(segs, at) : at;
+    return edges.has(model) && (segs ? toDisplay(segs, model) : model) === at;
+  };
+  const fromX =
+    visualX && visualX.block === focus.block && visualX.offset === display ? visualX.x : undefined;
+  const next = visualStep(line, display, direction, allowed, fromX);
+  if (next) {
+    visualX = { block: focus.block, offset: next.offset, x: next.x };
+    return modelOf(template, focus.block, next.offset);
+  }
+  visualX = null;
+  // At the visual edge: to the line's end in the direction of reading, then on as usual.
+  const forward = direction > 0 !== readsRightToLeft(line);
+  const lines = current.byBlock.get(focus.block) ?? [line];
+  const last = line === lines.at(-1);
+  const target = forward ? (last ? line.end : Math.max(line.start, line.end - 1)) : line.start;
+  return target === display ? null : modelOf(template, focus.block, target);
 }
 
 /** Places the caret at a point of a page; returns false if no text is there. */

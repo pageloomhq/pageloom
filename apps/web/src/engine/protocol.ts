@@ -53,6 +53,13 @@ export interface TextLine {
   end: number;
   /** For each display offset from `start` to `end`, the x of a caret there. */
   xs: number[];
+  /**
+   * Lines with right-to-left text only: each offset's character as [left, right], flattened
+   * (`[l0, r0, l1, r1, …]`, index 0 at `start`), for selections drawn as several rectangles.
+   */
+  spans?: number[];
+  /** Lines with right-to-left text only: second caret places where the direction changes, `[i, x, …]` (i from `start`). */
+  alt?: number[];
 }
 
 /** The lines of a paragraph or heading on one page. */

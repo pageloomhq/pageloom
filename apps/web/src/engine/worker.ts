@@ -20,7 +20,7 @@ import {
 import { builtinPlugins } from '@pageloom/plugins';
 import { NOTO_FACES } from '@pageloom/print-fonts-noto';
 import { editView, TEXT_TYPES } from '../editor/text-view';
-import { caretStops } from './caret';
+import { lineGeometry } from './caret';
 import { createLazyFonts } from './font-provider';
 import { BODY_FAMILY, PREVIEW_FONTS, STUDIO_FONTS } from './fonts';
 import { createLazyImages } from './image-provider';
@@ -228,15 +228,23 @@ function boxesOf(
           .filter((line) => line.end >= skip)
           .map((line): TextLine => {
             const cut = Math.max(0, skip - line.start);
+            const geometry = lineGeometry(line);
+            const alt: number[] = [];
+            for (let i = 0; i < (geometry.alt?.length ?? 0); i += 2) {
+              const at = (geometry.alt?.[i] ?? 0) - cut;
+              if (at >= 0) alt.push(at, x + (geometry.alt?.[i + 1] ?? 0));
+            }
             return {
               y: y + line.y,
               height: line.height,
               baseline: line.baseline,
               start: line.start + cut - skip,
               end: line.end - skip,
-              xs: caretStops(line)
-                .slice(cut)
-                .map((value) => x + value),
+              xs: geometry.xs.slice(cut).map((value) => x + value),
+              ...(geometry.spans && {
+                spans: geometry.spans.slice(cut * 2).map((value) => x + value),
+              }),
+              ...(alt.length > 0 && { alt }),
             };
           }),
       });
@@ -285,12 +293,22 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   const view = request.edit
     ? editView(request.template as TemplateDocument)
     : { template: request.template, lengths: new Map<string, number>() };
-  const laidOut = await layoutDocument(view.template, request.data, {
-    plugins: builtinPlugins,
-    resources: lazyImages.provider(lazyFonts.provider(await ready())),
-    fontCache,
-    layoutCache,
-  });
+  const run = async () =>
+    layoutDocument(view.template, request.data, {
+      plugins: builtinPlugins,
+      resources: lazyImages.provider(lazyFonts.provider(await ready())),
+      fontCache,
+      layoutCache,
+    });
+  let laidOut: LaidOutDocument;
+  try {
+    laidOut = await run();
+  } catch (error) {
+    // Text in a script whose font was still loading (the first Arabic or Hindi letter typed): wait for
+    // the fonts it asked for, then lay out once more.
+    if (!(await lazyFonts.settled())) throw error;
+    laidOut = await run();
+  }
   afterFonts();
   const images = await decodeImages(laidOut.images);
   if (request.id !== latest) return post({ kind: 'stale', id: request.id });

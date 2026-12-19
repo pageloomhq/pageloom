@@ -915,6 +915,121 @@ try {
     },
   );
 
+  await journey(
+    'types in other scripts: an input method, Arabic in English text, and Hindi',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      const texts = () =>
+        page.evaluate(
+          async ([w, t]) => {
+            const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+            const body = (await response.json()) as {
+              draft: { sections: { body: { runs?: { text?: string }[] }[] }[] };
+            };
+            return (body.draft.sections[0]?.body ?? []).map((block) =>
+              (block.runs ?? []).map((run) => run.text ?? '').join(''),
+            );
+          },
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const input = page.getByTestId('text-input');
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      // A new paragraph after the first block.
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      // An empty paragraph has a line for the caret.
+      await page.getByTestId('caret').waitFor();
+      await saved();
+      const start = (await texts()).length;
+
+      // An input method: the composed text shows underlined at the caret, then goes in as one step.
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.imeSetComposition', {
+        text: 'にほ',
+        selectionStart: 2,
+        selectionEnd: 2,
+      });
+      await page.getByTestId('composition').getByText('にほ').waitFor();
+      await cdp.send('Input.imeSetComposition', {
+        text: '日本',
+        selectionStart: 2,
+        selectionEnd: 2,
+      });
+      await page.getByTestId('composition').getByText('日本').waitFor();
+      await cdp.send('Input.insertText', { text: '日本' });
+      await page.getByTestId('composition').waitFor({ state: 'detached' });
+      await saved();
+      let now = await texts();
+      if (!now.includes('日本') || now.length !== start)
+        throw new Error(`composed: ${JSON.stringify(now)}`);
+      await input.press('Control+z');
+      await saved();
+      now = await texts();
+      if (now.includes('日本')) throw new Error(`undo composed: ${JSON.stringify(now)}`);
+
+      // Arabic inside English: the arrows move as the line is drawn.
+      await page.keyboard.insertText('ab سلام cd');
+      await saved();
+      await page.waitForTimeout(500);
+      if (!(await texts()).includes('ab سلام cd')) throw new Error('Arabic not typed');
+      await input.press('Home');
+      const caretX = async () => {
+        await page.waitForTimeout(50);
+        return (await page.getByTestId('caret').boundingBox())?.x ?? Number.NaN;
+      };
+      const xs = [await caretX()];
+      for (let i = 0; i < 10; i++) {
+        await input.press('ArrowRight');
+        xs.push(await caretX());
+      }
+      if (!xs.every((x, i) => i === 0 || x > (xs[i - 1] as number)))
+        throw new Error(`visual moves: ${JSON.stringify(xs.map(Math.round))}`);
+      // Where the direction changes the caret shows a second place.
+      await input.press('Home');
+      for (let i = 0; i < 3; i++) await input.press('ArrowRight');
+      await page.getByTestId('caret-alt').waitFor();
+      // "b " and the first two Arabic letters: two rectangles as drawn.
+      await input.press('Home');
+      await input.press('ArrowRight');
+      for (let i = 0; i < 4; i++) await input.press('Shift+ArrowRight');
+      await page.waitForTimeout(100);
+      const rects = await page.getByTestId('text-selection').count();
+      if (rects !== 2) throw new Error(`mixed selection: ${rects} rectangles`);
+
+      // Hindi: Backspace takes a whole cluster, never half of a conjunct.
+      await input.press('End');
+      await page.keyboard.insertText(' नमस्ते');
+      await saved();
+      await input.press('Backspace');
+      await saved();
+      const line = (await texts()).find((text) => text.startsWith('ab سلام cd'));
+      const expected = await page.evaluate(() => {
+        const text = 'ab سلام cd नमस्ते';
+        const parts = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)];
+        return text.slice(0, parts.at(-1)?.index);
+      });
+      if (line !== expected)
+        throw new Error(`Hindi: ${JSON.stringify(line)} (${JSON.stringify(expected)})`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'scripts.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
