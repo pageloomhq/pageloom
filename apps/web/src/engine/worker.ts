@@ -2,6 +2,8 @@
 // The studio's engine worker: layouts and page bitmaps off the main thread, so typing and dragging never
 // wait for the engine (docs/design/editor.md). The same engine and display list as the PDF; this file only
 // loads fonts, keeps the latest layout and draws its pages on an OffscreenCanvas.
+
+import type { TemplateDocument } from '@pageloom/core';
 import {
   createFontCache,
   createLayoutCache,
@@ -16,8 +18,18 @@ import {
 } from '@pageloom/engine';
 import { builtinPlugins } from '@pageloom/plugins';
 import { NOTO_FACES } from '@pageloom/print-fonts-noto';
+import { editView, TEXT_TYPES } from '../editor/text-view';
+import { caretStops } from './caret';
 import { PREVIEW_FONTS } from './fonts';
-import type { EngineFailure, EngineReply, EngineRequest, PageBox, PageInfo } from './protocol';
+import type {
+  EngineFailure,
+  EngineReply,
+  EngineRequest,
+  PageBox,
+  PageInfo,
+  PageText,
+  TextLine,
+} from './protocol';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (reply: EngineReply, transfer: Transferable[] = []) =>
@@ -46,6 +58,18 @@ const ready = () => {
 const fontCache = createFontCache({ limit: 32 * 1024 * 1024 });
 const layoutCache = createLayoutCache();
 
+// A font is loaded once: HarfBuzz faces and glyph outlines are kept across layouts, so typing does not
+// load fonts again for every keystroke.
+const loadedFonts = new WeakMap<Uint8Array, LoadedFont>();
+function loaded(font: LaidOutDocument['fonts'][number]): LoadedFont {
+  let found = loadedFonts.get(font.data);
+  if (!found) {
+    found = loadFont(font);
+    loadedFonts.set(font.data, found);
+  }
+  return found;
+}
+
 /** The newest layout asked for; an older one finishing later is stale. */
 let latest = 0;
 let current: { id: number; layout: LaidOutDocument; fonts: LoadedFont[] } | undefined;
@@ -61,23 +85,58 @@ function failure(error: unknown): EngineFailure {
 /** The most boxes sent for one page: enough to select by pointer, small enough to post quickly. */
 const MOST_BOXES = 4000;
 
-type Box = { id: string; x: number; y: number; width: number; height: number; children: Box[] };
-
-function boxesOf(roots: Box[]): PageBox[] {
-  const out: PageBox[] = [];
+type Box = {
+  id: string;
+  type: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  children: Box[];
+  lines?: LaidOutDocument['pages'][number]['content'][number]['box']['lines'];
+};
+function boxesOf(
+  roots: Box[],
+  editable: ReadonlySet<string>,
+): { boxes: PageBox[]; texts: PageText[] } {
+  const boxes: PageBox[] = [];
+  const texts: PageText[] = [];
   const visit = (box: Box, dx: number, dy: number) => {
-    if (out.length >= MOST_BOXES) return;
+    if (boxes.length >= MOST_BOXES) return;
     const x = dx + box.x;
     const y = dy + box.y;
-    out.push({ id: box.id, x, y, width: box.width, height: box.height });
+    boxes.push({ id: box.id, x, y, width: box.width, height: box.height });
+    if (box.lines && TEXT_TYPES.has(box.type) && editable.has(box.id)) {
+      texts.push({
+        id: box.id,
+        x,
+        y,
+        width: box.width,
+        height: box.height,
+        lines: box.lines.map(
+          (line): TextLine => ({
+            y: y + line.y,
+            height: line.height,
+            baseline: line.baseline,
+            start: line.start,
+            end: line.end,
+            xs: caretStops(line).map((value) => x + value),
+          }),
+        ),
+      });
+    }
     for (const child of box.children) visit(child, x, y);
   };
   for (const root of roots) visit(root, 0, 0);
-  return out;
+  return { boxes, texts };
 }
 
 /** Each page's section: the section of the first top-level block on it, else the page before's. */
-function pagesOf(template: unknown, laidOut: LaidOutDocument): PageInfo[] {
+function pagesOf(
+  template: unknown,
+  laidOut: LaidOutDocument,
+  editable: ReadonlySet<string>,
+): PageInfo[] {
   const sections = (template as { sections?: { body?: { id?: string }[] }[] }).sections ?? [];
   const sectionOf = new Map<string, number>();
   sections.forEach((section, index) => {
@@ -94,27 +153,47 @@ function pagesOf(template: unknown, laidOut: LaidOutDocument): PageInfo[] {
       ...(page.footer ? [page.footer] : []),
       ...page.overlay,
     ] as unknown as Box[];
-    return { width: page.size.width, height: page.size.height, section, boxes: boxesOf(roots) };
+    return {
+      width: page.size.width,
+      height: page.size.height,
+      section,
+      ...boxesOf(roots, editable),
+    };
   });
 }
 
 async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   latest = request.id;
   const started = performance.now();
-  const laidOut = await layoutDocument(request.template, request.data, {
+  const view = request.edit
+    ? editView(request.template as TemplateDocument)
+    : { template: request.template, editable: new Set<string>() };
+  const laidOut = await layoutDocument(view.template, request.data, {
     plugins: builtinPlugins,
     resources: await ready(),
     fontCache,
     layoutCache,
   });
   if (request.id !== latest) return post({ kind: 'stale', id: request.id });
-  current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loadFont) };
+  current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loaded) };
   post({
     kind: 'laid-out',
     id: request.id,
-    pages: pagesOf(request.template, laidOut),
+    pages: pagesOf(request.template, laidOut, view.editable),
     ms: performance.now() - started,
   });
+  // The pages the editor shows are drawn right away, saving a round trip per keystroke.
+  for (const page of request.draw?.pages ?? []) {
+    if (page < laidOut.pages.length) {
+      draw({
+        kind: 'draw',
+        id: request.id,
+        layout: request.id,
+        page,
+        scale: request.draw?.scale ?? 1,
+      });
+    }
+  }
 }
 
 function draw(request: Extract<EngineRequest, { kind: 'draw' }>) {
@@ -137,7 +216,10 @@ function draw(request: Extract<EngineRequest, { kind: 'draw' }>) {
     createPath: (data) => new Path2D(data),
   });
   const bitmap = canvas.transferToImageBitmap();
-  post({ kind: 'drawn', id: request.id, bitmap, ms: performance.now() - started }, [bitmap]);
+  post(
+    { kind: 'drawn', id: request.id, page: request.page, bitmap, ms: performance.now() - started },
+    [bitmap],
+  );
 }
 
 scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {

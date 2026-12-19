@@ -1,0 +1,389 @@
+// The text editing controller (docs/specs/rich-text-editor.md, milestone E1): turns keys and input events
+// into pure commands from @pageloom/core and moves the caret. Positions in the store are model offsets
+// (UTF-16, a field counting as one); the text index works in display offsets, so they are mapped here.
+import {
+  type Block,
+  deleteText,
+  insertBreak,
+  insertText,
+  isControl,
+  joinBlocks,
+  type Run,
+  removeBlock,
+  splitBlock,
+  type TemplateDocument,
+  walkTemplate,
+} from '@pageloom/core';
+import { measureStage } from '../rum/rum';
+import { newId } from './catalog';
+import { type Pos, type TextSelection, useEditor } from './store';
+import { caretBox, EMPTY_INDEX, hitText, lineAt, type TextIndex, verticalMove } from './text-index';
+import { segments, toDisplay, toModel } from './text-view';
+
+let current: TextIndex = EMPTY_INDEX;
+export const setTextIndex = (index: TextIndex) => {
+  current = index;
+};
+export const textIndex = () => current;
+
+/** When the last edit was asked for, for the page-drawn measure. */
+export let pendingKeystroke: number | null = null;
+export const clearKeystroke = () => {
+  pendingKeystroke = null;
+};
+
+/**
+ * Optimistic echo (spec section 2): text typed since the last page drawn, shown at the caret in the
+ * overlay until the engine's page arrives, so typing is on screen within a frame.
+ */
+export interface Echo {
+  block: string;
+  /** Display offset where the typed text starts, in the page on screen. */
+  display: number;
+  text: string;
+}
+let echo: Echo | null = null;
+const echoListeners = new Set<() => void>();
+export const getEcho = () => echo;
+export function subscribeEcho(listener: () => void) {
+  echoListeners.add(listener);
+  return () => echoListeners.delete(listener);
+}
+function setEcho(next: Echo | null) {
+  echo = next;
+  for (const listener of echoListeners) listener();
+}
+/** The engine's page has arrived: the real text replaces the echo. */
+export const clearEcho = () => {
+  if (echo) setEcho(null);
+};
+
+export function runsOf(template: TemplateDocument, id: string): Run[] | undefined {
+  let found: Run[] | undefined;
+  walkTemplate(template, (node) => {
+    if (!found && node.kind === 'Block' && node.value.id === id) {
+      found = (node.value as Block & { runs?: Run[] }).runs;
+    }
+  });
+  return found;
+}
+
+/** The model as one string, a run that is not text standing as one character: for grapheme steps. */
+const modelText = (runs: readonly Run[]) =>
+  runs.map((run) => (run.r === 'text' ? run.text : '\uFFFC')).join('');
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+/** The next grapheme or word boundary in a direction, or null at the block's edge. */
+export function step(
+  runs: readonly Run[],
+  offset: number,
+  direction: -1 | 1,
+  word = false,
+): number | null {
+  const text = modelText(runs);
+  if (direction < 0 && offset <= 0) return null;
+  if (direction > 0 && offset >= text.length) return null;
+  if (!word) {
+    const stops = [...graphemes.segment(text)].map((s) => s.index).concat(text.length);
+    return direction > 0
+      ? (stops.find((s) => s > offset) ?? text.length)
+      : (stops.findLast((s) => s < offset) ?? 0);
+  }
+  const parts = [...words.segment(text)].filter((s) => s.isWordLike);
+  if (direction > 0) {
+    const next = parts.find((s) => s.index + s.segment.length > offset);
+    return next ? next.index + next.segment.length : text.length;
+  }
+  const previous = parts.findLast((s) => s.index < offset);
+  return previous ? previous.index : 0;
+}
+
+export const displayOf = (template: TemplateDocument, pos: Pos) => {
+  const segs = segments(runsOf(template, pos.block) ?? []);
+  return segs ? toDisplay(segs, pos.offset) : pos.offset;
+};
+
+export const modelOf = (template: TemplateDocument, block: string, display: number): Pos => {
+  const segs = segments(runsOf(template, block) ?? []);
+  return { block, offset: segs ? toModel(segs, display) : display };
+};
+
+const order = (index: TextIndex, pos: Pos) => index.blocks.indexOf(pos.block);
+
+/** The selection's ends in document order. */
+export function ordered(selection: TextSelection, index: TextIndex = current): [Pos, Pos] {
+  const { anchor, focus } = selection;
+  const a = order(index, anchor);
+  const f = order(index, focus);
+  return a < f || (a === f && anchor.offset <= focus.offset) ? [anchor, focus] : [focus, anchor];
+}
+
+export const collapsed = (selection: TextSelection) =>
+  selection.anchor.block === selection.focus.block &&
+  selection.anchor.offset === selection.focus.offset;
+
+/** A change that removes the selected text, joining the blocks at its ends. */
+function removeRange(from: Pos, to: Pos, index: TextIndex) {
+  return (template: TemplateDocument): TemplateDocument => {
+    if (from.block === to.block) {
+      return deleteText(template, {
+        target: { block: from.block },
+        from: from.offset,
+        to: to.offset,
+      });
+    }
+    const first = index.blocks.indexOf(from.block);
+    const last = index.blocks.indexOf(to.block);
+    const between = index.blocks.slice(first + 1, last);
+    let next = deleteText(template, {
+      target: { block: from.block },
+      from: from.offset,
+      to: (runsOf(template, from.block) ?? []).reduce(
+        (n, r) => n + (r.r === 'text' ? r.text.length : 1),
+        0,
+      ),
+    });
+    next = deleteText(next, { target: { block: to.block }, from: 0, to: to.offset });
+    for (const id of between) next = removeBlock(next, { id });
+    return joinBlocks(next, { first: from.block, second: to.block });
+  };
+}
+
+function setCaret(pos: Pos, keepGoal = false) {
+  useEditor.getState().setText({ anchor: pos, focus: pos }, keepGoal);
+}
+
+/** Applies a change and puts the caret where `caret` says, as one undo step. */
+function edit(change: (t: TemplateDocument) => TemplateDocument, caret: Pos | (() => Pos)) {
+  pendingKeystroke = performance.now();
+  if (useEditor.getState().run(change)) setCaret(typeof caret === 'function' ? caret() : caret);
+}
+
+type Edit = { change: (t: TemplateDocument) => TemplateDocument; caret: () => Pos };
+
+function withoutSelection(then: (template: TemplateDocument, at: Pos) => Edit) {
+  const { text, template } = useEditor.getState();
+  if (!text || !template) return;
+  const [from, to] = ordered(text);
+  const removal = collapsed(text) ? (t: TemplateDocument) => t : removeRange(from, to, current);
+  const next = then(template, from);
+  edit((t) => next.change(removal(t)), next.caret);
+}
+
+export function typeText(value: string) {
+  const lines = value.replace(/\r\n?/g, '\n').split('\n');
+  const state = useEditor.getState();
+  if (state.template && state.text && collapsed(state.text) && lines.length === 1) {
+    const display = displayOf(state.template, state.text.focus);
+    const keep =
+      echo && echo.block === state.text.focus.block && echo.display + echo.text.length === display;
+    setEcho(
+      keep && echo
+        ? { ...echo, text: echo.text + value }
+        : { block: state.text.focus.block, display, text: value },
+    );
+    const asked = performance.now();
+    // The echo is on screen at the next frame.
+    requestAnimationFrame(() => measureStage('editor.keystroke', performance.now() - asked));
+  } else clearEcho();
+  // Pasted lines become paragraphs; a canvas item keeps them as line breaks.
+  withoutSelection((_, at) => {
+    let caret = at;
+    const ids: string[] = [];
+    const change = (t: TemplateDocument) => {
+      let next = t;
+      lines.forEach((line, i) => {
+        if (i > 0) {
+          try {
+            const id = newId(next);
+            next = splitBlock(next, { id: caret.block, at: caret.offset, newId: id });
+            ids.push(id);
+            caret = { block: id, offset: 0 };
+          } catch {
+            next = insertBreak(next, { target: { block: caret.block }, at: caret.offset });
+            caret = { block: caret.block, offset: caret.offset + 1 };
+          }
+        }
+        const clean = [...line].filter((c) => !isControl(c.charCodeAt(0))).join('');
+        if (clean) {
+          next = insertText(next, {
+            target: { block: caret.block },
+            at: caret.offset,
+            text: clean,
+          });
+          caret = { block: caret.block, offset: caret.offset + clean.length };
+        }
+      });
+      return next;
+    };
+    // The caret is only known once the change has run; `edit` reads it afterwards.
+    return {
+      change: (t) => {
+        caret = at;
+        return change(t);
+      },
+      caret: () => caret,
+    };
+  });
+}
+
+export function enter(lineBreak = false) {
+  withoutSelection((template, at) => {
+    const id = newId(template);
+    if (!lineBreak) {
+      return {
+        change: (t) => {
+          try {
+            return splitBlock(t, { id: at.block, at: at.offset, newId: id });
+          } catch {
+            // On a canvas item, Enter is a line break.
+            return insertBreak(t, { target: { block: at.block }, at: at.offset });
+          }
+        },
+        caret: () => {
+          const now = useEditor.getState().template;
+          return now && runsOf(now, id)
+            ? { block: id, offset: 0 }
+            : { block: at.block, offset: at.offset + 1 };
+        },
+      };
+    }
+    return {
+      change: (t) => insertBreak(t, { target: { block: at.block }, at: at.offset }),
+      caret: () => ({ block: at.block, offset: at.offset + 1 }),
+    };
+  });
+}
+
+/** Backspace (-1) or Delete (1), by grapheme or by word. */
+export function erase(direction: -1 | 1, word = false) {
+  const { text, template } = useEditor.getState();
+  if (!text || !template) return;
+  if (!collapsed(text)) {
+    const [from, to] = ordered(text);
+    edit(removeRange(from, to, current), from);
+    return;
+  }
+  const at = text.focus;
+  const runs = runsOf(template, at.block) ?? [];
+  const other = step(runs, at.offset, direction, word);
+  if (other !== null) {
+    const [from, to] = direction < 0 ? [other, at.offset] : [at.offset, other];
+    edit((t) => deleteText(t, { target: { block: at.block }, from, to }), {
+      block: at.block,
+      offset: from,
+    });
+    return;
+  }
+  // At the block's edge: join with the neighbouring block.
+  const blocks = current.blocks;
+  const i = blocks.indexOf(at.block);
+  const neighbour = blocks[i + direction];
+  if (!neighbour) return;
+  const [first, second] = direction < 0 ? [neighbour, at.block] : [at.block, neighbour];
+  const length = modelText(runsOf(template, first) ?? []).length;
+  edit((t) => joinBlocks(t, { first, second }), { block: first, offset: length });
+}
+
+/** Arrow keys, Home and End. `extend` keeps the anchor (Shift). */
+export function move(
+  key: 'left' | 'right' | 'up' | 'down' | 'home' | 'end',
+  extend: boolean,
+  word = false,
+) {
+  const state = useEditor.getState();
+  const { text, template } = state;
+  if (!text || !template) return;
+  let focus: Pos | null = null;
+  let keepGoal = false;
+  if (!extend && !collapsed(text) && (key === 'left' || key === 'right')) {
+    const [from, to] = ordered(text);
+    focus = key === 'left' ? from : to;
+  } else if (key === 'left' || key === 'right') {
+    const direction = key === 'left' ? -1 : 1;
+    const runs = runsOf(template, text.focus.block) ?? [];
+    const next = step(runs, text.focus.offset, direction, word);
+    if (next !== null) focus = { block: text.focus.block, offset: next };
+    else {
+      const neighbour = current.blocks[current.blocks.indexOf(text.focus.block) + direction];
+      if (neighbour) {
+        const length = modelText(runsOf(template, neighbour) ?? []).length;
+        focus = { block: neighbour, offset: direction < 0 ? length : 0 };
+      }
+    }
+  } else if (key === 'up' || key === 'down') {
+    const display = displayOf(template, text.focus);
+    const box = caretBox(current, text.focus.block, display);
+    const goal = state.goalX ?? box?.x ?? 0;
+    const target = verticalMove(current, text.focus.block, display, key === 'up' ? -1 : 1, goal);
+    if (target) focus = modelOf(template, target.block, target.offset);
+    else {
+      // Past the first or last line: to the start or end of the text.
+      const runs = runsOf(template, text.focus.block) ?? [];
+      focus = { block: text.focus.block, offset: key === 'up' ? 0 : modelText(runs).length };
+    }
+    keepGoal = true;
+    if (state.goalX === null && box) useEditor.setState({ goalX: box.x });
+  } else {
+    const line = lineAt(current, text.focus.block, displayOf(template, text.focus));
+    if (line) {
+      const runs = runsOf(template, text.focus.block) ?? [];
+      const atEnd =
+        line.end === Math.max(...(current.byBlock.get(line.block) ?? [line]).map((l) => l.end));
+      // At a wrapped line's end the caret stands before the space that ends it.
+      const end = atEnd ? line.end : Math.max(line.start, line.end - 1);
+      focus = modelOf(template, line.block, key === 'home' ? line.start : end);
+      if (key === 'end' && atEnd) focus = { block: line.block, offset: modelText(runs).length };
+    }
+  }
+  if (!focus) return;
+  state.setText({ anchor: extend ? text.anchor : focus, focus }, keepGoal);
+}
+
+/** Places the caret at a point of a page; returns false if no text is there. */
+export function placeAt(page: number, x: number, y: number, extend: boolean): boolean {
+  const { template, text, setText } = useEditor.getState();
+  if (!template) return false;
+  const hit = hitText(current, page, x, y);
+  if (!hit) return false;
+  const pos = modelOf(template, hit.block, hit.offset);
+  setText({ anchor: extend && text ? text.anchor : pos, focus: pos });
+  return true;
+}
+
+/** Double click: the word; triple click: the paragraph. */
+export function selectUnit(unit: 'word' | 'block') {
+  const { template, text, setText } = useEditor.getState();
+  if (!template || !text) return;
+  const runs = runsOf(template, text.focus.block) ?? [];
+  const all = modelText(runs);
+  if (unit === 'block') {
+    setText({
+      anchor: { block: text.focus.block, offset: 0 },
+      focus: { block: text.focus.block, offset: all.length },
+    });
+    return;
+  }
+  const at = text.focus.offset;
+  const found = [...words.segment(all)].find(
+    (s) => at >= s.index && at <= s.index + s.segment.length && s.isWordLike,
+  );
+  if (!found) return;
+  setText({
+    anchor: { block: text.focus.block, offset: found.index },
+    focus: { block: text.focus.block, offset: found.index + found.segment.length },
+  });
+}
+
+export function selectAll() {
+  const { template, setText } = useEditor.getState();
+  const first = current.blocks[0];
+  const last = current.blocks.at(-1);
+  if (!template || !first || !last) return;
+  setText({
+    anchor: { block: first, offset: 0 },
+    focus: { block: last, offset: modelText(runsOf(template, last) ?? []).length },
+  });
+}

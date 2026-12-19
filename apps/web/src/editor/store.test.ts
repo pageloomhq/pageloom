@@ -95,3 +95,19 @@ describe('editor store', () => {
     expect(editor().zoom).toBe(4);
   });
 });
+
+describe('caret history', () => {
+  test('undo puts the caret back where it was before the change', () => {
+    const template = editor().template as TemplateDocument;
+    const id = template.sections[0]?.body[0]?.id as string;
+    const caret = { anchor: { block: id, offset: 2 }, focus: { block: id, offset: 2 } };
+    editor().setText(caret);
+    editor().run((t) =>
+      insertBlock(t, { block: { id: 'hr', t: 'horizontalRule' } as never, at: { after: id } }),
+    );
+    editor().setText(null);
+    editor().undo();
+    expect(editor().text).toEqual(caret);
+    expect(editor().selection).toBe(id);
+  });
+});

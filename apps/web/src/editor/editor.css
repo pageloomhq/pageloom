@@ -1,0 +1,19 @@
+/* The caret blinks, as in word processors; reduced motion keeps it steady. */
+@keyframes pl-caret-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+.pl-caret {
+  animation: pl-caret-blink 1.06s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-caret {
+    animation: none;
+  }
+}

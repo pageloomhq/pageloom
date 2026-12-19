@@ -13,9 +13,9 @@ export type TextTarget =
   | { block: string; part?: 'runs' | 'caption' }
   | { block: string; part: 'header' | 'cell' | 'footer'; column: number };
 
-type Text = { trail: Trail; runs: Run[] };
+export type Text = { trail: Trail; runs: Run[] };
 
-function findText(template: TemplateDocument, target: TextTarget): Text {
+export function findText(template: TemplateDocument, target: TextTarget): Text {
   const { trail } = findBlock(survey(template), target.block);
   const block = getAt(template, trail) as Block;
   const invalid = () => new CommandError('command.invalid_position', { target });
@@ -46,7 +46,7 @@ function findText(template: TemplateDocument, target: TextTarget): Text {
   }
 }
 
-const replaceRuns = (template: TemplateDocument, text: Text, runs: Run[]) =>
+export const replaceRuns = (template: TemplateDocument, text: Text, runs: Run[]) =>
   updateAt(
     template,
     text.trail,

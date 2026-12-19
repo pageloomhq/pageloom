@@ -25,10 +25,25 @@ export interface Layout {
 type Pending = { resolve(reply: EngineReply): void; reject(error: Error): void };
 
 export interface EngineClient {
-  layout(template: unknown, data: JsonValue): Promise<Layout>;
+  /** `draw` asks for pages to be drawn as soon as the layout is done; `draw()` then gets them. */
+  layout(
+    template: unknown,
+    data: JsonValue,
+    edit?: boolean,
+    draw?: { pages: number[]; scale: number },
+  ): Promise<Layout>;
   draw(layout: number, page: number, scale: number): Promise<{ bitmap: ImageBitmap; ms: number }>;
   /** Resolves once the worker has loaded the engine and HarfBuzz. */
   ready: Promise<void>;
+  /**
+   * Called with each page drawn together with a layout as soon as it arrives, before anyone asks for it;
+   * returning true takes it, so `draw()` is not answered with it.
+   */
+  onEarlyPage(
+    handler:
+      | ((layout: number, page: number, drawn: { bitmap: ImageBitmap; ms: number }) => boolean)
+      | null,
+  ): void;
   dispose(): void;
 }
 
@@ -39,6 +54,23 @@ export function createEngineClient(
 ): EngineClient {
   const worker = create();
   const pending = new Map<number, Pending>();
+  type Drawn = { bitmap: ImageBitmap; ms: number };
+  /** Pages drawn with a layout, by `layout:page`. */
+  const early = new Map<
+    string,
+    { scale: number; promise: Promise<Drawn>; resolve(d: Drawn): void; reject(e: Error): void }
+  >();
+  const dropEarly = (layout: number, error: Error) => {
+    for (const [key, entry] of early) {
+      if (key.startsWith(`${layout}:`)) {
+        entry.reject(error);
+        early.delete(key);
+      }
+    }
+  };
+  let earlyHandler:
+    | ((layout: number, page: number, drawn: { bitmap: ImageBitmap; ms: number }) => boolean)
+    | null = null;
   let next = 1;
   const started = new Promise<void>((resolve) => {
     worker.addEventListener('message', function first({ data }: MessageEvent<EngineReply>) {
@@ -51,6 +83,16 @@ export function createEngineClient(
   worker.addEventListener('message', ({ data }: MessageEvent<EngineReply>) => {
     if (data.kind === 'ready') return;
     const waiting = pending.get(data.id);
+    if (data.kind === 'drawn' && !waiting) {
+      const key = `${data.id}:${data.page}`;
+      const drawn = { bitmap: data.bitmap, ms: data.ms };
+      if (earlyHandler?.(data.id, data.page, drawn)) early.delete(key);
+      else early.get(key)?.resolve(drawn);
+      return;
+    }
+    if (data.kind === 'stale' || data.kind === 'failed') {
+      dropEarly(data.id, data.kind === 'stale' ? new StaleLayout() : new EngineError(data.error));
+    }
     if (!waiting) return;
     pending.delete(data.id);
     if (data.kind === 'stale') waiting.reject(new StaleLayout());
@@ -60,9 +102,11 @@ export function createEngineClient(
 
   async function send<K extends EngineReply['kind']>(
     request: Omit<EngineRequest, 'id'>,
+    before?: (id: number) => void,
   ): Promise<Extract<EngineReply, { kind: K }>> {
     await started;
     const id = next++;
+    before?.(id);
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve: resolve as Pending['resolve'], reject });
       worker.postMessage({ ...request, id } as EngineRequest);
@@ -71,17 +115,60 @@ export function createEngineClient(
 
   return {
     ready: started,
-    async layout(template, data) {
-      const reply = await send<'laid-out'>({ kind: 'layout', template, data } as never);
+    onEarlyPage(handler) {
+      earlyHandler = handler;
+    },
+    async layout(template, data, edit = false, draw) {
+      const reply = await send<'laid-out'>(
+        { kind: 'layout', template, data, edit, ...(draw && { draw }) } as never,
+        (id) => {
+          for (const page of draw?.pages ?? []) {
+            let resolve!: (d: Drawn) => void;
+            let reject!: (e: Error) => void;
+            const promise = new Promise<Drawn>((yes, no) => {
+              resolve = yes;
+              reject = no;
+            });
+            // Nobody may ask for it: a rejection then is not an error.
+            promise.catch(() => {});
+            early.set(`${id}:${page}`, { scale: draw?.scale ?? 1, promise, resolve, reject });
+          }
+        },
+      );
+      // Pages past the end of the new layout are never drawn; those of older layouts are let go.
+      for (const [key, entry] of early) {
+        const [layout, page] = key.split(':').map(Number);
+        if ((layout ?? 0) < reply.id) {
+          void entry.promise.then(
+            ({ bitmap }) => bitmap.close(),
+            () => {},
+          );
+          early.delete(key);
+        } else if (layout === reply.id && (page ?? 0) >= reply.pages.length) {
+          entry.reject(new StaleLayout());
+          early.delete(key);
+        }
+      }
       return { id: reply.id, pages: reply.pages, ms: reply.ms };
     },
     async draw(layout, page, scale) {
+      const ready = early.get(`${layout}:${page}`);
+      if (ready) {
+        early.delete(`${layout}:${page}`);
+        if (Math.abs(ready.scale - scale) < 1e-6) return ready.promise;
+        void ready.promise.then(
+          ({ bitmap }) => bitmap.close(),
+          () => {},
+        );
+      }
       const reply = await send<'drawn'>({ kind: 'draw', layout, page, scale } as never);
       return { bitmap: reply.bitmap, ms: reply.ms };
     },
     dispose() {
       worker.terminate();
       for (const waiting of pending.values()) waiting.reject(new StaleLayout());
+      for (const entry of early.values()) entry.reject(new StaleLayout());
+      early.clear();
       pending.clear();
     },
   };

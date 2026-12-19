@@ -41,7 +41,8 @@ const p95 = (values: number[]) => {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] ?? Number.NaN;
 };
 
-const samples: Record<Stage, number[]> = {
+// Typing needs the api: the studio journeys (`bun run e2e:studio`) report the keystroke times.
+const samples: Record<Exclude<Stage, 'editor.keystroke'>, number[]> = {
   'studio.usable': [],
   'preview.first-page': [],
   'preview.page-render': [],
@@ -49,7 +50,7 @@ const samples: Record<Stage, number[]> = {
 
 const coldFirstPage: number[] = [];
 
-const marks = (stage: Stage) =>
+const marks = (stage: keyof typeof samples) =>
   `performance.getEntriesByName('pageloom:${stage}').map((entry) => entry.detail.ms)`;
 
 const browser = await chromium.launch(
@@ -93,7 +94,7 @@ try {
         turn,
       );
     }
-    for (const stage of Object.keys(samples) as Stage[]) {
+    for (const stage of Object.keys(samples) as (keyof typeof samples)[]) {
       samples[stage].push(...((await page.evaluate(marks(stage))) as number[]));
     }
     await context.close();
@@ -122,7 +123,7 @@ try {
 
 let failed = false;
 console.log(`studio bench: ${RUNS} first visits, CPU ${THROTTLE}x slower`);
-for (const stage of Object.keys(samples) as Stage[]) {
+for (const stage of Object.keys(samples) as (keyof typeof samples)[]) {
   const value = p95(samples[stage]);
   const over = !(value <= BUDGETS[stage]);
   failed ||= over;
