@@ -41,13 +41,16 @@ const MIXED = new Set([
   'chem-reactions',
 ]);
 const A4 = { width: 595.28, height: 841.89 };
+// Cases whose PDF has another file's pages copied in before the template's (adr/0148): how many.
+const COPIED_BEFORE = new Map([['post-processing', 2]]);
 const dir = mkdtempSync(join(tmpdir(), 'pageloom-cases-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test('an independent reader opens every case with pages of the size asked for, and ink on them', async () => {
   for (const golden of CASES) {
     const { pdf, pages: lists } = await golden.build();
-    const pages = rasterizePdf(pdf);
+    const copied = COPIED_BEFORE.get(golden.name) ?? 0;
+    const pages = rasterizePdf(pdf).slice(copied);
     expect(pages).toHaveLength(lists.length);
     for (const [index, page] of pages.entries()) {
       // Every case is A4 but those that choose their sizes.
