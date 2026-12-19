@@ -1,4 +1,4 @@
-// Workspace fonts (build item 3.8c, adr/0144): uploaded TTF or OTF files and faces copied once from
+// Workspace fonts (build item 3.8c, adr/0144): uploaded TTF, OTF, WOFF or WOFF2 files (adr/0151) and faces copied once from
 // Google Fonts, kept as `asset` rows of kind `font` (one per face; `name` is the family). Rendering
 // reads them from storage and never depends on Google.
 import { asset, templateVersion } from '@pageloom/db';
@@ -7,6 +7,7 @@ import { embeddingPermission, fontFace } from '@pageloom/pdf';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, storage, transaction } from 'temenos';
 import { audit } from '../../common/audit';
+import { unpackWebFont, WebFontError, webFontFormat } from '../../common/web-fonts';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import {
@@ -45,7 +46,7 @@ function shape(row: Row): Face {
 
 /**
  * What a font file is, from its bytes: a single TrueType or OpenType font that may be embedded.
- * Collections and web fonts (WOFF, WOFF2) are refused for now.
+ * Collections are refused; web fonts are unpacked before this (`plainFont`).
  */
 export function checkFont(bytes: Uint8Array) {
   const tag = bytes.length >= 4 ? new DataView(bytes.buffer, bytes.byteOffset).getUint32(0) : 0;
@@ -56,11 +57,6 @@ export function checkFont(bytes: Uint8Array) {
       throw rejected(
         'font_collection',
         'Font collections (TTC) are not supported; upload one font.',
-      );
-    if (tag === 0x774f4646 || tag === 0x774f4632)
-      throw rejected(
-        'font_web_format',
-        'WOFF and WOFF2 are not supported yet; upload the TTF or OTF file.',
       );
     throw rejected('not_a_font', 'The file is not a TrueType or OpenType font.');
   }
@@ -79,11 +75,26 @@ export function checkFont(bytes: Uint8Array) {
   return { mime, family: face.family, weight, style: face.style };
 }
 
+/** A WOFF or WOFF2 file becomes the TrueType or OpenType font inside it (adr/0151). */
+export async function plainFont(
+  bytes: Uint8Array,
+): Promise<{ bytes: Uint8Array; web: 'woff' | 'woff2' | null }> {
+  const web = webFontFormat(bytes);
+  if (!web) return { bytes, web };
+  try {
+    return { bytes: await unpackWebFont(bytes, MOST_FONT_BYTES), web };
+  } catch (error) {
+    if (error instanceof WebFontError) throw rejected(error.code, error.message);
+    throw error;
+  }
+}
+
 async function storeFace(
   userId: string,
-  bytes: Uint8Array,
+  uploaded: Uint8Array,
   meta: { source: 'upload' | 'google'; family?: string; sourceUrl?: string },
 ): Promise<{ face: Face; created: boolean }> {
+  const { bytes, web } = await plainFont(uploaded);
   const info = checkFont(bytes);
   const family = meta.family ?? info.family;
   const checksum = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
@@ -117,7 +128,7 @@ async function storeFace(
         normalizedKey: file.key,
         mime: info.mime,
         bytes: bytes.length,
-        sourceFormat: info.mime === 'font/otf' ? 'otf' : 'ttf',
+        sourceFormat: web ?? (info.mime === 'font/otf' ? 'otf' : 'ttf'),
         source: meta.source,
         sourceUrl: meta.sourceUrl ?? null,
         fontWeight: info.weight,

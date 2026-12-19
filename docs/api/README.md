@@ -116,7 +116,7 @@ pdf: {
 }
 ```
 
-Images and PDFs go in with `pageloom.assets.upload(bytes, { name })`. Fonts (TTF and OTF) go in with
+Images and PDFs go in with `pageloom.assets.upload(bytes, { name })`. Fonts (TTF, OTF, WOFF and WOFF2) go in with
 `pageloom.fonts.upload(bytes)`. Existing pdfme templates, HTML pages and fillable PDF forms become
 templates with `pageloom.templates.import({ name, format, source | assetId })`.
 

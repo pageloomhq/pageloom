@@ -38,7 +38,7 @@ export const fontsRoutes = routes('/v1/workspaces/:workspaceId/fonts', {
     bodyLimit: '31mb',
     detail: {
       description:
-        'Uploads one face (multipart `file`, TTF or OTF, at most 30 MB). Its family, weight and style are read from the file; `family` renames it. Fonts that forbid embedding are refused (`font_embedding_forbidden`).',
+        'Uploads one face (multipart `file`: TTF, OTF, WOFF or WOFF2, at most 30 MB). Its family, weight and style are read from the file; `family` renames it. Fonts that forbid embedding are refused (`font_embedding_forbidden`).',
     },
   })
   .get('/library', ({ query }) => fontsService.library(query), {

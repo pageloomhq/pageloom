@@ -19665,7 +19665,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Uploads one face (multipart `file`, TTF or OTF, at most 30 MB). Its family, weight and style are read from the file; `family` renames it. Fonts that forbid embedding are refused (`font_embedding_forbidden`).",
+        "description": "Uploads one face (multipart `file`: TTF, OTF, WOFF or WOFF2, at most 30 MB). Its family, weight and style are read from the file; `family` renames it. Fonts that forbid embedding are refused (`font_embedding_forbidden`).",
         "x-body-limit": 32505856,
         "parameters": [
           {

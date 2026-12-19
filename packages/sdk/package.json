@@ -1,6 +1,7 @@
 {
   "name": "@pageloom/sdk",
   "description": "Typed client and CLI for the Pageloom API",
+  "license": "Apache-2.0",
   "type": "module",
   "private": true,
   "exports": {
@@ -10,7 +11,8 @@
     "pageloom": "./dist/bin.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
