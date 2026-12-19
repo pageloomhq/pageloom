@@ -32,11 +32,13 @@ export function hitBlock(
   prefer?: ReadonlySet<string>,
 ): string | null {
   let found: string | null = null;
+  let preferred: string | null = null;
   for (const box of boxes) {
     const inside = x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
     if (!inside || !blocks.has(box.id)) continue;
-    if (prefer?.has(box.id)) return box.id;
+    // Boxes come in paint order: of overlapping canvas items, the one on top wins.
+    if (prefer?.has(box.id)) preferred = box.id;
     found = box.id;
   }
-  return found;
+  return preferred ?? found;
 }

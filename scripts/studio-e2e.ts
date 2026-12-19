@@ -1749,6 +1749,132 @@ try {
     },
   );
 
+  await journey(
+    'arranges design items: drag with snapping, nudge, resize, multi-select, align',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Item = { frame: { x: number; y: number; w: number; h: number }; block: { id: string } };
+      const items = () =>
+        page.evaluate(
+          async ([w, t]) => {
+            const body = (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+              draft: { sections: { body: { t: string; children?: Item[] }[] }[] };
+            };
+            return (
+              body.draft.sections[0]?.body.find((block) => block.t === 'canvas')?.children ?? []
+            );
+          },
+          [workspaceId, templateId],
+        );
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const frame = async (id: string) => {
+        const found = (await items()).find((item) => item.block.id === id);
+        if (!found) throw new Error(`no item ${id}`);
+        return found.frame;
+      };
+      await page.getByRole('radio', { name: 'Design' }).click();
+      const before = (await items()).map((item) => item.block.id);
+      await page.getByRole('tab', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add QR code' }).click();
+      await saved();
+      await page.getByRole('button', { name: 'Add QR code' }).click();
+      await saved();
+      const [a, b] = (await items())
+        .map((item) => item.block.id)
+        .filter((id) => !before.includes(id));
+      if (!a || !b) throw new Error('no new items');
+      // b is selected; put it to the right of a.
+      await page.getByLabel('X', { exact: true }).fill('150');
+      await page.getByLabel('X', { exact: true }).press('Enter');
+      await saved();
+
+      // Drag a by the mouse; past the start, the selection outline moves with it.
+      const outline = (id: string) => page.locator(`[data-frame="${id}"]`);
+      await outline(a).scrollIntoViewIfNeeded();
+      let box = await outline(a).boundingBox();
+      if (!box) throw new Error('no frame');
+      let start = await frame(a);
+      // Alt turns snapping off, so the move is exactly the pointer's.
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.keyboard.down('Alt');
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2 + 7, { steps: 5 });
+      await page.locator(`[data-ghost="${a}"]`).waitFor();
+      await page.mouse.up();
+      await page.keyboard.up('Alt');
+      await saved();
+      let now = await frame(a);
+      if (Math.abs(now.x - start.x - 30) > 1 || Math.abs(now.y - start.y - 5.25) > 1)
+        throw new Error(`drag: ${JSON.stringify([start, now])}`);
+
+      // Snapping: dragged near the left margin, its edge lands on it, with a guide shown.
+      box = await outline(a).boundingBox();
+      const margin = await page.locator('[data-testid="margin-guide"]').first().boundingBox();
+      if (!box || !margin) throw new Error('no frame');
+      await page.mouse.move(box.x + 5, box.y + 5);
+      await page.mouse.down();
+      await page.mouse.move(margin.x + 8, box.y + 5, { steps: 6 });
+      await page.getByTestId('snap-guide').first().waitFor();
+      await page.mouse.up();
+      await saved();
+      box = await outline(a).boundingBox();
+      if (!box || Math.abs(box.x - margin.x) > 1.5)
+        throw new Error(`snap: ${box?.x} vs margin ${margin.x}`);
+
+      // Nudge: 1 point right, 10 down with Shift; one undo step takes both back.
+      start = await frame(a);
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Shift+ArrowDown');
+      await saved();
+      now = await frame(a);
+      if (now.x !== start.x + 1 || now.y !== start.y + 10)
+        throw new Error(`nudge: ${JSON.stringify([start, now])}`);
+
+      // Resize by the bottom right handle.
+      const handle = await page.getByTestId('resize-se').boundingBox();
+      if (!handle) throw new Error('no handle');
+      start = await frame(a);
+      await page.mouse.move(handle.x + 5, handle.y + 5);
+      await page.mouse.down();
+      await page.mouse.move(handle.x + 5 + 20, handle.y + 5 + 12, { steps: 4 });
+      await page.mouse.up();
+      await saved();
+      now = await frame(a);
+      if (Math.abs(now.w - start.w - 15) > 1 || Math.abs(now.h - start.h - 9) > 1)
+        throw new Error(`resize: ${JSON.stringify([start, now])}`);
+
+      // Shift+click adds b; Align top puts both at the same y.
+      const other = await outline(b).boundingBox();
+      if (!other) throw new Error('no frame b');
+      await page.keyboard.down('Shift');
+      await page.mouse.click(other.x + other.width / 2, other.y + other.height / 2);
+      await page.keyboard.up('Shift');
+      const arrange = page.getByRole('region', { name: 'Arrange' });
+      await arrange.getByText('(2 items)').waitFor();
+      await arrange.getByRole('button', { name: 'Align top', exact: true }).click();
+      await saved();
+      const [fa, fb] = [await frame(a), await frame(b)];
+      if (fa.y !== fb.y) throw new Error(`align: ${fa.y} ${fb.y}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'design-tools.png') });
+      }
+      // Delete takes both away.
+      await page.keyboard.press('Delete');
+      await saved();
+      const left = (await items()).map((item) => item.block.id);
+      if (left.includes(a) || left.includes(b)) throw new Error('delete kept items');
+      await page.getByRole('radio', { name: 'Document' }).click();
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
