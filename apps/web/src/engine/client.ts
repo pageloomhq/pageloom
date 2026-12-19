@@ -1,7 +1,7 @@
 // The page side of the engine worker: promises for layouts and page bitmaps. Only the newest layout is
 // answered; an older one rejects with `StaleLayout`, which callers ignore.
 import type { JsonValue } from '@pageloom/core';
-import type { EngineFailure, EngineReply, EngineRequest, PageInfo } from './protocol';
+import type { CatalogFace, EngineFailure, EngineReply, EngineRequest, PageInfo } from './protocol';
 
 export class StaleLayout extends Error {
   override name = 'StaleLayout';
@@ -44,6 +44,10 @@ export interface EngineClient {
       | ((layout: number, page: number, drawn: { bitmap: ImageBitmap; ms: number }) => boolean)
       | null,
   ): void;
+  /** The workspace's font faces, which the worker loads when a layout first uses them. */
+  setFonts(faces: CatalogFace[]): void;
+  /** Called when fonts a layout asked for have arrived (lay out again) or failed, by family. */
+  onFontsLoaded(handler: ((failed: string[]) => void) | null): void;
   dispose(): void;
 }
 
@@ -80,8 +84,13 @@ export function createEngineClient(
       }
     });
   });
+  let fontsHandler: ((failed: string[]) => void) | null = null;
   worker.addEventListener('message', ({ data }: MessageEvent<EngineReply>) => {
     if (data.kind === 'ready') return;
+    if (data.kind === 'fonts-loaded') {
+      fontsHandler?.(data.failed);
+      return;
+    }
     const waiting = pending.get(data.id);
     if (data.kind === 'drawn' && !waiting) {
       const key = `${data.id}:${data.page}`;
@@ -163,6 +172,14 @@ export function createEngineClient(
       }
       const reply = await send<'drawn'>({ kind: 'draw', layout, page, scale } as never);
       return { bitmap: reply.bitmap, ms: reply.ms };
+    },
+    setFonts(faces) {
+      void started.then(() =>
+        worker.postMessage({ kind: 'fonts', id: next++, faces } satisfies EngineRequest),
+      );
+    },
+    onFontsLoaded(handler) {
+      fontsHandler = handler;
     },
     dispose() {
       worker.terminate();

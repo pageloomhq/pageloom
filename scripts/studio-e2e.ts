@@ -2,7 +2,7 @@
 // and PostgreSQL, through one origin as in production. Needs the migrations applied, the app role, and
 // a build: bun run --cwd apps/web build
 // Usage: DATABASE_URL=postgres://pageloom_app:...@localhost:5432/pageloom bun run e2e:studio
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '../packages/testing/src/browser';
@@ -343,6 +343,146 @@ try {
     console.log(`keystroke to the engine's page, ms: ${stages[2]}`);
     await page.getByRole('link', { name: 'Back to the template' }).click();
   });
+
+  await journey(
+    'formats text: marks, styles, alignment, sizes, fonts and the clipboard',
+    page,
+    async () => {
+      // A workspace font, uploaded before the editor opens, appears in the font menu.
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)$/) ?? [];
+      const upload = await page.request.post(`${origin}/v1/workspaces/${workspaceId}/fonts`, {
+        multipart: {
+          file: {
+            name: 'brand.ttf',
+            mimeType: 'font/ttf',
+            buffer: readFileSync(join(root, 'assets/fonts/NotoSansHebrew-Regular.ttf')),
+          },
+          family: 'Brand Sans',
+        },
+      });
+      if (!upload.ok()) throw new Error(`font upload: ${upload.status()} ${await upload.text()}`);
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      type Draft = {
+        fonts?: { id: string; family: string }[];
+        styles?: Record<string, { size?: number }>;
+        sections: {
+          body: {
+            t: string;
+            level?: number;
+            style?: string;
+            paragraph?: { align?: string };
+            runs?: { r: string; text?: string; marks?: Record<string, unknown> }[];
+          }[];
+        }[];
+      };
+      const draft = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            ((await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as { draft: Draft })
+              .draft,
+          [workspaceId, templateId],
+        );
+      const first = async () => {
+        const found = (await draft()).sections[0]?.body.find((b) => b.runs);
+        if (!found) throw new Error('no text block');
+        return found;
+      };
+      const saved = async () => {
+        await page.waitForTimeout(200);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      // The first word, bold by shortcut; the toolbar shows it.
+      await page.mouse.dblclick(guide.x + 8, guide.y + 6);
+      await page.getByTestId('text-selection').first().waitFor();
+      await page.keyboard.press('Control+b');
+      await page.getByRole('button', { name: 'Bold', pressed: true }).waitFor();
+      await saved();
+      let block = await first();
+      if (block.runs?.[0]?.text !== 'Hi' || block.runs[0].marks?.bold !== true)
+        throw new Error(`bold: ${JSON.stringify(block.runs)}`);
+      // Italic, a size typed in the size box, and the colour menu.
+      await page.getByRole('button', { name: 'Italic' }).click();
+      await page.getByLabel('Size', { exact: true }).fill('18');
+      await page.getByLabel('Size', { exact: true }).press('Enter');
+      await page.getByRole('button', { name: 'Text colour' }).click();
+      await page.getByRole('menuitem', { name: '#ff0000' }).click();
+      await saved();
+      block = await first();
+      const marks = block.runs?.[0]?.marks ?? {};
+      if (marks.italic !== true || marks.size !== 18 || marks.color !== '#ff0000')
+        throw new Error(`marks: ${JSON.stringify(marks)}`);
+      // Undo takes the colour back, with the selection.
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await saved();
+      if ((await first()).runs?.[0]?.marks?.color !== undefined) throw new Error('undo colour');
+      // Centre by shortcut, then Heading 1 from the style menu.
+      await page.getByTestId('text-input').press('Control+Shift+e');
+      await page.getByRole('button', { name: 'Text style' }).click();
+      await page.getByRole('menuitemradio', { name: 'Heading 1' }).click();
+      await saved();
+      let doc = await draft();
+      block = await first();
+      if (block.t !== 'heading' || block.level !== 1 || block.paragraph?.align !== 'center')
+        throw new Error(`style: ${JSON.stringify(block)}`);
+      if (doc.styles?.['Heading 1']?.size !== 20)
+        throw new Error(`styles: ${JSON.stringify(doc.styles)}`);
+      // A workspace font from the font menu: listed in the template, set as a mark, loaded by the worker.
+      await page.getByRole('button', { name: 'Font', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Brand Sans' }).click();
+      await saved();
+      doc = await draft();
+      const brand = doc.fonts?.find((font) => font.family === 'Brand Sans');
+      if (!brand || (await first()).runs?.[0]?.marks?.font !== brand.id)
+        throw new Error(`font: ${JSON.stringify(doc.fonts)}`);
+      await page
+        .getByRole('button', { name: 'Font', exact: true })
+        .getByText('Brand Sans')
+        .waitFor();
+      if (await page.getByText(/Could not load/).count()) throw new Error('font did not load');
+      // More fonts: the library is not set up here, which the dialog says; My fonts lists the upload.
+      await page.getByRole('button', { name: 'Font', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'More fonts…' }).click();
+      await page.getByText(/not set up/).waitFor();
+      await page.getByRole('region', { name: 'My fonts' }).getByText('Brand Sans').waitFor();
+      await page.getByRole('button', { name: 'OK' }).click();
+      // A mark toggled at the caret goes to the next typed text.
+      await page.getByTestId('text-input').press('End');
+      await page.getByTestId('text-input').press('Control+i');
+      await page.keyboard.type('!');
+      await saved();
+      block = await first();
+      const last = block.runs?.at(-1);
+      if (last?.text !== '!' || last.marks?.italic !== true)
+        throw new Error(`pending: ${JSON.stringify(block.runs)}`);
+      // Plain-text copy and paste: the word "Hi" again at the end.
+      await page.mouse.dblclick(guide.x + 8, guide.y + 10);
+      await page.getByTestId('text-selection').first().waitFor();
+      await page.keyboard.press('Control+c');
+      await page.keyboard.press('End');
+      await page.keyboard.press('Control+v');
+      await saved();
+      block = await first();
+      const all = (block.runs ?? []).map((run) => run.text ?? '').join('');
+      if (!all.endsWith('!Hi')) throw new Error(`paste: ${all}`);
+      // Clear formatting keeps the text.
+      await page.getByTestId('text-input').press('Control+a');
+      await page.getByRole('button', { name: 'Clear formatting' }).click();
+      await saved();
+      block = await first();
+      if ((block.runs ?? []).some((run) => run.marks))
+        throw new Error(`clear: ${JSON.stringify(block.runs)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'format-bar.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
 
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);

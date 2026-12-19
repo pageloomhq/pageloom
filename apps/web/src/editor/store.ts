@@ -2,7 +2,7 @@
 // (mode, zoom, selection, panels). Every change to the template goes through a pure command from
 // @pageloom/core, so undo is a list of earlier templates. The mode is only a view: switching it never
 // changes the template ("Mode switch keeps template", build plan 4.3).
-import { CommandError, type TemplateDocument } from '@pageloom/core';
+import { CommandError, type MarksPatch, type TemplateDocument } from '@pageloom/core';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type { Unit } from './units';
@@ -14,6 +14,8 @@ export type RightTab = 'properties' | 'page';
 export const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;
 /** Undo steps kept. */
 export const HISTORY = 100;
+/** Typing in one block is one undo step until a pause this long (spec section 4), in ms. */
+export const GROUP_PAUSE = 1000;
 
 /** Design mode for templates laid out on canvases only, document mode for the rest. */
 export function defaultMode(template: TemplateDocument): Mode {
@@ -69,10 +71,17 @@ export interface EditorState {
   text: TextSelection | null;
   /** The x, in points, Up and Down keep to. */
   goalX: number | null;
+  /** Marks toggled at a caret, for the next typed text (spec section 3, "Pending marks"). */
+  pending: MarksPatch | null;
+  /** Font families that could not be loaded for the preview. */
+  fontProblem: string[];
 
   load(template: TemplateDocument, revision: number): void;
-  /** Applies a command; false, with `problem` set, if it refused. */
-  run(change: (template: TemplateDocument) => TemplateDocument): boolean;
+  /**
+   * Applies a command; false, with `problem` set, if it refused. Changes with the same `group` soon
+   * after each other, with the caret only moved by them, are one undo step.
+   */
+  run(change: (template: TemplateDocument) => TemplateDocument, group?: string): boolean;
   undo(): void;
   redo(): void;
   saved(revision: number, version: number): void;
@@ -83,8 +92,13 @@ export interface EditorState {
   zoomOut(): void;
   setUnit(unit: Unit): void;
   select(id: string | null): void;
-  /** Sets the caret or text selection; the selected block follows its focus. */
-  setText(text: TextSelection | null, keepGoal?: boolean): void;
+  /**
+   * Sets the caret or text selection; the selected block follows its focus. Pending marks go, and
+   * unless `byEdit` (the caret after a change), so does the undo group.
+   */
+  setText(text: TextSelection | null, keepGoal?: boolean, byEdit?: boolean): void;
+  setPending(pending: MarksPatch | null): void;
+  setFontProblem(families: string[]): void;
   setSection(id: string): void;
   setLeftTab(tab: LeftTab): void;
   setRightTab(tab: RightTab): void;
@@ -92,6 +106,12 @@ export interface EditorState {
 
 /** The caret before each change, by the template it changed: undo puts it back. */
 const caretBefore = new WeakMap<object, TextSelection | null>();
+
+/** The undo group the last change joined, and when. */
+let group: { key: string; at: number } | null = null;
+const endGroup = () => {
+  group = null;
+};
 
 const clampZoom = (zoom: number) => Math.min(4, Math.max(0.25, zoom));
 
@@ -134,6 +154,8 @@ export const useEditor = create<EditorState>()(
     problem: null,
     text: null,
     goalX: null,
+    pending: null,
+    fontProblem: [],
 
     load: (template, revision) =>
       set((state) => {
@@ -150,9 +172,11 @@ export const useEditor = create<EditorState>()(
         state.problem = null;
         state.text = null;
         state.goalX = null;
+        state.pending = null;
+        endGroup();
       }),
 
-    run: (change) => {
+    run: (change, key) => {
       const current = get().template;
       if (!current) return false;
       let next: TemplateDocument;
@@ -165,9 +189,16 @@ export const useEditor = create<EditorState>()(
         return false;
       }
       if (next === current) return true;
-      caretBefore.set(current, get().text);
+      const now = performance.now();
+      const joins =
+        key !== undefined &&
+        group?.key === key &&
+        now - group.at < GROUP_PAUSE &&
+        get().past.length > 0;
+      group = key === undefined ? null : { key, at: now };
+      if (!joins) caretBefore.set(current, get().text);
       set((state) => {
-        state.past = [...state.past.slice(-(HISTORY - 1)), current] as never;
+        if (!joins) state.past = [...state.past.slice(-(HISTORY - 1)), current] as never;
         state.future = [];
         state.template = next as never;
         state.version += 1;
@@ -179,6 +210,7 @@ export const useEditor = create<EditorState>()(
     },
 
     undo: () => {
+      endGroup();
       const previous = get().past.at(-1);
       if (!previous || !get().template) return;
       const caret = caretBefore.get(previous) ?? null;
@@ -193,7 +225,8 @@ export const useEditor = create<EditorState>()(
       });
     },
 
-    redo: () =>
+    redo: () => {
+      endGroup();
       set((state) => {
         const [next, ...rest] = state.future;
         if (!next || !state.template) return;
@@ -202,7 +235,8 @@ export const useEditor = create<EditorState>()(
         state.template = next;
         state.version += 1;
         state.text = null;
-      }),
+      });
+    },
 
     saved: (revision, version) =>
       set((state) => {
@@ -240,11 +274,23 @@ export const useEditor = create<EditorState>()(
         if (id) state.rightTab = 'properties';
         if (state.text && state.text.focus.block !== id) state.text = null;
       }),
-    setText: (text, keepGoal = false) =>
+    setText: (text, keepGoal = false, byEdit = false) =>
       set((state) => {
+        if (!byEdit) endGroup();
+        state.pending = null;
         state.text = text;
         if (!keepGoal) state.goalX = null;
         if (text) state.selection = text.focus.block;
+      }),
+    setPending: (pending) =>
+      set((state) => {
+        // A formatting change ends the typing group (spec section 4).
+        endGroup();
+        state.pending = pending;
+      }),
+    setFontProblem: (families) =>
+      set((state) => {
+        state.fontProblem = families;
       }),
     setSection: (id) =>
       set((state) => {

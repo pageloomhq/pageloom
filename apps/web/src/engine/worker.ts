@@ -20,8 +20,10 @@ import { builtinPlugins } from '@pageloom/plugins';
 import { NOTO_FACES } from '@pageloom/print-fonts-noto';
 import { editView, TEXT_TYPES } from '../editor/text-view';
 import { caretStops } from './caret';
-import { PREVIEW_FONTS } from './fonts';
+import { createLazyFonts } from './font-provider';
+import { BODY_FAMILY, PREVIEW_FONTS, STUDIO_FONTS } from './fonts';
 import type {
+  CatalogFace,
   EngineFailure,
   EngineReply,
   EngineRequest,
@@ -35,10 +37,36 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (reply: EngineReply, transfer: Transferable[] = []) =>
   scope.postMessage(reply, transfer);
 
-async function fontBytes(file: string): Promise<Uint8Array> {
-  const response = await fetch(new URL(`/fonts/${file}`, scope.location.origin));
-  if (!response.ok) throw new Error(`fonts/${file}: ${response.status}`);
+async function bytesAt(url: string): Promise<Uint8Array> {
+  const response = await fetch(new URL(url, scope.location.origin), { credentials: 'same-origin' });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
   return new Uint8Array(await response.arrayBuffer());
+}
+const fontBytes = (file: string) => bytesAt(`/fonts/${file}`);
+
+const builtinCatalog = (): CatalogFace[] =>
+  NOTO_FACES.filter((face) => STUDIO_FONTS.includes(face.file)).map((face) => ({
+    id: face.file,
+    family: face.family,
+    weight: face.weight,
+    style: face.style,
+    url: `/fonts/${face.file}`,
+  }));
+
+// Fonts beyond the bundled ones load when a layout first needs them.
+const lazyFonts = createLazyFonts((face) => bytesAt(face.url), BODY_FAMILY);
+lazyFonts.setCatalog(builtinCatalog());
+let waitingForFonts = false;
+/** Once the fonts a layout asked for arrive, the editor is told to lay out again. */
+function afterFonts() {
+  if (waitingForFonts) return;
+  waitingForFonts = true;
+  void lazyFonts.settled().then((any) => {
+    waitingForFonts = false;
+    if (any || lazyFonts.failed().length > 0) {
+      post({ kind: 'fonts-loaded', failed: lazyFonts.failed() });
+    }
+  });
 }
 
 let resources: Promise<ResourceProvider> | undefined;
@@ -170,10 +198,11 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
     : { template: request.template, editable: new Set<string>() };
   const laidOut = await layoutDocument(view.template, request.data, {
     plugins: builtinPlugins,
-    resources: await ready(),
+    resources: lazyFonts.provider(await ready()),
     fontCache,
     layoutCache,
   });
+  afterFonts();
   if (request.id !== latest) return post({ kind: 'stale', id: request.id });
   current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loaded) };
   post({
@@ -225,7 +254,11 @@ function draw(request: Extract<EngineRequest, { kind: 'draw' }>) {
 scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
   try {
     if (data.kind === 'layout') await layout(data);
-    else draw(data);
+    else if (data.kind === 'fonts') {
+      lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
+      // Text set in a stand-in before the list arrived can now load its own font.
+      post({ kind: 'fonts-loaded', failed: lazyFonts.failed() });
+    } else draw(data);
   } catch (error) {
     post({ kind: 'failed', id: data.id, error: failure(error) });
   }

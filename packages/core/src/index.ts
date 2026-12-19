@@ -27,6 +27,26 @@ export {
 } from './commands/editing';
 export { CommandError, type CommandErrorCode } from './commands/error';
 export {
+  type AddFontArgs,
+  addFont,
+  type ClearFormattingArgs,
+  clearFormatting,
+  DEFAULT_STYLES,
+  type ParagraphPatch,
+  rangeMarks,
+  type SetParagraphFormatArgs,
+  type SetTextStyleArgs,
+  setParagraphFormat,
+  setTextStyle,
+  TEXT_STYLES,
+  type TextStyleName,
+  type ToggleMarkArgs,
+  textStyleOf,
+  toggleMark,
+  type UpdateStyleToMatchArgs,
+  updateStyleToMatch,
+} from './commands/format';
+export {
   type InsertFieldArgs,
   insertField,
   type MarksPatch,
@@ -36,7 +56,7 @@ export {
 } from './commands/inline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
 export { type UpdatePageSetupArgs, updatePageSetup } from './commands/sections';
-export { textLength } from './commands/text';
+export { splitRuns, textLength } from './commands/text';
 export type { PdfmeAsset } from './convert/pdfme/context';
 export { convertPdfme, type PdfmeOptions, type PdfmeResult } from './convert/pdfme/convert';
 export {

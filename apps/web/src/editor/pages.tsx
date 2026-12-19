@@ -65,9 +65,15 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
     const stop = useEditor.subscribe((state, previous) => {
       if (state.template !== previous.template) request(state.template);
     });
+    // Fonts load on first use without holding typing up: once they arrive, the pages are set again.
+    getEngine().onFontsLoaded((failed) => {
+      useEditor.getState().setFontProblem(failed);
+      request(useEditor.getState().template);
+    });
     return () => {
       newest = -1;
       stop();
+      getEngine().onFontsLoaded(null);
     };
   }, []);
   return { layout, error };

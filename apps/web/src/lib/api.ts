@@ -176,3 +176,49 @@ export const audit = {
     ),
   exportUrl: (workspaceId: string) => `${ws(workspaceId)}/audit-events/export`,
 };
+
+export interface FontFaceInfo {
+  id: string;
+  family: string;
+  weight: number;
+  style: 'normal' | 'italic';
+  source: 'upload' | 'google';
+}
+
+export interface FontFamilyInfo {
+  family: string;
+  source: 'upload' | 'google';
+  faces: FontFaceInfo[];
+}
+
+export interface LibraryFamily {
+  family: string;
+  category: string;
+  scripts: string[];
+  /** Faces as weight and style, such as `400` or `700italic`. */
+  styles: string[];
+}
+
+export interface LibraryQuery {
+  q?: string;
+  category?: string;
+  script?: string;
+  sort?: 'popularity' | 'alpha';
+  offset?: number;
+  limit?: number;
+}
+
+/** The workspace's fonts (My fonts) and the Google Fonts library (fonts.md, "Font picker"). */
+export const fonts = {
+  list: (workspaceId: string) => api<{ families: FontFamilyInfo[] }>(`${ws(workspaceId)}/fonts`),
+  library: (workspaceId: string, query: LibraryQuery) =>
+    api<{ families: LibraryFamily[]; total: number }>(`${ws(workspaceId)}/fonts/library`, {
+      query: query as Query,
+    }),
+  add: (workspaceId: string, family: string) =>
+    api<FontFamilyInfo>(`${ws(workspaceId)}/fonts/library`, { body: { family } }),
+  remove: (workspaceId: string, fontId: string) =>
+    api<void>(`${ws(workspaceId)}/fonts/${encodeURIComponent(fontId)}`, { method: 'DELETE' }),
+  contentUrl: (workspaceId: string, fontId: string) =>
+    `${ws(workspaceId)}/fonts/${encodeURIComponent(fontId)}/content`,
+};
