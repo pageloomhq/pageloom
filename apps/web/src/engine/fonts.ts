@@ -10,6 +10,8 @@ export const PREVIEW_FONTS = ['NotoSans-Regular.ttf', 'NotoSans-Bold.ttf'];
  */
 export const STUDIO_FONTS = [
   ...PREVIEW_FONTS,
+  'NotoSans-Italic.ttf',
+  'NotoSans-BoldItalic.ttf',
   'NotoSansArabic-Regular.ttf',
   'NotoSansArabic-Bold.ttf',
   'NotoSansArmenian-Regular.ttf',

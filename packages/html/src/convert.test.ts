@@ -38,7 +38,6 @@ describe('the invoice of the corpus', () => {
     expect(unsupported).toEqual([
       'attribute lang',
       'table footer on every page (shown once, at the end)',
-      'value font-style: italic (no italic font)',
     ]);
     expect(template.sections[0]?.page).toEqual({
       size: { width: 595.28, height: 841.89 },

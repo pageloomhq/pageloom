@@ -12,7 +12,7 @@ identical files. PDF/A-2b: the same document printed with `output.pdfA: "2b"` an
 |---|---|---|---|---|
 | certificate.html | 1 | yes | pass | html.unsupported: attribute lang is not supported. |
 | handbook.html | 2 | yes | pass | html.unsupported: attribute lang is not supported. |
-| invoice.html | 1 | yes | pass | html.unsupported: attribute lang is not supported.<br>html.unsupported: table footer on every page (shown once, at the end) is not supported.<br>html.unsupported: value font-style: italic (no italic font) is not supported. |
+| invoice.html | 1 | yes | pass | html.unsupported: attribute lang is not supported.<br>html.unsupported: table footer on every page (shown once, at the end) is not supported. |
 | letter.html | 1 | yes | pass | html.unsupported: attribute lang is not supported. |
 | notice.html | 1 | yes | pass | html.unsupported: attribute lang is not supported. |
 | plans.html | 1 | yes | pass | html.unsupported: attribute lang is not supported. |

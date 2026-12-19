@@ -541,11 +541,10 @@ class Converter {
         .join('');
     }
     if (text === '') return [];
-    // The built-in fonts have no italic faces yet.
-    if (style.italic) this.report.add('value font-style: italic (no italic font)');
     const marks: Marks = {
       size: round(style.fontSize),
       bold: style.bold,
+      ...(style.italic && { italic: true }),
       ...(style.underline && { underline: true }),
       ...(style.strike && { strike: true }),
       ...(style.script && { script: style.script }),
