@@ -24,6 +24,7 @@ import { ExternalLink, Pencil, Unlink } from 'lucide-react';
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BLOCK_KINDS, newId } from './catalog';
 import { CSS_PX_PER_PT } from './geometry';
+import { enterRunningHere } from './running';
 import { type Popup, useEditor } from './store';
 import { insertTableAtCaret } from './tables';
 import { caretBox } from './text-index';
@@ -261,6 +262,22 @@ const COMMANDS: Command[] = [
   },
   { label: 'Page break', keywords: 'new page', run: addBefore('pageBreak') },
   { label: 'Contents', keywords: 'toc table of contents index', run: addBefore('toc') },
+  {
+    label: 'Header',
+    keywords: 'top running page',
+    run: (block, from, to) => {
+      apply((t) => deleteText(t, { target: { block }, from, to }), { block, offset: from });
+      enterRunningHere('header');
+    },
+  },
+  {
+    label: 'Footer',
+    keywords: 'bottom running page number',
+    run: (block, from, to) => {
+      apply((t) => deleteText(t, { target: { block }, from, to }), { block, offset: from });
+      enterRunningHere('footer');
+    },
+  },
 ];
 
 export function matchCommands(query: string): Command[] {

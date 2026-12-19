@@ -3,13 +3,16 @@
 import type { JsonValue } from '@pageloom/core';
 
 export type EngineRequest =
-  /** `edit`: lay out the designer's view, with fields as chips and caret positions for editable text. */
+  /**
+   * `edit`: lay out the designer's view, with fields as chips and caret positions for editable text;
+   * `running` also while headers and footers are edited (their page numbers as chips).
+   */
   | {
       kind: 'layout';
       id: number;
       template: unknown;
       data: JsonValue;
-      edit?: boolean;
+      edit?: boolean | 'running';
       /** Pages to draw as soon as the layout is done, each answered with `drawn` under this ID. */
       draw?: { pages: number[]; scale: number };
     }

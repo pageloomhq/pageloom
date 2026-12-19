@@ -1360,6 +1360,118 @@ try {
     },
   );
 
+  await journey(
+    'edits the header and footer on the page: page numbers, variants, and back to the body',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      type Running = Record<string, { r: string; text?: string }[][] | null>;
+      const section = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: {
+                  sections: {
+                    header?: Record<string, { runs?: { r: string; text?: string }[] }[] | null>;
+                    footer?: Record<string, { runs?: { r: string; text?: string }[] }[] | null>;
+                    body: { runs?: { text?: string }[] }[];
+                  }[];
+                };
+              }
+            ).draft.sections[0],
+          [workspaceId, templateId],
+        );
+      const runsOf = (
+        set: Record<string, { runs?: { r: string; text?: string }[] }[] | null> | undefined,
+        variant: string,
+      ) => (set?.[variant] ?? []).flatMap((block) => block.runs ?? []);
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const bar = page.getByRole('toolbar', { name: 'Header and footer options' });
+      const label = page.getByTestId('running-label');
+      const inText = () =>
+        page.waitForFunction(
+          () => document.activeElement?.matches('[data-editor-input]') ?? false,
+          undefined,
+          { timeout: 10_000 },
+        );
+      const pageBox = await page.locator('[data-page="0"]').boundingBox();
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!pageBox || !guide) throw new Error('no page');
+      const bodyBefore = JSON.stringify((await section())?.body);
+
+      // Double-click the top margin: the header opens with the body dimmed.
+      await page.mouse.dblclick(guide.x + 40, pageBox.y + (guide.y - pageBox.y) / 2);
+      await bar.waitFor();
+      if (!/^Header/.test((await label.textContent()) ?? '')) throw new Error('not the header');
+      await page.getByTestId('running-outline').waitFor();
+      await page.getByTestId('body-dim').first().waitFor();
+      await inText();
+      await page.keyboard.press('Control+a');
+      await page.keyboard.insertText('Acme Ltd');
+      await saved();
+      const variant = ((await label.textContent()) ?? '').includes('first') ? 'first' : 'default';
+      let now = await section();
+      if (!runsOf(now?.header, variant).some((run) => run.text === 'Acme Ltd'))
+        throw new Error(`header: ${JSON.stringify(now?.header)}`);
+      if (JSON.stringify(now?.body) !== bodyBefore) throw new Error('body changed');
+
+      // Escape goes back to the body; Ctrl+Alt+O then F opens the footer of the caret's page.
+      await page.keyboard.press('Escape');
+      await bar.waitFor({ state: 'detached' });
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await page.keyboard.press('Control+Alt+o');
+      await page.keyboard.press('f');
+      await bar.waitFor();
+      if (!/^Footer/.test((await label.textContent()) ?? '')) throw new Error('not the footer');
+      await inText();
+      await page.keyboard.press('Control+a');
+      await page.keyboard.press('Delete');
+      await bar.getByRole('button', { name: /^Insert/ }).click();
+      await page.getByRole('menuitem', { name: 'Page X of Y' }).click();
+      await saved();
+      now = await section();
+      const footerVariant = ((await label.textContent()) ?? '').includes('first')
+        ? 'first'
+        : 'default';
+      const footer = runsOf(now?.footer, footerVariant).map((run) => run.r);
+      if (!footer.includes('pageNumber') || !footer.includes('pageCount'))
+        throw new Error(`footer: ${JSON.stringify(now?.footer)}`);
+
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'footer-editing.png') });
+      }
+      // A different last page: its own footer, turned off again.
+      await bar.getByLabel('Different last page').click();
+      await saved();
+      now = await section();
+      if (!now?.footer || !('last' in now.footer)) throw new Error('no last-page footer');
+      await bar.getByLabel('Different last page').click();
+      await saved();
+      now = await section();
+      if (now?.footer && 'last' in now.footer) throw new Error('last-page footer left');
+
+      // Close: the body edits again.
+      await bar.getByRole('button', { name: 'Close' }).click();
+      await bar.waitFor({ state: 'detached' });
+      if ((await page.getByTestId('body-dim').count()) !== 0) throw new Error('still dimmed');
+      if ((await page.getByText('Delete block').count()) !== 0) throw new Error('footer selected');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'header-footer.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');

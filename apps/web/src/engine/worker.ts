@@ -291,7 +291,7 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   latest = request.id;
   const started = performance.now();
   const view = request.edit
-    ? editView(request.template as TemplateDocument)
+    ? editView(request.template as TemplateDocument, request.edit === 'running')
     : { template: request.template, lengths: new Map<string, number>() };
   const run = async () =>
     layoutDocument(view.template, request.data, {

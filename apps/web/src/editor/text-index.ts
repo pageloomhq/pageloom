@@ -24,12 +24,20 @@ export const EMPTY_INDEX: TextIndex = {
   pages: new Map(),
 };
 
-export function buildIndex(layout: Layout | null): TextIndex {
+/**
+ * The text of a layout the editor may place the caret in. `keep` leaves text out: headers and footers
+ * while the body is edited, and the reverse.
+ */
+export function buildIndex(
+  layout: Layout | null,
+  keep: (block: string, page: number) => boolean = () => true,
+): TextIndex {
   if (!layout) return EMPTY_INDEX;
   const index: TextIndex = { lines: [], blocks: [], byBlock: new Map(), pages: new Map() };
   layout.pages.forEach((page, number) => {
-    index.pages.set(number, page.texts);
-    for (const text of page.texts) {
+    const texts = page.texts.filter((text) => keep(text.id, number));
+    index.pages.set(number, texts);
+    for (const text of texts) {
       let list = index.byBlock.get(text.id);
       if (!list) {
         list = [];

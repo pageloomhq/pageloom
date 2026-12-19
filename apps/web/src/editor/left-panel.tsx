@@ -14,6 +14,7 @@ import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
 import { modelText } from './find';
 import { pageMarginsOf } from './page-setup';
 import { fieldPaths } from './popups';
+import { enterRunningHere } from './running';
 import { type LeftTab, useEditor } from './store';
 import { buildTree, type OutlineNode, sectionCanvas, type Tree } from './tree';
 import { ordered } from './typing';
@@ -112,6 +113,16 @@ function AddPanel() {
           ? 'Blocks are placed on the design canvas, where you can position them freely.'
           : 'Blocks go after the selected block, or at the end of the section.'}
       </p>
+      {mode === 'document' && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" onClick={() => enterRunningHere('header')}>
+            Header
+          </Button>
+          <Button variant="outline" onClick={() => enterRunningHere('footer')}>
+            Footer
+          </Button>
+        </div>
+      )}
       {needsCanvas && (
         <Button variant="secondary" onClick={addCanvas}>
           Add a design canvas

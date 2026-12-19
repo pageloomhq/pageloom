@@ -8,6 +8,7 @@ import { describeBlock } from './a11y';
 import { pastePlainNext, readClipboard, writeClipboard } from './clipboard';
 import { formatShortcut } from './format';
 import { openLinkEditor, popupKey } from './popups';
+import { leaveRunning, useRunning } from './running';
 import { useEditor } from './store';
 import { cellRange } from './tables';
 import { caretBox, selectionRects, type TextIndex } from './text-index';
@@ -345,6 +346,11 @@ export function TextInput({
         selectAll();
       } else if (event.key === 'Escape') {
         event.preventDefault();
+        if (useRunning.getState().running) {
+          // Out of the header or footer, back to the body.
+          leaveRunning();
+          return;
+        }
         const { text, setText } = useEditor.getState();
         setText(null);
         if (text) useEditor.getState().select(text.focus.block);
