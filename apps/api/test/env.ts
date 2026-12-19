@@ -22,14 +22,16 @@ process.env.WEBHOOK_ALLOW_PRIVATE ??= 'true';
 // Image imports from a local server.
 process.env.ASSET_ALLOW_PRIVATE ??= 'true';
 // The Google Fonts library is a local server (fonts.test.ts).
-process.env.PAGELOOM_TEST_FONTS_PORT ??= String(40000 + Math.floor(Math.random() * 20000));
+// Test ports stay below Linux's ephemeral range (32768 and up): outgoing connections to Postgres and
+// Redis take ports from it, and one of them holding ours made the app fail to start.
+process.env.PAGELOOM_TEST_FONTS_PORT ??= String(10000 + Math.floor(Math.random() * 10000));
 process.env.GOOGLE_FONTS_API_KEY ??= 'test-fonts-key';
 process.env.GOOGLE_FONTS_API_URL ??= `http://localhost:${process.env.PAGELOOM_TEST_FONTS_PORT}/webfonts`;
 process.env.GOOGLE_FONTS_FILE_HOSTS ??= `localhost:${process.env.PAGELOOM_TEST_FONTS_PORT}`;
 process.env.WEBHOOK_RETRY_SECONDS ??= '0.05,0.05';
 process.env.BETTER_AUTH_SECRET ??= 'test-secret-test-secret-test-secret-0123';
 // Tests run the app on a real port, so Better Auth's cookies and the CSRF checks work as they do live.
-process.env.PAGELOOM_TEST_PORT ??= String(20000 + Math.floor(Math.random() * 20000));
+process.env.PAGELOOM_TEST_PORT ??= String(20000 + Math.floor(Math.random() * 12000));
 process.env.BETTER_AUTH_URL = `http://localhost:${process.env.PAGELOOM_TEST_PORT}`;
 
 async function reachable(url: string): Promise<boolean> {
