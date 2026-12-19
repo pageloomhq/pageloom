@@ -1104,6 +1104,15 @@ try {
         throw new Error(`F6 2: ${await focused()}`);
       await page.keyboard.press('F6');
       await step('caret after F6', page.getByTestId('caret').waitFor({ timeout: 10_000 }));
+      // The focus follows the caret within a few frames (the text exists once the pages are laid out).
+      await step(
+        'text focus after F6',
+        page.waitForFunction(
+          () => document.activeElement?.matches('[data-editor-input]') ?? false,
+          undefined,
+          { timeout: 5000 },
+        ),
+      );
       if ((await focused()) !== 'Text') throw new Error(`F6 4: ${await focused()}`);
       // The text input says where the caret is; the mirror holds the text around it.
       const where = await page.locator('#caret-where').textContent();
@@ -1368,7 +1377,6 @@ try {
       await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
       const [, workspaceId, templateId] =
         new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
-      type Running = Record<string, { r: string; text?: string }[][] | null>;
       const section = () =>
         page.evaluate(
           async ([w, t]) =>
