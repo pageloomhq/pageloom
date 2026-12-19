@@ -41,5 +41,9 @@ describe('page geometry', () => {
     expect(hitBlock(boxes, 25, 25, blocks, new Set(['item']))).toBe('item');
     expect(hitBlock(boxes, 400, 400, blocks)).toBe('cv');
     expect(hitBlock(boxes, 900, 900, blocks)).toBeNull();
+    // Overlapping canvas items: the one painted last is on top.
+    const over = [...boxes, { id: 'top', x: 50, y: 50, width: 100, height: 100 }];
+    const items = new Set(['item', 'top']);
+    expect(hitBlock(over, 60, 60, new Set([...blocks, 'top']), items)).toBe('top');
   });
 });

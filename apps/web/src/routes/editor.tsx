@@ -16,6 +16,7 @@ import {
   useRovingToolbar,
 } from '../editor/a11y';
 import { setPasteWorkspace } from '../editor/clipboard';
+import { nudgeKey } from '../editor/design-tools';
 import { FindBar, openFind, openWordCount, WordCount } from '../editor/find-bar';
 import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
@@ -141,7 +142,7 @@ function useShortcuts() {
         event.preventDefault();
         redo();
         announce('Redone');
-      } else if ((!typing || ours) && !mod && !running && blockKey(event)) {
+      } else if ((!typing || ours) && !mod && !running && (nudgeKey(event) || blockKey(event))) {
         event.preventDefault();
       } else if (mod && (event.key === '=' || event.key === '+')) {
         event.preventDefault();
@@ -358,7 +359,10 @@ function Editor() {
           <FindBar />
           <Pages layout={layout} error={error} />
         </main>
-        <RightPanel pageSize={page ? { width: page.width, height: page.height } : null} />
+        <RightPanel
+          pageSize={page ? { width: page.width, height: page.height } : null}
+          pages={layout?.pages ?? []}
+        />
       </div>
     </div>
   );

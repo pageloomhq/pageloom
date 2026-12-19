@@ -71,6 +71,8 @@ export interface EditorState {
   zoom: number;
   unit: Unit;
   selection: string | null;
+  /** More canvas items selected with the selected one (design mode, Shift+click or a marquee). */
+  also: string[];
   /** The section the page setup panel edits. */
   section: string | null;
   leftTab: LeftTab;
@@ -103,6 +105,8 @@ export interface EditorState {
   zoomOut(): void;
   setUnit(unit: Unit): void;
   select(id: string | null): void;
+  /** Selects several canvas items: the first is the selected block, the rest `also`. */
+  selectMany(ids: readonly string[]): void;
   /**
    * Sets the caret or text selection; the selected block follows its focus. Pending marks go, and
    * unless `byEdit` (the caret after a change), so does the undo group.
@@ -160,6 +164,7 @@ export const useEditor = create<EditorState>()(
     zoom: 1,
     unit: 'mm',
     selection: null,
+    also: [],
     section: null,
     leftTab: 'add',
     rightTab: 'page',
@@ -181,6 +186,7 @@ export const useEditor = create<EditorState>()(
         state.future = [];
         state.mode = defaultMode(template);
         state.selection = null;
+        state.also = [];
         state.section = template.sections[0]?.id ?? null;
         state.problem = null;
         state.text = null;
@@ -218,6 +224,7 @@ export const useEditor = create<EditorState>()(
         state.version += 1;
         state.problem = null;
         if (state.selection && !stillThere(next, state.selection)) state.selection = null;
+        state.also = state.also.filter((id) => stillThere(next, id));
         if (state.text && !stillThere(next, state.text.focus.block)) state.text = null;
       });
       return true;
@@ -234,6 +241,7 @@ export const useEditor = create<EditorState>()(
         state.template = previous as never;
         state.version += 1;
         if (state.selection && !stillThere(previous, state.selection)) state.selection = null;
+        state.also = state.also.filter((id) => stillThere(previous, id));
         state.text = caret as never;
         state.popup = null;
         if (caret) state.selection = caret.focus.block;
@@ -286,8 +294,17 @@ export const useEditor = create<EditorState>()(
     select: (id) =>
       set((state) => {
         state.selection = id;
+        state.also = [];
         if (id) state.rightTab = 'properties';
         if (state.text && state.text.focus.block !== id) state.text = null;
+      }),
+    selectMany: (ids) =>
+      set((state) => {
+        const [first, ...rest] = [...new Set(ids)];
+        state.selection = first ?? null;
+        state.also = rest;
+        if (first) state.rightTab = 'properties';
+        state.text = null;
       }),
     setText: (text, keepGoal = false, byEdit = false) =>
       set((state) => {
@@ -299,7 +316,10 @@ export const useEditor = create<EditorState>()(
         state.pending = null;
         state.text = text;
         if (!keepGoal) state.goalX = null;
-        if (text) state.selection = text.focus.block;
+        if (text) {
+          state.selection = text.focus.block;
+          state.also = [];
+        }
       }),
     setPending: (pending) =>
       set((state) => {

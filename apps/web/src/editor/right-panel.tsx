@@ -18,6 +18,8 @@ import {
 } from '@pageloom/ui';
 import { Trash2 } from 'lucide-react';
 import { useId, useMemo } from 'react';
+import type { PageInfo } from '../engine/protocol';
+import { ArrangeSection } from './design-tools';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
 import { type RightTab, useEditor } from './store';
@@ -42,12 +44,13 @@ function canvasFrame(template: TemplateDocument, canvas: string, index: number):
 }
 
 export function removeSelected() {
-  const { selection, run, select } = useEditor.getState();
+  const { selection, also, run, select } = useEditor.getState();
   if (!selection) return;
-  if (run((t) => removeBlock(t, { id: selection }))) select(null);
+  const ids = [selection, ...also];
+  if (run((t) => ids.reduce((next, id) => removeBlock(next, { id }), t))) select(null);
 }
 
-function Properties() {
+function Properties({ pages }: { pages: PageInfo[] }) {
   const template = useEditor((state) => state.template);
   const selection = useEditor((state) => state.selection);
   const unit = useEditor((state) => state.unit);
@@ -139,6 +142,7 @@ function Properties() {
           </div>
         </fieldset>
       )}
+      {frame && <ArrangeSection pages={pages} />}
       <Button variant="outline" onClick={removeSelected} className="w-fit">
         <Trash2 aria-hidden /> Delete block
       </Button>
@@ -146,7 +150,13 @@ function Properties() {
   );
 }
 
-export function RightPanel({ pageSize }: { pageSize: { width: number; height: number } | null }) {
+export function RightPanel({
+  pageSize,
+  pages,
+}: {
+  pageSize: { width: number; height: number } | null;
+  pages: PageInfo[];
+}) {
   const tab = useEditor((state) => state.rightTab);
   const setTab = useEditor((state) => state.setRightTab);
   return (
@@ -162,7 +172,7 @@ export function RightPanel({ pageSize }: { pageSize: { width: number; height: nu
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">
-          <Properties />
+          <Properties pages={pages} />
         </TabsContent>
         <TabsContent value="page">
           <PageSetupPanel pageSize={pageSize} />

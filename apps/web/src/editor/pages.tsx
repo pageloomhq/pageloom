@@ -9,6 +9,15 @@ import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
 import { focusText } from './a11y';
+import {
+  beginMove,
+  cancelDrag,
+  contentArea,
+  DesignOverlay,
+  dragTo,
+  endDrag,
+  selectedItems,
+} from './design-tools';
 import { FindHighlights } from './find-bar';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { ImageHandles } from './images';
@@ -120,9 +129,11 @@ function Overlay({
 }) {
   const mode = useEditor((state) => state.mode);
   const selection = useEditor((state) => state.selection);
+  const also = useEditor((state) => state.also);
   // A picture in the flow shows its own frame with handles instead.
   const selected = page.boxes.filter(
-    (box) => box.id === selection && (!box.picture || canvasItems.has(box.id)),
+    (box) =>
+      (box.id === selection || also.includes(box.id)) && (!box.picture || canvasItems.has(box.id)),
   );
   const frames = mode === 'design' ? page.boxes.filter((box) => canvasItems.has(box.id)) : [];
   const px = (points: number) => points * scale;
@@ -188,6 +199,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   setTextIndex(textIndex);
   const area = useRef<HTMLTextAreaElement>(null);
   const dragging = useRef(false);
+  const designDrag = useRef(false);
   // Pointer events carry no click count, so it is kept here: 2 selects a word, 3 the paragraph.
   const clicks = useRef({ count: 0, at: 0, x: 0, y: 0 });
 
@@ -428,19 +440,57 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       return;
     }
     useEditor.getState().setText(null);
-    select(
-      hitBlock(page.boxes, x, y, tree.places, mode === 'design' ? tree.canvasItems : undefined),
+    const hit = hitBlock(
+      page.boxes,
+      x,
+      y,
+      tree.places,
+      mode === 'design' ? tree.canvasItems : undefined,
     );
+    if (mode === 'design' && hit && tree.canvasItems.has(hit)) {
+      const chosen = selectedItems(tree);
+      if (event.shiftKey) {
+        // Shift+click adds an item to the selection or takes it out.
+        const next = chosen.includes(hit) ? chosen.filter((id) => id !== hit) : [...chosen, hit];
+        if (next.length) useEditor.getState().selectMany(next);
+        else select(null);
+        return;
+      }
+      if (!chosen.includes(hit)) select(hit);
+      const margins = pageMargins(template as TemplateDocument, layout.pages, index);
+      const ids = selectedItems(tree);
+      if (beginMove({ page, index, content: contentArea(page, margins), scale }, ids, x, y)) {
+        designDrag.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
+    select(hit);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (designDrag.current) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      dragTo(
+        (event.clientX - rect.left) / scale,
+        (event.clientY - rect.top) / scale,
+        event.altKey,
+        event.shiftKey,
+      );
+      return;
+    }
     if (!dragging.current) return;
     const point = pointIn(event.clientX, event.clientY);
     if (point) placeAt(point.page, point.x, point.y, true);
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
     dragging.current = false;
+    if (designDrag.current) {
+      designDrag.current = false;
+      if (event.type === 'pointercancel') cancelDrag();
+      else endDrag();
+    }
   };
 
   return (
@@ -513,6 +563,14 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                   <TextOverlay page={index} scale={scale} index={textIndex} />
                   <CellSelection page={page} scale={scale} />
                   {mode === 'document' && <ColumnHandles page={page} scale={scale} />}
+                  <DesignOverlay
+                    frame={{
+                      page,
+                      index,
+                      content: contentArea(page, pageMargins(template, layout.pages, index)),
+                      scale,
+                    }}
+                  />
                   <ImageHandles
                     page={page}
                     scale={scale}
