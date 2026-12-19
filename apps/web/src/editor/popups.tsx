@@ -260,6 +260,7 @@ const COMMANDS: Command[] = [
     run: addBefore('horizontalRule'),
   },
   { label: 'Page break', keywords: 'new page', run: addBefore('pageBreak') },
+  { label: 'Contents', keywords: 'toc table of contents index', run: addBefore('toc') },
 ];
 
 export function matchCommands(query: string): Command[] {

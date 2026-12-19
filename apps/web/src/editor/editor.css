@@ -25,6 +25,12 @@
   outline: 1px solid #000;
 }
 @media (forced-colors: active) {
+  .pl-find-match {
+    forced-color-adjust: none;
+    background-color: transparent;
+    outline: 2px solid Mark;
+    mix-blend-mode: normal;
+  }
   .pl-selection {
     forced-color-adjust: none;
     background-color: Highlight;

@@ -5,10 +5,13 @@ import {
   insertField,
   type Position,
   type TemplateDocument,
+  walkTemplate,
 } from '@pageloom/core';
 import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/ui';
 import { useMemo } from 'react';
+import { focusText } from './a11y';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
+import { modelText } from './find';
 import { pageMarginsOf } from './page-setup';
 import { fieldPaths } from './popups';
 import { type LeftTab, useEditor } from './store';
@@ -162,13 +165,79 @@ function OutlineItems({ nodes, depth }: { nodes: OutlineNode[]; depth: number })
   );
 }
 
+export interface HeadingEntry {
+  id: string;
+  level: number;
+  text: string;
+  section: string;
+}
+
+/** The headings in the sections' bodies, in reading order (headers and footers are left out). */
+export function headingsOf(template: TemplateDocument): HeadingEntry[] {
+  const found: HeadingEntry[] = [];
+  walkTemplate(template, (node, _path, scope, trail) => {
+    if (node.kind !== 'Block' || node.value.t !== 'heading' || scope.component) return;
+    if (trail[0] !== 'sections' || trail[2] !== 'body') return;
+    const block = node.value as {
+      id: string;
+      level: number;
+      runs: Parameters<typeof modelText>[0];
+    };
+    const text = modelText(block.runs).replaceAll('\uFFFC', '').trim();
+    const section = template.sections[trail[1] as number]?.id as string;
+    found.push({ id: block.id, level: block.level, text: text || 'Untitled heading', section });
+  });
+  return found;
+}
+
+/** Puts the caret at the start of a heading and brings it into view. */
+function goToHeading(entry: HeadingEntry) {
+  const { setSection, setText } = useEditor.getState();
+  setSection(entry.section);
+  setText({ anchor: { block: entry.id, offset: 0 }, focus: { block: entry.id, offset: 0 } });
+  focusText();
+}
+
+function HeadingsOutline({ template }: { template: TemplateDocument }) {
+  const headings = useMemo(() => headingsOf(template), [template]);
+  const at = useEditor((state) => state.text?.focus.block);
+  if (headings.length === 0) return null;
+  const top = Math.min(...headings.map((h) => h.level));
+  return (
+    <section aria-label="Headings" className="grid gap-1 border-b pb-2">
+      <h2 className="px-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">Headings</h2>
+      <ul className="grid" data-testid="headings-outline">
+        {headings.map((heading) => (
+          <li key={heading.id}>
+            <button
+              type="button"
+              className={cn(
+                'w-full truncate rounded-sm px-2 py-1 text-left text-sm hover:bg-surface-muted',
+                heading.level === top && 'font-medium',
+                heading.id === at && 'bg-primary/10',
+              )}
+              style={{ paddingLeft: 8 + (heading.level - top) * 12 }}
+              aria-current={heading.id === at ? 'location' : undefined}
+              aria-label={`${heading.text}, heading level ${heading.level}`}
+              onClick={() => goToHeading(heading)}
+            >
+              {heading.text}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function OutlinePanel() {
   const template = useEditor((state) => state.template);
   const setSection = useEditor((state) => state.setSection);
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
-  if (!tree) return null;
+  if (!tree || !template) return null;
   return (
     <nav aria-label="Outline" className="grid gap-2 p-2">
+      <HeadingsOutline template={template} />
       {tree.sections.map((section) => (
         <div key={section.id}>
           <button

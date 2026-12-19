@@ -1185,6 +1185,169 @@ try {
     },
   );
 
+  await journey(
+    'finds and replaces, counts words, jumps by heading and adds contents',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const [, workspaceId, templateId] =
+        new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+      const blocks = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: {
+                  sections: {
+                    body: { id: string; t: string; runs?: { text?: string; marks?: object }[] }[];
+                  }[];
+                };
+              }
+            ).draft.sections[0]?.body ?? [],
+          [workspaceId, templateId],
+        );
+      const texts = async () =>
+        (await blocks()).map((block) => (block.runs ?? []).map((run) => run.text ?? '').join(''));
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const statusIs = (text: string) =>
+        page.waitForFunction(
+          (want) => document.querySelector('[data-testid="find-status"]')?.textContent === want,
+          text,
+          { timeout: 10_000 },
+        );
+      const input = page.getByTestId('text-input');
+      const inText = () =>
+        page.waitForFunction(
+          () => document.activeElement?.matches('[data-editor-input]') ?? false,
+          undefined,
+          { timeout: 10_000 },
+        );
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.insertText('zorbo Zorbo zorbos');
+      await saved();
+
+      // Ctrl+F: every match is highlighted; case and whole words narrow it.
+      await input.press('Control+f');
+      const find = page
+        .getByRole('searchbox', { name: 'Find' })
+        .or(page.getByLabel('Find', { exact: true }));
+      await find.fill('zorbo');
+      await statusIs('3 matches');
+      await page.getByTestId('find-match').first().waitFor();
+      if ((await page.getByTestId('find-match').count()) < 3) throw new Error('highlights');
+      await page.getByRole('button', { name: 'Match case' }).click();
+      await statusIs('2 matches');
+      await page.getByRole('button', { name: 'Match case' }).click();
+      await page.getByRole('button', { name: 'Whole words' }).click();
+      await statusIs('2 matches');
+      await find.press('Enter');
+      await statusIs('1 of 2');
+      await find.press('Enter');
+      await statusIs('2 of 2');
+      await find.press('Shift+Enter');
+      await statusIs('1 of 2');
+
+      // Replace one, then all: each is one undo step and keeps the text's look.
+      await page.getByRole('button', { name: 'Replace…' }).click();
+      await page.getByLabel('Replace with').fill('quux');
+      await page.getByRole('button', { name: 'Replace', exact: true }).click();
+      await statusIs('1 of 1');
+      await saved();
+      if (!(await texts()).includes('quux Zorbo zorbos')) throw new Error('replace one');
+      await page.getByRole('button', { name: 'Replace all' }).click();
+      await statusIs('No matches');
+      await page.getByTestId('announcer').getByText('Replaced 1 match').waitFor();
+      await saved();
+      if (!(await texts()).includes('quux quux zorbos')) throw new Error('replace all');
+      await find.press('Escape');
+      await page.getByRole('search', { name: 'Find and replace' }).waitFor({ state: 'detached' });
+      if ((await page.getByTestId('find-match').count()) !== 0) throw new Error('highlights left');
+      await inText();
+      await input.press('Control+z');
+      await saved();
+      if (!(await texts()).includes('quux Zorbo zorbos')) throw new Error('undo replace all');
+      await input.press('Control+z');
+      await saved();
+      if (!(await texts()).includes('zorbo Zorbo zorbos')) throw new Error('undo replace');
+
+      // Ctrl+F with a word selected searches for it.
+      await input.press('End');
+      for (let i = 0; i < 6; i++) await input.press('Shift+ArrowLeft');
+      await input.press('Control+f');
+      if ((await find.inputValue()) !== 'zorbos') throw new Error('find from selection');
+      await statusIs('1 match');
+      await find.press('Escape');
+
+      // Word count: the whole template, or the selection.
+      await inText();
+      await input.press('End');
+      await input.press('Shift+Home');
+      await input.press('Control+Shift+c');
+      const count = page.getByRole('dialog', { name: /word count/i });
+      await count.waitFor();
+      if ((await count.getByTestId('count-words').textContent())?.trim() !== '3')
+        throw new Error(`selection words: ${await count.getByTestId('count-words').textContent()}`);
+      await page.keyboard.press('Escape');
+      await count.waitFor({ state: 'detached' });
+      const label = (await page.getByTestId('word-count').textContent()) ?? '';
+      const total = Number(label.match(/\d+/)?.[0]);
+      if (!(total > 3)) throw new Error(`word count: ${label}`);
+
+      // A heading, listed in the outline; clicking it puts the caret there.
+      await inText();
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('/');
+      await page.keyboard.type('heading 1');
+      await page.getByRole('dialog', { name: 'Insert' }).getByText('Heading 1').waitFor();
+      await input.press('Enter');
+      await page.keyboard.insertText('Zorbo chapter');
+      await input.press('Enter');
+      await page.keyboard.insertText('After the chapter');
+      await saved();
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      const entry = page
+        .getByTestId('headings-outline')
+        .getByRole('button', { name: /^Zorbo chapter, heading level 1/ });
+      await entry.click();
+      await page.getByTestId('caret').waitFor();
+      await page.keyboard.insertText('X');
+      await saved();
+      if (!(await texts()).includes('XZorbo chapter')) throw new Error('outline caret');
+      await input.press('Control+z');
+      await saved();
+
+      // /contents puts a table of contents before the paragraph, listing the heading.
+      await input.press('End');
+      await input.press('ArrowDown');
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('/');
+      await page.keyboard.type('contents');
+      await page.getByRole('dialog', { name: 'Insert' }).getByText('Contents').waitFor();
+      await input.press('Enter');
+      await saved();
+      const now = await blocks();
+      const toc = now.findIndex((block) => block.t === 'toc');
+      if (toc < 0) throw new Error(`no contents: ${JSON.stringify(now.map((b) => b.t))}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'find-contents.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
@@ -1231,9 +1394,13 @@ try {
     await page.getByRole('link', { name: 'Usage' }).click();
     await expectVisible(page, 'Credits left');
     await page.getByRole('link', { name: 'Audit log' }).click();
-    await expectVisible(page, 'template.published');
-    await expectVisible(page, 'template.updated');
-    await expectVisible(page, 'api_key.revoked');
+    // Editor saves fill the first page: look for each action by the filter.
+    const filter = page.getByPlaceholder('Action, such as template.published');
+    for (const action of ['template.published', 'template.updated', 'api_key.revoked']) {
+      await filter.fill(action);
+      await page.locator('tbody td', { hasText: action }).first().waitFor({ timeout: 10_000 });
+    }
+    await filter.fill('');
     await page.getByRole('button', { name: 'Check the chain' }).click();
     await expectVisible(page, /events are intact/);
   });
