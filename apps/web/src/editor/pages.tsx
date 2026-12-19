@@ -12,6 +12,7 @@ import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { openObjectAt } from './popups';
 import { Ruler, type RulerFrame } from './rulers';
 import { useEditor } from './store';
+import { CellSelection, ColumnHandles } from './table-menu';
 import { buildIndex } from './text-index';
 import { TextInput, TextOverlay } from './text-input';
 import { buildTree } from './tree';
@@ -452,6 +453,8 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                 />
                 <div className="pointer-events-none absolute inset-0">
                   <TextOverlay page={index} scale={scale} index={textIndex} />
+                  <CellSelection page={page} scale={scale} />
+                  {mode === 'document' && <ColumnHandles page={page} scale={scale} />}
                 </div>
               </div>
             ))}

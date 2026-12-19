@@ -102,7 +102,7 @@ Paragraph styles and marks: see `editor.md` (`ParagraphFormat` is `ParagraphStyl
 - Named styles applied by name; components by reference.
 - Plugins own block props; unknown namespaced blocks (`x-acme/rating`) render a placeholder and warning.
 - `formatVersion` with tested forward migrations; pdfme converts to sections whose body is a `canvas` per page.
-- Editor commands (`insertBlock`, `updateBlock`, `moveBlock`, `removeBlock`, `wrapInStack`, `setRunMarks`, `insertField`, `updatePageSetup`; text editing: `insertText`, `deleteText`, `splitBlock`, `joinBlocks`, `insertBreak`; formatting: `toggleMark`, `clearFormatting`, `setParagraphFormat`, `setTextStyle`, `updateStyleToMatch`, `addFont`) are pure functions in `packages/core`, shared by editors, undo and AI.
+- Editor commands (`insertBlock`, `updateBlock`, `moveBlock`, `removeBlock`, `wrapInStack`, `setRunMarks`, `insertField`, `updatePageSetup`; text editing: `insertText`, `deleteText`, `splitBlock`, `joinBlocks`, `insertBreak`; formatting: `toggleMark`, `clearFormatting`, `setParagraphFormat`, `setTextStyle`, `updateStyleToMatch`, `addFont`; lists and inline objects: `toggleList`, `indentList`, `insertInline`, `replaceInline`; tables: `insertTableRow`, `insertTableColumn`, `deleteTableRow`, `deleteTableColumn`, `mergeTableCells`, `splitTableCell`, `clearTableCells`, `setTableColumnWidths`) are pure functions in `packages/core`, shared by editors, undo and AI.
 - Dynamic columns capped (about 60); wide tables shrink, repeat a key column, or warn.
 - Cross-references and page references are filled in the second pagination pass (adr/0079).
 - Address formats come from a country data pack.

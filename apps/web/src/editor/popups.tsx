@@ -25,6 +25,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 're
 import { BLOCK_KINDS, newId } from './catalog';
 import { CSS_PX_PER_PT } from './geometry';
 import { type Popup, useEditor } from './store';
+import { insertTableAtCaret } from './tables';
 import { caretBox } from './text-index';
 import { collapsed, displayOf, ordered, runsOf, subscribeIndex, textIndex } from './typing';
 
@@ -244,7 +245,15 @@ const COMMANDS: Command[] = [
       useEditor.getState().setPopup({ kind: 'field', block, from, replace: false });
     },
   },
-  { label: 'Table', keywords: 'grid', run: addBefore('table') },
+  {
+    label: 'Table',
+    keywords: 'grid',
+    // A 3 by 3 table before the paragraph, with the caret in its first cell.
+    run: (block, from, to) => {
+      apply((t) => deleteText(t, { target: { block }, from, to }), { block, offset: from });
+      insertTableAtCaret(3, 3);
+    },
+  },
   {
     label: 'Line',
     keywords: 'divider rule horizontal separator',

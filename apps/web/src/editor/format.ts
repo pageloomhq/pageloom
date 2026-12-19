@@ -24,6 +24,7 @@ import {
   walkTemplate,
 } from '@pageloom/core';
 import { useEditor } from './store';
+import { cellRange, rangeBlocks } from './tables';
 import { TEXT_TYPES } from './text-view';
 import { collapsed, ordered, runsOf, textIndex, typingMarks } from './typing';
 
@@ -53,6 +54,15 @@ export function selectedRanges(template: TemplateDocument): Range[] {
   const { text, selection } = useEditor.getState();
   if (text) {
     if (collapsed(text)) return [];
+    // A cell selection formats all the text of its cells.
+    const range = cellRange(template, text);
+    if (range) {
+      return rangeBlocks(template, range).map((block) => ({
+        block,
+        from: 0,
+        to: lengthOf(template, block),
+      }));
+    }
     const [from, to] = ordered(text);
     if (from.block === to.block) return [{ block: from.block, from: from.offset, to: to.offset }];
     const blocks = textIndex().blocks;
@@ -74,6 +84,8 @@ export function selectedRanges(template: TemplateDocument): Range[] {
 export function selectedBlocks(template: TemplateDocument): string[] {
   const { text } = useEditor.getState();
   if (text) {
+    const range = cellRange(template, text);
+    if (range) return rangeBlocks(template, range);
     const [from, to] = ordered(text);
     const blocks = textIndex().blocks;
     const first = blocks.indexOf(from.block);
