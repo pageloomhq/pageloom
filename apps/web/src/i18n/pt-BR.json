@@ -772,7 +772,6 @@
   "ed.catalog.contents": "Sumário",
   "ed.catalog.image": "Imagem",
   "ed.catalog.chart": "Gráfico",
-  "ed.catalog.chartsNeedTheData": "Gráficos precisam do painel de dados.",
   "ed.catalog.signature": "Assinatura",
   "ed.catalog.address": "Endereço",
   "ed.catalog.addressesNeedTheData": "Endereços precisam do painel de dados.",
@@ -1432,5 +1431,14 @@
   "ed.field.kind": "Tipo",
   "ed.field.choices": "Opções, uma por linha",
   "ed.field.required": "Obrigatório",
-  "ed.field.readOnly": "Somente leitura"
+  "ed.field.readOnly": "Somente leitura",
+  "ed.chart.bar": "Barras",
+  "ed.chart.line": "Linhas",
+  "ed.chart.pie": "Pizza",
+  "ed.chart.kind": "Tipo",
+  "ed.chart.list": "Lista nos dados",
+  "ed.chart.labelField": "Campo que nomeia cada item",
+  "ed.chart.valueFields": "Campos com os números, um por linha",
+  "ed.chart.title": "Título",
+  "ed.chart.alt": "Descrição para leitores de tela"
 }

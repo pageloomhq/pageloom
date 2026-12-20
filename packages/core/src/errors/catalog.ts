@@ -138,6 +138,7 @@ export const ERROR_CODES = {
   'render.text': 'The text cannot be set.',
   'render.symbol': 'The value cannot be shown as this code.',
   'render.form_field': 'The form field cannot be made as it is set.',
+  'render.chart': 'The chart cannot be drawn as it is set or with this data.',
   'render.symbol_limit': 'The document has more codes, or more in them, than it may encode.',
   'render.draw_limit': 'The document draws more lines and shapes than it may.',
   'render.link': 'A link does not have an address that can be written.',

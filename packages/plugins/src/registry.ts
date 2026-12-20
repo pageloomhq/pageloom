@@ -7,6 +7,7 @@ import {
 } from '@pageloom/engine';
 import { barcode } from './barcode';
 import { canvas } from './canvas';
+import { chart } from './chart';
 import { columns } from './columns';
 import { formField, signatureField } from './form-field';
 import { formula } from './formula';
@@ -43,6 +44,7 @@ export const PLUGIN_LIST = [
   pageBreak,
   formField,
   signatureField,
+  chart,
 ] as unknown as BlockPlugin<StoredBlock>[];
 
 export const builtinPlugins: PluginRegistry = createPluginRegistry(PLUGIN_LIST);
