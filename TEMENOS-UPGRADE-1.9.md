@@ -1,6 +1,6 @@
 # temenos 1.9 follow-ups (branch `temenos-1.9`, 2026-12-20)
 
-Local branch on `origin/main` 186d427: nothing pushed, published or deployed.
+Branch on `origin/main` 377a56b, opened as a pull request; not merged or deployed.
 
 ## Where the upgrade stands
 
@@ -12,12 +12,22 @@ PR #200 (186d427, "…(5.2), temenos 1.9") already moved Pageloom to temenos 1.9
 - **Render job** has `onFailure`, and the stuck-job cron stays as a backstop for crashed workers
 
 `bunfig.toml` keeps the 14-day `minimumReleaseAge`. Its excludes list only `temenos` and the six
-`@temenosjs/*` packages Pageloom uses. temenos 1.9.1 was not on npm at the time.
+`@temenosjs/*` packages Pageloom uses.
 
 A first attempt at the upgrade was cut from an out-of-date local `main` (4.2) and duplicated #200. It is kept
 as local branch `temenos-1.9-based-on-4.2` (593922d) for reference only.
 
 ## Changes on this branch
+
+0. **temenos 1.9.0 → 1.9.1** in `apps/api` and `packages/db`, published 2026-12-20 15:22 UTC. Every
+   `@temenosjs/*` plugin was already the latest, and 1.9.1 has the same dependencies, so `bun.lock` changed
+   only the `temenos` entries.
+
+   What 1.9.1 changes: string-coercing types (`t.Numeric()`, `t.Integer()`, …) no longer carry a filler
+   `default`. The changelog says that makes requests faster with no behaviour change. In Pageloom's
+   committed `docs/api/openapi.json`, 195 `"default": 0` lines on integer-as-string branches disappear (on origin/main 377a56b) and
+   nothing else changes. Every default Pageloom sets itself (`File`, `starter`, `credits-1k`, `false`,
+   `month`, …) is still there. The regenerated document is part of this commit.
 
 1. **OpenAPI.** Since temenos 1.8, `tmn openapi` no longer cuts off large documents, so
    `apps/api/scripts/openapi.ts` was deleted. `bun run openapi` is now `tmn openapi --out
@@ -33,9 +43,10 @@ Postgres from `docker/compose.yml` on port 55433, with all migrations applied; R
 
 | Check | Result |
 | --- | --- |
-| `bun run openapi`, then `git diff --exit-code` | ok: 142 paths, identical to the committed file |
-| `bun run lint` | ok (warnings only) |
-| `bun test` in apps/api, with the database | 219 pass, 1 skip (split-worker, which needs `RUN_JOBS=false`), 0 fail |
+| `bun run openapi`, then `git diff --exit-code` | on 1.9.0: identical. On 1.9.1: only the 195 removed filler defaults, so the file was regenerated and committed |
+| `bun run lint` | ok (warnings only), on 1.9.0 and on 1.9.1 |
+| `bun test` in apps/api, with the database | on 1.9.0 (186d427): 219 pass, 1 skip, 0 fail. On 1.9.1 rebased on 377a56b: 232 pass, 1 skip (split-worker, which needs `RUN_JOBS=false`), 0 fail |
+| `tmn doctor` (1.9.1) | exit 0 |
 
 ## Open: worker typecheck on this machine
 
