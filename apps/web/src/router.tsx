@@ -123,6 +123,11 @@ const usageRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/u
   import('./routes/usage').then((module) => module.Route),
 );
 
+const schedulesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/schedules',
+}).lazy(() => import('./routes/schedules').then((module) => module.Route));
+
 const billingRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/billing',
@@ -187,6 +192,7 @@ const routeTree = rootRoute.addChildren([
     bulkRoute,
     keysRoute,
     usageRoute,
+    schedulesRoute,
     billingRoute,
     auditRoute,
     playgroundRoute,
