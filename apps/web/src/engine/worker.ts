@@ -18,6 +18,7 @@ import {
   type MathFont,
   mathCommands,
   mathFont,
+  type Pixels,
   RenderError,
   type ResourceProvider,
 } from '@pageloom/engine';
@@ -146,6 +147,66 @@ async function decodeImages(
     if (bitmap) out.set(id, bitmap);
   }
   return out;
+}
+
+/** Pictures as pixels for the design check's contrast, at most 256 on a side, by asset ID. */
+const pixelCache = new Map<string, Pixels | null>();
+const MOST_PIXEL_SETS = 64;
+const PIXEL_SIDE = 256;
+
+/** Decodes the pictures the check has no pixels for yet; whether any were added. */
+async function addPixels(images: LaidOutDocument['images']): Promise<boolean> {
+  let added = false;
+  for (const { id, data } of images) {
+    if (pixelCache.has(id)) continue;
+    let found: Pixels | null = null;
+    try {
+      const bitmap = await createImageBitmap(new Blob([forPreview(data).slice()]), {
+        colorSpaceConversion: 'none',
+      });
+      const shrink = Math.min(1, PIXEL_SIDE / Math.max(bitmap.width, bitmap.height));
+      const width = Math.max(1, Math.round(bitmap.width * shrink));
+      const height = Math.max(1, Math.round(bitmap.height * shrink));
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(bitmap, 0, 0, width, height);
+        found = { width, height, data: context.getImageData(0, 0, width, height).data };
+      }
+      bitmap.close();
+    } catch {
+      found = null;
+    }
+    if (pixelCache.size >= MOST_PIXEL_SETS) {
+      const [oldest] = pixelCache.keys();
+      if (oldest !== undefined) pixelCache.delete(oldest);
+    }
+    pixelCache.set(id, found);
+    added = true;
+  }
+  return added;
+}
+
+/** The design check of the template as it prints (adr/0161). */
+async function check(request: Extract<EngineRequest, { kind: 'check' }>) {
+  const started = performance.now();
+  const run = async () =>
+    layoutDocument(request.template, request.data, {
+      plugins: builtinPlugins,
+      resources: lazyImages.provider(lazyFonts.provider(await ready())),
+      fontCache,
+      designCheck: { ...request.settings, pixels: (id) => pixelCache.get(id) ?? undefined },
+    });
+  let laidOut = await run();
+  // Text on a picture is judged once its pixels are known: the first time, they are decoded and the
+  // check runs again.
+  if (await addPixels(laidOut.images)) laidOut = await run();
+  post({
+    kind: 'checked',
+    id: request.id,
+    design: laidOut.report.design ?? [],
+    ms: performance.now() - started,
+  });
 }
 
 function failure(error: unknown): EngineFailure {
@@ -446,6 +507,7 @@ scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
   try {
     if (data.kind === 'layout') await layout(data);
     else if (data.kind === 'formula') await formula(data);
+    else if (data.kind === 'check') await check(data);
     else if (data.kind === 'fonts') {
       lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
       // Text set in a stand-in before the list arrived can now load its own font.

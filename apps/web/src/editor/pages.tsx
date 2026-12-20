@@ -9,6 +9,7 @@ import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
 import { focusText } from './a11y';
+import { DesignMarkers } from './check-panel';
 import { previewData } from './data-model';
 import {
   beginMove,
@@ -166,6 +167,7 @@ function Overlay({
           style={{ left: px(box.x), top: px(box.y), width: px(box.width), height: px(box.height) }}
         />
       ))}
+      <DesignMarkers page={index} scale={scale} />
       {selected.map((box) => (
         <div
           key={`s-${box.x}-${box.y}`}
