@@ -3361,15 +3361,16 @@ try {
     await page.getByRole('button', { name: 'Save billing details' }).click();
     await expectVisible(page, 'Prices in INR, paid through razorpay.');
     // Rupees from the country's price list.
-    await expectVisible(page, /5,999\.00/);
-    await page.getByRole('button', { name: 'Choose Pro' }).click();
+    await expectVisible(page, /1,499\.00/);
+    // Starter: the support journey later moves this workspace to Pro.
+    await page.getByRole('button', { name: 'Choose Starter' }).click();
     await page.waitForURL('**/billing/mock-checkout/**');
-    await expectVisible(page, 'Pro plan, monthly');
+    await expectVisible(page, 'Starter plan, monthly');
     await page.getByRole('button', { name: /^Pay / }).click();
     await page.waitForURL('**/billing?checkout=*');
-    await expectVisible(page, 'Paid: Pro plan, monthly. Thank you.');
+    await expectVisible(page, 'Paid: Starter plan, monthly. Thank you.');
     await expectVisible(page, /Paid until/);
-    await page.getByRole('button', { name: 'Pro, current plan' }).waitFor();
+    await page.getByRole('button', { name: 'Starter, current plan' }).waitFor();
     // A declined card changes nothing and says so.
     await page.getByRole('button', { name: 'Buy 1,000 credits' }).click();
     await page.waitForURL('**/billing/mock-checkout/**');
@@ -3378,7 +3379,7 @@ try {
     await expectVisible(page, /did not go through \(failed\)/);
     await page.locator('tbody td', { hasText: 'succeeded' }).first().waitFor();
     await page.getByRole('link', { name: 'Usage' }).click();
-    await page.getByText('pro', { exact: true }).waitFor();
+    await page.getByText('starter', { exact: true }).waitFor();
   });
 
   await journey(
