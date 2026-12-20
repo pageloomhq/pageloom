@@ -67,6 +67,13 @@ const AUDITED: Record<string, string> = {
   // A dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
   'PUT /v1/admin/workspaces/:workspaceId/plan': 'workspace.plan_changed',
+  'PUT /v1/workspaces/:workspaceId/billing/account': 'billing.account_updated',
+  'POST /v1/workspaces/:workspaceId/billing/checkouts': 'billing.checkout_started',
+  'POST /v1/workspaces/:workspaceId/billing/renew': 'billing.checkout_started',
+  'POST /v1/workspaces/:workspaceId/billing/cancel': 'billing.canceled',
+  'POST /v1/workspaces/:workspaceId/billing/resume': 'billing.resumed',
+  // The mock payment page (adr/0167): the outcome is audited as billing.payment_* by the listener.
+  'POST /v1/billing/mock-checkouts/:id': 'billing.payment_succeeded or billing.payment_failed',
   // Anonymous performance samples, not workspace data (adr/0152).
   'POST /v1/rum': 'none: performance samples',
 };

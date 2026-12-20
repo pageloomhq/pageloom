@@ -4,6 +4,7 @@ import { drizzle } from '@temenosjs/drizzle';
 import { createApp, tenantFromPath } from 'temenos';
 import { findApiKey } from './auth/api-keys';
 import { auth } from './auth/auth';
+import { mockPayments } from './common/billing/mock-payments';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
@@ -11,6 +12,7 @@ import { adminRoutes } from './modules/admin/admin.routes';
 import { apiKeysRoutes } from './modules/api-keys/api-keys.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
+import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import { designCheckRoutes } from './modules/design-check/design-check.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
@@ -43,12 +45,16 @@ export const app = createApp({
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
   .use(queue({ process: env.RUN_JOBS }))
   .use(files)
+  // Payments stay mocked until the product is complete (adr/0167).
+  .use(mockPayments({ checkoutUrl: `${env.STUDIO_URL}/billing/mock-checkout` }))
   .use(workspacesRoutes)
   .use(templatesRoutes)
   .use(generateRoutes)
   .use(jobsRoutes)
   .use(creditsRoutes)
   .use(creditsAdminRoutes)
+  .use(catalogueRoutes)
+  .use(billingRoutes)
   .use(auditRoutes)
   .use(webhooksRoutes)
   .use(apiKeysRoutes)

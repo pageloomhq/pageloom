@@ -6,6 +6,7 @@ import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
 import { sealAuditLog } from './modules/audit/audit.service';
+import { billingSweep } from './modules/billing/billing.service';
 import { failStuckJobsCron, renderJob } from './modules/jobs/jobs.service';
 import { rumCleanupCron } from './modules/rum/rum.service';
 import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
@@ -21,7 +22,8 @@ export const worker = createApp({ docs: { enabled: false } })
   .use(webhookListeners)
   .use(sealAuditLog)
   .use(failStuckJobsCron)
-  .use(rumCleanupCron);
+  .use(rumCleanupCron)
+  .use(billingSweep);
 
 if (import.meta.main) {
   if (!env.REDIS_URL)
