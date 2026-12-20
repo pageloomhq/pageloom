@@ -1,0 +1,107 @@
+# Self-hosted Pageloom (build item 5.12b, adr/0191): studio, api, worker, PostgreSQL and Redis.
+#   cp .env.example .env    # fill it in
+#   docker compose -f docker/self-host/compose.yml --env-file docker/self-host/.env up -d
+# Then open PUBLIC_URL. Files are kept in the `files` volume; set S3_BUCKET and S3_ENDPOINT on the
+# api and worker to use a bucket instead. Back up the `postgres` and `files` volumes.
+name: pageloom-self-hosted
+
+x-app: &app
+  image: ${PAGELOOM_API_IMAGE:-pageloom/api:latest}
+  restart: unless-stopped
+  environment: &app-env
+    DATABASE_URL: postgres://pageloom_app:${PAGELOOM_APP_PASSWORD:?}@postgres:5432/pageloom
+    REDIS_URL: redis://redis:6379
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+    BETTER_AUTH_URL: ${PUBLIC_URL:?}
+    STUDIO_URL: ${PUBLIC_URL:?}
+    ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+    STORAGE_DIR: /data/files
+    STORAGE_SECRET: ${STORAGE_SECRET:?}
+    DEPLOYMENT_MODE: self-hosted
+    LICENCE: ${LICENCE:-}
+    RUN_JOBS: "false"
+    # production refuses the mock mail, AI and payment providers (none are live yet, adr/0191);
+    # PAGELOOM_NODE_ENV=development tries the stack out with them.
+    NODE_ENV: ${PAGELOOM_NODE_ENV:-production}
+  volumes:
+    - files:/data/files
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pageloom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: pageloom
+      PAGELOOM_APP_PASSWORD: ${PAGELOOM_APP_PASSWORD:?}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./init-roles.sh:/docker-entrypoint-initdb.d/init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pageloom -d pageloom"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.8.4-alpine
+    restart: unless-stopped
+    # BullMQ requires that queue keys are never evicted.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Applies migrations as the owner role, then exits; the api and worker start after it.
+  migrate:
+    image: ${PAGELOOM_API_IMAGE:-pageloom/api:latest}
+    working_dir: /app/packages/db
+    command: ["bun", "run", "scripts/migrate.ts"]
+    environment:
+      DATABASE_URL: postgres://pageloom:${POSTGRES_PASSWORD:?}@postgres:5432/pageloom
+      PAGELOOM_APP_ROLE: pageloom_app
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *app
+
+  worker:
+    <<: *app
+    command: ["bun", "apps/api/src/worker.ts"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+
+  web:
+    image: ${PAGELOOM_WEB_IMAGE:-pageloom/web:latest}
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:3000
+    ports:
+      - "${PAGELOOM_PORT:-8080}:8080"
+    depends_on:
+      - api
+
+volumes:
+  postgres:
+  redis:
+  files:

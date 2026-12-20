@@ -1,0 +1,6 @@
+apiVersion: v2
+name: pageloom
+description: Self-hosted Pageloom (studio, api, worker). Bring your own PostgreSQL, Redis and storage.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

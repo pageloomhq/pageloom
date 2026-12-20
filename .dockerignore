@@ -1,0 +1,9 @@
+# Build context for docker/self-host (adr/0191): sources only.
+**/node_modules
+**/dist
+**/.turbo
+**/out
+.git
+.env*
+**/*.log
+tests/golden/**/actual
