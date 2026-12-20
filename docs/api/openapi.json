@@ -19863,7 +19863,8 @@
                 "schema": {
                   "type": "object",
                   "required": [
-                    "families"
+                    "families",
+                    "brand"
                   ],
                   "properties": {
                     "families": {
@@ -19971,6 +19972,12 @@
                             }
                           }
                         }
+                      }
+                    },
+                    "brand": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
                       }
                     }
                   }
@@ -20845,7 +20852,8 @@
                           "family",
                           "category",
                           "scripts",
-                          "styles"
+                          "styles",
+                          "preview"
                         ],
                         "properties": {
                           "family": {
@@ -20865,6 +20873,9 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "preview": {
+                            "type": "boolean"
                           }
                         }
                       }
@@ -21659,6 +21670,716 @@
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdFontsLibrary"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/fonts/library/preview": {
+      "get": {
+        "tags": [
+          "Fonts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "A small font file with the letters of a library family's name, drawn in that family (only when the library entry has `preview`).",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not found",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FONT_IN_USE",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FONT_REJECTED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 503,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FONT_LIBRARY_UNAVAILABLE",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdFontsLibraryPreview"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/fonts/brand": {
+      "put": {
+        "tags": [
+          "Fonts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Sets the brand fonts: families every template offers first (built in or in My fonts). Owners and admins only.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "families"
+                ],
+                "properties": {
+                  "families": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "families"
+                ],
+                "properties": {
+                  "families": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "families"
+                ],
+                "properties": {
+                  "families": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 200,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "families"
+                  ],
+                  "properties": {
+                    "families": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not found",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FONT_IN_USE",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FONT_REJECTED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Response for status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 503,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FONT_LIBRARY_UNAVAILABLE",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putV1WorkspacesByWorkspaceIdFontsBrand"
       }
     },
     "/v1/workspaces/{workspaceId}/fonts/{fontId}/content": {

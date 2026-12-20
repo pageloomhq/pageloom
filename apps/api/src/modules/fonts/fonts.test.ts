@@ -56,6 +56,7 @@ const library = Bun.serve({
             subsets: ['latin', 'greek'],
             variants: ['regular', '700'],
             files: { regular: `${base}/regular.ttf`, '700': `${base}/bold.ttf` },
+            menu: `${base}/hebrew.ttf`,
           },
           {
             family: 'Other Mono',
@@ -207,10 +208,19 @@ describe.skipIf(!hasDatabase)('fonts', () => {
           category: 'sans-serif',
           scripts: ['latin', 'greek'],
           styles: ['400', '700'],
+          preview: true,
         },
       ],
       total: 1,
     });
+    // The name preview comes through the API, never from Google in the browser.
+    const preview = await ann.call(`${ws(ann)}/fonts/library/preview?family=Test%20Sans`);
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get('content-type')).toBe('font/ttf');
+    expect((await preview.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    expect((await ann.call(`${ws(ann)}/fonts/library/preview?family=Other%20Mono`)).status).toBe(
+      404,
+    );
     const cyrillic = await json(await ann.call(`${ws(ann)}/fonts/library?script=cyrillic`));
     expect(cyrillic.families.map((f: { family: string }) => f.family)).toEqual(['Other Mono']);
     const alpha = await json(await ann.call(`${ws(ann)}/fonts/library?sort=alpha&limit=2`));
@@ -257,5 +267,38 @@ describe.skipIf(!hasDatabase)('fonts', () => {
     expect((await ann.call(`${ws(ann)}/fonts/library`, { body: { family: 'Nope' } })).status).toBe(
       404,
     );
+  });
+
+  it('keeps brand fonts for the workspace, set by admins only', async () => {
+    const ann = await signUp('Ann');
+    expect((await json(await ann.call(`${ws(ann)}/fonts`))).brand).toEqual([]);
+    const set = await ann.call(`${ws(ann)}/fonts/brand`, {
+      method: 'PUT',
+      body: { families: ['Brand Sans', ' Noto Serif ', 'Brand Sans'] },
+    });
+    expect(set.status).toBe(200);
+    expect(await json(set)).toEqual({ families: ['Brand Sans', 'Noto Serif'] });
+    expect((await json(await ann.call(`${ws(ann)}/fonts`))).brand).toEqual([
+      'Brand Sans',
+      'Noto Serif',
+    ]);
+    const ed = await signUp('Ed');
+    await addMember(ann, ed, 'editor');
+    const asEditor = { ...ed, workspaceId: ann.workspaceId };
+    expect((await json(await asEditor.call(`${ws(asEditor)}/fonts`))).brand).toEqual([
+      'Brand Sans',
+      'Noto Serif',
+    ]);
+    expect(
+      (
+        await asEditor.call(`${ws(asEditor)}/fonts/brand`, {
+          method: 'PUT',
+          body: { families: [] },
+        })
+      ).status,
+    ).toBe(403);
+    // Another workspace has its own.
+    const bob = await signUp('Bob');
+    expect((await json(await bob.call(`${ws(bob)}/fonts`))).brand).toEqual([]);
   });
 });

@@ -46,9 +46,10 @@ async function answer<T>(response: Response): Promise<T> {
     const body = (await response.json().catch(() => ({}))) as {
       code?: string;
       message?: string;
-      error?: { code?: string; message?: string };
+      error?: string | { code?: string; message?: string };
     };
-    const error = body.error ?? body;
+    // The API's errors carry `code` and `message` at the top, `error` being the status text.
+    const error = typeof body.error === 'object' && body.error !== null ? body.error : body;
     throw new ApiError(
       response.status,
       error.code ?? 'HTTP_ERROR',
@@ -206,6 +207,8 @@ export interface LibraryFamily {
   scripts: string[];
   /** Faces as weight and style, such as `400` or `700italic`. */
   styles: string[];
+  /** Whether the API has the letters of the name drawn in the family. */
+  preview?: boolean;
 }
 
 export interface LibraryQuery {
@@ -219,13 +222,28 @@ export interface LibraryQuery {
 
 /** The workspace's fonts (My fonts) and the Google Fonts library (fonts.md, "Font picker"). */
 export const fonts = {
-  list: (workspaceId: string) => api<{ families: FontFamilyInfo[] }>(`${ws(workspaceId)}/fonts`),
+  list: (workspaceId: string) =>
+    api<{ families: FontFamilyInfo[]; brand?: string[] }>(`${ws(workspaceId)}/fonts`),
   library: (workspaceId: string, query: LibraryQuery) =>
     api<{ families: LibraryFamily[]; total: number }>(`${ws(workspaceId)}/fonts/library`, {
       query: query as Query,
     }),
-  add: (workspaceId: string, family: string) =>
-    api<FontFamilyInfo>(`${ws(workspaceId)}/fonts/library`, { body: { family } }),
+  add: (workspaceId: string, family: string, styles?: string[]) =>
+    api<FontFamilyInfo>(`${ws(workspaceId)}/fonts/library`, {
+      body: styles ? { family, styles } : { family },
+    }),
+  upload: (workspaceId: string, file: File) => {
+    const form = new FormData();
+    form.set('file', file);
+    return upload<FontFaceInfo>(`${ws(workspaceId)}/fonts`, form);
+  },
+  setBrand: (workspaceId: string, families: string[]) =>
+    api<{ families: string[] }>(`${ws(workspaceId)}/fonts/brand`, {
+      method: 'PUT',
+      body: { families },
+    }),
+  previewUrl: (workspaceId: string, family: string) =>
+    `${ws(workspaceId)}/fonts/library/preview?family=${encodeURIComponent(family)}`,
   remove: (workspaceId: string, fontId: string) =>
     api<void>(`${ws(workspaceId)}/fonts/${encodeURIComponent(fontId)}`, { method: 'DELETE' }),
   contentUrl: (workspaceId: string, fontId: string) =>

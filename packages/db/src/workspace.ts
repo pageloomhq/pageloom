@@ -19,6 +19,8 @@ export const workspaceSettings = pgTable(
     plan: text('plan').notNull().default('free'),
     /** A `credits.low` webhook is sent when the balance falls below this (adr/0140); 0 turns it off. */
     creditsLowAt: integer('credits_low_at').notNull().default(10),
+    /** Font families every template offers first (fonts.md, brand fonts; adr/0160). */
+    brandFonts: text('brand_fonts').array().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

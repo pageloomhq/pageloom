@@ -66,7 +66,11 @@ export function useFontFamilies(workspaceId: string) {
   const families = [...BUILTIN, ...own.filter((f) => !BUILTIN_FAMILIES.includes(f.family))].sort(
     (a, b) => a.family.localeCompare(b.family),
   );
-  return { families, workspace: data?.families ?? [], query };
+  const known = new Map(families.map((family) => [family.family, family]));
+  // Brand fonts (adr/0160) the workspace still has, in the order the admin chose.
+  const brandNames = data?.brand ?? [];
+  const brand = brandNames.flatMap((name) => known.get(name) ?? []);
+  return { families, brand, brandNames, workspace: data?.families ?? [], query };
 }
 
 /** "Regular only", "Bold", "Bold, italic" (fonts.md, More fonts dialog). */
@@ -75,6 +79,28 @@ export function styleSummary(faces: readonly { weight: number; style: string }[]
   const italic = faces.some((face) => face.style === 'italic');
   if (!bold && !italic) return 'Regular only';
   return [bold && 'Bold', italic && (bold ? 'italic' : 'Italic')].filter(Boolean).join(', ');
+}
+
+/** `400`, `700italic`: the API's name for a face. */
+export const styleKey = (face: { weight: number; style: string }) =>
+  `${face.weight}${face.style === 'italic' ? 'italic' : ''}`;
+
+/** "Bold italic", "Light", "Regular": a face as people name it. */
+export function faceName(face: { weight: number; style: string }): string {
+  const names: Record<number, string> = {
+    100: 'Thin',
+    200: 'Extra light',
+    300: 'Light',
+    400: 'Regular',
+    500: 'Medium',
+    600: 'Semibold',
+    700: 'Bold',
+    800: 'Extra bold',
+    900: 'Black',
+  };
+  const weight = names[face.weight] ?? String(face.weight);
+  if (face.style !== 'italic') return weight;
+  return face.weight === 400 ? 'Italic' : `${weight} italic`;
 }
 
 /** Faces of a Google Fonts family, from `400`, `700italic` and the like. */

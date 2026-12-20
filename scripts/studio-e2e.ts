@@ -32,6 +32,49 @@ const apiPort = port(41_000);
 const webPort = port(51_000);
 const origin = `http://127.0.0.1:${webPort}`;
 
+// Stands in for the Google Fonts Developer API and its file host (build item 4.8).
+const fontFile = (name: string) => readFileSync(join(root, 'assets/fonts', name));
+const fontPort = port(22_000);
+const fontLibrary = Bun.serve({
+  port: fontPort,
+  hostname: '127.0.0.1',
+  fetch(request): Response {
+    const url = new URL(request.url);
+    const base = `http://127.0.0.1:${fontPort}`;
+    if (url.pathname === '/webfonts') {
+      return Response.json({
+        items: [
+          {
+            family: 'Test Serif',
+            category: 'serif',
+            subsets: ['latin'],
+            variants: ['regular', 'italic', '700'],
+            files: {
+              regular: `${base}/NotoSans-Regular.ttf`,
+              italic: `${base}/NotoSans-Italic.ttf`,
+              '700': `${base}/NotoSans-Bold.ttf`,
+            },
+            // Google's menu files hold only the name's letters; any small font does here.
+            menu: `${base}/NotoSansHebrew-Regular.ttf`,
+          },
+          {
+            family: 'Test Hebrew',
+            category: 'sans-serif',
+            subsets: ['hebrew'],
+            variants: ['regular'],
+            files: { regular: `${base}/NotoSansHebrew-Regular.ttf` },
+          },
+        ],
+      });
+    }
+    try {
+      return new Response(fontFile(url.pathname.slice(1).replace(/[^\w.-]/g, '')));
+    } catch {
+      return new Response('missing', { status: 404 });
+    }
+  },
+});
+
 // The api, as it runs live: its own process, Better Auth's address being the studio's.
 const api = Bun.spawn(['bun', 'src/main.ts'], {
   cwd: join(root, 'apps/api'),
@@ -47,6 +90,10 @@ const api = Bun.spawn(['bun', 'src/main.ts'], {
     RATE_LIMIT_PER_MINUTE: '100000',
     STARTING_CREDITS: '100',
     LOG_LEVEL: 'warn',
+    GOOGLE_FONTS_API_KEY: 'e2e-fonts-key',
+    GOOGLE_FONTS_API_URL: `http://127.0.0.1:${fontPort}/webfonts`,
+    GOOGLE_FONTS_FILE_HOSTS: `127.0.0.1:${fontPort}`,
+    ASSET_ALLOW_PRIVATE: 'true',
   },
   stdout: 'ignore',
   stderr: 'inherit',
@@ -91,6 +138,31 @@ async function apiReady() {
 const results: { name: string; ok: boolean; error?: string | undefined }[] = [];
 /** STUDIO_JOURNEYS=text runs only the journeys whose names contain it (after signing up), for local runs. */
 const only = process.env.STUDIO_JOURNEYS;
+
+/** Runs axe (WCAG 2.1 A and AA) on one part of the page; throws with the rules it breaks. */
+async function axeOn(page: Page, selector: string, what: string) {
+  await page.addScriptTag({ path: axePath });
+  const violations = await page.evaluate(async (selector) => {
+    const axe = (
+      window as unknown as {
+        axe: {
+          run: (
+            c: unknown,
+            o: unknown,
+          ) => Promise<{ violations: { id: string; nodes: { target: string[] }[] }[] }>;
+        };
+      }
+    ).axe;
+    const result = await axe.run(
+      { include: [[selector]] },
+      { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    );
+    return result.violations.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    );
+  }, selector);
+  if (violations.length > 0) throw new Error(`axe (${what}): ${violations.join('; ')}`);
+}
 
 async function journey(name: string, page: Page, steps: () => Promise<void>) {
   if (only && !name.includes(only) && !name.startsWith('a new person signs up')) return;
@@ -456,12 +528,67 @@ try {
         .getByText('Brand Sans')
         .waitFor();
       if (await page.getByText(/Could not load/).count()) throw new Error('font did not load');
-      // More fonts: the library is not set up here, which the dialog says; My fonts lists the upload.
+      // More fonts (4.8): names drawn in their fonts, one style added, a brand font, an upload.
       await page.getByRole('button', { name: /^Font:/ }).click();
       await page.getByRole('menuitem', { name: 'More fonts…' }).click();
-      await page.getByText(/not set up/).waitFor();
-      await page.getByRole('region', { name: 'My fonts' }).getByText('Brand Sans').waitFor();
-      await page.getByRole('button', { name: 'OK' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Fonts' });
+      const myFonts = dialog.getByRole('region', { name: 'My fonts' });
+      await myFonts.getByText('Brand Sans').waitFor();
+      await dialog.getByLabel('Search fonts').fill('test');
+      await dialog.getByText('Test Hebrew').waitFor();
+      // Only Test Serif has a name preview; it loads for the row in view.
+      await page.waitForFunction(() =>
+        [...document.fonts].some(
+          (face) => face.family.includes('pl-preview-Test Serif') && face.status === 'loaded',
+        ),
+      );
+      // Arrow keys move between the rows.
+      await dialog.getByRole('checkbox', { name: 'Test Serif' }).focus();
+      await page.keyboard.press('ArrowDown');
+      if (
+        !(await dialog
+          .getByRole('checkbox', { name: 'Test Hebrew' })
+          .evaluate((e) => e === document.activeElement))
+      )
+        throw new Error('arrow keys did not move to the next font');
+      await dialog.getByRole('button', { name: 'Styles of Test Serif' }).click();
+      await dialog.getByRole('checkbox', { name: 'Bold', exact: true }).click();
+      await myFonts.getByText('Test Serif').waitFor();
+      const listed = await page.request.get(`${origin}/v1/workspaces/${workspaceId}/fonts`);
+      const serif = (
+        (await listed.json()) as { families: { family: string; faces: { weight: number }[] }[] }
+      ).families.find((family) => family.family === 'Test Serif');
+      if (serif?.faces.map((face) => face.weight).join() !== '700')
+        throw new Error(`styles: ${JSON.stringify(serif)}`);
+      await dialog.getByRole('checkbox', { name: 'Italic', exact: true }).waitFor();
+      await myFonts.getByRole('button', { name: 'Brand font: Test Serif' }).click();
+      await myFonts
+        .getByRole('button', { name: 'Brand font: Test Serif', pressed: true })
+        .waitFor();
+      await dialog.getByLabel('Font files').setInputFiles({
+        name: 'armenian.ttf',
+        mimeType: 'font/ttf',
+        buffer: readFileSync(join(root, 'assets/fonts/NotoSansArmenian-Regular.ttf')),
+      });
+      await myFonts.getByText('Noto Sans Armenian').waitFor();
+      await dialog.getByLabel('Font files').setInputFiles({
+        name: 'broken.ttf',
+        mimeType: 'font/ttf',
+        buffer: Buffer.from('not a font at all'),
+      });
+      await myFonts.getByText(/^broken\.ttf: (?!Unprocessable)/).waitFor();
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'fonts-dialog.png') });
+      }
+      await axeOn(page, '[role="dialog"]', 'fonts dialog');
+      await dialog.getByRole('button', { name: 'OK' }).click();
+      // Brand fonts come first in the font menu.
+      await page.getByRole('button', { name: /^Font:/ }).click();
+      await page.getByRole('menu').getByText('Brand', { exact: true }).waitFor();
+      await page.getByRole('menuitem', { name: 'Test Serif' }).first().waitFor();
+      // Picking the font in use closes the menu and gives the text its focus back.
+      await page.getByRole('menuitem', { name: 'Brand Sans' }).first().click();
+      await page.getByRole('menu').waitFor({ state: 'hidden' });
       // A mark toggled at the caret goes to the next typed text.
       await page.getByTestId('text-input').press('End');
       await page.getByTestId('text-input').press('Control+i');
@@ -2398,6 +2525,7 @@ try {
 } finally {
   await browser.close();
   web.stop(true);
+  fontLibrary.stop(true);
   api.kill();
 }
 
