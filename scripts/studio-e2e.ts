@@ -3035,6 +3035,62 @@ try {
   );
 
   await journey(
+    'fills the published invoice in a form, sees its page, and downloads the PDF',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Harbour billing' }).first().click();
+      await page.getByRole('link', { name: 'Fill in' }).click();
+      await page.getByRole('heading', { name: 'Fill Harbour billing' }).waitFor();
+      const version = page.getByLabel('Version', { exact: true });
+      if ((await version.inputValue()) !== '1')
+        throw new Error('the fill page did not pick version 1');
+      const form = page.getByRole('form', { name: 'Data for Harbour billing' });
+      // Pressing Create PDF on an empty form shows every problem at its field.
+      await form.getByRole('button', { name: 'Create PDF' }).click();
+      await form.getByText(/problems to fix/).waitFor();
+      const number = form.getByLabel('Number', { exact: true });
+      if ((await number.getAttribute('aria-invalid')) !== 'true') {
+        throw new Error('the missing invoice number is not marked');
+      }
+      await form.getByRole('button', { name: 'Fill with sample data' }).click();
+      await form.getByText(/problems to fix/).waitFor({ state: 'detached' });
+      await page.locator('[data-testid="fill-preview"][data-ready]').waitFor({ timeout: 20_000 });
+      // A wrong number is named at its cell, and the page waits until it is fixed.
+      const qty = form.getByLabel('Qty, row 1', { exact: true });
+      await qty.fill('lots');
+      await form.getByText('1 problem to fix.').waitFor();
+      if ((await qty.getAttribute('aria-invalid')) !== 'true')
+        throw new Error('the bad qty is not marked');
+      await qty.fill('3');
+      await form.getByText(/problem to fix/).waitFor({ state: 'detached' });
+      // Rows are added and removed.
+      const rows = form.locator('[data-field="items"] tbody tr');
+      const before = await rows.count();
+      await form.getByRole('button', { name: 'Add a row' }).click();
+      await form.getByText(/problems? to fix/).waitFor();
+      await form.getByRole('button', { name: `Remove items ${before + 1}` }).click();
+      if ((await rows.count()) !== before) throw new Error('the added row was not removed');
+      await number.fill('INV-2027-001');
+      await axeOn(page, 'main', 'form-fill page');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'fill.png') });
+      }
+      const [download] = await Promise.all([
+        page.waitForEvent('download', { timeout: 30_000 }),
+        form.getByRole('button', { name: 'Create PDF' }).click(),
+      ]);
+      const path = await download.path();
+      const head = Buffer.from(await Bun.file(path).arrayBuffer())
+        .subarray(0, 5)
+        .toString('latin1');
+      if (head !== '%PDF-') throw new Error(`the download is not a PDF (${head})`);
+      await form.getByText('The PDF is downloaded.').waitFor();
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
+  await journey(
     'makes a component, uses it twice, edits it once, and detaches a copy',
     page,
     async () => {

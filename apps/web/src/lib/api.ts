@@ -194,6 +194,22 @@ export const templates = {
       method: 'PUT',
       body: { version },
     }),
+  /** One PDF of a published version, as a file (costs one credit per page). */
+  generate: async (
+    workspaceId: string,
+    templateId: string,
+    input: { version?: number; environment?: Environment; data: unknown; fileName?: string },
+  ): Promise<Blob> => {
+    const response = await fetch(`${tpl(workspaceId, templateId)}/generate`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      // A double press makes one PDF and takes credits once.
+      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) return answer<never>(response);
+    return response.blob();
+  },
   rollback: (workspaceId: string, templateId: string, environment: Environment) =>
     api<Deployment>(`${tpl(workspaceId, templateId)}/environments/${environment}/rollback`, {
       method: 'POST',
