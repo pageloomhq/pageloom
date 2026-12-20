@@ -4,6 +4,7 @@ import { drizzle } from '@temenosjs/drizzle';
 import { createApp, tenantFromPath } from 'temenos';
 import { findApiKey } from './auth/api-keys';
 import { auth } from './auth/auth';
+import { mockAi } from './common/ai/mock-ai';
 import { mockPayments } from './common/billing/mock-payments';
 import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
@@ -12,6 +13,7 @@ import { db } from './database/db';
 import { adminRoutes } from './modules/admin/admin.routes';
 import { apiKeysRoutes, currentKeyRoutes } from './modules/api-keys/api-keys.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
+import { assistantRoutes } from './modules/assistant/assistant.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
@@ -56,6 +58,8 @@ export const app = createApp({
   // Payments stay mocked until the product is complete (adr/0167).
   .use(mockPayments({ checkoutUrl: `${env.STUDIO_URL}/billing/mock-checkout` }))
   .use(mockMail())
+  // The assistant's model (adr/0171): mocked until the product is complete.
+  .use(mockAi())
   .use(workspacesRoutes)
   .use(templatesRoutes)
   .use(generateRoutes)
@@ -83,7 +87,8 @@ export const app = createApp({
   .use(startersRoutes)
   .use(publicLinksRoutes)
   .use(publicFormsRoutes)
-  .use(adminRoutes);
+  .use(adminRoutes)
+  .use(assistantRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

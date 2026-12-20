@@ -31,6 +31,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
 | `/v1/workspaces/:w/delivery-targets` | Email lists and S3 buckets a job's file is sent to (`deliverTo` on jobs and schedules), test sends, `.../jobs/:id/deliveries`; mail carries a download link and one-click unsubscribe (adr/0169) |
 | `GET /v1/key` | The key a request carries (workspace, scopes, test): the connection test of the Zapier, Make and n8n apps in `integrations/` (adr/0170) |
+| `POST /v1/workspaces/:w/templates/:t/assistant` | One turn of the AI template assistant: JSON steps over editor commands, the studio applies them as one undo step; daily turns per plan (adr/0171) |
 
 **For developers:** the reference at `/docs` and in `docs/api/openapi.json` (checked in CI), the guide `docs/api/README.md`, and `@pageloom/sdk` with the `pageloom` CLI and HTML `preview` (adr/0149).
 

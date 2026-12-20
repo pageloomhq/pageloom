@@ -411,6 +411,7 @@ function Editor() {
           pageSize={page ? { width: page.width, height: page.height } : null}
           pages={layout?.pages ?? []}
           workspaceId={workspaceId}
+          templateId={templateId}
         />
       </div>
     </div>

@@ -17,7 +17,7 @@ import {
   TabsTrigger,
 } from '@pageloom/ui';
 import { Trash2 } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { lazy, Suspense, useId, useMemo } from 'react';
 import type { PageInfo } from '../engine/protocol';
 import { CheckCount, CheckPanel } from './check-panel';
 import { detachOne, enterComponent } from './components';
@@ -29,6 +29,9 @@ import { BoundTableProperties, RowsFromData } from './table-data';
 import { TableProperties } from './table-props';
 import { cellAt, tableOf } from './tables';
 import { buildTree, typeLabel } from './tree';
+
+// Loaded when the tab first opens (adr/0171).
+const AssistantPanel = lazy(() => import('./assistant-panel'));
 
 type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
 
@@ -189,10 +192,12 @@ export function RightPanel({
   pageSize,
   pages,
   workspaceId,
+  templateId,
 }: {
   pageSize: { width: number; height: number } | null;
   pages: PageInfo[];
   workspaceId: string;
+  templateId: string;
 }) {
   const tab = useEditor((state) => state.rightTab);
   const setTab = useEditor((state) => state.setRightTab);
@@ -210,6 +215,7 @@ export function RightPanel({
           Check
           <CheckCount />
         </TabsTrigger>
+        <TabsTrigger value="assistant">Assistant</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">
@@ -220,6 +226,11 @@ export function RightPanel({
         </TabsContent>
         <TabsContent value="check">
           <CheckPanel workspaceId={workspaceId} />
+        </TabsContent>
+        <TabsContent value="assistant">
+          <Suspense fallback={<p className="p-3 text-sm text-fg-muted">Opening the assistant…</p>}>
+            <AssistantPanel workspaceId={workspaceId} templateId={templateId} />
+          </Suspense>
         </TabsContent>
       </div>
     </Tabs>

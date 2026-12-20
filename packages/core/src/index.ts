@@ -85,7 +85,20 @@ export {
   setRunMarks,
   type TextTarget,
 } from './commands/inline';
+export {
+  findBlockById,
+  type Outline,
+  type OutlineBlock,
+  templateOutline,
+} from './commands/outline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
+export {
+  MOST_COMMANDS,
+  type NamedCommand,
+  RUNNABLE,
+  RunError,
+  runCommands,
+} from './commands/run';
 export {
   type EnableHeaderVariantArgs,
   enableHeaderVariant,

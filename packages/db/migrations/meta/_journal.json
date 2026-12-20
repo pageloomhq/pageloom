@@ -141,6 +141,13 @@
       "when": 1797779441214,
       "tag": "0019_deliveries",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797781939561,
+      "tag": "0020_assistant",
+      "breakpoints": true
     }
   ]
 }
