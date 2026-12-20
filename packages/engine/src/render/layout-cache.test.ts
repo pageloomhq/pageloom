@@ -86,6 +86,45 @@ describe('layout cache', () => {
     expect(snapshot(second)).toBe(snapshot(first));
   });
 
+  test('the same font file under another ID gets runs that name that ID', async () => {
+    const cache = createLayoutCache();
+    const as = async (id: string) => {
+      const own = await createMemoryResources([
+        await font(id, 'Brand Sans', 'NotoSans-Regular.ttf', ['Latn']),
+      ]);
+      const template = build.template([build.section([build.paragraph('Same text')], {})], {
+        fonts: [{ id: 'body', family: 'Brand Sans', source: 'upload' }],
+      });
+      return layoutDocument(
+        template,
+        {},
+        {
+          plugins: testPlugins,
+          resources: own,
+          fontCache,
+          layoutCache: cache,
+        },
+      );
+    };
+    await as('font-a');
+    const second = await as('font-b');
+    const fresh = await layoutDocument(
+      build.template([build.section([build.paragraph('Same text')], {})], {
+        fonts: [{ id: 'body', family: 'Brand Sans', source: 'upload' }],
+      }),
+      {},
+      {
+        plugins: testPlugins,
+        resources: await createMemoryResources([
+          await font('font-b', 'Brand Sans', 'NotoSans-Regular.ttf', ['Latn']),
+        ]),
+        fontCache,
+      },
+    );
+    expect(snapshot(second)).toBe(snapshot(fresh));
+    expect(snapshot(second)).not.toContain('font-a');
+  });
+
   test('a change to one paragraph sets only that paragraph again', async () => {
     const cache = createLayoutCache();
     const texts = Array.from({ length: 30 }, (_, i) => `paragraph ${i} with some words`);
