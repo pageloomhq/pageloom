@@ -7,7 +7,7 @@ check so you know it worked before moving on.
 |---|---|---|
 | 1 | Basic tools and Git identity | 5 min |
 | 2 | Docker | 10 min |
-| 3 | Bun 1.4.4 | 2 min |
+| 3 | Bun 1.5.0 | 2 min |
 | 4 | PDF viewers for checking output | 5 min |
 | 5 | GitHub access with SSH | 5 min |
 | 6 | Project folder from the kit | 5 min |
@@ -86,14 +86,14 @@ Official reference: docs.docker.com/engine/install/ubuntu
 
 ---
 
-## Part 3 · Bun 1.4.4
+## Part 3 · Bun 1.5.0
 
 ```bash
-curl -fsSL https://bun.sh/install | bash -s "bun-v1.4.4"
+curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"
 source ~/.bashrc
 ```
 
-**Check:** `bun --version` prints `1.4.4`.
+**Check:** `bun --version` prints `1.5.0`.
 
 ---
 
@@ -185,7 +185,7 @@ git push -u origin main
 
 ```text
 What do you know about this project, which skills and slash commands can you
-see, and what is the next build step? Also check that git, bun 1.4.4 and docker
+see, and what is the next build step? Also check that git, bun 1.5.0 and docker
 are available, and that docs/design/README.md and the fonts in assets/fonts exist.
 ```
 

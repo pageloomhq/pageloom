@@ -39,7 +39,7 @@ pageloom-claude-kit/
 
 ## How to use it
 
-1. On Ubuntu, follow `docs/setup-ubuntu.md`. Elsewhere, install Git, Docker, Bun 1.4.4 and Claude Code.
+1. On Ubuntu, follow `docs/setup-ubuntu.md`. Elsewhere, install Git, Docker, Bun 1.5.0 and Claude Code.
 2. Copy everything (including hidden `.claude/`) into your project:
    ```bash
    mkdir -p ~/Projects/pageloom && cp -R pageloom-claude-kit/. ~/Projects/pageloom/

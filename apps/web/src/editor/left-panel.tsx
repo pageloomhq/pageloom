@@ -9,10 +9,9 @@ import {
   walkTemplate,
 } from '@pageloom/core';
 import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/ui';
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { t } from '../i18n';
 import { focusText } from './a11y';
-import { AssetsPanel } from './assets-panel';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
 import { useComponentEdit } from './components';
 import { ComponentsPanel } from './components-panel';
@@ -24,6 +23,11 @@ import { enterRunningHere } from './running';
 import { type LeftTab, useEditor } from './store';
 import { buildTree, type OutlineNode, sectionCanvas, type Tree } from './tree';
 import { ordered } from './typing';
+
+/** Its own chunk: only the Assets tab needs it, and it keeps the editor chunk inside its budget. */
+const AssetsPanel = lazy(() =>
+  import('./assets-panel').then((module) => ({ default: module.AssetsPanel })),
+);
 
 /** Where a new block goes in document mode: after the selected block, else at the end of the section. */
 function flowPosition(
@@ -422,7 +426,9 @@ export function LeftPanel() {
           <DataPanel />
         </TabsContent>
         <TabsContent value="assets">
-          <AssetsPanel />
+          <Suspense fallback={null}>
+            <AssetsPanel />
+          </Suspense>
         </TabsContent>
         <TabsContent value="components">
           <ComponentsPanel />
