@@ -1,7 +1,13 @@
 // The form-fill form (docs/design/data.md, "Form-fill pages"; adr/0163): drawn from `formFromSchema`,
 // with inputs for values, a table for a list of rows, and groups for objects. Problems from `validateData`
 // show at their fields. Used by the studio's fill page and the public form page.
-import { concretePath, type FormField, type JsonValue } from '@pageloom/core';
+import {
+  concretePath,
+  type DataSchemaNode,
+  type FormField,
+  type JsonValue,
+  validateData,
+} from '@pageloom/core';
 import { Button, Checkbox, cn, Input, Label, NativeSelect } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { createContext, useContext, useId } from 'react';
@@ -115,7 +121,9 @@ function ScalarInput({
     );
   } else {
     const text = typeof current === 'string' ? current : current == null ? '' : String(current);
-    const change = (next: string) => set(next === '' ? undefined : next);
+    // A cleared optional text stays an empty string, so a template that shows it still renders.
+    const change = (next: string) =>
+      set(next === '' ? (field.required || field.format ? undefined : '') : next);
     input =
       field.multiline && !cell ? (
         <textarea
@@ -291,6 +299,14 @@ function FieldInput({ field, path, label }: { field: FormField; path: string; la
     );
   }
   return <ScalarInput field={field} path={path} label={label} />;
+}
+
+/** The schema's problems with paths as the form names them (`$` is the record itself). */
+export function formProblems(schema: DataSchemaNode | undefined, data: JsonValue): FormProblem[] {
+  return validateData(schema, data).errors.map((problem) => ({
+    message: problem.message,
+    ...(problem.path && problem.path !== '$' && { path: problem.path }),
+  }));
 }
 
 /** Problems by data path; ones without a path are the record's own. */

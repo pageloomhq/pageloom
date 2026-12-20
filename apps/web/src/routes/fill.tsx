@@ -2,13 +2,7 @@
 // a published version's data schema, checked as it is typed, with the first page drawn by the studio's
 // engine, and a PDF made by the api (one credit per page). The version is production's, else staging's,
 // else the latest.
-import {
-  type DataSchemaNode,
-  emptyRecord,
-  formFromSchema,
-  type JsonValue,
-  validateData,
-} from '@pageloom/core';
+import { type DataSchemaNode, emptyRecord, formFromSchema, type JsonValue } from '@pageloom/core';
 import { Alert, Button, Label, NativeSelect } from '@pageloom/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
@@ -16,22 +10,14 @@ import { ChevronLeft, Download, Eraser, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFontFamilies } from '../editor/font-catalog';
 import { getEngine } from '../engine/shared';
-import { FormFill, type FormProblem } from '../fill/form-fill';
-import { ApiError, assets, templates, type VersionDetail } from '../lib/api';
+import { FormFill, formProblems } from '../fill/form-fill';
+import { ApiError, assets, download, templates, type VersionDetail } from '../lib/api';
 
 /** CSS pixels per point of the drawn page (an A4 page is about 357 px wide). */
 const PREVIEW_SCALE = 0.6;
 
 const failure = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong.';
-
-/** The schema's problems with paths as the form names them (`$` is the record itself). */
-export function formProblems(schema: DataSchemaNode | undefined, data: JsonValue): FormProblem[] {
-  return validateData(schema, data).errors.map((problem) => ({
-    message: problem.message,
-    ...(problem.path && problem.path !== '$' && { path: problem.path }),
-  }));
-}
 
 /** Which version the page fills first: production's, else staging's, else the newest. */
 export function firstVersion(
@@ -142,14 +128,7 @@ function FillForm({
         data,
         fileName: `${name}.pdf`,
       }),
-    onSuccess: (blob) => {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${name.replace(/[^\w.-]+/g, '-')}.pdf`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    },
+    onSuccess: (blob) => download(blob, name),
   });
   const change = (next: JsonValue) => {
     setTouched(true);

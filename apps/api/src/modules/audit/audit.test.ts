@@ -36,6 +36,10 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/public-links': 'public_link.created',
+  'DELETE /v1/workspaces/:workspaceId/public-links/:linkId': 'public_link.revoked',
+  // Like generating from a template: usage and ledger.
+  'POST /v1/public/forms/:token/pdf': 'none: usage and ledger',
   'POST /v1/admin/workspaces/:workspaceId/credits': 'credits.granted',
   'POST /v1/workspaces/:workspaceId/jobs': 'job.started',
   'PATCH /v1/workspaces/:workspaceId/settings': 'workspace.settings_changed',
