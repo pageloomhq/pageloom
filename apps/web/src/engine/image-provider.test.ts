@@ -41,8 +41,14 @@ describe('pictures in the preview', () => {
     expect(asked).toEqual(['/v1/workspaces/w/assets/a1/content']);
     const gone = await provider.image({ kind: 'asset', assetId: 'gone' });
     expect(gone).toMatchObject({ format: 'png', width: 160, height: 120 });
+    // A kept-linked picture loads through the api; one it refuses shows the stand-in.
     const link = await provider.image({ kind: 'url', url: 'https://example.com/a.png' });
-    expect(link).toMatchObject({ width: 160, height: 120 });
+    expect(link).toMatchObject({ width: 4, height: 2 });
+    expect(asked).toContain(
+      `/v1/workspaces/w/assets/linked?url=${encodeURIComponent('https://example.com/a.png')}`,
+    );
+    const page = await provider.image({ kind: 'url', url: 'https://example.com/gone' });
+    expect(page).toMatchObject({ width: 160, height: 120 });
     // Another workspace: files load again, and layouts cached before are not reused.
     const before = provider.hash();
     images.setBase('/v1/workspaces/v/assets');

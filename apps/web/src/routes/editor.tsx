@@ -21,6 +21,7 @@ import { FindBar, openFind, openWordCount, WordCount } from '../editor/find-bar'
 import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
+import { LinkPasteDialog } from '../editor/link-paste';
 import { Pages, useLayout } from '../editor/pages';
 import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
@@ -357,6 +358,7 @@ function Editor() {
       <RunningBar />
       <Problem />
       <Popups />
+      <LinkPasteDialog workspaceId={workspaceId} />
       {formulaBlock && (
         <Suspense fallback={null}>
           <FormulaBlockDialog />

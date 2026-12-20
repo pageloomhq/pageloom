@@ -67,6 +67,10 @@ const fontLibrary = Bun.serve({
         ],
       });
     }
+    // A website's picture, for pasting its link (build item 4.10).
+    if (url.pathname === '/pictures/photo.jpg') {
+      return new Response(readFileSync(join(root, 'tests/golden/image-blocks/assets/photo.jpg')));
+    }
     try {
       return new Response(fontFile(url.pathname.slice(1).replace(/[^\w.-]/g, '')));
     } catch {
@@ -2569,6 +2573,95 @@ try {
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'asset-library.png') });
       }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
+  await journey(
+    "pastes a picture's link: Save a copy, Keep it linked, and a web page's link as text",
+    page,
+    async () => {
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Picture links' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const draftText = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            JSON.stringify(await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()),
+          [workspaceId, templateId] as const,
+        );
+      await page.getByRole('button', { name: 'Add Text' }).click();
+      await saved();
+      const input = page.getByTestId('text-input');
+      const pasteLink = async (link: string) => {
+        await input.evaluate((element, value) => {
+          const transfer = new DataTransfer();
+          transfer.setData('text/plain', value);
+          element.dispatchEvent(
+            new ClipboardEvent('paste', {
+              clipboardData: transfer,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        }, link);
+      };
+      const toEnd = async () => {
+        const guide = await page
+          .locator('[data-page="0"] [data-testid="margin-guide"]')
+          .boundingBox();
+        if (!guide) throw new Error('no margin guide');
+        await page.mouse.click(guide.x + 8, guide.y + 10);
+        await page.getByTestId('caret').waitFor();
+        await input.press('Control+End');
+      };
+      // Save a copy (the default) imports it into the library once.
+      await toEnd();
+      await pasteLink(`http://127.0.0.1:${fontPort}/pictures/photo.jpg`);
+      let ask = page.getByRole('dialog', { name: 'Paste a picture link' });
+      await ask.waitFor();
+      await axeOn(page, '[role="dialog"]', 'paste a picture link');
+      await ask.getByRole('button', { name: 'Save a copy' }).click();
+      await ask.waitFor({ state: 'detached' });
+      await page.getByTestId('picture-frame').waitFor();
+      await saved();
+      // The copy is in the library (the same file uploaded earlier is the same asset) and in the text.
+      const copied = (await draftText()).match(/\{"kind":"asset","assetId":"([^"]+)"\}/)?.[1];
+      const inLibrary = await page.evaluate(
+        async ([w, id]) => (await fetch(`/v1/workspaces/${w}/assets/${id}`)).ok,
+        [workspaceId, copied ?? 'none'] as const,
+      );
+      if (!copied || !inLibrary) throw new Error(`no copy in the library: ${copied}`);
+      // Keep it linked stores the link (only https links can be kept).
+      const kept = 'https://127.0.0.1:9/pictures/kept.png';
+      await toEnd();
+      await pasteLink(kept);
+      ask = page.getByRole('dialog', { name: 'Paste a picture link' });
+      await ask.getByRole('button', { name: 'Keep it linked' }).click();
+      await ask.waitFor({ state: 'detached' });
+      await saved();
+      if (!(await draftText()).includes(`{"kind":"url","url":"${kept}"}`))
+        throw new Error('not kept linked');
+      await page.getByRole('tab', { name: 'Properties' }).click();
+      await page.getByText('Linked: fetched from its link each time a PDF is made.').waitFor();
+      // A web page's link stays text, as a link.
+      await toEnd();
+      await pasteLink('https://example.com/about');
+      await saved();
+      if (!(await draftText()).includes('"link":"https://example.com/about"'))
+        throw new Error('page link not pasted as a link');
       await page.getByRole('link', { name: 'Back to the template' }).click();
     },
   );

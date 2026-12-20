@@ -35,6 +35,23 @@ afterAll(() => site.stop(true));
 const at = (path: string) => `http://localhost:${site.port}${path}`;
 
 describe.skipIf(!hasDatabase)('assets', () => {
+  it('previews a kept-linked picture without storing it, and refuses web pages', async () => {
+    const ann = await signUp('Ann');
+    const linked = (url: string) =>
+      ann.call(`${ws(ann)}/assets/linked?url=${encodeURIComponent(url)}`);
+    const photo = await linked(at('/photo.jpg'));
+    expect(photo.status).toBe(200);
+    expect(photo.headers.get('content-type')).toBe('image/jpeg');
+    expect(new Uint8Array(await photo.arrayBuffer()).slice(0, 2)).toEqual(
+      new Uint8Array([0xff, 0xd8]),
+    );
+    expect((await json(await ann.call(`${ws(ann)}/assets`))).assets).toEqual([]);
+    const page = await linked(at('/page'));
+    expect(page.status).toBe(422);
+    expect(await json(page)).toMatchObject({ details: { code: 'not_an_image' } });
+    expect((await linked(at('/missing'))).status).toBe(422);
+  });
+
   it('uploads, cleans and dedupes an image, and serves each variant', async () => {
     const ann = await signUp('Ann');
     const response = await upload(ann, 'rotated-gps.jpg');

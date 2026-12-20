@@ -1,6 +1,6 @@
 // The asset library's model (build item 4.10, images milestone I4): which pictures a template uses,
 // how big a picture starts on a design canvas, and putting or swapping a library picture in.
-import { type Block, type TemplateDocument, updateBlock } from '@pageloom/core';
+import { type Block, type ImageSource, type TemplateDocument, updateBlock } from '@pageloom/core';
 import type { AssetInfo } from '../lib/api';
 import { newId } from './catalog';
 import { placeBlock } from './left-panel';
@@ -39,26 +39,31 @@ export function startSize(asset: Pick<AssetInfo, 'width' | 'height'>): { w: numb
   return { w: round(w), h: round(h) };
 }
 
-/** A new picture block showing an asset. */
-export function pictureBlock(id: string, assetId: string): Block {
-  return { id, t: 'image', source: { kind: 'asset', assetId }, alt: '' };
+/** A new picture block. */
+export function pictureBlock(id: string, source: ImageSource): Block {
+  return { id, t: 'image', source, alt: '' };
 }
 
 /**
- * Puts a library picture in: at the caret when the text has one (document mode), else where the Add
- * panel puts blocks (on the canvas in design mode). Selects it; false if there was nowhere to put it.
+ * Puts a picture in: at the caret when the text has one (document mode), else where the Add panel
+ * puts blocks (on the canvas in design mode, `size` big). Selects it; false if there was nowhere.
  */
-export function insertAsset(asset: Pick<AssetInfo, 'id' | 'width' | 'height'>): boolean {
+export function insertPictureSource(source: ImageSource, size: { w: number; h: number }): boolean {
   const { template, text, mode } = useEditor.getState();
   if (!template) return false;
   if (text && mode === 'document') {
-    const added = insertBlockAtCaret((id) => pictureBlock(id, asset.id));
+    const added = insertBlockAtCaret((id) => pictureBlock(id, source));
     if (!added) return false;
     useEditor.getState().setText(null);
     useEditor.getState().select(added);
     return true;
   }
-  return placeBlock(pictureBlock(newId(template), asset.id), startSize(asset));
+  return placeBlock(pictureBlock(newId(template), source), size);
+}
+
+/** Puts a library picture in (see `insertPictureSource`), at its start size on a canvas. */
+export function insertAsset(asset: Pick<AssetInfo, 'id' | 'width' | 'height'>): boolean {
+  return insertPictureSource({ kind: 'asset', assetId: asset.id }, startSize(asset));
 }
 
 /** The selected block, when it is a picture. */

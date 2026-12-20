@@ -8,6 +8,7 @@ import { AssetError as CleanError, cleanInThread } from '@pageloom/worker/assets
 import { and, desc, eq, ilike, inArray, isNull, lt, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, storage, transaction } from 'temenos';
 import { audit } from '../../common/audit';
+import { fetchImage } from '../../common/prepare';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { type Asset, AssetError, type AssetPage, type AssetQuery } from './assets.schema';
@@ -315,6 +316,19 @@ export const assetsService = {
       name: name ?? nameFromUrl(url),
       source: 'url-import',
       sourceUrl: url,
+    });
+  },
+
+  /** A linked picture's cleaned bytes (JPEG or PNG), fetched as generation fetches it. */
+  async linked(url: string): Promise<Response> {
+    const data = await fetchImage(url, undefined);
+    const jpeg = data[0] === 0xff && data[1] === 0xd8;
+    return new Response(data, {
+      headers: {
+        'content-type': jpeg ? 'image/jpeg' : 'image/png',
+        'cache-control': 'private, max-age=300',
+        'x-content-type-options': 'nosniff',
+      },
     });
   },
 
