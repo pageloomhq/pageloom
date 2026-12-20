@@ -17,6 +17,8 @@ export interface Place {
   index?: number;
   /** Header, footer, underlay or overlay, rather than the body. */
   area: 'body' | 'header' | 'footer' | 'underlay' | 'overlay' | 'component';
+  /** The component holding the block, for `component`. */
+  component?: string;
 }
 
 export interface Tree {
@@ -63,6 +65,7 @@ export const typeLabel = (type: string) => TYPE_LABELS[type] ?? type;
 
 /** A short preview of a block's own text, if it has any. */
 function snippet(block: Block): string {
+  if (block.t === 'component') return (block as { ref: string }).ref;
   const runs = (block as { runs?: { r: string; text?: string; path?: string }[] }).runs;
   if (!runs) return '';
   const text = runs
@@ -115,6 +118,7 @@ export function buildTree(template: TemplateDocument): Tree {
         : area === 'header' || area === 'footer' || area === 'underlay' || area === 'overlay'
           ? area
           : 'body',
+      ...(inComponent && { component: sectionIndex as unknown as string }),
       ...(onCanvas && { canvas: parent.node.id, index: trail.at(-2) as number }),
     };
     if (!places.has(block.id)) places.set(block.id, place);

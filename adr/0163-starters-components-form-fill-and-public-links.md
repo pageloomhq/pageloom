@@ -39,8 +39,10 @@ studio, 4.12d public links.
   new IDs takes its place), delete a component that nothing uses, and edit one.
 - Editing a component shows its blocks alone on a page of the template's first section, with the same editor
   (typing, formatting, tables); leaving writes them back as one undo step, and every instance follows.
-- The pure functions behind these live in `@pageloom/core` (`createComponent`, `insertComponent`,
-  `renameComponent`, `detachComponent`, `deleteComponent`), so undo and AI share them.
+- The pure functions behind these live in `@pageloom/core` (`createComponent`, `renameComponent`,
+  `detachComponent`, `deleteComponent`, `componentUses`; an instance is added with `insertBlock`), so undo
+  and AI share them. On the page an instance is picked as one block (the bounds of the engine's copies,
+  whose IDs end `@<instance>`), and a double click on it edits the component.
 
 ### Form fill (4.12c)
 

@@ -10,7 +10,7 @@ export interface BlockKind {
   /** Why it can't be added yet. */
   later?: string;
   /** Added from another panel instead: pictures come from the asset library. */
-  picker?: 'assets';
+  picker?: 'assets' | 'components';
   /** Size on a design canvas, in points. */
   size: { w: number; h: number };
 }
@@ -147,7 +147,7 @@ export const BLOCK_KINDS: BlockKind[] = [
   {
     id: 'component',
     label: 'Component',
-    later: 'Components come with the components editor.',
+    picker: 'components',
     size: { w: 0, h: 0 },
   },
 ];

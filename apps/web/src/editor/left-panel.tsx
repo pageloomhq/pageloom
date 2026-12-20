@@ -13,6 +13,8 @@ import { useMemo } from 'react';
 import { focusText } from './a11y';
 import { AssetsPanel } from './assets-panel';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
+import { useComponentEdit } from './components';
+import { ComponentsPanel } from './components-panel';
 import { CalculationsEditor, SampleEditor, SchemaEditor } from './data-panel';
 import { modelText } from './find';
 import { pageMarginsOf } from './page-setup';
@@ -30,7 +32,11 @@ function flowPosition(
   section: number,
 ): Position {
   const place = selection ? tree.places.get(selection) : undefined;
-  if (selection && place && !place.canvas && place.area === 'body') return { after: selection };
+  const editing = useComponentEdit.getState().editing;
+  if (selection && place && !place.canvas && place.area === (editing ? 'component' : 'body'))
+    return { after: selection };
+  // While a component is edited, new blocks go into it.
+  if (editing) return { parent: { component: editing } };
   return { parent: { section: template.sections[section]?.id as string } };
 }
 
@@ -54,7 +60,7 @@ export function placeBlock(block: Block, size: { w: number; h: number }, flowOnl
     template.sections.findIndex((s) => s.id === section),
   );
   const id = block.id;
-  if (mode === 'design' && !flowOnly) {
+  if (mode === 'design' && !flowOnly && !useComponentEdit.getState().editing) {
     const place = selection ? tree.places.get(selection) : undefined;
     const canvas = place?.canvas ?? sectionCanvas(template, place?.section ?? sectionIndex);
     if (!canvas) {
@@ -356,11 +362,13 @@ export function LeftPanel() {
       className="flex min-h-0 flex-col border-r bg-surface"
       aria-label="Left panel"
     >
-      <TabsList className="m-2">
+      {/* Five tabs wrap onto a second line in the narrow panel. */}
+      <TabsList className="m-2 h-auto flex-wrap justify-start">
         <TabsTrigger value="add">Add</TabsTrigger>
         <TabsTrigger value="outline">Outline</TabsTrigger>
         <TabsTrigger value="data">Data</TabsTrigger>
         <TabsTrigger value="assets">Assets</TabsTrigger>
+        <TabsTrigger value="components">Components</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="add">
@@ -374,6 +382,9 @@ export function LeftPanel() {
         </TabsContent>
         <TabsContent value="assets">
           <AssetsPanel />
+        </TabsContent>
+        <TabsContent value="components">
+          <ComponentsPanel />
         </TabsContent>
       </div>
     </Tabs>

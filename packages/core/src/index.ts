@@ -19,6 +19,18 @@ export {
   setCanvasItem,
   ungroupCanvasItems,
 } from './commands/canvas';
+export {
+  type CreateComponentArgs,
+  componentUses,
+  createComponent,
+  type DeleteComponentArgs,
+  type DetachComponentArgs,
+  deleteComponent,
+  detachComponent,
+  MOST_COMPONENT_NAME,
+  type RenameComponentArgs,
+  renameComponent,
+} from './commands/components';
 export { calculationProblem, setTemplateData, type TemplateDataArgs } from './commands/data';
 export {
   type DeleteTextArgs,
