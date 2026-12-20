@@ -24,6 +24,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/assets` | Upload an image (`/import` copies one from a link); list, content by variant, soft delete (adr/0142); payload images and `maxDpi` prepared before each render (adr/0143); PDFs for section backgrounds (adr/0146) |
 | `POST /v1/workspaces/:w/webhooks` | Endpoints for job, template and credit events (key events with keys); signed, retried 3 days, replay (adr/0140) |
 | `GET /v1/billing/catalogue`, `GET/PUT /v1/workspaces/:w/billing...` | Prices by country; plan, account, checkouts, renew, cancel (adr/0167) |
+| `POST /v1/workspaces/:w/spreadsheets/read` | CSV or .xlsx to a template's records: mapping, grouping, data problems; then `POST .../jobs` (adr/0168) |
 | `GET /v1/workspaces/:w/credits`, `.../usage` | Balance, plan, ledger and usage (adr/0138); `POST /v1/admin/workspaces/:w/credits` grants |
 | `POST /v1/workspaces/:w/api-keys` | `sk_live_`/`sk_test_` keys: scopes, environment pin, renew with grace, revoke (adr/0141) |
 | `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
