@@ -774,7 +774,6 @@
   "ed.catalog.chart": "चार्ट",
   "ed.catalog.chartsNeedTheData": "चार्ट के लिए डेटा पैनल चाहिए।",
   "ed.catalog.signature": "हस्ताक्षर",
-  "ed.catalog.signatureFieldsNeedThe": "हस्ताक्षर फ़ील्ड के लिए डेटा पैनल चाहिए।",
   "ed.catalog.address": "पता",
   "ed.catalog.addressesNeedTheData": "पतों के लिए डेटा पैनल चाहिए।",
   "ed.catalog.component": "कंपोनेंट",
@@ -1422,5 +1421,16 @@
   "ed.languages.empty": "(खाली)",
   "ed.languages.textIn": "{text}, {language} में",
   "ed.leftPanel.languages": "भाषाएँ",
-  "ed.leftPanel.opening": "खुल रहा है…"
+  "ed.leftPanel.opening": "खुल रहा है…",
+  "ed.catalog.formField": "फ़ॉर्म फ़ील्ड",
+  "ed.field.kindText": "टेक्स्ट की एक पंक्ति",
+  "ed.field.kindMultiline": "टेक्स्ट की कई पंक्तियाँ",
+  "ed.field.kindCheckbox": "चेक बॉक्स",
+  "ed.field.kindChoice": "सूची में से चुनाव",
+  "ed.field.dataField": "डेटा फ़ील्ड",
+  "ed.field.label": "स्क्रीन रीडर के लिए लेबल",
+  "ed.field.kind": "प्रकार",
+  "ed.field.choices": "विकल्प, हर पंक्ति में एक",
+  "ed.field.required": "आवश्यक",
+  "ed.field.readOnly": "केवल पढ़ने के लिए"
 }

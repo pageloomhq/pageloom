@@ -256,7 +256,19 @@ export const block = union(
   ),
   object<Content<'signature' | 'formField'>>()(
     { id, t: oneOfStrings('signature', 'formField'), field: nonEmpty },
-    { ...baseOptional, kind: nonEmpty },
+    {
+      ...baseOptional,
+      kind: nonEmpty,
+      // Fillable fields (adr/0176).
+      label: nonEmpty,
+      options: list(string),
+      width: positive,
+      height: positive,
+      required: boolean,
+      readOnly: boolean,
+      maxLength: integer(1, 100_000),
+      fontSize: number,
+    },
   ),
   object<Content<'chart'>>()(
     { id, t: literal('chart'), kind: oneOfStrings('bar', 'line', 'pie'), binding: nonEmpty },

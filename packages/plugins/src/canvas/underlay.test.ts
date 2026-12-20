@@ -81,7 +81,7 @@ describe('underlay and overlay', () => {
       id: 'u',
       t: 'if',
       when: 'false',
-      children: [{ id: 'q', t: 'signature', field: 'x' }],
+      children: [{ id: 'q', t: 'chart', kind: 'bar', binding: 'x' }],
     };
     await expect(set({ underlay: [item(unknown as never as Block)] })).rejects.toThrow();
   });

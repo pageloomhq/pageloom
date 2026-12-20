@@ -4851,6 +4851,38 @@
             "kind": {
               "minLength": 1,
               "type": "string"
+            },
+            "label": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "width": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "height": {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "readOnly": {
+              "type": "boolean"
+            },
+            "maxLength": {
+              "minimum": 1,
+              "maximum": 100000,
+              "type": "integer"
+            },
+            "fontSize": {
+              "type": "number"
             }
           }
         },

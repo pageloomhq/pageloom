@@ -3,6 +3,8 @@
 import {
   type Color,
   type DisplayList,
+  FORM_FIELD_KINDS,
+  type FormFieldSpec,
   type GlyphRun,
   type Paint,
   type PathData,
@@ -275,6 +277,14 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         else checkName(command.target.blockId);
         break;
       }
+      case 'field': {
+        if (turned.at(-1)) throw new PdfError('a form field cannot stand under a transform');
+        const { x, y, width, height } = command.rect;
+        checkNumbers(x, y, x + width, y + height);
+        checkField(command.field);
+        for (const run of command.field.lines ?? []) checkRun(run);
+        break;
+      }
       default:
         throw new PdfError(`${command.op} is not supported yet`);
     }
@@ -288,6 +298,35 @@ const MOST_NESTED = 256;
 /** The most columns or rows one table cell may span. */
 const MOST_SPAN = 1000;
 const LONGEST_TEXT = 4096;
+
+/** The most choices of one choice field. */
+const MOST_OPTIONS = 500;
+
+/** A form field's settings (adr/0176): its name is one part of a PDF field name, so has no dot. */
+function checkField(field: FormFieldSpec): void {
+  if (!(FORM_FIELD_KINDS as readonly string[]).includes(field.kind)) {
+    throw new PdfError(`${field.kind} is not a form field kind`);
+  }
+  if (field.name === '' || field.name.length > 200 || field.name.includes('.')) {
+    throw new PdfError('a form field needs a name of 1 to 200 characters without a dot');
+  }
+  checkText(field.name, 'a form field name');
+  if (field.value !== undefined) checkText(field.value, 'a form field value');
+  if (field.label !== undefined) checkText(field.label, 'a form field label');
+  const options = field.options ?? [];
+  if (options.length > MOST_OPTIONS)
+    throw new PdfError(`a choice field has more than ${MOST_OPTIONS} choices`);
+  for (const option of options) checkText(option, 'a choice');
+  if (
+    field.maxLength !== undefined &&
+    (!Number.isInteger(field.maxLength) || field.maxLength < 1)
+  ) {
+    throw new PdfError('a form field takes at least one character');
+  }
+  if (field.fontSize !== undefined && (!(field.fontSize >= 4) || field.fontSize > 72)) {
+    throw new PdfError('a form field has text of 4 to 72 points');
+  }
+}
 
 /** Text that a tag holds is whole characters and not very long. */
 function checkText(text: string, what: string): void {

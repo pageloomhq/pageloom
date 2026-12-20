@@ -23,6 +23,7 @@ import { t } from '../i18n';
 import { CheckCount, CheckPanel } from './check-panel';
 import { detachOne, enterComponent } from './components';
 import { ArrangeSection, ItemSettings } from './design-tools';
+import { FieldProperties } from './field-props';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
 import { type RightTab, useEditor } from './store';
@@ -123,6 +124,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
         </div>
       )}
       {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
+      {(block.t === 'formField' || block.t === 'signature') && <FieldProperties block={block} />}
       {block.t === 'formula' && (
         <Button
           variant="outline"
