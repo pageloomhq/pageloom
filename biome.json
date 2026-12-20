@@ -13,7 +13,8 @@
       "!tests/golden",
       "!packages/core/schema",
       "!**/*.md",
-      "!apps/worker/test-files"
+      "!apps/worker/test-files",
+      "!deploy/helm/*/templates"
     ]
   },
   "formatter": {

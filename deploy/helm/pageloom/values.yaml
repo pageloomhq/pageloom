@@ -1,0 +1,63 @@
+# Self-hosted Pageloom (build item 5.12b, adr/0191). PostgreSQL 16+, Redis (noeviction) and either a
+# bucket or a shared volume are yours to run; this chart runs the studio, the api, the worker and
+# the migrations.
+image:
+  api: pageloom/api:latest
+  web: pageloom/web:latest
+  pullPolicy: IfNotPresent
+# Registry credentials for the private registry, as an existing docker-registry Secret.
+imagePullSecrets: []
+
+# The address people open the studio at (scheme and host).
+publicUrl: https://pageloom.example.com
+
+# One Secret you create (kubectl create secret generic pageloom --from-env-file=...), holding:
+#   DATABASE_URL        postgres://pageloom_app:...@host:5432/pageloom (the app role, not the owner)
+#   MIGRATE_DATABASE_URL postgres://pageloom:...@host:5432/pageloom   (the owner, for migrations)
+#   REDIS_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY, STORAGE_SECRET, LICENCE
+#   and, with a bucket, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY
+existingSecret: pageloom
+
+# The role the api connects as; the migrations grant it access.
+appRole: pageloom_app
+
+# production refuses the mock mail, AI and payment providers, none of which are live yet.
+nodeEnv: production
+
+storage:
+  # With a bucket, files go there; without, to a volume every api and worker pod mounts.
+  s3:
+    bucket: ""
+    endpoint: ""
+    region: us-east-1
+  volume:
+    size: 20Gi
+    storageClassName: ""
+    # Several pods share it, so it must be ReadWriteMany unless everything runs as one replica.
+    accessMode: ReadWriteMany
+
+api:
+  replicas: 2
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 2Gi }
+worker:
+  replicas: 2
+  renderThreads: 2
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 4Gi }
+web:
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+extraEnv: []
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: pageloom.example.com
+  tls: []
