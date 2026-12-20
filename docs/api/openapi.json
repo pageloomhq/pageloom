@@ -6211,6 +6211,583 @@
         "operationId": "getV1WorkspacesByWorkspaceIdTemplatesByTemplateIdResolve"
       }
     },
+    "/v1/workspaces/{workspaceId}/templates/{templateId}/check": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Lints the draft and lays it out with its sample data for the design check (adr/0161): contrast, text size, picture resolution, page edges, overlaps, fonts, alternative text, placeholders and shrunk text. Free; errors stop publishing.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "lint",
+                    "design",
+                    "errors",
+                    "settings"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "lint": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "code",
+                          "severity",
+                          "message"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "design": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "code",
+                          "rule",
+                          "severity",
+                          "measured",
+                          "threshold",
+                          "message",
+                          "fix"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "rule": {
+                            "type": "string"
+                          },
+                          "severity": {
+                            "type": "string",
+                            "enum": [
+                              "error",
+                              "warning"
+                            ]
+                          },
+                          "strong": {
+                            "type": "boolean"
+                          },
+                          "blockId": {
+                            "type": "string"
+                          },
+                          "page": {
+                            "description": "Index of the page, from 0.",
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "default": 0,
+                                "type": "string"
+                              },
+                              {
+                                "description": "Index of the page, from 0.",
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "rect": {
+                            "type": "object",
+                            "required": [
+                              "x",
+                              "y",
+                              "width",
+                              "height"
+                            ],
+                            "properties": {
+                              "x": {
+                                "type": "number"
+                              },
+                              "y": {
+                                "type": "number"
+                              },
+                              "width": {
+                                "type": "number"
+                              },
+                              "height": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "measured": {
+                            "type": "number"
+                          },
+                          "threshold": {
+                            "type": "number"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "fix": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "code",
+                          "message",
+                          "stage"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "pages": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "settings": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "properties": {
+                        "medium": {
+                          "type": "string",
+                          "enum": [
+                            "document",
+                            "print",
+                            "screen"
+                          ]
+                        },
+                        "off": {
+                          "uniqueItems": true,
+                          "description": "Rules that are not run.",
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "contrast",
+                              "text_size",
+                              "image_dpi",
+                              "off_page",
+                              "edge",
+                              "overlap",
+                              "fonts",
+                              "alt_text",
+                              "placeholder",
+                              "shrunk"
+                            ]
+                          }
+                        },
+                        "contrast": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "properties": {
+                            "normal": {
+                              "minimum": 1,
+                              "maximum": 21,
+                              "type": "number"
+                            },
+                            "large": {
+                              "minimum": 1,
+                              "maximum": 21,
+                              "type": "number"
+                            },
+                            "error": {
+                              "minimum": 1,
+                              "maximum": 21,
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "textSize": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "minimum": 1,
+                              "maximum": 72,
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "imageDpi": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "properties": {
+                            "warn": {
+                              "minimum": 1,
+                              "maximum": 2400,
+                              "type": "number"
+                            },
+                            "strong": {
+                              "minimum": 1,
+                              "maximum": 2400,
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "edge": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "properties": {
+                            "distance": {
+                              "minimum": 0,
+                              "maximum": 144,
+                              "description": "Points.",
+                              "type": "number"
+                            }
+                          }
+                        },
+                        "fonts": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "properties": {
+                            "families": {
+                              "minimum": 1,
+                              "maximum": 50,
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "minimum": 1,
+                                  "maximum": 50,
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "styles": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "minimum": 1,
+                                  "maximum": 100,
+                                  "type": "integer"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "shrunk": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "minimum": 0,
+                              "maximum": 1,
+                              "type": "number"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "PIN_ONE",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "NOT_DEPLOYED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT_CHANGED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postV1WorkspacesByWorkspaceIdTemplatesByTemplateIdCheck"
+      }
+    },
     "/v1/workspaces/{workspaceId}/templates/{templateId}/validate": {
       "post": {
         "tags": [
@@ -24431,522 +25008,6 @@
           }
         },
         "operationId": "putV1WorkspacesByWorkspaceIdDesign-check"
-      }
-    },
-    "/v1/workspaces/{workspaceId}/templates/{templateId}/check": {
-      "post": {
-        "tags": [
-          "Design check"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "description": "Lints the draft and lays it out with its sample data for the design check: contrast, text size, picture resolution, page edges, overlaps, fonts, alternative text, placeholders and shrunk text. Free; errors stop publishing.",
-        "parameters": [
-          {
-            "name": "workspaceId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "templateId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response for status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "ok",
-                    "lint",
-                    "design",
-                    "errors",
-                    "settings"
-                  ],
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "lint": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "code",
-                          "severity",
-                          "message"
-                        ],
-                        "properties": {
-                          "code": {
-                            "type": "string"
-                          },
-                          "severity": {
-                            "type": "string"
-                          },
-                          "message": {
-                            "type": "string"
-                          },
-                          "path": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "design": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "code",
-                          "rule",
-                          "severity",
-                          "measured",
-                          "threshold",
-                          "message",
-                          "fix"
-                        ],
-                        "properties": {
-                          "code": {
-                            "type": "string"
-                          },
-                          "rule": {
-                            "type": "string"
-                          },
-                          "severity": {
-                            "type": "string",
-                            "enum": [
-                              "error",
-                              "warning"
-                            ]
-                          },
-                          "strong": {
-                            "type": "boolean"
-                          },
-                          "blockId": {
-                            "type": "string"
-                          },
-                          "page": {
-                            "description": "Index of the page, from 0.",
-                            "anyOf": [
-                              {
-                                "format": "integer",
-                                "default": 0,
-                                "type": "string"
-                              },
-                              {
-                                "description": "Index of the page, from 0.",
-                                "type": "integer"
-                              }
-                            ]
-                          },
-                          "rect": {
-                            "type": "object",
-                            "required": [
-                              "x",
-                              "y",
-                              "width",
-                              "height"
-                            ],
-                            "properties": {
-                              "x": {
-                                "type": "number"
-                              },
-                              "y": {
-                                "type": "number"
-                              },
-                              "width": {
-                                "type": "number"
-                              },
-                              "height": {
-                                "type": "number"
-                              }
-                            }
-                          },
-                          "measured": {
-                            "type": "number"
-                          },
-                          "threshold": {
-                            "type": "number"
-                          },
-                          "message": {
-                            "type": "string"
-                          },
-                          "fix": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "errors": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "code",
-                          "message",
-                          "stage"
-                        ],
-                        "properties": {
-                          "code": {
-                            "type": "string"
-                          },
-                          "message": {
-                            "type": "string"
-                          },
-                          "path": {
-                            "type": "string"
-                          },
-                          "stage": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    },
-                    "pages": {
-                      "anyOf": [
-                        {
-                          "format": "integer",
-                          "default": 0,
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "settings": {
-                      "additionalProperties": false,
-                      "type": "object",
-                      "properties": {
-                        "medium": {
-                          "type": "string",
-                          "enum": [
-                            "document",
-                            "print",
-                            "screen"
-                          ]
-                        },
-                        "off": {
-                          "uniqueItems": true,
-                          "description": "Rules that are not run.",
-                          "type": "array",
-                          "items": {
-                            "type": "string",
-                            "enum": [
-                              "contrast",
-                              "text_size",
-                              "image_dpi",
-                              "off_page",
-                              "edge",
-                              "overlap",
-                              "fonts",
-                              "alt_text",
-                              "placeholder",
-                              "shrunk"
-                            ]
-                          }
-                        },
-                        "contrast": {
-                          "additionalProperties": false,
-                          "type": "object",
-                          "properties": {
-                            "normal": {
-                              "minimum": 1,
-                              "maximum": 21,
-                              "type": "number"
-                            },
-                            "large": {
-                              "minimum": 1,
-                              "maximum": 21,
-                              "type": "number"
-                            },
-                            "error": {
-                              "minimum": 1,
-                              "maximum": 21,
-                              "type": "number"
-                            }
-                          }
-                        },
-                        "textSize": {
-                          "additionalProperties": false,
-                          "type": "object",
-                          "properties": {
-                            "min": {
-                              "minimum": 1,
-                              "maximum": 72,
-                              "type": "number"
-                            }
-                          }
-                        },
-                        "imageDpi": {
-                          "additionalProperties": false,
-                          "type": "object",
-                          "properties": {
-                            "warn": {
-                              "minimum": 1,
-                              "maximum": 2400,
-                              "type": "number"
-                            },
-                            "strong": {
-                              "minimum": 1,
-                              "maximum": 2400,
-                              "type": "number"
-                            }
-                          }
-                        },
-                        "edge": {
-                          "additionalProperties": false,
-                          "type": "object",
-                          "properties": {
-                            "distance": {
-                              "minimum": 0,
-                              "maximum": 144,
-                              "description": "Points.",
-                              "type": "number"
-                            }
-                          }
-                        },
-                        "fonts": {
-                          "additionalProperties": false,
-                          "type": "object",
-                          "properties": {
-                            "families": {
-                              "minimum": 1,
-                              "maximum": 50,
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "minimum": 1,
-                                  "maximum": 50,
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            "styles": {
-                              "minimum": 1,
-                              "maximum": 100,
-                              "anyOf": [
-                                {
-                                  "format": "integer",
-                                  "default": 0,
-                                  "type": "string"
-                                },
-                                {
-                                  "minimum": 1,
-                                  "maximum": 100,
-                                  "type": "integer"
-                                }
-                              ]
-                            }
-                          }
-                        },
-                        "shrunk": {
-                          "additionalProperties": false,
-                          "type": "object",
-                          "properties": {
-                            "min": {
-                              "minimum": 0,
-                              "maximum": 1,
-                              "type": "number"
-                            }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation failed: every failing field is listed in `fields`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Validation failed: every failing field is listed in `fields`",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId",
-                    "fields"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 400,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "VALIDATION_FAILED",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "fields": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "path",
-                          "message"
-                        ],
-                        "properties": {
-                          "path": {
-                            "type": "string"
-                          },
-                          "message": {
-                            "type": "string"
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not logged in",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Not logged in",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 401,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "UNAUTHORIZED",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Not found",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 404,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "NOT_FOUND",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
-                  "type": "object",
-                  "required": [
-                    "statusCode",
-                    "error",
-                    "message",
-                    "code",
-                    "requestId"
-                  ],
-                  "properties": {
-                    "statusCode": {
-                      "const": 500,
-                      "type": "number"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    },
-                    "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
-                      "type": "string"
-                    },
-                    "requestId": {
-                      "type": "string"
-                    },
-                    "details": {}
-                  }
-                }
-              }
-            }
-          }
-        },
-        "operationId": "postV1WorkspacesByWorkspaceIdTemplatesByTemplateIdCheck"
       }
     },
     "/v1/workspaces/{workspaceId}/html/render": {

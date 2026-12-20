@@ -1,5 +1,11 @@
 import { t } from 'temenos';
-import { LintIssue } from '../templates/templates.schema';
+
+const LintIssue = t.Object({
+  code: t.String(),
+  severity: t.String(),
+  message: t.String(),
+  path: t.Optional(t.String()),
+});
 
 const ratio = t.Number({ minimum: 1, maximum: 21 });
 

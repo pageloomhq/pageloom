@@ -1,5 +1,7 @@
 import { type RouteGuard, routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { DesignCheck } from '../design-check/design-check.schema';
+import { designCheckService } from '../design-check/design-check.service';
 import {
   Deploy,
   Deployment,
@@ -123,4 +125,18 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
     '/:templateId/resolve',
     ({ params, query }) => templatesService.resolve(params.templateId, query),
     { params: TemplateParams, query: ResolveQuery, guard: read, response: VersionDetail },
+  )
+  .post(
+    '/:templateId/check',
+    async ({ params }) =>
+      designCheckService.check(await templatesService.draftOf(params.templateId)),
+    {
+      params: TemplateParams,
+      guard: read,
+      response: DesignCheck,
+      detail: {
+        description:
+          'Lints the draft and lays it out with its sample data for the design check (adr/0161): contrast, text size, picture resolution, page edges, overlaps, fonts, alternative text, placeholders and shrunk text. Free; errors stop publishing.',
+      },
+    },
   );

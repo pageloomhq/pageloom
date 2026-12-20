@@ -20,7 +20,6 @@ import { NotFoundException, type Static, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { HtmlProblems, isHtmlDocument, prepareOne } from '../../common/html';
 import { db } from '../../database/db';
-import { htmlErrors } from '../generate/generate.service';
 import type { DesignCheck } from './design-check.schema';
 
 /** The workspace's settings, in the transaction already open. */
@@ -51,7 +50,11 @@ export async function checkDesign(
     prepared = await prepareOne(doc, data);
   } catch (error) {
     if (!(error instanceof HtmlProblems)) throw error;
-    return { design: [], errors: htmlErrors(error) };
+    // The problems of an HTML document, as engine errors.
+    const errors = error.problems.map(
+      (problem) => ({ ...problem, stage: 'render' }) as PageloomError,
+    );
+    return { design: [], errors };
   }
   try {
     const laidOut = await layoutVersion({
