@@ -1608,5 +1608,8 @@
   "publicForm.moreDetails": "Mais detalhes (opcional)",
   "publicForm.cancel": "Cancelar",
   "publicForm.sendReport": "Enviar denúncia",
-  "publicForm.reportFailed": "Não foi possível enviar a denúncia. Tente novamente mais tarde."
+  "publicForm.reportFailed": "Não foi possível enviar a denúncia. Tente novamente mais tarde.",
+  "import.bundle": "Pacote do Pageloom",
+  "import.bundleHint": "Um .pageloom.zip exportado de um modelo, com suas imagens e fontes.",
+  "template.exportBundle": "Exportar"
 }

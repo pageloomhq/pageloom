@@ -9,8 +9,10 @@ import {
 } from '@pageloom/core';
 import { type FormField, formFields, PdfParseError, parsePdf } from '@pageloom/pdf';
 import type { Static } from 'temenos';
+import { BundleError, unpackBundle } from '../../common/bundle';
 import { HtmlProblems, htmlToRender } from '../../common/html';
 import { assetsService, pdfPages } from '../assets/assets.service';
+import { fontsService } from '../fonts/fonts.service';
 import { templatesService } from '../templates/templates.service';
 import { type ImportBody, ImportError, type ImportResult } from './imports.schema';
 
@@ -299,6 +301,62 @@ async function fromHtml(
   return renamed(withFields(rendered.template, warnings) as TemplateDocument, ids);
 }
 
+/** The code of a rejected asset or font, or undefined for any other error. */
+const rejectedCode = (error: unknown) =>
+  (error as { details?: { code?: string } } | null)?.details?.code;
+
+/** A bundle from another workspace or install: every file is stored again, so checked again. */
+async function fromBundle(
+  userId: string,
+  body: Static<typeof ImportBody>,
+  warnings: Problem[],
+  stored: string[],
+): Promise<TemplateDocument> {
+  const bytes = typeof body.source === 'string' ? base64(body.source) : undefined;
+  if (!bytes) {
+    return failed([problem('import.invalid', 'source must be the bundle as base64.', 'source')]);
+  }
+  let bundle: ReturnType<typeof unpackBundle>;
+  try {
+    bundle = unpackBundle(bytes);
+  } catch (error) {
+    if (!(error instanceof BundleError)) throw error;
+    return failed([problem(error.code, error.message, 'source')]);
+  }
+  const ids = new Map<string, string>();
+  for (const item of bundle.manifest.assets) {
+    const data = bundle.files.get(item.sha256) as Uint8Array;
+    try {
+      const saved = await assetsService.add(userId, data, item.name);
+      ids.set(item.id, saved.id);
+      stored.push(saved.id);
+    } catch (error) {
+      const reason = rejectedCode(error);
+      if (!reason) throw error;
+      warnings.push(
+        problem('import.asset_rejected', `${item.name} could not be kept (${reason}).`, item.id),
+      );
+    }
+  }
+  for (const font of bundle.manifest.fonts) {
+    const data = bundle.files.get(font.sha256) as Uint8Array;
+    try {
+      const face = await fontsService.upload(userId, new File([data], font.family), font.family);
+      stored.push(face.id);
+    } catch (error) {
+      const reason = rejectedCode(error);
+      if (!reason) throw error;
+      warnings.push(
+        problem(
+          'import.font_rejected',
+          `${font.family} ${font.weight} ${font.style} could not be kept (${reason}).`,
+        ),
+      );
+    }
+  }
+  return renamed(bundle.template as unknown as TemplateDocument, ids);
+}
+
 export const importsService = {
   async import(
     userId: string,
@@ -311,7 +369,9 @@ export const importsService = {
         ? await fromPdfme(userId, body, warnings, stored)
         : body.format === 'html'
           ? await fromHtml(userId, body, warnings, stored)
-          : await fromForm(userId, body, warnings, stored);
+          : body.format === 'bundle'
+            ? await fromBundle(userId, body, warnings, stored)
+            : await fromForm(userId, body, warnings, stored);
     const created = await templatesService.create(userId, {
       name: body.name,
       template: template as unknown as Record<string, unknown>,

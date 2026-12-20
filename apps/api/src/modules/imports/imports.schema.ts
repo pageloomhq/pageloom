@@ -7,9 +7,15 @@ export const ImportBody = t.Object({
   /**
    * `pdfme`: a pdfme template (its `basePdf` may be a base64 PDF, or give `assetId`);
    * `html`: an HTML document (`{ html, css, page, ... }` or the HTML text);
-   * `pdf-form`: a fillable PDF uploaded as an asset (`assetId`).
+   * `pdf-form`: a fillable PDF uploaded as an asset (`assetId`);
+   * `bundle`: a Pageloom template bundle (`GET .../templates/:t/export`) as base64 in `source`.
    */
-  format: t.Union([t.Literal('pdfme'), t.Literal('html'), t.Literal('pdf-form')]),
+  format: t.Union([
+    t.Literal('pdfme'),
+    t.Literal('html'),
+    t.Literal('pdf-form'),
+    t.Literal('bundle'),
+  ]),
   source: t.Optional(t.Unknown()),
   /** A PDF asset: pdfme's base PDF, or the fillable PDF. */
   assetId: t.Optional(t.String({ maxLength: 100 })),

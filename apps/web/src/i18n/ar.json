@@ -1608,5 +1608,8 @@
   "publicForm.moreDetails": "تفاصيل إضافية (اختياري)",
   "publicForm.cancel": "إلغاء",
   "publicForm.sendReport": "إرسال البلاغ",
-  "publicForm.reportFailed": "تعذّر إرسال البلاغ. حاول مرة أخرى لاحقًا."
+  "publicForm.reportFailed": "تعذّر إرسال البلاغ. حاول مرة أخرى لاحقًا.",
+  "import.bundle": "حزمة Pageloom",
+  "import.bundleHint": "ملف .pageloom.zip مُصدَّر من قالب، مع صوره وخطوطه.",
+  "template.exportBundle": "تصدير"
 }

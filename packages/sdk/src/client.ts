@@ -283,8 +283,8 @@ export interface ValidateInput extends Pin {
 
 export interface ImportInput {
   name: string;
-  format: 'pdfme' | 'html' | 'pdf-form';
-  /** The pdfme template, or the HTML document or text. */
+  format: 'pdfme' | 'html' | 'pdf-form' | 'bundle';
+  /** The pdfme template, the HTML document or text, or a bundle as base64 (`importBundle`). */
   source?: unknown;
   /** A PDF asset: pdfme's base PDF, or the fillable PDF. */
   assetId?: string;
@@ -459,6 +459,34 @@ class Templates extends Part {
   import(input: ImportInput, options: CallOptions = {}): Promise<ImportResult> {
     return this.client.call('POST', this.path('/templates/import'), { ...options, json: input });
   }
+
+  /** The template (the draft, or a published `version`) as a zip bundle with its files. */
+  async export(
+    templateId: string,
+    input: { version?: number } = {},
+    options: CallOptions = {},
+  ): Promise<Uint8Array> {
+    const response = await this.client.send(
+      'GET',
+      this.path(`/templates/${enc(templateId)}/export`),
+      { ...options, ...(input.version !== undefined && { query: { version: input.version } }) },
+    );
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  /** A new template from a bundle `export` made, here or in another workspace or install. */
+  importBundle(name: string, bundle: Uint8Array, options: CallOptions = {}): Promise<ImportResult> {
+    return this.import({ name, format: 'bundle', source: toBase64(bundle) }, options);
+  }
+}
+
+/** Base64 without Buffer, so the client runs in browsers too. */
+function toBase64(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(text);
 }
 
 /** An HTML document: `html` plus `css`, `page`, `header`, `footer` and the other print options. */

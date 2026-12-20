@@ -66,8 +66,10 @@ const serialOf = (loaded: LoadedFont): string => {
     serial = next++;
     serials.set(loaded.font, serial);
   }
-  // Which scripts a font stands in for is part of how text is itemized.
-  return `${serial}${loaded.serves ? JSON.stringify([...loaded.serves]) : ''}`;
+  // The ID is in the laid-out runs: the same file under another ID (two workspaces that uploaded
+  // it) must not get runs that name the other. Which scripts a font stands in for is part of how
+  // text is itemized.
+  return `${serial}:${JSON.stringify(loaded.id)}${loaded.serves ? JSON.stringify([...loaded.serves]) : ''}`;
 };
 
 /**

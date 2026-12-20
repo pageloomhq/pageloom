@@ -3960,6 +3960,36 @@ try {
     },
   );
 
+  await journey('exports a template as a bundle and imports it back', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+    const templateId = await page.evaluate(async (w) => {
+      const response = await fetch(`/v1/workspaces/${w}/templates`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Bundled letter' }),
+      });
+      return ((await response.json()) as { id: string }).id;
+    }, workspaceId);
+    await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: 'Export' }).click(),
+    ]);
+    if (download.suggestedFilename() !== 'Bundled letter-draft.pageloom.zip')
+      throw new Error(`bundle named ${download.suggestedFilename()}`);
+    const file = join(tmpdir(), 'studio-e2e-bundle.pageloom.zip');
+    await download.saveAs(file);
+    await page.goto(`${origin}/w/${workspaceId}/templates/import`);
+    await page.getByLabel('Pageloom bundle').check();
+    await page.getByLabel('File').setInputFiles(file);
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('heading', { name: '“studio-e2e-bundle” is ready to edit' }).waitFor();
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('translates the invoice into German and previews a page', page, async () => {
     await page.getByRole('link', { name: 'Invoice', exact: true }).first().click();
     await page.getByRole('link', { name: 'Open editor' }).click();

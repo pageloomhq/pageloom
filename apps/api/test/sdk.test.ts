@@ -47,6 +47,12 @@ describe.skipIf(!hasDatabase)('sdk', () => {
     expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe('%PDF-');
     expect(pdf.fileName).toBe('invoice-a1.pdf');
 
+    // A bundle of version 1 comes back as a new template of the same workspace.
+    const bundle = await pageloom.templates.export(template.id, { version: 1 });
+    expect([bundle[0], bundle[1]]).toEqual([0x50, 0x4b]);
+    const copy = await pageloom.templates.importBundle('Invoice copy', bundle);
+    expect([copy.name, copy.report.warnings]).toEqual(['Invoice copy', []]);
+
     // The guide's first PDF (docs/api/README.md, section 3), as written there.
     const guide = await pageloom.templates.create({
       name: 'Invoice',
