@@ -1,7 +1,7 @@
 // Workspace fonts (build item 3.8c, adr/0144): uploaded TTF, OTF, WOFF or WOFF2 files (adr/0151) and faces copied once from
 // Google Fonts, kept as `asset` rows of kind `font` (one per face; `name` is the family). Rendering
 // reads them from storage and never depends on Google.
-import { asset, templateVersion } from '@pageloom/db';
+import { asset, templateVersion, workspaceSettings } from '@pageloom/db';
 import { SafeFetchError, safeFetch } from '@pageloom/net';
 import { embeddingPermission, fontFace } from '@pageloom/pdf';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -11,6 +11,7 @@ import { unpackWebFont, WebFontError, webFontFormat } from '../../common/web-fon
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import {
+  type BrandFonts,
   FontError,
   type FontFace,
   type FontFamily,
@@ -188,6 +189,8 @@ interface CatalogEntry {
   subsets: string[];
   variants: string[];
   files: Record<string, string>;
+  /** A small file with the letters of the family's name (the API's `menu`). */
+  menu?: string;
 }
 
 let catalog: { at: number; entries: CatalogEntry[] } | undefined;
@@ -236,6 +239,7 @@ async function loadCatalog(): Promise<CatalogEntry[]> {
 /** For tests: forget the catalog. */
 export function forgetCatalog() {
   catalog = undefined;
+  previews.clear();
 }
 
 /** `regular` is `400`, `italic` is `400italic`, `700italic` stays. */
@@ -247,7 +251,22 @@ const libraryShape = (entry: CatalogEntry): Static<typeof LibraryFamily> => ({
   category: entry.category ?? '',
   scripts: entry.subsets ?? [],
   styles: entry.variants.map(styleName),
+  preview: typeof entry.menu === 'string',
 });
+
+/** Name previews by family: a few KB each, kept for the catalog's lifetime, oldest dropped first. */
+const previews = new Map<string, Uint8Array>();
+const MOST_PREVIEWS = 2000;
+const MOST_PREVIEW_BYTES = 512 * 1024;
+
+const fontMime = (bytes: Uint8Array) =>
+  bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && bytes[3] === 0x32
+    ? 'font/woff2'
+    : bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && bytes[3] === 0x46
+      ? 'font/woff'
+      : bytes[0] === 0x4f && bytes[1] === 0x54 && bytes[2] === 0x54 && bytes[3] === 0x4f
+        ? 'font/otf'
+        : 'font/ttf';
 
 /** Only the hosts Google serves font files from, over https. */
 function fileUrl(raw: string): string {
@@ -291,7 +310,37 @@ export const fontsService = {
         .from(asset)
         .where(and(eq(asset.kind, 'font'), isNull(asset.deletedAt)))
         .orderBy(asc(asset.name));
-      return { families: families(rows) };
+      const [settings] = await db
+        .select({ brand: workspaceSettings.brandFonts })
+        .from(workspaceSettings);
+      return { families: families(rows), brand: settings?.brand ?? [] };
+    });
+  },
+
+  /** Sets the brand fonts (adr/0160): names are kept as given, in order, without repeats. */
+  setBrand(
+    workspaceId: string,
+    body: Static<typeof BrandFonts>,
+  ): Promise<Static<typeof BrandFonts>> {
+    const next = [...new Set(body.families.map((family) => family.trim()).filter(Boolean))];
+    return transaction(async () => {
+      const [before] = await db
+        .select({ brand: workspaceSettings.brandFonts })
+        .from(workspaceSettings)
+        .where(eq(workspaceSettings.tenantId, workspaceId));
+      if (!before) throw new NotFoundException('Workspace not found');
+      if (before.brand.join('\u0000') !== next.join('\u0000')) {
+        await db
+          .update(workspaceSettings)
+          .set({ brandFonts: next, updatedAt: new Date() })
+          .where(eq(workspaceSettings.tenantId, workspaceId));
+        await audit({
+          action: 'font.brand_changed',
+          target: { type: 'workspace', id: workspaceId },
+          changes: { brandFonts: { before: before.brand, after: next } },
+        });
+      }
+      return { families: next };
     });
   },
 
@@ -358,6 +407,40 @@ export const fontsService = {
       families: found.slice(offset, offset + limit).map(libraryShape),
       total: found.length,
     };
+  },
+
+  /** The letters of a library family's name in that family, for the More fonts dialog. */
+  async preview(family: string): Promise<Response> {
+    let bytes = previews.get(family);
+    if (!bytes) {
+      const entry = (await loadCatalog()).find((item) => item.family === family);
+      if (!entry || typeof entry.menu !== 'string') throw new NotFoundException('No preview');
+      const url = fileUrl(entry.menu);
+      try {
+        const response = await safeFetch(url, {
+          maxBytes: MOST_PREVIEW_BYTES,
+          timeoutMs: 10_000,
+          headers: { 'user-agent': 'pageloom-fetcher/1.0' },
+          allowPrivate: env.ASSET_ALLOW_PRIVATE,
+        });
+        if (response.status !== 200) throw new Error(String(response.status));
+        bytes = response.body;
+      } catch {
+        throw FontError.FONT_LIBRARY_UNAVAILABLE('The preview could not be downloaded.');
+      }
+      if (previews.size >= MOST_PREVIEWS) {
+        const oldest = previews.keys().next().value;
+        if (oldest !== undefined) previews.delete(oldest);
+      }
+      previews.set(family, bytes);
+    }
+    return new Response(bytes, {
+      headers: {
+        'content-type': fontMime(bytes),
+        'cache-control': 'private, max-age=86400',
+        'x-content-type-options': 'nosniff',
+      },
+    });
   },
 
   /** Copies a Google Fonts family (or some of its faces) into the workspace, once. */

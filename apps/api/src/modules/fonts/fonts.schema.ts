@@ -21,7 +21,17 @@ export const FontFamily = t.Object({
   faces: t.Array(FontFace),
 });
 
-export const FontList = t.Object({ families: t.Array(FontFamily) });
+export const FontList = t.Object({
+  families: t.Array(FontFamily),
+  /** Brand fonts: families every template offers first, built-in or in My fonts (adr/0160). */
+  brand: t.Array(t.String()),
+});
+
+export const BrandFonts = t.Object({
+  families: t.Array(t.String({ minLength: 1, maxLength: 200 }), { maxItems: 20 }),
+});
+
+export const PreviewQuery = t.Object({ family: t.String({ minLength: 1, maxLength: 200 }) });
 
 export const FontUpload = t.Object({
   file: t.File({ maxSize: '30m' }),
@@ -47,6 +57,8 @@ export const LibraryFamily = t.Object({
   scripts: t.Array(t.String()),
   /** Faces as weight and style, such as `400`, `700italic`. */
   styles: t.Array(t.String()),
+  /** Whether `GET .../library/preview` has the letters of the name in this family. */
+  preview: t.Boolean(),
 });
 
 export const LibraryPage = t.Object({

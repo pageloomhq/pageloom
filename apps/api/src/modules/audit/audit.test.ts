@@ -27,6 +27,7 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/fonts': 'font.uploaded',
   'POST /v1/workspaces/:workspaceId/fonts/library': 'font.added',
   'DELETE /v1/workspaces/:workspaceId/fonts/:fontId': 'font.deleted',
+  'PUT /v1/workspaces/:workspaceId/fonts/brand': 'font.brand_changed',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

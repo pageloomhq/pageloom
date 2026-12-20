@@ -50,9 +50,15 @@ import {
   Superscript,
   Underline,
 } from 'lucide-react';
-import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react';
+import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { ApiError, fonts } from '../lib/api';
 import { toolbarKey } from './a11y';
+
+// The More fonts dialog loads when first opened: it is not needed to open the studio.
+const MoreFonts = lazy(() =>
+  import('./more-fonts').then((module) => ({ default: module.MoreFonts })),
+);
+
 import {
   libraryFaces,
   type MenuFamily,
@@ -202,7 +208,7 @@ function FontMenu({
   workspaceId: string;
   disabled: boolean;
 }) {
-  const { families, query } = useFontFamilies(workspaceId);
+  const { families, brand, query } = useFontFamilies(workspaceId);
   const [more, setMore] = useState(false);
   const font = currentFont(template);
   const current = font === null ? undefined : familyOf(template, font);
@@ -230,6 +236,15 @@ function FontMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent onCloseAutoFocus={returnFocus} className="max-h-96 w-56 overflow-auto">
           <DropdownMenuItem onSelect={() => setMore(true)}>More fonts…</DropdownMenuItem>
+          {brand.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Brand</DropdownMenuLabel>
+              {brand.map((family) => (
+                <FamilyItem key={`b:${family.family}`} family={family} current={current} />
+              ))}
+            </>
+          )}
           {recent.length > 0 && (
             <>
               <DropdownMenuSeparator />
@@ -246,207 +261,17 @@ function FontMenu({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <MoreFonts open={more} onOpenChange={setMore} workspaceId={workspaceId} />
+      {more && (
+        <Suspense fallback={null}>
+          <MoreFonts
+            open
+            onOpenChange={setMore}
+            workspaceId={workspaceId}
+            onCloseAutoFocus={returnFocus}
+          />
+        </Suspense>
+      )}
     </>
-  );
-}
-
-const CATEGORIES = ['serif', 'sans-serif', 'display', 'handwriting', 'monospace'];
-const SCRIPTS = [
-  'latin',
-  'latin-ext',
-  'cyrillic',
-  'greek',
-  'arabic',
-  'hebrew',
-  'devanagari',
-  'bengali',
-  'tamil',
-  'telugu',
-  'thai',
-  'vietnamese',
-];
-
-/** Search Google Fonts and keep My fonts (fonts.md, "More fonts dialog"). */
-function MoreFonts({
-  open,
-  onOpenChange,
-  workspaceId,
-}: {
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  workspaceId: string;
-}) {
-  const [q, setQ] = useState('');
-  const [category, setCategory] = useState('');
-  const [script, setScript] = useState('');
-  const [sort, setSort] = useState<'popularity' | 'alpha'>('popularity');
-  const [debounced, setDebounced] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(q.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [q]);
-  const client = useQueryClient();
-  const { workspace } = useFontFamilies(workspaceId);
-  const mine = new Map(workspace.map((family) => [family.family, family]));
-  const library = useQuery({
-    queryKey: ['font-library', workspaceId, debounced, category, script, sort],
-    queryFn: () =>
-      fonts.library(workspaceId, {
-        ...(debounced && { q: debounced }),
-        ...(category && { category }),
-        ...(script && { script }),
-        sort,
-        limit: 50,
-      }),
-    enabled: open,
-    retry: false,
-    staleTime: 5 * 60_000,
-  });
-  const refresh = () => client.invalidateQueries({ queryKey: ['fonts', workspaceId] });
-  const add = useMutation({
-    mutationFn: (family: string) => fonts.add(workspaceId, family),
-    onSettled: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: async (family: string) => {
-      for (const face of mine.get(family)?.faces ?? []) await fonts.remove(workspaceId, face.id);
-    },
-    onSettled: refresh,
-  });
-  const problem = (error: unknown) =>
-    error instanceof ApiError && (error.code === 'FONT_LIBRARY_UNAVAILABLE' || error.status === 503)
-      ? 'The Google Fonts library is not set up for this server. Uploaded fonts still work.'
-      : error instanceof ApiError && error.code === 'FONT_IN_USE'
-        ? 'A published template uses this font, so it stays in My fonts.'
-        : (error as Error)?.message;
-  const failure = library.error ?? add.error ?? remove.error;
-  const lower = debounced.toLowerCase();
-  const ownMatches = workspace.filter(
-    (family) => !lower || family.family.toLowerCase().includes(lower),
-  );
-  const rows = [
-    ...ownMatches
-      .filter((family) => !library.data?.families.some((f) => f.family === family.family))
-      .map((family) => ({ family: family.family, faces: family.faces, source: family.source })),
-    ...(library.data?.families ?? []).map((family) => ({
-      family: family.family,
-      faces: libraryFaces(family.styles),
-      source: 'google' as const,
-    })),
-  ];
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl" onCloseAutoFocus={returnFocus}>
-        <DialogHeader>
-          <DialogTitle>Fonts</DialogTitle>
-          <DialogDescription>
-            Tick a font to add it to My fonts. Fonts are copied into the workspace, so documents
-            never depend on Google.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid grid-cols-[1fr_12rem] gap-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <Input
-              aria-label="Search fonts"
-              placeholder="Search fonts"
-              value={q}
-              onChange={(event) => setQ(event.target.value)}
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <NativeSelect
-                aria-label="Category"
-                value={category}
-                onChange={(event) => setCategory(event.target.value)}
-              >
-                <option value="">All categories</option>
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </NativeSelect>
-              <NativeSelect
-                aria-label="Script"
-                value={script}
-                onChange={(event) => setScript(event.target.value)}
-              >
-                <option value="">All scripts</option>
-                {SCRIPTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </NativeSelect>
-              <NativeSelect
-                aria-label="Sort"
-                value={sort}
-                onChange={(event) => setSort(event.target.value as 'popularity' | 'alpha')}
-              >
-                <option value="popularity">Popular</option>
-                <option value="alpha">A to Z</option>
-              </NativeSelect>
-            </div>
-            {failure ? (
-              <p role="status" className="text-sm text-fg-muted">
-                {problem(failure)}
-              </p>
-            ) : null}
-            <ul className="h-72 overflow-auto rounded-md border" aria-label="Fonts found">
-              {rows.map((row) => {
-                const id = `font-${row.family.replace(/\W+/g, '-')}`;
-                return (
-                  <li
-                    key={row.family}
-                    className="flex items-center gap-3 border-b px-3 py-2 last:border-0"
-                  >
-                    <Checkbox
-                      id={id}
-                      checked={mine.has(row.family)}
-                      disabled={add.isPending || remove.isPending}
-                      onCheckedChange={(checked) =>
-                        checked ? add.mutate(row.family) : remove.mutate(row.family)
-                      }
-                    />
-                    <label htmlFor={id} className="flex-1 truncate">
-                      {row.family}
-                    </label>
-                    <span className="text-sm text-fg-muted">{styleSummary(row.faces)}</span>
-                  </li>
-                );
-              })}
-              {rows.length === 0 && !library.isLoading && (
-                <li className="px-3 py-6 text-center text-sm text-fg-muted">No fonts found.</li>
-              )}
-            </ul>
-          </div>
-          <section aria-label="My fonts" className="flex min-w-0 flex-col gap-2">
-            <h3 className="font-medium">My fonts</h3>
-            <ul className="flex flex-col gap-1">
-              {workspace.map((family) => (
-                <li key={family.family} className="flex items-center gap-2 text-sm">
-                  <span className="flex-1 truncate">{family.family}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove ${family.family}`}
-                    onClick={() => remove.mutate(family.family)}
-                  >
-                    Remove
-                  </Button>
-                </li>
-              ))}
-              {workspace.length === 0 && (
-                <li className="text-sm text-fg-muted">Only the built-in fonts so far.</li>
-              )}
-            </ul>
-          </section>
-        </div>
-        <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>OK</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
