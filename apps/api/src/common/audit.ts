@@ -116,11 +116,16 @@ export function audit(input: AuditInput, workspaceId = currentTenant()): Promise
         createdAt: new Date(Math.floor(Date.now())),
       };
       const prevHash = last?.hash ?? GENESIS;
-      await db.insert(auditEvent).values({
-        id: Bun.randomUUIDv7(),
+      const hash = sha256(prevHash + hashInput(event));
+      await db.insert(auditEvent).values({ id: Bun.randomUUIDv7(), ...event, prevHash, hash });
+      // Audit streaming (adr/0188): endpoints that subscribe to `audit.recorded` get every event,
+      // in the same transaction. Imported here, not at the top: the webhooks module audits too.
+      const { emitWebhook } = await import('../modules/webhooks/webhooks.service');
+      await emitWebhook('audit.recorded', {
         ...event,
+        createdAt: event.createdAt.toISOString(),
         prevHash,
-        hash: sha256(prevHash + hashInput(event)),
+        hash,
       });
     }),
   );

@@ -28,6 +28,7 @@ import {
   type EndpointWithSecret,
   type EventType,
   type NewEndpoint,
+  OPT_IN_EVENTS,
   WebhookError,
 } from './webhooks.schema';
 
@@ -105,7 +106,9 @@ export async function emitWebhook(
         ),
       );
     const targets = endpoints.filter(
-      (e) => options.only || e.events.length === 0 || e.events.includes(type),
+      (e) =>
+        options.only ||
+        (e.events.length === 0 ? !OPT_IN_EVENTS.includes(type) : e.events.includes(type)),
     );
     if (targets.length === 0) return null;
     const eventId = `evt_${Bun.randomUUIDv7().replaceAll('-', '')}`;

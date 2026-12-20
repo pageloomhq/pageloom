@@ -330,6 +330,7 @@ export type WebhookEventType =
   | 'api_key.created'
   | 'api_key.renewed'
   | 'api_key.revoked'
+  | 'audit.recorded'
   | 'webhook.test';
 
 export interface WebhookEndpoint {

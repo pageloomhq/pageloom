@@ -18,7 +18,14 @@ export const EVENT_TYPES = [
   'api_key.created',
   'api_key.renewed',
   'api_key.revoked',
+  'audit.recorded',
 ] as const;
+
+/**
+ * Sent only to endpoints that name them: an endpoint for every event type does not get them
+ * (`audit.recorded` is one per change, for audit streaming; adr/0188).
+ */
+export const OPT_IN_EVENTS: readonly string[] = ['audit.recorded'];
 export type EventType = (typeof EVENT_TYPES)[number] | 'webhook.test';
 
 const EventTypeSchema = t.Union(EVENT_TYPES.map((type) => t.Literal(type)));
