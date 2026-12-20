@@ -3393,7 +3393,7 @@ try {
           await fetch(`/v1/workspaces/${w}/templates/${id}/publish`, { method: 'POST' });
           return id;
         },
-        [workspaceId, template] as const,
+        [workspaceId, template as unknown] as [string, unknown],
       );
       await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
       await page.getByRole('link', { name: 'From a spreadsheet' }).click();
