@@ -77,7 +77,7 @@ describe.skipIf(!hasDatabase)('rum', () => {
       (sql) => sql`insert into rum_metric (id, name, value, route, device, release, created_at)
         values (${id}, 'LCP', 1, '/', 'phone', 'web-test-old', now() - interval '91 days')`,
     );
-    expect(owner((sql) => sql`update rum_metric set value = 2 where id = ${id}`)).rejects.toThrow();
+    await expect(owner((sql) => sql`update rum_metric set value = 2 where id = ${id}`)).rejects.toThrow();
     expect(await rumService.cleanup()).toBeGreaterThanOrEqual(1);
     const left = await owner((sql) => sql`select id from rum_metric where id = ${id}`);
     expect(left).toHaveLength(0);

@@ -38,11 +38,11 @@ test('jobs holding functions print on the calling thread', async () => {
 }, 60_000);
 
 test('concurrency and a closed pool are checked', async () => {
-  expect(printMany([], { concurrency: 0 })).rejects.toThrow('concurrency');
+  await expect(printMany([], { concurrency: 0 })).rejects.toThrow('concurrency');
   expect(await printMany([])).toEqual([]);
   const pool = createPrintPool({ size: 1 });
   await pool.close();
-  expect(pool.print({ html: '<p/>' })).rejects.toThrow('closed');
+  await expect(pool.print({ html: '<p/>' })).rejects.toThrow('closed');
 });
 
 test('worker errors are rebuilt with their code and path', () => {
