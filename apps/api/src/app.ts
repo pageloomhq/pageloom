@@ -11,6 +11,7 @@ import { apiKeysRoutes } from './modules/api-keys/api-keys.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
+import { designCheckRoutes } from './modules/design-check/design-check.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
@@ -49,6 +50,7 @@ export const app = createApp({
   .use(apiKeysRoutes)
   .use(assetsRoutes)
   .use(fontsRoutes)
+  .use(designCheckRoutes)
   .use(htmlRoutes)
   .use(importsRoutes)
   .use(rumRoutes);

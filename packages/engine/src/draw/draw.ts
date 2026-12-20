@@ -28,6 +28,8 @@ export interface DrawSources {
   targets?: Map<string, string>;
   /** Told of each command before it is kept, and throws once there are too many. */
   count?(command: DisplayCommand): void;
+  /** Told, for each command kept, the block whose box drew it, for the design check (adr/0161). */
+  owner?(blockId: string | undefined): void;
 }
 
 /** The blocks that links on these pages lead to, each with the first block that links to it. */
@@ -119,10 +121,14 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       else if (transformed[transformed.length - 1] !== true) drawn = bled(drawn, page.size, bleed);
     }
     count?.(drawn);
+    sources.owner?.(owners[owners.length - 1]);
     commands.push(drawn);
   };
 
+  // The blocks whose boxes are being drawn, innermost last.
+  const owners: string[] = [];
   const box = (target: LayoutBox, origin: Point, tagged: boolean) => {
+    owners.push(target.source.blockId);
     let plugin: ReturnType<PluginRegistry['get']>;
     if (target.type !== GROUP_BOX_TYPE) {
       plugin = plugins.get(target.type);
@@ -196,6 +202,7 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       faded = outer;
     }
     if (tag) emit({ op: 'endTag' });
+    owners.pop();
   };
   const placed = (target: LayoutBox, tagged = true) =>
     box(target, { x: target.x, y: target.y }, tagged);

@@ -50,13 +50,14 @@ describe('images', () => {
     ({ id, t: 'image', source: { kind: 'asset', assetId: 'logo' }, ...more }) as Block;
   const code = (id: string) => ({ id, t: 'qr', value: 'x' }) as Block;
 
-  test('warn where one has no alternative text, and only a warning', () => {
+  test('warn where one has no alternative text and is not marked decorative, and only a warning', () => {
     const body = [
       picture('a'),
       picture('b', { alt: 'A logo' }),
       picture('c', { alt: '   ' }),
       stack('s', [picture('d')]),
       code('q'),
+      picture('e', { alt: '' }),
     ];
     const issues = lint(template(body));
     expect(issues.map(({ code, path, severity }) => ({ code, path, severity }))).toEqual([

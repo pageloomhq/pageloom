@@ -2,6 +2,7 @@
 
 exports[`the exported values are the ones listed 1`] = `
 [
+  "DESIGN_RULES",
   "GROUP_BOX_TYPE",
   "LATEST_PROFILE",
   "MATH_SCRIPT",
@@ -18,6 +19,7 @@ exports[`the exported values are the ones listed 1`] = `
   "createMemoryResources",
   "createPluginRegistry",
   "createTextIndex",
+  "designDefaults",
   "drawCanvasPage",
   "engineVersion",
   "firstStrong",

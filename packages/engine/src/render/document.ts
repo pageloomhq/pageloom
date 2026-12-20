@@ -23,6 +23,7 @@ import {
   type PdfMetadata,
   type PdfSink,
 } from '@pageloom/pdf';
+import { type DesignCheckOptions, designCheck } from '../check/design-check';
 import { type BreakOpportunity, GROUP_BOX_TYPE, type LayoutBox } from '../contracts/layout';
 import type {
   BreakDecision,
@@ -102,6 +103,11 @@ export interface RenderOptions {
    * without one, the first math font listed for `Zmth` is used, with a warning (adr/0120).
    */
   mathFont?: string;
+  /**
+   * Runs the design check with these settings and puts what it finds in `report.design`
+   * (docs/specs/design-check.md; adr/0161).
+   */
+  designCheck?: DesignCheckOptions;
 }
 
 export interface LaidOutDocument {
@@ -285,8 +291,11 @@ export async function layoutDocument(
     profile: profileName,
     profiles,
     mathFont,
+    designCheck: designOptions,
   }: RenderOptions,
 ): Promise<LaidOutDocument> {
+  // Blocks with fields whose data is empty, for the design check.
+  const emptyFields = new Map<string, string[]>();
   const timings: Partial<Record<Stage, number>> = {};
   const tick = () => clock?.() ?? 0;
   const lap = (stage: Stage, from: number) => {
@@ -439,6 +448,13 @@ export async function layoutDocument(
       },
       ...(page && { page }),
       ...(now && { now }),
+      ...(designOptions && {
+        emptyField: (path: string) => {
+          const paths = emptyFields.get(block.id) ?? [];
+          if (!paths.includes(path)) paths.push(path);
+          emptyFields.set(block.id, paths);
+        },
+      }),
     });
     if (!held) return done;
     // The runs of the container itself, then each block it holds, put back where it stood.
@@ -1075,7 +1091,13 @@ export async function layoutDocument(
     count: createDrawBudget(),
   };
   const drawStart = tick();
-  const displayLists = pages.map((page) => drawPage(page, sources));
+  const owners: (string | undefined)[][] = [];
+  const displayLists = pages.map((page) => {
+    if (!designOptions) return drawPage(page, sources);
+    const drawnBy: (string | undefined)[] = [];
+    owners.push(drawnBy);
+    return drawPage(page, { ...sources, owner: (id) => drawnBy.push(id) });
+  });
   lap('displayList', drawStart);
   const [missing] = targets;
   if (missing !== undefined) {
@@ -1106,6 +1128,27 @@ export async function layoutDocument(
     ),
     ...(clock && { timings }),
   });
+  if (designOptions) {
+    report.design = designCheck({
+      pages,
+      displayLists,
+      owners,
+      font: fonts.font,
+      fontFiles,
+      images: files,
+      block: (id) => laidOut.get(id)?.block,
+      faces: needs
+        .filter(({ text }) => /\S/u.test(text))
+        .map(({ style }) => ({
+          family: template.fonts?.find((font) => font.id === style.font)?.family ?? style.font,
+          weight: style.weight,
+          italic: style.italic,
+        })),
+      emptyFields,
+      adjustments: report.adjustments,
+      options: designOptions,
+    });
+  }
   return {
     engine,
     report,

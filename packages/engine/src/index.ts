@@ -9,6 +9,18 @@ export {
   type DrawOptions as CanvasDrawOptions,
   drawPage as drawCanvasPage,
 } from './canvas/draw';
+export type {
+  DesignCheckOptions,
+  DesignIssue,
+} from './check/design-check';
+export type { PixelSource, Pixels } from './check/scene';
+export {
+  DESIGN_RULES,
+  type DesignMedium,
+  type DesignRule,
+  type DesignSettings,
+  designDefaults,
+} from './check/settings';
 export * from './contracts';
 export {
   type CaretRect,

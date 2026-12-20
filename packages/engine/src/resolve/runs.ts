@@ -19,6 +19,8 @@ export interface RunValues {
   linkTarget?(target: string): string;
   /** The text a reference shows, and where it leads (adr/0079). */
   reference?(run: Extract<Run, { r: 'ref' }>, path: string): Run;
+  /** Told of each field whose data is empty, for the design check's placeholders (adr/0161). */
+  emptyField?(path: string): void;
 }
 
 // Free JSON, in which nothing is a run.
@@ -52,7 +54,9 @@ function replace(run: Run, context: RunValues, path: string): Run {
   if (run.r === 'field') {
     // A format that cannot work is the template's fault, whatever the data holds.
     if (run.format !== undefined) checkFormat(run.format, path);
-    return text(values.text(run.path, run.format), relinked(run.marks, context));
+    const shown = values.text(run.path, run.format);
+    if (shown === '') context.emptyField?.(run.path);
+    return text(shown, relinked(run.marks, context));
   }
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
     if (!page) throw renderError('render.unsupported', path, 'Page numbers in the body.');

@@ -13,7 +13,7 @@ results appear in the render report.
 | Text too close to the page edge | Inside 3 mm of the trim edge | Warning |
 | Overlapping text boxes in design mode | Any overlap of two text items | Warning |
 | Too many fonts | More than 3 families, or more than 6 styles | Warning |
-| Missing alt text | Images without alt text that are not marked decorative | Warning |
+| Missing alt text | Images without alt text that are not marked decorative (`alt: ""`, adr/0161) | Warning |
 | Empty placeholders | Fields with no sample data, empty text boxes | Warning |
 | Text shrunk heavily by fit-to-box | Below 70% of its set size | Warning |
 | Colours outside print gamut (later, with CMYK) | — | Info |

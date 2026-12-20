@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_settings" ADD COLUMN "design_check" jsonb DEFAULT '{}'::jsonb NOT NULL;
