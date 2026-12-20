@@ -140,6 +140,7 @@ export const ERROR_CODES = {
   'render.form_field': 'The form field cannot be made as it is set.',
   'render.layers_conformance':
     'PDF/A and PDF/UA files cannot hold print-only or screen-only blocks; take the layer off or the standard.',
+  'render.code': 'The code block cannot be shown as it is set.',
   'render.chart': 'The chart cannot be drawn as it is set or with this data.',
   'render.symbol_limit': 'The document has more codes, or more in them, than it may encode.',
   'render.draw_limit': 'The document draws more lines and shapes than it may.',

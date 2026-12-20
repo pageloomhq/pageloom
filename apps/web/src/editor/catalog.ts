@@ -177,6 +177,12 @@ export const BLOCK_KINDS: BlockKind[] = [
     size: { w: 200, h: 40 },
   },
   {
+    id: 'code',
+    label: t('ed.catalog.code', 'Code'),
+    create: (id) => ({ id, t: 'code', code: '' }),
+    size: { w: 300, h: 60 },
+  },
+  {
     id: 'address',
     label: t('ed.catalog.address', 'Address'),
     later: t('ed.catalog.addressesNeedTheData', 'Addresses need the data panel.'),

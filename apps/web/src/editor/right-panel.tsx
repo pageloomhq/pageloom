@@ -22,6 +22,7 @@ import type { PageInfo } from '../engine/protocol';
 import { t } from '../i18n';
 import { ChartProperties } from './chart-props';
 import { CheckCount, CheckPanel } from './check-panel';
+import { CodeProperties } from './code-props';
 import { detachOne, enterComponent } from './components';
 import { ArrangeSection, ItemSettings } from './design-tools';
 import { FieldProperties } from './field-props';
@@ -146,6 +147,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
       {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
       {(block.t === 'formField' || block.t === 'signature') && <FieldProperties block={block} />}
       {block.t === 'chart' && <ChartProperties block={block} />}
+      {block.t === 'code' && <CodeProperties block={block} />}
       {block.t === 'formula' && (
         <Button
           variant="outline"
