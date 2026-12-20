@@ -2,18 +2,35 @@
 // credit, member and job questions without a database shell. Workspace tables are read inside
 // `withTenant`, so row-level security holds. Every look at a workspace and every change is written to
 // that workspace's audit log with actor type `admin`.
-import { auditEvent, member, organization, template, user, workspaceSettings } from '@pageloom/db';
+import {
+  abuseReport,
+  auditEvent,
+  member,
+  organization,
+  template,
+  user,
+  workspaceSettings,
+  workspaceSuspension,
+} from '@pageloom/db';
 import { and, asc, count, desc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
 import { currentUser, NotFoundException, type Static, transaction, withTenant } from 'temenos';
 import { audit } from '../../common/audit';
 import { type Plan, planOf } from '../../common/entitlements';
+import { suspensionOf } from '../../common/suspension';
 import { db } from '../../database/db';
 import type { AuditQuery } from '../audit/audit.schema';
 import { auditService } from '../audit/audit.service';
 import { creditsService } from '../credits/credits.service';
 import { jobsService } from '../jobs/jobs.service';
 import { webhooksService } from '../webhooks/webhooks.service';
-import type { AdminJob, AdminWorkspace, UserHit, WorkspaceHit } from './admin.schema';
+import type {
+  AbuseReport,
+  AdminJob,
+  AdminWorkspace,
+  ReportDecision,
+  UserHit,
+  WorkspaceHit,
+} from './admin.schema';
 
 /** At most this many hits per search. */
 const MOST_HITS = 25;
@@ -165,7 +182,11 @@ export const adminService = {
       };
     });
     await looked(workspaceId, 'admin.workspace_viewed', { type: 'workspace', id: workspaceId });
+    const suspended = await suspensionOf(workspaceId);
     return {
+      suspension: suspended
+        ? { reason: suspended.reason, suspendedAt: suspended.suspendedAt }
+        : null,
       id: row.id,
       name: row.name,
       slug: row.slug,
@@ -219,5 +240,96 @@ export const adminService = {
       }),
     );
     return { plan };
+  },
+
+  /** Reports from the public about form links (adr/0189), newest first. */
+  async reports(status?: 'open' | 'dismissed' | 'actioned'): Promise<Static<typeof AbuseReport>[]> {
+    const rows = await db
+      .select({ report: abuseReport, workspaceName: organization.name })
+      .from(abuseReport)
+      .innerJoin(organization, eq(organization.id, abuseReport.workspaceId))
+      .where(status ? eq(abuseReport.status, status) : sql`true`)
+      .orderBy(desc(abuseReport.createdAt))
+      .limit(200);
+    return rows.map(({ report: { decidedBy: _d, ...report }, workspaceName }) => ({
+      ...report,
+      status: report.status as Static<typeof AbuseReport>['status'],
+      workspaceName,
+    }));
+  },
+
+  /** Closes a report; recorded in the workspace's audit log. */
+  async decideReport(
+    reportId: string,
+    body: Static<typeof ReportDecision>,
+  ): Promise<Static<typeof AbuseReport>> {
+    const adminId = currentUser()?.id ?? null;
+    const [updated] = await db
+      .update(abuseReport)
+      .set({
+        status: body.status,
+        note: body.note ?? '',
+        decidedBy: adminId,
+        decidedAt: new Date(),
+      })
+      .where(eq(abuseReport.id, reportId))
+      .returning();
+    if (!updated) throw new NotFoundException('Report not found');
+    await withTenant(updated.workspaceId, () =>
+      audit({
+        action: 'abuse_report.decided',
+        target: { type: 'abuse_report', id: reportId },
+        changes: { status: { after: body.status }, linkId: { after: updated.linkId } },
+        actor: { id: adminId, type: 'admin' },
+      }),
+    );
+    const row = await workspaceRow(updated.workspaceId);
+    const { decidedBy: _d, ...report } = updated;
+    return {
+      ...report,
+      status: report.status as Static<typeof AbuseReport>['status'],
+      workspaceName: row.name,
+    };
+  },
+
+  /** Stops the workspace from making PDFs; it can still sign in, read and export. Audited. */
+  async suspend(workspaceId: string, reason: string): Promise<{ suspended: boolean }> {
+    await workspaceRow(workspaceId);
+    const adminId = currentUser()?.id ?? null;
+    await db
+      .insert(workspaceSuspension)
+      .values({ workspaceId, reason, suspendedBy: adminId })
+      .onConflictDoUpdate({
+        target: workspaceSuspension.workspaceId,
+        set: { reason, suspendedBy: adminId, suspendedAt: new Date() },
+      });
+    await withTenant(workspaceId, () =>
+      audit({
+        action: 'workspace.suspended',
+        target: { type: 'workspace', id: workspaceId },
+        changes: { reason: { after: reason } },
+        actor: { id: adminId, type: 'admin' },
+      }),
+    );
+    return { suspended: true };
+  },
+
+  async unsuspend(workspaceId: string): Promise<{ suspended: boolean }> {
+    await workspaceRow(workspaceId);
+    const adminId = currentUser()?.id ?? null;
+    const gone = await db
+      .delete(workspaceSuspension)
+      .where(eq(workspaceSuspension.workspaceId, workspaceId))
+      .returning({ id: workspaceSuspension.workspaceId });
+    if (gone.length > 0) {
+      await withTenant(workspaceId, () =>
+        audit({
+          action: 'workspace.unsuspended',
+          target: { type: 'workspace', id: workspaceId },
+          actor: { id: adminId, type: 'admin' },
+        }),
+      );
+    }
+    return { suspended: false };
   },
 };

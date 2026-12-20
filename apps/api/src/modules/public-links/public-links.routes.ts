@@ -12,6 +12,7 @@ import {
   PublicLinkParams,
   PublicLinkWithToken,
   PublicPdfBody,
+  ReportBody,
   TokenParams,
 } from './public-links.schema';
 import { publicLinksService } from './public-links.service';
@@ -62,6 +63,25 @@ export const publicFormsRoutes = routes('/v1/public/forms', {
     rateLimit: { max: 60, per: '1m' },
     detail: { description: "The form's name and data schema; never the template itself." },
   })
+  .post(
+    '/:token/report',
+    ({ params, body, set }) => {
+      set.status = 202;
+      return publicLinksService.report(params.token, body);
+    },
+    {
+      public: true,
+      params: TokenParams,
+      body: ReportBody,
+      bodyLimit: '16kb',
+      rateLimit: { max: 5, per: '10m' },
+      response: { 202: t.Object({ received: t.Literal(true) }) },
+      detail: {
+        description:
+          'Reports the form to Pageloom (spam, phishing, illegal content); staff review it (adr/0189).',
+      },
+    },
+  )
   .post('/:token/pdf', ({ params, body }) => publicLinksService.pdf(params.token, body.data), {
     public: true,
     params: TokenParams,

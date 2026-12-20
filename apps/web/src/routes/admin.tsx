@@ -28,7 +28,14 @@ import { createLazyRoute, Link } from '@tanstack/react-router';
 import { ChevronLeft, Search, ShieldCheck } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { t } from '../i18n';
-import { type AdminJob, type AdminUserHit, ApiError, admin, PLANS } from '../lib/api';
+import {
+  type AdminJob,
+  type AdminUserHit,
+  type AdminWorkspace,
+  ApiError,
+  admin,
+  PLANS,
+} from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { sessionQuery } from '../lib/queries';
 
@@ -174,6 +181,143 @@ function AuditTab({ workspaceId }: { workspaceId: string }) {
   );
 }
 
+/** Stops or restores a workspace's PDFs (adr/0189); recorded in its audit log. */
+function SuspensionCard({
+  workspaceId,
+  suspension,
+}: {
+  workspaceId: string;
+  suspension: AdminWorkspace['suspension'];
+}) {
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState('');
+  const change = useMutation({
+    mutationFn: () =>
+      suspension ? admin.unsuspend(workspaceId) : admin.suspend(workspaceId, reason.trim()),
+    onSuccess: () => {
+      setReason('');
+      return queryClient.invalidateQueries({ queryKey: ['admin', 'workspace', workspaceId] });
+    },
+  });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('admin.suspension', 'Suspension')}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        {suspension ? (
+          <p className="text-sm">
+            {t('admin.suspendedSince', 'Suspended {when}: {reason}', {
+              when: timeAgo(suspension.suspendedAt),
+              reason: suspension.reason,
+            })}
+          </p>
+        ) : (
+          <Input
+            aria-label={t('admin.suspensionReason', 'Reason for suspending')}
+            placeholder={t('admin.suspensionReason', 'Reason for suspending')}
+            value={reason}
+            maxLength={500}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        )}
+        <Button
+          variant={suspension ? 'outline' : 'danger'}
+          className="justify-self-start"
+          disabled={change.isPending || (!suspension && !reason.trim())}
+          onClick={() => change.mutate()}
+        >
+          {suspension
+            ? t('admin.liftSuspension', 'Lift suspension')
+            : t('admin.suspend', 'Suspend: stop all PDFs')}
+        </Button>
+        {change.isError && <Alert variant="danger">{failure(change.error)}</Alert>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Reports from the public about form links (adr/0189). */
+function Reports({ onOpen }: { onOpen(workspaceId: string): void }) {
+  const queryClient = useQueryClient();
+  const reports = useQuery({
+    queryKey: ['admin', 'reports'],
+    queryFn: () => admin.reports('open'),
+  });
+  const decide = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'dismissed' | 'actioned' }) =>
+      admin.decideReport(id, status, ''),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'reports'] }),
+  });
+  const list = reports.data ?? [];
+  return (
+    <section aria-labelledby="reports" className="grid gap-2">
+      <h2 id="reports" className="text-lg font-semibold">
+        {t('admin.openReports', 'Open reports')}
+      </h2>
+      {reports.isSuccess && list.length === 0 && (
+        <p className="text-sm text-fg-muted">{t('admin.noReports', 'No open reports.')}</p>
+      )}
+      {list.length > 0 && (
+        <Table data-testid="abuse-reports">
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('admin.reported', 'Reported')}</TableHead>
+              <TableHead>{t('admin.workspace', 'Workspace')}</TableHead>
+              <TableHead>{t('admin.reason', 'Reason')}</TableHead>
+              <TableHead>{t('admin.details', 'Details')}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t('admin.actions', 'Actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>{timeAgo(r.createdAt)}</TableCell>
+                <TableCell>
+                  <Button
+                    variant="link"
+                    className="h-auto p-0"
+                    onClick={() => onOpen(r.workspaceId)}
+                  >
+                    {r.workspaceName}
+                  </Button>
+                </TableCell>
+                <TableCell>{r.reason}</TableCell>
+                <TableCell className="max-w-xs break-words">{r.details}</TableCell>
+                <TableCell>
+                  <span className="flex justify-end gap-1">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: r.id, status: 'dismissed' })}
+                    >
+                      {t('admin.dismiss', 'Dismiss')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={decide.isPending}
+                      onClick={() => decide.mutate({ id: r.id, status: 'actioned' })}
+                    >
+                      {t('admin.markActioned', 'Mark actioned')}
+                    </Button>
+                  </span>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+      {(reports.isError || decide.isError) && (
+        <Alert variant="danger">{failure(reports.error ?? decide.error)}</Alert>
+      )}
+    </section>
+  );
+}
+
 function WorkspaceDetail({ workspaceId, onBack }: { workspaceId: string; onBack(): void }) {
   const detail = useQuery({
     queryKey: ['admin', 'workspace', workspaceId],
@@ -201,6 +345,7 @@ function WorkspaceDetail({ workspaceId, onBack }: { workspaceId: string; onBack(
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-xl font-semibold">{w.name}</h2>
         <Badge variant="outline">{w.plan}</Badge>
+        {w.suspension && <Badge variant="danger">{t('admin.suspended', 'Suspended')}</Badge>}
         {w.requireTwoFactor && <Badge>{t('admin.twoFactorRequired', 'Two-factor required')}</Badge>}
         <span className="font-mono text-xs text-fg-muted">{w.id}</span>
       </div>
@@ -214,6 +359,7 @@ function WorkspaceDetail({ workspaceId, onBack }: { workspaceId: string; onBack(
       <div className="grid gap-3 md:grid-cols-2">
         <PlanCard key={w.plan} workspaceId={w.id} plan={w.plan} />
         <CreditsCard workspaceId={w.id} balance={w.credits.balance} />
+        <SuspensionCard workspaceId={w.id} suspension={w.suspension} />
       </div>
       <Tabs defaultValue="members">
         <TabsList>
@@ -471,6 +617,7 @@ function AdminPage() {
           {(found.isError || people.isError) && (
             <Alert variant="danger">{failure(found.error ?? people.error)}</Alert>
           )}
+          {!q && <Reports onOpen={setOpen} />}
           {q && (
             <section aria-labelledby="hits-workspaces" className="grid gap-2">
               <h2 id="hits-workspaces" className="text-lg font-semibold">

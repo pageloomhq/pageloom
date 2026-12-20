@@ -453,6 +453,11 @@ export interface PublicFormInfo {
 /** A public form, for anyone with its link: no session. */
 export const publicForms = {
   get: (token: string) => api<PublicFormInfo>(`/v1/public/forms/${encodeURIComponent(token)}`),
+  /** Reports the form to Pageloom's staff (adr/0189). */
+  report: (token: string, reason: string, details: string) =>
+    api<{ received: true }>(`/v1/public/forms/${encodeURIComponent(token)}/report`, {
+      body: { reason, details },
+    }),
   pdf: async (token: string, data: unknown): Promise<Blob> => {
     const response = await fetch(`/v1/public/forms/${encodeURIComponent(token)}/pdf`, {
       method: 'POST',
@@ -533,6 +538,8 @@ export interface AdminJob {
 }
 
 export interface AdminWorkspace {
+  /** Set when staff suspended the workspace (adr/0189). */
+  suspension: { reason: string; suspendedAt: string } | null;
   id: string;
   name: string;
   slug: string;
@@ -588,7 +595,36 @@ export const admin = {
   ban: (userId: string, banReason: string) =>
     api('/api/auth/admin/ban-user', { body: { userId, ...(banReason && { banReason }) } }),
   unban: (userId: string) => api('/api/auth/admin/unban-user', { body: { userId } }),
+  suspend: (workspaceId: string, reason: string) =>
+    api<{ suspended: boolean }>(
+      `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/suspension`,
+      { method: 'PUT', body: { reason } },
+    ),
+  unsuspend: (workspaceId: string) =>
+    api<{ suspended: boolean }>(
+      `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/suspension`,
+      { method: 'DELETE' },
+    ),
+  reports: (status: 'open' | 'dismissed' | 'actioned' | undefined) =>
+    api<AbuseReport[]>('/v1/admin/reports', { query: { status } }),
+  decideReport: (reportId: string, status: 'dismissed' | 'actioned', note: string) =>
+    api<AbuseReport>(`/v1/admin/reports/${encodeURIComponent(reportId)}`, {
+      body: { status, note },
+    }),
 };
+
+export interface AbuseReport {
+  id: string;
+  workspaceId: string;
+  workspaceName: string;
+  linkId: string;
+  reason: string;
+  details: string;
+  status: 'open' | 'dismissed' | 'actioned';
+  note: string;
+  decidedAt: string | null;
+  createdAt: string;
+}
 
 export const credits = {
   get: (workspaceId: string) => api<Credits>(`${ws(workspaceId)}/credits`),

@@ -1,6 +1,7 @@
 import { routes, t } from 'temenos';
 import { AuditPage, AuditQuery } from '../audit/audit.schema';
 import {
+  AbuseReport,
   AdminJob,
   AdminJobParams,
   AdminSearch,
@@ -8,6 +9,10 @@ import {
   AdminWorkspaceParams,
   PlanChange,
   PlanSchema,
+  ReportDecision,
+  ReportParams,
+  ReportQuery,
+  SuspensionBody,
   UserHit,
   WorkspaceHit,
 } from './admin.schema';
@@ -51,4 +56,32 @@ export const adminRoutes = routes('/v1/admin', { tag: 'Admin' })
       body: PlanChange,
       response: t.Object({ plan: PlanSchema }),
     },
+  )
+  .put(
+    '/workspaces/:workspaceId/suspension',
+    ({ params, body }) => adminService.suspend(params.workspaceId, body.reason),
+    {
+      ...staff,
+      params: AdminWorkspaceParams,
+      body: SuspensionBody,
+      response: t.Object({ suspended: t.Boolean() }),
+    },
+  )
+  .delete(
+    '/workspaces/:workspaceId/suspension',
+    ({ params }) => adminService.unsuspend(params.workspaceId),
+    { ...staff, params: AdminWorkspaceParams, response: t.Object({ suspended: t.Boolean() }) },
+  )
+  .get('/reports', ({ query }) => adminService.reports(query.status), {
+    ...staff,
+    query: ReportQuery,
+    response: t.Array(AbuseReport),
+  })
+  .post(
+    '/reports/:reportId',
+    ({ params, body, set }) => {
+      set.status = 200;
+      return adminService.decideReport(params.reportId, body);
+    },
+    { ...staff, params: ReportParams, body: ReportDecision, response: AbuseReport },
   );

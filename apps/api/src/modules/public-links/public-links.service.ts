@@ -2,7 +2,7 @@
 // its PDF: live links are charged to the workspace, test links are free and watermarked. Only the
 // token's SHA-256 is stored; the token is shown once. The public side learns the template's name and
 // data schema, never the template, its sample data, the workspace or its balance.
-import { publicLink } from '@pageloom/db';
+import { abuseReport, publicLink } from '@pageloom/db';
 import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import {
   currentTenant,
@@ -16,6 +16,7 @@ import {
 import { allows } from '../../auth/access';
 import { audit } from '../../common/audit';
 import { memberRole } from '../../common/guards/workspace-access';
+import { suspensionOf } from '../../common/suspension';
 import { db } from '../../database/db';
 import { GenerateError } from '../generate/generate.schema';
 import { dataErrors, generateService, ready } from '../generate/generate.service';
@@ -88,6 +89,8 @@ async function linkOf(token: string): Promise<Row> {
     return found;
   });
   if (!row || statusOf(row) !== 'active') throw PublicLinkError.FORM_NOT_FOUND();
+  // A suspended workspace's forms are gone for the public (adr/0189).
+  if (await suspensionOf(row.tenantId)) throw PublicLinkError.FORM_NOT_FOUND();
   return row;
 }
 
@@ -105,7 +108,29 @@ async function versionOf(row: Row) {
   }
 }
 
+/** Reasons the public may give; `details` is free text. */
+export const REPORT_REASONS = ['spam', 'phishing', 'illegal', 'other'] as const;
+
 export const publicLinksService = {
+  /**
+   * A report from anyone with the link (adr/0189): kept for platform staff, never shown to the
+   * workspace's members. Unknown and closed links are the same 404.
+   */
+  async report(
+    token: string,
+    body: { reason: (typeof REPORT_REASONS)[number]; details?: string | undefined },
+  ): Promise<{ received: true }> {
+    const row = await linkOf(token);
+    await db.insert(abuseReport).values({
+      id: Bun.randomUUIDv7(),
+      workspaceId: row.tenantId,
+      linkId: row.id,
+      reason: body.reason,
+      details: body.details ?? '',
+    });
+    return { received: true };
+  },
+
   async create(
     userId: string,
     templateId: string,
