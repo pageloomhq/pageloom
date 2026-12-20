@@ -1,6 +1,7 @@
 // What the Add panel inserts (docs/design/editor.md, "Panels and tools"): the smallest valid block of each
 // kind, which the Properties panel then fills in. Kinds that need a later panel say which one.
 import type { Block, TemplateDocument } from '@pageloom/core';
+import { t } from '../i18n';
 
 export interface BlockKind {
   id: string;
@@ -20,30 +21,35 @@ const text = (value: string) => [{ r: 'text' as const, text: value }];
 export const BLOCK_KINDS: BlockKind[] = [
   {
     id: 'paragraph',
-    label: 'Text',
-    create: (id) => ({ id, t: 'paragraph', runs: text('Text') }),
+    label: t('ed.catalog.text', 'Text'),
+    create: (id) => ({ id, t: 'paragraph', runs: text(t('ed.catalog.text', 'Text')) }),
     size: { w: 220, h: 20 },
   },
   {
     id: 'heading',
-    label: 'Heading',
-    create: (id) => ({ id, t: 'heading', level: 2, runs: text('Heading') }),
+    label: t('ed.catalog.heading', 'Heading'),
+    create: (id) => ({
+      id,
+      t: 'heading',
+      level: 2,
+      runs: text(t('ed.catalog.heading', 'Heading')),
+    }),
     size: { w: 260, h: 28 },
   },
   {
     id: 'list',
-    label: 'List',
+    label: t('ed.catalog.list', 'List'),
     create: (id) => ({
       id,
       t: 'list',
       ordered: false,
-      items: [[{ id: `${id}-1`, t: 'paragraph', runs: text('Item') }]],
+      items: [[{ id: `${id}-1`, t: 'paragraph', runs: text(t('ed.catalog.item', 'Item')) }]],
     }),
     size: { w: 220, h: 40 },
   },
   {
     id: 'table',
-    label: 'Table',
+    label: t('ed.catalog.table', 'Table'),
     create: (id) => ({
       id,
       t: 'table',
@@ -63,7 +69,7 @@ export const BLOCK_KINDS: BlockKind[] = [
   },
   {
     id: 'formula',
-    label: 'Formula',
+    label: t('ed.catalog.formula', 'Formula'),
     create: (id) => ({
       id,
       t: 'formula',
@@ -75,19 +81,19 @@ export const BLOCK_KINDS: BlockKind[] = [
   },
   {
     id: 'qr',
-    label: 'QR code',
+    label: t('ed.catalog.qrCode', 'QR code'),
     create: (id) => ({ id, t: 'qr', value: 'https://example.com' }),
     size: { w: 72, h: 72 },
   },
   {
     id: 'barcode',
-    label: 'Barcode',
+    label: t('ed.catalog.barcode', 'Barcode'),
     create: (id) => ({ id, t: 'barcode', value: '012345678905', symbology: 'code128' }),
     size: { w: 160, h: 50 },
   },
   {
     id: 'shape',
-    label: 'Shape',
+    label: t('ed.catalog.shape', 'Shape'),
     create: (id) => ({
       id,
       t: 'shape',
@@ -98,55 +104,65 @@ export const BLOCK_KINDS: BlockKind[] = [
   },
   {
     id: 'keyValue',
-    label: 'Key-value list',
+    label: t('ed.catalog.keyValueList', 'Key-value list'),
     create: (id) => ({
       id,
       t: 'keyValue',
       layout: 'columns',
-      items: [{ label: text('Label'), value: text('Value') }],
+      items: [
+        {
+          label: text(t('ed.catalog.label', 'Label')),
+          value: text(t('ed.catalog.value', 'Value')),
+        },
+      ],
     }),
     size: { w: 220, h: 20 },
   },
   {
     id: 'horizontalRule',
-    label: 'Line',
+    label: t('ed.catalog.line', 'Line'),
     create: (id) => ({ id, t: 'horizontalRule' }),
     size: { w: 220, h: 4 },
   },
   {
     id: 'pageBreak',
-    label: 'Page break',
+    label: t('ed.catalog.pageBreak', 'Page break'),
     create: (id) => ({ id, t: 'pageBreak' }),
     size: { w: 0, h: 0 },
   },
   {
     id: 'toc',
-    label: 'Contents',
+    label: t('ed.catalog.contents', 'Contents'),
     create: (id) => ({ id, t: 'toc', levels: [1, 2, 3] }),
     size: { w: 0, h: 0 },
   },
   {
     id: 'image',
-    label: 'Image',
+    label: t('ed.catalog.image', 'Image'),
     picker: 'assets',
     size: { w: 0, h: 0 },
   },
-  { id: 'chart', label: 'Chart', later: 'Charts need the data panel.', size: { w: 0, h: 0 } },
+  {
+    id: 'chart',
+    label: t('ed.catalog.chart', 'Chart'),
+    later: t('ed.catalog.chartsNeedTheData', 'Charts need the data panel.'),
+    size: { w: 0, h: 0 },
+  },
   {
     id: 'signature',
-    label: 'Signature',
-    later: 'Signature fields need the data panel.',
+    label: t('ed.catalog.signature', 'Signature'),
+    later: t('ed.catalog.signatureFieldsNeedThe', 'Signature fields need the data panel.'),
     size: { w: 0, h: 0 },
   },
   {
     id: 'address',
-    label: 'Address',
-    later: 'Addresses need the data panel.',
+    label: t('ed.catalog.address', 'Address'),
+    later: t('ed.catalog.addressesNeedTheData', 'Addresses need the data panel.'),
     size: { w: 0, h: 0 },
   },
   {
     id: 'component',
-    label: 'Component',
+    label: t('ed.catalog.component', 'Component'),
     picker: 'components',
     size: { w: 0, h: 0 },
   },

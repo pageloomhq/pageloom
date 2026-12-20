@@ -59,6 +59,7 @@ const MoreFonts = lazy(() =>
   import('./more-fonts').then((module) => ({ default: module.MoreFonts })),
 );
 
+import { t } from '../i18n';
 import {
   libraryFaces,
   type MenuFamily,
@@ -89,6 +90,7 @@ import {
   restartNumbering,
   setParagraph,
   stepSize,
+  styleName,
   toggle,
   toggleScript,
 } from './format';
@@ -162,8 +164,8 @@ function StyleMenu({ template, disabled }: { template: TemplateDocument; disable
       <DropdownMenuTrigger asChild disabled={disabled}>
         <Button variant="ghost" size="sm" className="w-32 justify-between">
           {/* The name includes what the button shows (WCAG 2.5.3). */}
-          <span className="sr-only">Text style: </span>
-          <span className="truncate">{style ?? ' '}</span>
+          <span className="sr-only">{t('ed.formatBar.textStyle', 'Text style:')} </span>
+          <span className="truncate">{style ? styleName(style) : ' '}</span>
           <ChevronDown aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -171,13 +173,15 @@ function StyleMenu({ template, disabled }: { template: TemplateDocument; disable
         <DropdownMenuRadioGroup value={style ?? ''} onValueChange={applyStyle}>
           {[...TEXT_STYLES, ...own].map((name) => (
             <DropdownMenuRadioItem key={name} value={name}>
-              {name}
+              {styleName(name)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!canMatch} onSelect={matchStyle}>
-          Update “{style ?? 'style'}” to match
+          {t('ed.formatBar.updateStyleToMatch', 'Update “{style}” to match', {
+            style: style ? styleName(style) : t('ed.formatBar.style', 'style'),
+          })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -224,7 +228,7 @@ function FontMenu({
       <DropdownMenu modal={false} onOpenChange={(open) => open && void query.refetch()}>
         <DropdownMenuTrigger asChild disabled={disabled}>
           <Button variant="ghost" size="sm" className="w-36 justify-between">
-            <span className="sr-only">Font: </span>
+            <span className="sr-only">{t('ed.formatBar.font', 'Font:')} </span>
             <span
               className="truncate"
               style={css ? { fontFamily: `"${css}", system-ui` } : undefined}
@@ -235,11 +239,13 @@ function FontMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent onCloseAutoFocus={returnFocus} className="max-h-96 w-56 overflow-auto">
-          <DropdownMenuItem onSelect={() => setMore(true)}>More fonts…</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setMore(true)}>
+            {t('ed.formatBar.moreFonts', 'More fonts…')}
+          </DropdownMenuItem>
           {brand.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Brand</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('ed.formatBar.brand', 'Brand')}</DropdownMenuLabel>
               {brand.map((family) => (
                 <FamilyItem key={`b:${family.family}`} family={family} current={current} />
               ))}
@@ -248,14 +254,14 @@ function FontMenu({
           {recent.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Recent</DropdownMenuLabel>
+              <DropdownMenuLabel>{t('ed.formatBar.recent', 'Recent')}</DropdownMenuLabel>
               {recent.map((family) => (
                 <FamilyItem key={`r:${family.family}`} family={family} current={current} />
               ))}
             </>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuLabel>My fonts</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('ed.formatBar.myFonts', 'My fonts')}</DropdownMenuLabel>
           {families.map((family) => (
             <FamilyItem key={family.family} family={family} current={current} />
           ))}
@@ -294,16 +300,19 @@ function SizeControl({ template, disabled }: { template: TemplateDocument; disab
     }
   };
   return (
-    <fieldset className="m-0 flex items-center border-0 p-0" aria-label="Font size">
+    <fieldset
+      className="m-0 flex items-center border-0 p-0"
+      aria-label={t('ed.formatBar.fontSize', 'Font size')}
+    >
       <Tool
-        label="Decrease font size"
+        label={t('ed.formatBar.decreaseFontSize', 'Decrease font size')}
         disabled={disabled || (size ?? MIN_SIZE + 1) <= MIN_SIZE}
         onPress={() => apply(stepSize(size ?? 11, -1))}
       >
         <Minus />
       </Tool>
       <Input
-        aria-label="Size"
+        aria-label={t('ed.formatBar.size', 'Size')}
         inputMode="decimal"
         className="h-7 w-11 px-1 text-center"
         disabled={disabled}
@@ -313,7 +322,7 @@ function SizeControl({ template, disabled }: { template: TemplateDocument; disab
         onBlur={() => setDraft(null)}
       />
       <Tool
-        label="Increase font size"
+        label={t('ed.formatBar.increaseFontSize', 'Increase font size')}
         disabled={disabled || (size ?? 0) >= MAX_SIZE}
         onPress={() => apply(stepSize(size ?? 11, 1))}
       >
@@ -409,7 +418,7 @@ function NumberedList({ pressed, disabled }: { pressed: boolean; disabled: boole
   return (
     <div className="flex items-center">
       <Tool
-        label="Numbered list"
+        label={t('ed.formatBar.numberedList', 'Numbered list')}
         pressed={pressed}
         onPress={() => applyList('number')}
         disabled={disabled}
@@ -418,16 +427,21 @@ function NumberedList({ pressed, disabled }: { pressed: boolean; disabled: boole
       </Tool>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild disabled={disabled || !pressed}>
-          <Button variant="ghost" size="icon" className="w-4" aria-label="Numbering options">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="w-4"
+            aria-label={t('ed.formatBar.numberingOptions', 'Numbering options')}
+          >
             <ChevronDown aria-hidden />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent onCloseAutoFocus={returnFocus}>
           <DropdownMenuItem onSelect={() => restartNumbering(1)}>
-            Restart numbering
+            {t('ed.formatBar.restartNumbering', 'Restart numbering')}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => restartNumbering(null)}>
-            Continue previous list
+            {t('ed.formatBar.continuePreviousList', 'Continue previous list')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -453,8 +467,8 @@ function SpacingMenu({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Line and paragraph spacing"
-          title="Line and paragraph spacing"
+          aria-label={t('ed.formatBar.lineAndParagraphSpacing', 'Line and paragraph spacing')}
+          title={t('ed.formatBar.lineAndParagraphSpacing', 'Line and paragraph spacing')}
         >
           <ListCollapse />
         </Button>
@@ -466,16 +480,24 @@ function SpacingMenu({
         >
           {SPACINGS.map((value) => (
             <DropdownMenuRadioItem key={value} value={String(value)}>
-              {value === 1 ? 'Single' : value === 2 ? 'Double' : value}
+              {value === 1
+                ? t('ed.formatBar.single', 'Single')
+                : value === 2
+                  ? t('ed.formatBar.double', 'Double')
+                  : value}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => setParagraph({ spaceBefore: before ? null : 12 })}>
-          {before ? 'Remove space before paragraph' : 'Add space before paragraph'}
+          {before
+            ? t('ed.formatBar.removeSpaceBeforeParagraph', 'Remove space before paragraph')
+            : t('ed.formatBar.addSpaceBeforeParagraph', 'Add space before paragraph')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setParagraph({ spaceAfter: after ? null : 12 })}>
-          {after ? 'Remove space after paragraph' : 'Add space after paragraph'}
+          {after
+            ? t('ed.formatBar.removeSpaceAfterParagraph', 'Remove space after paragraph')
+            : t('ed.formatBar.addSpaceAfterParagraph', 'Add space after paragraph')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -483,10 +505,10 @@ function SpacingMenu({
 }
 
 const ALIGNS = [
-  { value: 'start', label: 'Align left', icon: AlignLeft },
-  { value: 'center', label: 'Centre', icon: AlignCenter },
-  { value: 'end', label: 'Align right', icon: AlignRight },
-  { value: 'justify', label: 'Justify', icon: AlignJustify },
+  { value: 'start', label: t('ed.formatBar.alignLeft', 'Align left'), icon: AlignLeft },
+  { value: 'center', label: t('ed.formatBar.centre', 'Centre'), icon: AlignCenter },
+  { value: 'end', label: t('ed.formatBar.alignRight', 'Align right'), icon: AlignRight },
+  { value: 'justify', label: t('ed.formatBar.justify', 'Justify'), icon: AlignJustify },
 ] as const;
 
 export function FormatBar({ workspaceId }: { workspaceId: string }) {
@@ -502,7 +524,9 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
   return (
     <div
       role="toolbar"
-      aria-label="Formatting"
+      data-format-bar
+      data-region="Formatting"
+      aria-label={t('ed.formatBar.formatting', 'Formatting')}
       onKeyDown={toolbarKey}
       className="flex flex-wrap items-center gap-0.5 border-b bg-surface px-3 py-1"
     >
@@ -513,7 +537,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       <SizeControl template={template} disabled={disabled} />
       <Divider />
       <Tool
-        label="Bold"
+        label={t('ed.formatBar.bold', 'Bold')}
         pressed={marks.bold === true}
         onPress={() => toggle('bold')}
         disabled={disabled}
@@ -521,7 +545,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Bold />
       </Tool>
       <Tool
-        label="Italic"
+        label={t('ed.formatBar.italic', 'Italic')}
         pressed={marks.italic === true}
         onPress={() => toggle('italic')}
         disabled={disabled}
@@ -529,7 +553,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Italic />
       </Tool>
       <Tool
-        label="Underline"
+        label={t('ed.formatBar.underline', 'Underline')}
         pressed={marks.underline === true}
         onPress={() => toggle('underline')}
         disabled={disabled}
@@ -537,7 +561,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Underline />
       </Tool>
       <Tool
-        label="Strikethrough"
+        label={t('ed.formatBar.strikethrough', 'Strikethrough')}
         pressed={marks.strike === true}
         onPress={() => toggle('strike')}
         disabled={disabled}
@@ -545,7 +569,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Strikethrough />
       </Tool>
       <Tool
-        label="Superscript"
+        label={t('ed.formatBar.superscript', 'Superscript')}
         pressed={marks.script === 'super'}
         onPress={() => toggleScript('super')}
         disabled={disabled}
@@ -553,7 +577,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Superscript />
       </Tool>
       <Tool
-        label="Subscript"
+        label={t('ed.formatBar.subscript', 'Subscript')}
         pressed={marks.script === 'sub'}
         onPress={() => toggleScript('sub')}
         disabled={disabled}
@@ -561,7 +585,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Subscript />
       </Tool>
       <ColourMenu
-        label="Text colour"
+        label={t('ed.formatBar.textColour', 'Text colour')}
         mark="color"
         value={marks.color}
         none="Automatic"
@@ -570,7 +594,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Baseline />
       </ColourMenu>
       <ColourMenu
-        label="Highlight colour"
+        label={t('ed.formatBar.highlightColour', 'Highlight colour')}
         mark="highlight"
         value={marks.highlight}
         none="None"
@@ -593,7 +617,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       <SpacingMenu paragraph={paragraph} disabled={disabled} />
       <Divider />
       <Tool
-        label="Bulleted list"
+        label={t('ed.formatBar.bulletedList', 'Bulleted list')}
         pressed={list?.kind === 'bullet'}
         onPress={() => applyList('bullet')}
         disabled={disabled}
@@ -602,32 +626,52 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       </Tool>
       <NumberedList pressed={list?.kind === 'number'} disabled={disabled} />
       <Tool
-        label="Checklist"
+        label={t('ed.formatBar.checklist', 'Checklist')}
         pressed={list?.kind === 'check'}
         onPress={() => applyList('check')}
         disabled={disabled}
       >
         <ListChecks />
       </Tool>
-      <Tool label="Decrease indent" onPress={() => indent(-1)} disabled={disabled || !list}>
-        <IndentDecrease />
+      <Tool
+        label={t('ed.formatBar.decreaseIndent', 'Decrease indent')}
+        onPress={() => indent(-1)}
+        disabled={disabled || !list}
+      >
+        <IndentDecrease className="rtl:-scale-x-100" />
       </Tool>
-      <Tool label="Increase indent" onPress={() => indent(1)} disabled={disabled || !list}>
-        <IndentIncrease />
+      <Tool
+        label={t('ed.formatBar.increaseIndent', 'Increase indent')}
+        onPress={() => indent(1)}
+        disabled={disabled || !list}
+      >
+        <IndentIncrease className="rtl:-scale-x-100" />
       </Tool>
       <Divider />
-      <Tool label="Insert link" onPress={openLinkEditor} disabled={!text}>
+      <Tool
+        label={t('ed.formatBar.insertLink', 'Insert link')}
+        onPress={openLinkEditor}
+        disabled={!text}
+      >
         <Link2 />
       </Tool>
       <TableMenu disabled={!text} />
       <InsertPicture workspaceId={workspaceId} disabled={!text} />
       <Divider />
-      <Tool label="Clear formatting" onPress={clearMarks} disabled={disabled}>
+      <Tool
+        label={t('ed.formatBar.clearFormatting', 'Clear formatting')}
+        onPress={clearMarks}
+        disabled={disabled}
+      >
         <RemoveFormatting />
       </Tool>
       {fontProblem.length > 0 && (
-        <span role="status" className="ml-2 text-sm text-fg-muted">
-          Could not load {fontProblem.join(', ')}; shown in the default font.
+        <span role="status" className="ms-2 text-sm text-fg-muted">
+          {t(
+            'ed.formatBar.couldNotLoadShown',
+            'Could not load {join}; shown in the default font.',
+            { join: fontProblem.join(', ') },
+          )}
         </span>
       )}
     </div>

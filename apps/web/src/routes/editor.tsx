@@ -36,6 +36,7 @@ const FormulaBlockDialog = lazy(() =>
   import('../editor/formula-editor').then((module) => ({ default: module.FormulaBlockDialog })),
 );
 
+import { t } from '../i18n';
 import { ApiError, assets, templates } from '../lib/api';
 
 /** Saves this long after the last change. */
@@ -87,10 +88,13 @@ function useAutosave(workspaceId: string, templateId: string) {
 function SaveState() {
   const save = useEditor((state) => state.save);
   const dirty = useEditor((state) => state.version !== state.savedVersion);
-  if (save.state === 'conflict') return <Badge variant="danger">Changed elsewhere</Badge>;
-  if (save.state === 'failed') return <Badge variant="danger">Not saved</Badge>;
-  if (save.state === 'saving' || dirty) return <Badge variant="outline">Saving…</Badge>;
-  return <Badge variant="outline">Saved</Badge>;
+  if (save.state === 'conflict')
+    return <Badge variant="danger">{t('ed.editor.changedElsewhere', 'Changed elsewhere')}</Badge>;
+  if (save.state === 'failed')
+    return <Badge variant="danger">{t('ed.editor.notSaved', 'Not saved')}</Badge>;
+  if (save.state === 'saving' || dirty)
+    return <Badge variant="outline">{t('ed.editor.saving', 'Saving…')}</Badge>;
+  return <Badge variant="outline">{t('ed.editor.saved', 'Saved')}</Badge>;
 }
 
 function useShortcuts() {
@@ -141,15 +145,15 @@ function useShortcuts() {
         event.preventDefault();
         if (event.shiftKey) {
           redo();
-          announce('Redone');
+          announce(t('ed.editor.redone', 'Redone'));
         } else {
           undo();
-          announce('Undone');
+          announce(t('ed.editor.undone', 'Undone'));
         }
       } else if (mod && event.key.toLowerCase() === 'y' && (!typing || ours)) {
         event.preventDefault();
         redo();
-        announce('Redone');
+        announce(t('ed.editor.redone', 'Redone'));
       } else if ((!typing || ours) && !mod && !running && (nudgeKey(event) || blockKey(event))) {
         event.preventDefault();
       } else if (mod && (event.key === '=' || event.key === '+')) {
@@ -179,8 +183,8 @@ function useShortcuts() {
 }
 
 const MODES: { value: Mode; label: string }[] = [
-  { value: 'document', label: 'Document' },
-  { value: 'design', label: 'Design' },
+  { value: 'document', label: t('ed.editor.document', 'Document') },
+  { value: 'design', label: t('ed.editor.design', 'Design') },
 ];
 
 /** Document or Design: a view only. A radio group (it switches the view, it has no panels of its own). */
@@ -199,7 +203,7 @@ function ModeSwitch({ mode, setMode }: { mode: Mode; setMode: (mode: Mode) => vo
   return (
     <div
       role="radiogroup"
-      aria-label="Editing mode"
+      aria-label={t('ed.editor.editingMode', 'Editing mode')}
       className="inline-flex h-8 items-center gap-1 rounded-md bg-surface-muted p-1"
       onKeyDown={onKey}
     >
@@ -251,36 +255,58 @@ function Toolbar({
         to="/w/$workspaceId/templates/$templateId"
         params={{ workspaceId, templateId }}
         className="flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
-        aria-label="Back to the template"
+        aria-label={t('ed.editor.backToTheTemplate', 'Back to the template')}
       >
         <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
       </Link>
       <h1 className="max-w-64 truncate font-medium">{name}</h1>
       <SaveState />
       <span className="mx-1 h-5 w-px bg-border" />
-      <Button variant="ghost" size="icon" aria-label="Undo" onClick={undo} disabled={!canUndo}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('ed.editor.undo', 'Undo')}
+        onClick={undo}
+        disabled={!canUndo}
+      >
         <Undo2 />
       </Button>
-      <Button variant="ghost" size="icon" aria-label="Redo" onClick={redo} disabled={!canRedo}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('ed.editor.redo', 'Redo')}
+        onClick={redo}
+        disabled={!canRedo}
+      >
         <Redo2 />
       </Button>
       <span className="flex-1" />
       <ModeSwitch mode={mode} setMode={setMode} />
       <span className="flex-1" />
       <WordCount />
-      <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={zoomOut}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('ed.editor.zoomOut', 'Zoom out')}
+        onClick={zoomOut}
+      >
         <ZoomOut />
       </Button>
       <span className="w-12 text-center text-sm tabular-nums" aria-live="polite">
         {Math.round(zoom * 100)} %
       </span>
-      <Button variant="ghost" size="icon" aria-label="Zoom in" onClick={zoomIn}>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('ed.editor.zoomIn', 'Zoom in')}
+        onClick={zoomIn}
+      >
         <ZoomIn />
       </Button>
       <span className="mx-1 h-5 w-px bg-border" />
       {published !== null && (
         <span className="text-sm text-fg-muted" data-testid="published-version">
-          Version {published} published
+          {t('ed.editor.versionPublished', 'Version {published} published', { published })}
         </span>
       )}
       {/* The comparison is of the saved draft, so it waits for the save. */}
@@ -288,9 +314,13 @@ function Toolbar({
         size="sm"
         onClick={() => setPublishing(true)}
         disabled={!saved}
-        title={saved ? undefined : 'Publishing waits until the draft is saved.'}
+        title={
+          saved
+            ? undefined
+            : t('ed.editor.publishingWaitsUntilThe', 'Publishing waits until the draft is saved.')
+        }
       >
-        Publish
+        {t('ed.editor.publish', 'Publish')}
       </Button>
       {publishing && (
         <Suspense fallback={null}>
@@ -301,7 +331,11 @@ function Toolbar({
             onOpenChange={setPublishing}
             onPublished={(version) => {
               setPublished(version.number);
-              announce(`Published version ${version.number}.`);
+              announce(
+                t('ed.editor.publishedVersion', 'Published version {number}.', {
+                  number: version.number,
+                }),
+              );
             }}
           />
         </Suspense>
@@ -319,9 +353,12 @@ function Problem() {
         role="alert"
         className="flex items-center gap-3 border-b bg-warning/15 px-3 py-2 text-sm"
       >
-        Someone else saved this draft since you opened it. Your latest changes are not saved.
+        {t(
+          'ed.editor.someoneElseSavedThis',
+          'Someone else saved this draft since you opened it. Your latest changes are not saved.',
+        )}
         <Button size="sm" variant="outline" onClick={() => window.location.reload()}>
-          Load their version
+          {t('ed.editor.loadTheirVersion', 'Load their version')}
         </Button>
       </div>
     );
@@ -329,7 +366,7 @@ function Problem() {
   if (save.state === 'failed') {
     return (
       <div role="alert" className="border-b bg-danger/10 px-3 py-2 text-sm">
-        Saving failed: {save.message}
+        {t('ed.editor.savingFailed', 'Saving failed: {message}', { message: save.message })}
       </div>
     );
   }
@@ -384,7 +421,12 @@ function Editor() {
       </p>
     );
   }
-  if (!detail.data || !ready) return <p className="p-6 text-fg-muted">Opening the template…</p>;
+  if (!detail.data || !ready)
+    return (
+      <p className="p-6 text-fg-muted">
+        {t('ed.editor.openingTheTemplate', 'Opening the template…')}
+      </p>
+    );
   const page = layout?.pages.find((p) => p.section === sectionIndex) ?? null;
   return (
     <div className="flex h-dvh flex-col">
@@ -403,7 +445,11 @@ function Editor() {
       <TextMirror />
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">
         <LeftPanel />
-        <main className="relative flex min-h-0 min-w-0 flex-col" aria-label="Pages">
+        <main
+          className="relative flex min-h-0 min-w-0 flex-col"
+          data-region="Pages"
+          aria-label={t('ed.editor.pages', 'Pages')}
+        >
           <FindBar />
           <Pages layout={layout} error={error} />
         </main>

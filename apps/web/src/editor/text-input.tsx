@@ -4,6 +4,7 @@
 // real text; every change it asks for becomes a command and the textarea is written back from the model.
 
 import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { t } from '../i18n';
 import { describeBlock } from './a11y';
 import { pastePlainNext, readClipboard, writeClipboard } from './clipboard';
 import { formatShortcut } from './format';
@@ -405,7 +406,7 @@ export function TextInput({
         ref={area}
         data-testid="text-input"
         data-editor-input
-        aria-label="Text"
+        aria-label={t('ed.textInput.text', 'Text')}
         aria-describedby="caret-where"
         aria-multiline="true"
         autoComplete="off"

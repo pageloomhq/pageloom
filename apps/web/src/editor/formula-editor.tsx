@@ -37,6 +37,7 @@ import {
   useState,
 } from 'react';
 import { getEngine } from '../engine/shared';
+import { t } from '../i18n';
 import {
   blockById,
   caretMark,
@@ -340,7 +341,8 @@ export function FormulaEditor({
     if (mathmlIn(mathml) !== undefined) {
       void latexOfMathml(mathml).then((latex) => {
         const pasted = latex === undefined ? undefined : m.insertLatex(edit, latex);
-        if (!pasted || pasted.error) setNotice('Could not read that MathML formula.');
+        if (!pasted || pasted.error)
+          setNotice(t('ed.formulaEditor.couldNotReadThat', 'Could not read that MathML formula.'));
         else apply(() => pasted.edit);
       });
       return;
@@ -352,7 +354,8 @@ export function FormulaEditor({
     while (text[from] === '$' && from < to) from++;
     while (text[to - 1] === '$' && to > from) to--;
     const { edit: next, error } = m.insertLatex(edit, text.slice(from, to));
-    if (error) setNotice(`Could not paste: ${error}`);
+    if (error)
+      setNotice(t('ed.formulaEditor.couldNotPaste', 'Could not paste: {error}', { error }));
     else apply(() => next);
   };
 
@@ -374,7 +377,11 @@ export function FormulaEditor({
 
   // ---- What the overlay and the screen reader get.
   const status =
-    command !== null ? `Typing a command: \\${command}` : notice || m.describeCursor(edit);
+    command !== null
+      ? t('ed.formulaEditor.typingACommand', 'Typing a command: {command}', {
+          command: `\\${command}`,
+        })
+      : notice || m.describeCursor(edit);
   const spoken = useMemo(() => {
     const row = m.rowAt(edit.tree, edit.cursor.path);
     return row && row.items.length > 0 ? speakMath(row) : 'empty';
@@ -384,7 +391,11 @@ export function FormulaEditor({
 
   return (
     <div className="flex w-[30rem] max-w-[90vw] flex-col gap-2 p-2" data-formula-editor>
-      <div className="flex items-center gap-1" role="radiogroup" aria-label="Formula kind">
+      <div
+        className="flex items-center gap-1"
+        role="radiogroup"
+        aria-label={t('ed.formulaEditor.formulaKind', 'Formula kind')}
+      >
         {(['math', 'chem'] as const).map((kind) => (
           <Button
             key={kind}
@@ -394,7 +405,9 @@ export function FormulaEditor({
             variant={mode === kind ? 'secondary' : 'ghost'}
             onClick={() => setMode(kind)}
           >
-            {kind === 'math' ? 'Math' : 'Chemistry'}
+            {kind === 'math'
+              ? t('ed.formulaEditor.math', 'Math')
+              : t('ed.formulaEditor.chemistry', 'Chemistry')}
           </Button>
         ))}
       </div>
@@ -423,7 +436,7 @@ export function FormulaEditor({
             ref={sheet}
             role="textbox"
             tabIndex={0}
-            aria-label="Formula"
+            aria-label={t('ed.formulaEditor.formula', 'Formula')}
             aria-roledescription="formula editor"
             aria-describedby={statusId}
             data-formula-sheet
@@ -468,13 +481,15 @@ export function FormulaEditor({
         </>
       )}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-fg-muted">Enter to insert, Esc to cancel</span>
+        <span className="text-xs text-fg-muted">
+          {t('ed.formulaEditor.enterToInsertEsc', 'Enter to insert, Esc to cancel')}
+        </span>
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" onClick={onCancel}>
-            Cancel
+            {t('ed.formulaEditor.cancel', 'Cancel')}
           </Button>
           <Button size="sm" onClick={save}>
-            Insert
+            {t('ed.formulaEditor.insert', 'Insert')}
           </Button>
         </div>
       </div>
@@ -556,7 +571,11 @@ function Palette({ onAction }: { onAction(action: PaletteAction): void }) {
   const keys = MATH_PALETTE[tab]?.keys ?? [];
   return (
     <div className="grid gap-1" data-formula-palette>
-      <div role="tablist" aria-label="Palette" className="flex flex-wrap gap-1">
+      <div
+        role="tablist"
+        aria-label={t('ed.formulaEditor.palette', 'Palette')}
+        className="flex flex-wrap gap-1"
+      >
         {MATH_PALETTE.map((t, i) => (
           <button
             key={t.name}
@@ -613,7 +632,7 @@ function MatrixPicker({
   useEffect(() => first.current?.focus(), []);
   return (
     <fieldset
-      aria-label="Matrix size"
+      aria-label={t('ed.formulaEditor.matrixSize', 'Matrix size')}
       className="grid gap-2 rounded-md border bg-surface p-2"
       data-matrix-picker
       onKeyDown={(event) => {
@@ -648,7 +667,7 @@ function MatrixPicker({
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1">
-          <Label htmlFor={rowsId}>Rows</Label>
+          <Label htmlFor={rowsId}>{t('ed.formulaEditor.rows', 'Rows')}</Label>
           <Input
             id={rowsId}
             type="number"
@@ -665,7 +684,7 @@ function MatrixPicker({
           />
         </div>
         <div className="grid gap-1">
-          <Label htmlFor={colsId}>Columns</Label>
+          <Label htmlFor={colsId}>{t('ed.formulaEditor.columns', 'Columns')}</Label>
           <Input
             id={colsId}
             type="number"
@@ -682,7 +701,7 @@ function MatrixPicker({
           />
         </div>
         <div className="grid gap-1">
-          <Label htmlFor={styleId}>Brackets</Label>
+          <Label htmlFor={styleId}>{t('ed.formulaEditor.brackets', 'Brackets')}</Label>
           <NativeSelect
             id={styleId}
             value={kind}
@@ -696,10 +715,10 @@ function MatrixPicker({
           </NativeSelect>
         </div>
         <Button size="sm" onClick={() => onInsert(size.rows, size.cols, kind)}>
-          Insert matrix
+          {t('ed.formulaEditor.insertMatrix', 'Insert matrix')}
         </Button>
         <Button size="sm" variant="ghost" onClick={onClose}>
-          Close
+          {t('ed.formulaEditor.close', 'Close')}
         </Button>
       </div>
     </fieldset>
@@ -719,10 +738,15 @@ function MatrixTools({
   const { node, row, col } = grid;
   const title =
     node.kind === 'cases'
-      ? `Cases, ${node.rows} rows`
+      ? t('ed.formulaEditor.casesRows', 'Cases, {rows} rows', { rows: node.rows })
       : node.kind === 'aligned'
-        ? `Aligned equations, ${node.rows} lines`
-        : `Matrix ${node.rows} × ${node.cols}`;
+        ? t('ed.formulaEditor.alignedEquationsLines', 'Aligned equations, {rows} lines', {
+            rows: node.rows,
+          })
+        : t('ed.formulaEditor.matrix', 'Matrix {rows} × {cols}', {
+            rows: node.rows,
+            cols: node.cols,
+          });
   const keep = (event: { preventDefault(): void }) => event.preventDefault();
   const tool = (label: string, change: (e: MathEdit) => MathEdit) => (
     <Button key={label} size="sm" variant="ghost" onMouseDown={keep} onClick={() => apply(change)}>
@@ -732,7 +756,7 @@ function MatrixTools({
   return (
     <div
       role="toolbar"
-      aria-label="Matrix tools"
+      aria-label={t('ed.formulaEditor.matrixTools', 'Matrix tools')}
       className="flex flex-wrap items-center gap-1 rounded-md border bg-muted/40 p-1 text-sm"
       data-matrix-tools
     >
@@ -740,12 +764,12 @@ function MatrixTools({
       <span className="px-1 text-fg-muted">
         row {row + 1}, column {col + 1}
       </span>
-      {tool('Row above', (e) => m.addRow(e, row))}
-      {tool('Row below', (e) => m.addRow(e, row + 1))}
-      {tool('Column left', (e) => m.addColumn(e, col))}
-      {tool('Column right', (e) => m.addColumn(e, col + 1))}
-      {tool('Delete row', (e) => m.deleteRow(e, row))}
-      {tool('Delete column', (e) => m.deleteColumn(e, col))}
+      {tool(t('ed.formulaEditor.rowAbove', 'Row above'), (e) => m.addRow(e, row))}
+      {tool(t('ed.formulaEditor.rowBelow', 'Row below'), (e) => m.addRow(e, row + 1))}
+      {tool(t('ed.formulaEditor.columnLeft', 'Column left'), (e) => m.addColumn(e, col))}
+      {tool(t('ed.formulaEditor.columnRight', 'Column right'), (e) => m.addColumn(e, col + 1))}
+      {tool(t('ed.formulaEditor.deleteRow', 'Delete row'), (e) => m.deleteRow(e, row))}
+      {tool(t('ed.formulaEditor.deleteColumn', 'Delete column'), (e) => m.deleteColumn(e, col))}
       {node.kind !== 'aligned' &&
         MATRIX_STYLES.map((style) => (
           <Button
@@ -760,7 +784,7 @@ function MatrixTools({
             {style.label}
           </Button>
         ))}
-      {tool('Delete matrix', m.deleteMatrix)}
+      {tool(t('ed.formulaEditor.deleteMatrix', 'Delete matrix'), m.deleteMatrix)}
     </div>
   );
 }
@@ -778,7 +802,7 @@ export function FormulaBlockDialog() {
   return (
     <Dialog open={formula !== undefined} onOpenChange={(open) => !open && close()}>
       <DialogContent className="max-w-fit" onEscapeKeyDown={(event) => event.preventDefault()}>
-        <DialogTitle>Edit formula</DialogTitle>
+        <DialogTitle>{t('ed.formulaEditor.editFormula', 'Edit formula')}</DialogTitle>
         <DialogDescription className="sr-only">
           Type the formula; the palette and the keyboard insert structures.
         </DialogDescription>
@@ -925,7 +949,7 @@ function ChemEditor({
         ref={input}
         // biome-ignore lint/a11y/noAutofocus: the editor opens to be typed in.
         autoFocus
-        aria-label="Chemistry"
+        aria-label={t('ed.formulaEditor.chemistry', 'Chemistry')}
         aria-describedby={statusId}
         className="font-mono"
         placeholder="2H2 + O2 -> 2H2O"
@@ -951,8 +975,11 @@ function ChemEditor({
       </div>
       <p id={statusId} className="text-sm text-fg-muted" data-formula-status>
         {parsed.ok
-          ? 'Chemistry formula'
-          : `At ${parsed.error.position + 1}: ${parsed.error.message}`}
+          ? t('ed.formulaEditor.chemistryFormula', 'Chemistry formula')
+          : t('ed.formulaEditor.at', 'At {position}: {message}', {
+              position: parsed.error.position + 1,
+              message: parsed.error.message,
+            })}
       </p>
       <p className="sr-only" aria-live="polite">
         {spoken}
@@ -966,7 +993,11 @@ function ChemPalette({ onInsert }: { onInsert(text: string): void }) {
   const current = CHEM_PALETTE[tab];
   return (
     <div className="grid gap-1" data-formula-palette>
-      <div role="tablist" aria-label="Chemistry palette" className="flex flex-wrap gap-1">
+      <div
+        role="tablist"
+        aria-label={t('ed.formulaEditor.chemistryPalette', 'Chemistry palette')}
+        className="flex flex-wrap gap-1"
+      >
         {CHEM_PALETTE.map((t, i) => (
           <button
             key={t.name}
@@ -1017,7 +1048,7 @@ function PeriodicTable({ onPick }: { onPick(symbol: string): void }) {
   };
   return (
     <fieldset
-      aria-label="Periodic table"
+      aria-label={t('ed.formulaEditor.periodicTable', 'Periodic table')}
       className="grid gap-px text-[10px] leading-none"
       style={{ gridTemplateColumns: 'repeat(18, 1.45rem)' }}
       data-periodic-table

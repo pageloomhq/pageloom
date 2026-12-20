@@ -13,6 +13,7 @@ import {
 } from '@pageloom/ui';
 import { CaseSensitive, ChevronDown, ChevronUp, WholeWord, X } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import { t } from '../i18n';
 import { announce, focusText } from './a11y';
 import { countText, findMatches, type Match, modelText, replaceMatches, useFind } from './find';
 import { type TextSelection, useEditor } from './store';
@@ -106,20 +107,28 @@ export function FindBar() {
     );
     if (after.length === 0 || next < 0) {
       find.set({ current: -1 });
-      announce('Replaced');
+      announce(t('ed.findBar.replaced', 'Replaced'));
       return;
     }
     find.set({ current: next });
     const target = after[next];
     if (target) selectMatch(target);
-    announce('Replaced');
+    announce(t('ed.findBar.replaced', 'Replaced'));
   };
   const replaceAll = () => {
     if (matches.length === 0) return;
     const count = matches.length;
     if (useEditor.getState().run((t) => replaceMatches(t, matches, find.replacement))) {
       find.set({ current: -1 });
-      announce(`Replaced ${count} ${count === 1 ? 'match' : 'matches'}`);
+      announce(
+        t(
+          'ed.findBar.replacedCount',
+          '{count, plural, one {Replaced # match} other {Replaced # matches}}',
+          {
+            count,
+          },
+        ),
+      );
     }
   };
   const close = () => {
@@ -130,7 +139,7 @@ export function FindBar() {
     find.query === ''
       ? ''
       : matches.length === 0
-        ? 'No matches'
+        ? t('ed.findBar.noMatches', 'No matches')
         : current >= 0
           ? `${current + 1} of ${matches.length}`
           : `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
@@ -138,8 +147,8 @@ export function FindBar() {
     find.set({ options: { ...find.options, [key]: !find.options[key] }, current: -1 });
   return (
     <search
-      aria-label="Find and replace"
-      className="absolute top-2 right-4 z-20 grid w-96 gap-1.5 rounded-md border bg-surface p-2 shadow-md"
+      aria-label={t('ed.findBar.findAndReplace', 'Find and replace')}
+      className="absolute top-2 end-4 z-20 grid w-96 gap-1.5 rounded-md border bg-surface p-2 shadow-md"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -151,8 +160,8 @@ export function FindBar() {
       <div className="flex items-center gap-1">
         <Input
           data-find-input
-          aria-label="Find"
-          placeholder="Find"
+          aria-label={t('ed.findBar.find', 'Find')}
+          placeholder={t('ed.findBar.find', 'Find')}
           value={find.query}
           className="h-8 flex-1"
           onChange={(event) => find.set({ query: event.target.value, current: -1 })}
@@ -173,7 +182,7 @@ export function FindBar() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Match case"
+          aria-label={t('ed.findBar.matchCase', 'Match case')}
           aria-pressed={find.options.matchCase}
           className={cn(find.options.matchCase && 'bg-primary/15')}
           onClick={() => toggle('matchCase')}
@@ -183,28 +192,43 @@ export function FindBar() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Whole words"
+          aria-label={t('ed.findBar.wholeWords', 'Whole words')}
           aria-pressed={find.options.wholeWord}
           className={cn(find.options.wholeWord && 'bg-primary/15')}
           onClick={() => toggle('wholeWord')}
         >
           <WholeWord />
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Previous match" onClick={() => go(-1)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('ed.findBar.previousMatch', 'Previous match')}
+          onClick={() => go(-1)}
+        >
           <ChevronUp />
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Next match" onClick={() => go(1)}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('ed.findBar.nextMatch', 'Next match')}
+          onClick={() => go(1)}
+        >
           <ChevronDown />
         </Button>
-        <Button variant="ghost" size="icon" aria-label="Close find" onClick={close}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('ed.findBar.closeFind', 'Close find')}
+          onClick={close}
+        >
           <X />
         </Button>
       </div>
       {find.replace ? (
         <div className="flex items-center gap-1">
           <Input
-            aria-label="Replace with"
-            placeholder="Replace with"
+            aria-label={t('ed.findBar.replaceWith', 'Replace with')}
+            placeholder={t('ed.findBar.replaceWith', 'Replace with')}
             value={find.replacement}
             className="h-8 flex-1"
             onChange={(event) => find.set({ replacement: event.target.value })}
@@ -216,10 +240,10 @@ export function FindBar() {
             }}
           />
           <Button variant="outline" size="sm" onClick={replaceOne} disabled={matches.length === 0}>
-            Replace
+            {t('ed.findBar.replace', 'Replace')}
           </Button>
           <Button variant="outline" size="sm" onClick={replaceAll} disabled={matches.length === 0}>
-            Replace all
+            {t('ed.findBar.replaceAll', 'Replace all')}
           </Button>
         </div>
       ) : (
@@ -228,7 +252,7 @@ export function FindBar() {
           className="justify-self-start text-xs text-fg-muted underline"
           onClick={() => find.set({ replace: true })}
         >
-          Replace…
+          {t('ed.findBar.replace2', 'Replace…')}
         </button>
       )}
     </search>
@@ -343,29 +367,31 @@ export function WordCount() {
           }}
         >
           <DialogHeader>
-            <DialogTitle>Word count</DialogTitle>
+            <DialogTitle>{t('ed.findBar.wordCount', 'Word count')}</DialogTitle>
             <DialogDescription>
-              {selection ? 'The selected text.' : 'The whole template.'}
+              {selection
+                ? t('ed.findBar.theSelectedText', 'The selected text.')
+                : t('ed.findBar.theWholeTemplate', 'The whole template.')}
             </DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm">
             {!selection && (
               <>
-                <dt>Pages</dt>
+                <dt>{t('ed.findBar.pages', 'Pages')}</dt>
                 <dd className="text-right tabular-nums">{pages}</dd>
               </>
             )}
-            <dt>Words</dt>
+            <dt>{t('ed.findBar.words', 'Words')}</dt>
             <dd className="text-right tabular-nums" data-testid="count-words">
               {counts.words}
             </dd>
-            <dt>Characters</dt>
+            <dt>{t('ed.findBar.characters', 'Characters')}</dt>
             <dd className="text-right tabular-nums" data-testid="count-characters">
               {counts.characters}
             </dd>
-            <dt>Characters without spaces</dt>
+            <dt>{t('ed.findBar.charactersWithoutSpaces', 'Characters without spaces')}</dt>
             <dd className="text-right tabular-nums">{counts.charactersNoSpaces}</dd>
-            <dt>Paragraphs</dt>
+            <dt>{t('ed.findBar.paragraphs', 'Paragraphs')}</dt>
             <dd className="text-right tabular-nums">{counts.paragraphs}</dd>
           </dl>
         </DialogContent>

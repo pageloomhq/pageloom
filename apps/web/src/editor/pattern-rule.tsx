@@ -16,18 +16,19 @@ import {
 } from '@pageloom/core';
 import { Checkbox, Input, NativeSelect } from '@pageloom/ui';
 import { useId, useState } from 'react';
+import { t } from '../i18n';
 
 const GROUPS: { group: Preset['group']; label: string }[] = [
-  { group: 'global', label: 'Common' },
-  { group: 'postal', label: 'Postcodes' },
-  { group: 'phone', label: 'Phone numbers' },
-  { group: 'tax', label: 'Tax IDs' },
+  { group: 'global', label: t('ed.patternRule.common', 'Common') },
+  { group: 'postal', label: t('ed.patternRule.postcodes', 'Postcodes') },
+  { group: 'phone', label: t('ed.patternRule.phoneNumbers', 'Phone numbers') },
+  { group: 'tax', label: t('ed.patternRule.taxIds', 'Tax IDs') },
 ];
 
 const STEP_LABELS: Record<Normalize, string> = {
-  trim: 'Trim spaces at the ends',
-  removeSpaces: 'Remove all spaces',
-  upper: 'Upper case',
+  trim: t('ed.patternRule.trimSpacesAtThe', 'Trim spaces at the ends'),
+  removeSpaces: t('ed.patternRule.removeAllSpaces', 'Remove all spaces'),
+  upper: t('ed.patternRule.upperCase', 'Upper case'),
 };
 
 const CUSTOM = '__custom';
@@ -43,15 +44,25 @@ export function tryValue(
   if (preset && !matchesPreset(preset, seen))
     return {
       ok: false,
-      text: `Does not match: expected ${preset.label}, such as ${preset.example}.`,
+      text: t(
+        'ed.patternRule.doesNotMatchExpected',
+        'Does not match: expected {label}, such as {example}.',
+        { label: preset.label, example: preset.example },
+      ),
     };
   if (
     node.pattern !== undefined &&
     !patternProblem(node.pattern) &&
     !matchesPattern(node.pattern, seen)
   )
-    return { ok: false, text: 'Does not match the pattern.' };
-  return { ok: true, text: seen === value ? 'Matches.' : `Matches (checked as ${seen}).` };
+    return { ok: false, text: t('ed.patternRule.doesNotMatchThe', 'Does not match the pattern.') };
+  return {
+    ok: true,
+    text:
+      seen === value
+        ? t('ed.patternRule.matches', 'Matches.')
+        : t('ed.patternRule.matchesCheckedAs', 'Matches (checked as {seen}).', { seen }),
+  };
 }
 
 export function PatternRule({
@@ -83,10 +94,12 @@ export function PatternRule({
   const steps = node.normalize ?? [];
   return (
     <fieldset className="col-span-2 m-0 grid gap-1 border-0 p-0 text-xs">
-      <legend className="sr-only">Pattern of {label}</legend>
-      <span>Pattern</span>
+      <legend className="sr-only">
+        {t('ed.patternRule.patternOf', 'Pattern of {label}', { label })}
+      </legend>
+      <span>{t('ed.patternRule.pattern', 'Pattern')}</span>
       <NativeSelect
-        aria-label={`Pattern of ${label}`}
+        aria-label={t('ed.patternRule.patternOf2', 'Pattern of {label}', { label })}
         className="h-7 text-xs"
         value={choice}
         onChange={(event) => {
@@ -101,8 +114,8 @@ export function PatternRule({
           }
         }}
       >
-        <option value="">None</option>
-        <option value={CUSTOM}>Custom pattern…</option>
+        <option value="">{t('ed.patternRule.none', 'None')}</option>
+        <option value={CUSTOM}>{t('ed.patternRule.customPattern', 'Custom pattern…')}</option>
         {GROUPS.map(({ group, label: name }) => (
           <optgroup key={group} label={name}>
             {PRESETS.filter((p) => p.group === group).map((p) => (
@@ -113,11 +126,15 @@ export function PatternRule({
           </optgroup>
         ))}
       </NativeSelect>
-      {preset && <span className="text-fg-muted">For example {preset.example}</span>}
+      {preset && (
+        <span className="text-fg-muted">
+          {t('ed.patternRule.forExample', 'For example {example}', { example: preset.example })}
+        </span>
+      )}
       {choice === CUSTOM && (
         <>
           <Input
-            aria-label={`Custom pattern of ${label}`}
+            aria-label={t('ed.patternRule.customPatternOf', 'Custom pattern of {label}', { label })}
             aria-describedby={`${id}-help`}
             aria-invalid={problem ? true : undefined}
             className="h-7 font-mono text-xs"
@@ -137,7 +154,11 @@ export function PatternRule({
             }}
           />
           <span id={`${id}-help`} className={problem ? 'text-danger' : 'text-fg-muted'}>
-            {problem ?? 'The whole value must match. (?i) at the start ignores case.'}
+            {problem ??
+              t(
+                'ed.patternRule.theWholeValueMust',
+                'The whole value must match. (?i) at the start ignores case.',
+              )}
           </span>
         </>
       )}
@@ -158,9 +179,9 @@ export function PatternRule({
               <label htmlFor={`${id}-${step}`}>{STEP_LABELS[step]}</label>
             </div>
           ))}
-          <span>Try a value</span>
+          <span>{t('ed.patternRule.tryAValue', 'Try a value')}</span>
           <Input
-            aria-label={`Try a value for ${label}`}
+            aria-label={t('ed.patternRule.tryAValueFor', 'Try a value for {label}', { label })}
             aria-describedby={`${id}-try`}
             className="h-7 text-xs"
             value={trial}

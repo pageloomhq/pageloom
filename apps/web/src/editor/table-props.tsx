@@ -16,6 +16,7 @@ import {
 } from '@pageloom/core';
 import { Button, Checkbox, cn, Label, NativeSelect } from '@pageloom/ui';
 import { useId } from 'react';
+import { t } from '../i18n';
 import { announce } from './a11y';
 import { UnitField } from './page-setup';
 import { useEditor } from './store';
@@ -180,7 +181,11 @@ function Choice<T extends string>({
   );
 }
 
-const SCOPE = { cells: 'Selected cells', cell: 'This cell', table: 'All cells' } as const;
+const SCOPE = {
+  cells: t('ed.tableProps.selectedCells', 'Selected cells'),
+  cell: t('ed.tableProps.thisCell', 'This cell'),
+  table: t('ed.tableProps.allCells', 'All cells'),
+} as const;
 
 export function TableProperties({ selection }: { selection: string }) {
   const template = useEditor((state) => state.template);
@@ -222,10 +227,10 @@ export function TableProperties({ selection }: { selection: string }) {
       }),
     );
   return (
-    <section className="grid gap-4 border-t pt-3" aria-label="Table">
-      <h3 className="font-medium">Table</h3>
+    <section className="grid gap-4 border-t pt-3" aria-label={t('ed.tableProps.table', 'Table')}>
+      <h3 className="font-medium">{t('ed.tableProps.table', 'Table')}</h3>
       <div className="grid gap-1">
-        <Label htmlFor={headerId}>Header rows</Label>
+        <Label htmlFor={headerId}>{t('ed.tableProps.headerRows', 'Header rows')}</Label>
         <NativeSelect
           id={headerId}
           value={String(headers)}
@@ -237,7 +242,7 @@ export function TableProperties({ selection }: { selection: string }) {
         >
           {[0, 1, 2, 3].map((n) => (
             <option key={n} value={n}>
-              {n === 0 ? 'None' : n}
+              {n === 0 ? t('ed.tableProps.none', 'None') : n}
             </option>
           ))}
         </NativeSelect>
@@ -251,7 +256,9 @@ export function TableProperties({ selection }: { selection: string }) {
             on === true ? unset('repeatHeaderRows') : set({ repeatHeaderRows: false })
           }
         />
-        <Label htmlFor={repeatId}>Repeat header rows on each page</Label>
+        <Label htmlFor={repeatId}>
+          {t('ed.tableProps.repeatHeaderRowsOn', 'Repeat header rows on each page')}
+        </Label>
       </div>
       <div className="flex items-center gap-2">
         <Checkbox
@@ -261,19 +268,22 @@ export function TableProperties({ selection }: { selection: string }) {
             on === true ? set({ headerColumn: true }) : unset('headerColumn')
           }
         />
-        <Label htmlFor={columnId}>First column is a header</Label>
+        <Label htmlFor={columnId}>
+          {t('ed.tableProps.firstColumnIsA', 'First column is a header')}
+        </Label>
       </div>
       <Choice<Preset>
-        label="Style"
+        label={t('ed.tableProps.style', 'Style')}
         value={undefined}
         options={[
-          { value: 'grid', label: 'Grid' },
-          { value: 'lines', label: 'Lines' },
-          { value: 'zebra', label: 'Zebra' },
-          { value: 'plain', label: 'Plain' },
+          { value: 'grid', label: t('ed.tableProps.grid', 'Grid') },
+          { value: 'lines', label: t('ed.tableProps.lines', 'Lines') },
+          { value: 'zebra', label: t('ed.tableProps.zebra', 'Zebra') },
+          { value: 'plain', label: t('ed.tableProps.plain', 'Plain') },
         ]}
         onPick={(preset) => {
-          if (run((t) => applyPreset(t, target.table, preset))) announce(`Table style ${preset}`);
+          if (run((t) => applyPreset(t, target.table, preset)))
+            announce(t('ed.tableProps.tableStyle', 'Table style {preset}', { preset }));
         }}
       />
       <fieldset className="grid gap-3">
@@ -281,12 +291,12 @@ export function TableProperties({ selection }: { selection: string }) {
           {SCOPE[target.scope]}
         </legend>
         <Choice
-          label="Vertical alignment"
+          label={t('ed.tableProps.verticalAlignment', 'Vertical alignment')}
           value={valign ?? 'top'}
           options={[
-            { value: 'top', label: 'Top' },
-            { value: 'middle', label: 'Middle' },
-            { value: 'bottom', label: 'Bottom' },
+            { value: 'top', label: t('ed.tableProps.top', 'Top') },
+            { value: 'middle', label: t('ed.tableProps.middle', 'Middle') },
+            { value: 'bottom', label: t('ed.tableProps.bottom', 'Bottom') },
           ]}
           onPick={(value) =>
             run((t) =>
@@ -298,7 +308,7 @@ export function TableProperties({ selection }: { selection: string }) {
         />
         <div className="flex items-end gap-2">
           <div className="grid gap-1">
-            <Label htmlFor={colourId}>Background</Label>
+            <Label htmlFor={colourId}>{t('ed.tableProps.background', 'Background')}</Label>
             <input
               id={colourId}
               type="color"
@@ -321,22 +331,22 @@ export function TableProperties({ selection }: { selection: string }) {
             disabled={!background}
             onClick={() => run((t) => setTableCellFormat(t, { ...target, unset: ['background'] }))}
           >
-            No background
+            {t('ed.tableProps.noBackground', 'No background')}
           </Button>
         </div>
         <Choice<'all' | 'outside' | 'none' | 'default'>
-          label="Borders"
+          label={t('ed.tableProps.borders', 'Borders')}
           value={undefined}
           options={[
-            { value: 'default', label: 'Default' },
-            { value: 'all', label: 'All' },
-            { value: 'outside', label: 'Outside' },
-            { value: 'none', label: 'None' },
+            { value: 'default', label: t('ed.tableProps.default', 'Default') },
+            { value: 'all', label: t('ed.tableProps.all', 'All') },
+            { value: 'outside', label: t('ed.tableProps.outside', 'Outside') },
+            { value: 'none', label: t('ed.tableProps.none', 'None') },
           ]}
           onPick={(kind) => run((t) => applyBorders(t, target, kind))}
         />
         <div className="grid gap-1">
-          <Label htmlFor={heightId}>Row height</Label>
+          <Label htmlFor={heightId}>{t('ed.tableProps.rowHeight', 'Row height')}</Label>
           <NativeSelect
             id={heightId}
             value={rowsHeight?.mode ?? ''}
@@ -346,14 +356,14 @@ export function TableProperties({ selection }: { selection: string }) {
               else setHeight({ mode, value: rowsHeight?.value ?? 24 });
             }}
           >
-            {rowsHeight === null && <option value="">Mixed</option>}
-            <option value="auto">Fit the content</option>
-            <option value="min">At least</option>
-            <option value="exact">Exactly</option>
+            {rowsHeight === null && <option value="">{t('ed.tableProps.mixed', 'Mixed')}</option>}
+            <option value="auto">{t('ed.tableProps.fitTheContent', 'Fit the content')}</option>
+            <option value="min">{t('ed.tableProps.atLeast', 'At least')}</option>
+            <option value="exact">{t('ed.tableProps.exactly', 'Exactly')}</option>
           </NativeSelect>
           {rowsHeight && rowsHeight.mode !== 'auto' && (
             <UnitField
-              label="Height"
+              label={t('ed.tableProps.height', 'Height')}
               points={rowsHeight.value ?? 24}
               unit={unit}
               min={4}

@@ -3,6 +3,9 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
 
+/** The kit's own texts; an app in another language replaces them before its first render. */
+export const uiText = { close: 'Close' };
+
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
@@ -25,7 +28,7 @@ export function DialogContent({
         {children}
         <DialogPrimitive.Close
           className="absolute top-3 end-3 rounded-sm p-1 text-fg-muted hover:text-fg"
-          aria-label="Close"
+          aria-label={uiText.close}
         >
           <X className="size-4" />
         </DialogPrimitive.Close>

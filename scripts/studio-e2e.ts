@@ -3784,6 +3784,19 @@ try {
       throw new Error('html lang is not ar');
     await page.getByRole('link', { name: 'القوالب' }).first().waitFor();
     await axeOn(page, 'body', 'templates in Arabic');
+    // The editor in Arabic: panels mirrored, texts translated, F6 still finds its regions.
+    await page.getByRole('link', { name: 'Offer letter 2027' }).first().click();
+    await page.getByRole('link', { name: 'افتح المحرر' }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+    await page.getByRole('toolbar', { name: 'التنسيق' }).waitFor();
+    await axeOn(page, 'body', 'editor in Arabic');
+    const inLeftPanel = () =>
+      page.evaluate(() => document.activeElement?.closest('[data-region="Left panel"]') != null);
+    for (let press = 0; press < 5 && !(await inLeftPanel()); press++)
+      await page.keyboard.press('F6');
+    if (!(await inLeftPanel())) throw new Error('F6 did not reach the left panel in Arabic');
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
     await page.getByRole('button', { name: 'اللغة: العربية' }).click();
     await page.getByRole('menuitemradio', { name: 'English' }).click();
     await page.waitForFunction(() => document.documentElement.dir === 'ltr');

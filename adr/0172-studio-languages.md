@@ -36,4 +36,9 @@ their own ADR. The first-load budget is 150 KB and close to full, and new depend
 - Every new studio text must go through `t()`; the catalogue test fails until translations land, so
   a change adding texts also adds them to each catalogue.
 - API error messages are still English; a later step can send `Accept-Language`.
-- The editor canvas, its panels and the ui kit's built-in texts follow in 5.5b.
+- 5.5b: the editor (toolbars, panels, dialogs, formula palettes, screen-reader messages and new
+  blocks' starting text) uses `t()` too. Built-in style names stay English in templates (they are
+  IDs) and are shown translated (`styleName`). Code never finds elements by their (translated)
+  `aria-label`: F6 regions and the format bar carry `data-region`. The ui kit's own texts live in
+  its `uiText` object, which the studio fills before the first render.
+- Engine and API messages (design check, layout errors) are still English.

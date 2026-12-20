@@ -8,6 +8,7 @@ import type { PageInfo } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
+import { t } from '../i18n';
 import { focusText } from './a11y';
 import { DesignMarkers } from './check-panel';
 import { componentView, enterComponent, useComponentEdit, withInstances } from './components';
@@ -560,7 +561,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
         // With no caret the text input takes no Tab stop: the pages themselves take it, so they can
         // be scrolled by keyboard (axe scrollable-region-focusable).
         tabIndex={hasCaret ? -1 : 0}
-        aria-label="Pages"
+        aria-label={t('ed.pages.pages', 'Pages')}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             useEditor.getState().setText(null);
@@ -570,10 +571,18 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       >
         {error && (
           <p role="alert" className="m-4 rounded-md border border-danger p-3 text-danger">
-            The engine could not lay out this template: {error}
+            {t(
+              'ed.pages.theEngineCouldNot',
+              'The engine could not lay out this template: {error}',
+              { error },
+            )}
           </p>
         )}
-        {!layout && !error && <p className="p-6 text-fg-muted">Laying out the pages…</p>}
+        {!layout && !error && (
+          <p className="p-6 text-fg-muted">
+            {t('ed.pages.layingOutThePages', 'Laying out the pages…')}
+          </p>
+        )}
         <ComponentBar />
         <TextInput scroller={scroller} scale={scale} area={area} />
         {layout && template && (
@@ -585,7 +594,10 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                 key={index}
                 data-page={index}
                 role="img"
-                aria-label={`Page ${index + 1} of ${layout.pages.length}`}
+                aria-label={t('ed.pages.pageOf', 'Page {n} of {count}', {
+                  n: index + 1,
+                  count: layout.pages.length,
+                })}
                 className="relative shrink-0 bg-white shadow-page"
                 onPointerDown={(event) => onPointerDown(event, index)}
                 onPointerMove={onPointerMove}

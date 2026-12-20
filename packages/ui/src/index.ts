@@ -20,6 +20,7 @@ export {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  uiText,
 } from './components/dialog';
 export {
   DropdownMenu,

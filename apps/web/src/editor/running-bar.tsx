@@ -29,6 +29,7 @@ import {
 import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { PageInfo } from '../engine/protocol';
+import { t } from '../i18n';
 import { focusText } from './a11y';
 import { pageMarginsOf } from './page-setup';
 import {
@@ -202,27 +203,29 @@ function InsertMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size="sm">
-          Insert <ChevronDown aria-hidden />
+          {t('ed.runningBar.insert', 'Insert')} <ChevronDown aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" onCloseAutoFocus={(event) => event.preventDefault()}>
         <DropdownMenuItem onSelect={() => insertAtCaret(number('pageNumber'))}>
-          Page number
+          {t('ed.runningBar.pageNumber', 'Page number')}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={pageOf}>Page X of Y</DropdownMenuItem>
+        <DropdownMenuItem onSelect={pageOf}>
+          {t('ed.runningBar.pageXOfY', 'Page X of Y')}
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => insertAtCaret(number('pageCount'))}>
-          Page count
+          {t('ed.runningBar.pageCount', 'Page count')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => insertAtCaret({ r: 'runningTitle', level: 1 })}>
-          Running title (heading 1)
+          {t('ed.runningBar.runningTitleHeading1', 'Running title (heading 1)')}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => insertAtCaret({ r: 'runningTitle', level: 2 })}>
-          Running title (heading 2)
+          {t('ed.runningBar.runningTitleHeading2', 'Running title (heading 2)')}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => insertAtCaret({ r: 'now', format: { type: 'date', dateStyle: 'long' } })}
         >
-          Date
+          {t('ed.runningBar.date', 'Date')}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={() => {
@@ -233,10 +236,10 @@ function InsertMenu() {
             focusText();
           }}
         >
-          Data field…
+          {t('ed.runningBar.dataField', 'Data field…')}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>Number style</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('ed.runningBar.numberStyle', 'Number style')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={style} onValueChange={(v) => setStyle(v as NumberStyle)}>
           {STYLES.map((item) => (
             <DropdownMenuRadioItem key={item.value} value={item.value}>
@@ -244,11 +247,17 @@ function InsertMenu() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        <DropdownMenuLabel>Count pages of</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('ed.runningBar.countPagesOf', 'Count pages of')}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={scope} onValueChange={(v) => setScope(v as NumberScope)}>
-          <DropdownMenuRadioItem value="document">The document</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="section">The section</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="record">Each record</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="document">
+            {t('ed.runningBar.theDocument', 'The document')}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="section">
+            {t('ed.runningBar.theSection', 'The section')}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="record">
+            {t('ed.runningBar.eachRecord', 'Each record')}
+          </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -294,7 +303,10 @@ export function RunningBar() {
   const key = running.area === 'header' ? 'headerDistance' : 'footerDistance';
   const distance = page?.[key] ?? DISTANCE;
   const linked = sectionIndex > 0 && template.sections[sectionIndex]?.linkToPrevious !== false;
-  const area = running.area === 'header' ? 'header' : 'footer';
+  const area =
+    running.area === 'header'
+      ? t('ed.runningBar.headerWord', 'header')
+      : t('ed.runningBar.footerWord', 'footer');
   const shown = runningPages()[running.page];
   const box = shown && runningBox(shown, running.area);
   const tall = shown && box ? box.height > shown.height * 0.4 : false;
@@ -303,7 +315,7 @@ export function RunningBar() {
   return (
     <div
       role="toolbar"
-      aria-label="Header and footer options"
+      aria-label={t('ed.runningBar.headerAndFooterOptions', 'Header and footer options')}
       data-region="running"
       className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b bg-surface px-3 py-1.5"
       onKeyDown={(event) => {
@@ -318,31 +330,41 @@ export function RunningBar() {
         {runningLabel(running)}
       </strong>
       <Option
-        label="Different first page"
+        label={t('ed.runningBar.differentFirstPage', 'Different first page')}
         checked={set.first !== undefined}
         onChange={(on) => toggleVariant('first', on)}
       />
       <Option
-        label="Different odd and even pages"
+        label={t('ed.runningBar.differentOddAndEven', 'Different odd and even pages')}
         checked={set.even !== undefined}
         onChange={(on) => toggleVariant('even', on)}
       />
       <Option
-        label="Different last page"
+        label={t('ed.runningBar.differentLastPage', 'Different last page')}
         checked={set.last !== undefined}
         onChange={(on) => toggleVariant('last', on)}
       />
       {sectionIndex > 0 && (
-        <Option label="Link to previous section" checked={linked} onChange={setLinked} />
+        <Option
+          label={t('ed.runningBar.linkToPreviousSection', 'Link to previous section')}
+          checked={linked}
+          onChange={setLinked}
+        />
       )}
       <span className="flex items-center gap-1.5 text-sm">
-        <span aria-hidden>Distance from edge</span>
+        <span aria-hidden>{t('ed.runningBar.distanceFromEdge', 'Distance from edge')}</span>
         <Input
           type="number"
           min={0}
           step={unit === 'pt' ? 1 : 0.5}
           className="h-8 w-20"
-          aria-label={`${running.area === 'header' ? 'Header' : 'Footer'} distance from edge, ${unit}`}
+          aria-label={t('ed.runningBar.distanceOf', '{area} distance from edge, {unit}', {
+            area:
+              running.area === 'header'
+                ? t('ed.runningBar.header', 'Header')
+                : t('ed.runningBar.footer', 'Footer'),
+            unit,
+          })}
           key={`${running.section}-${area}-${distance}-${unit}`}
           defaultValue={Number(toUnit(distance, unit).toFixed(2))}
           onBlur={(event) => {
@@ -362,14 +384,14 @@ export function RunningBar() {
         />
       </span>
       <span className="flex items-center gap-1.5 text-sm">
-        <span aria-hidden>Start numbering at</span>
+        <span aria-hidden>{t('ed.runningBar.startNumberingAt', 'Start numbering at')}</span>
         <Input
           type="number"
           min={0}
           step={1}
-          placeholder="Continue"
+          placeholder={t('ed.runningBar.continue', 'Continue')}
           className="h-8 w-24"
-          aria-label="Start this section's page numbers at"
+          aria-label={t('ed.runningBar.startThisSectionS', "Start this section's page numbers at")}
           key={`${running.section}-${restart ? section?.firstNumber : ''}`}
           defaultValue={restart ? (section?.firstNumber ?? 1) : ''}
           onBlur={(event) => {
@@ -399,20 +421,22 @@ export function RunningBar() {
           className="rounded-sm bg-warning/30 px-1.5 text-sm"
           data-testid="running-tall"
         >
-          The {area} takes more than 40% of the page.
+          {t('ed.runningBar.theTakesMoreThan', 'The {area} takes more than 40% of the page.', {
+            area,
+          })}
         </span>
       )}
       {running.variant !== 'default' && (
         <Button variant="ghost" size="sm" onClick={copyFromDefault}>
-          Copy from default
+          {t('ed.runningBar.copyFromDefault', 'Copy from default')}
         </Button>
       )}
       <span className="flex-1" />
       <Button variant="ghost" size="sm" onClick={removeVariant}>
-        Remove {area}
+        {t('ed.runningBar.remove', 'Remove {area}', { area })}
       </Button>
       <Button variant="outline" size="sm" onClick={leaveRunning}>
-        <X aria-hidden /> Close
+        <X aria-hidden /> {t('ed.runningBar.close', 'Close')}
       </Button>
     </div>
   );
