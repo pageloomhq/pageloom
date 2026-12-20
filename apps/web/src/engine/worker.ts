@@ -310,7 +310,7 @@ async function thumbnail(request: Extract<EngineRequest, { kind: 'thumbnail' }>)
 async function compare(request: Extract<EngineRequest, { kind: 'compare' }>) {
   const started = performance.now();
   const before = await layOut(request.before.template, request.before.data, request.before.profile);
-  const after = await layOut(request.after.template, request.after.data);
+  const after = await layOut(request.after.template, request.after.data, request.after.profile);
   afterFonts();
   const sides = await Promise.all(
     [before, after].map(async (laidOut) => ({

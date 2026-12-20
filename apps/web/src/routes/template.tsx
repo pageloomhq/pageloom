@@ -44,6 +44,7 @@ const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
 
 // The comparison and its page drawings load only when Publish is pressed.
 const PublishDialog = lazy(() => import('./publish-dialog'));
+const VersionCompare = lazy(() => import('./version-compare'));
 
 const failure = (error: unknown) =>
   error instanceof ApiError
@@ -145,6 +146,7 @@ function TemplatePage() {
     queryFn: () => templates.deployments(workspaceId, templateId),
   });
   const [publishing, setPublishing] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [published, setPublished] = useState<VersionSummary | null>(null);
 
   if (detail.isError) {
@@ -269,9 +271,32 @@ function TemplatePage() {
       <FormLinks workspaceId={workspaceId} templateId={templateId} />
 
       <section aria-labelledby="versions" className="grid gap-3">
-        <h2 id="versions" className="text-lg font-semibold">
-          {t('template.versions', 'Versions')}
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 id="versions" className="text-lg font-semibold">
+            {t('template.versions', 'Versions')}
+          </h2>
+          {numbers.length > 1 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="ms-auto"
+              onClick={() => setComparing(true)}
+            >
+              {t('template.compareVersions', 'Compare versions')}
+            </Button>
+          )}
+        </div>
+        {comparing && (
+          <Suspense fallback={null}>
+            <VersionCompare
+              workspaceId={workspaceId}
+              templateId={templateId}
+              versions={numbers}
+              open={comparing}
+              onOpenChange={setComparing}
+            />
+          </Suspense>
+        )}
         {numbers.length === 0 ? (
           <p className="text-fg-muted">
             {t(

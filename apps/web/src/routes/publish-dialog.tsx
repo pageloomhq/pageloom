@@ -105,7 +105,15 @@ function Notes({ notes, tone, label }: { notes: Note[]; tone: string; label: str
 }
 
 /** One bitmap drawn on a canvas at its CSS size (the bitmap is drawn at the device's pixel ratio). */
-function Bitmap({ bitmap, label, ratio }: { bitmap: ImageBitmap; label: string; ratio: number }) {
+export function Bitmap({
+  bitmap,
+  label,
+  ratio,
+}: {
+  bitmap: ImageBitmap;
+  label: string;
+  ratio: number;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -263,7 +271,7 @@ function VisualDiff({
   );
 }
 
-function close(page: ComparedPage) {
+export function close(page: ComparedPage) {
   page.before?.close();
   page.after?.close();
   page.diff?.close();

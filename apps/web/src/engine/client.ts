@@ -53,7 +53,7 @@ export interface EngineClient {
    */
   compare(
     before: { template: unknown; data: JsonValue; profile: string },
-    after: { template: unknown; data: JsonValue },
+    after: { template: unknown; data: JsonValue; profile?: string },
     pages: number[],
     scale: number,
   ): Promise<{ pages: ComparedPage[]; ms: number }>;

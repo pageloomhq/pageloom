@@ -33,7 +33,8 @@ export type EngineRequest =
       kind: 'compare';
       id: number;
       before: { template: unknown; data: JsonValue; profile: string };
-      after: { template: unknown; data: JsonValue };
+      /** Without a profile, the latest. */
+      after: { template: unknown; data: JsonValue; profile?: string };
       pages: number[];
       scale: number;
     }
