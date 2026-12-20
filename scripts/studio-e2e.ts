@@ -3460,6 +3460,84 @@ try {
     },
   );
 
+  // Phase 4 gate: every screen, in every theme, passes axe (the journeys above check single panels).
+  await journey(
+    'every screen passes axe in the light, dark and high-contrast themes',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      // Harbour billing when the earlier journeys ran; a template of that name when run alone.
+      const templateId = await page.evaluate(async (w) => {
+        const found = await fetch(`/v1/workspaces/${w}/templates?q=Harbour`);
+        const list = (await found.json()) as { id: string }[];
+        if (list[0]) return list[0].id;
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Harbour billing' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      const w = `${origin}/w/${workspaceId}`;
+      // Each screen is ready when its heading shows (the editor when its first layout is drawn).
+      const heading = (name: string | RegExp) => () =>
+        page.getByRole('heading', { name, level: 1 }).first().waitFor();
+      const screens: [string, string, () => Promise<unknown>][] = [
+        ['templates', `${w}/templates`, heading('Templates')],
+        ['template page', `${w}/templates/${templateId}`, heading('Harbour billing')],
+        ['form fill', `${w}/templates/${templateId}/fill`, heading('Fill Harbour billing')],
+        ['import', `${w}/templates/import`, heading(/Import/)],
+        ['API keys', `${w}/keys`, heading('API keys')],
+        ['usage', `${w}/usage`, heading('Usage')],
+        ['audit log', `${w}/audit`, heading('Audit log')],
+        ['API playground', `${w}/playground`, heading('API playground')],
+        [
+          'editor',
+          `${w}/templates/${templateId}/edit`,
+          () => page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true'),
+        ],
+      ];
+      const failures: string[] = [];
+      for (const theme of ['light', 'dark', 'contrast']) {
+        await page.evaluate((t) => localStorage.setItem('pageloom.theme', t), theme);
+        for (const [name, url, ready] of screens) {
+          await page.goto(url);
+          await ready();
+          if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== theme)
+            throw new Error(`${name}: theme ${theme} not applied`);
+          await axeOn(page, 'body', `${name}, ${theme}`).catch((error: Error) =>
+            failures.push(error.message),
+          );
+        }
+      }
+      await page.evaluate(() => localStorage.removeItem('pageloom.theme'));
+      // Signed out: the sign-in and sign-up screens.
+      const stranger = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const visitor = await stranger.newPage();
+        await visitor.goto(`${origin}/sign-in`);
+        for (const theme of ['light', 'dark', 'contrast']) {
+          await visitor.evaluate((t) => localStorage.setItem('pageloom.theme', t), theme);
+          for (const path of ['sign-in', 'sign-up']) {
+            await visitor.goto(`${origin}/${path}`);
+            await visitor.getByLabel('Password', { exact: true }).waitFor();
+            await axeOn(visitor, 'body', `${path}, ${theme}`).catch((error: Error) =>
+              failures.push(error.message),
+            );
+          }
+        }
+      } finally {
+        await stranger.close();
+      }
+      // Back to the templates, where the next journey starts.
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      if (failures.length > 0) throw new Error(failures.join(' | '));
+    },
+  );
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

@@ -91,7 +91,7 @@ export function SignInPage() {
         </Button>
         <p className="text-sm text-fg-muted">
           New here?{' '}
-          <Link to="/sign-up" className="text-primary underline-offset-4 hover:underline">
+          <Link to="/sign-up" className="text-primary underline underline-offset-4">
             Create an account
           </Link>
         </p>
@@ -163,7 +163,7 @@ export function SignUpPage() {
         </Button>
         <p className="text-sm text-fg-muted">
           Have an account?{' '}
-          <Link to="/sign-in" className="text-primary underline-offset-4 hover:underline">
+          <Link to="/sign-in" className="text-primary underline underline-offset-4">
             Sign in
           </Link>
         </p>

@@ -8,9 +8,9 @@ import {
   type JsonValue,
   validateData,
 } from '@pageloom/core';
-import { Button, Checkbox, cn, Input, Label, NativeSelect } from '@pageloom/ui';
+import { Button, Checkbox, cn, Input, Label, NativeSelect, useScrollStop } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
-import { createContext, useContext, useId } from 'react';
+import { createContext, type ReactNode, useContext, useId, useRef } from 'react';
 import { appendAt, getAt, removeAt, setAt } from './form-data';
 
 export interface FormProblem {
@@ -221,7 +221,7 @@ function ListInput({ field, path }: { field: List; path: string }) {
         {field.label}
       </h3>
       {columns ? (
-        <div className="overflow-x-auto">
+        <ScrollBox>
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
@@ -254,7 +254,7 @@ function ListInput({ field, path }: { field: List; path: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
       ) : (
         <ol className="grid gap-2">
           {rows.map((_, index) => (
@@ -342,5 +342,15 @@ export function FormFill({
         ) : null}
       </div>
     </FormContext.Provider>
+  );
+}
+
+/** A box that scrolls sideways when a list's columns are wider than the form, reachable by Tab then. */
+function ScrollBox({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={box} tabIndex={useScrollStop(box)} className="overflow-x-auto">
+      {children}
+    </div>
   );
 }
