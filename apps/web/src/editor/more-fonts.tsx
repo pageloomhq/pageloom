@@ -17,6 +17,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Star, Upload } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, type FontFamilyInfo, fonts } from '../lib/api';
 import { workspacesQuery } from '../lib/queries';
 import {
@@ -174,9 +175,15 @@ export function MoreFonts({
   });
   const problem = (error: unknown) =>
     error instanceof ApiError && (error.code === 'FONT_LIBRARY_UNAVAILABLE' || error.status === 503)
-      ? 'The Google Fonts library is not set up for this server. Uploaded fonts still work.'
+      ? t(
+          'ed.moreFonts.theGoogleFontsLibrary',
+          'The Google Fonts library is not set up for this server. Uploaded fonts still work.',
+        )
       : error instanceof ApiError && error.code === 'FONT_IN_USE'
-        ? 'A published template uses this font, so it stays in My fonts.'
+        ? t(
+            'ed.moreFonts.aPublishedTemplateUses',
+            'A published template uses this font, so it stays in My fonts.',
+          )
         : (error as Error)?.message;
   const failure = library.error ?? add.error ?? remove.error ?? brand.error;
   const busy = add.isPending || remove.isPending || upload.isPending;
@@ -226,27 +233,29 @@ export function MoreFonts({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
-          <DialogTitle>Fonts</DialogTitle>
+          <DialogTitle>{t('ed.moreFonts.fonts', 'Fonts')}</DialogTitle>
           <DialogDescription>
-            Tick a font to add it to My fonts, or open its styles to add only some. Fonts are copied
-            into the workspace, so documents never depend on Google.
+            {t(
+              'ed.moreFonts.tickAFontTo',
+              'Tick a font to add it to My fonts, or open its styles to add only some. Fonts are copied into the workspace, so documents never depend on Google.',
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-[1fr_14rem] gap-4">
           <div className="flex min-w-0 flex-col gap-2">
             <Input
-              aria-label="Search fonts"
-              placeholder="Search fonts"
+              aria-label={t('ed.moreFonts.searchFonts', 'Search fonts')}
+              placeholder={t('ed.moreFonts.searchFonts', 'Search fonts')}
               value={q}
               onChange={(event) => setQ(event.target.value)}
             />
             <div className="grid grid-cols-3 gap-2">
               <NativeSelect
-                aria-label="Category"
+                aria-label={t('ed.moreFonts.category', 'Category')}
                 value={category}
                 onChange={(event) => setCategory(event.target.value)}
               >
-                <option value="">All categories</option>
+                <option value="">{t('ed.moreFonts.allCategories', 'All categories')}</option>
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -254,11 +263,11 @@ export function MoreFonts({
                 ))}
               </NativeSelect>
               <NativeSelect
-                aria-label="Script"
+                aria-label={t('ed.moreFonts.script', 'Script')}
                 value={script}
                 onChange={(event) => setScript(event.target.value)}
               >
-                <option value="">All scripts</option>
+                <option value="">{t('ed.moreFonts.allScripts', 'All scripts')}</option>
                 {SCRIPTS.map((s) => (
                   <option key={s} value={s}>
                     {s}
@@ -266,12 +275,12 @@ export function MoreFonts({
                 ))}
               </NativeSelect>
               <NativeSelect
-                aria-label="Sort"
+                aria-label={t('ed.moreFonts.sort', 'Sort')}
                 value={sort}
                 onChange={(event) => setSort(event.target.value as 'popularity' | 'alpha')}
               >
-                <option value="popularity">Popular</option>
-                <option value="alpha">A to Z</option>
+                <option value="popularity">{t('ed.moreFonts.popular', 'Popular')}</option>
+                <option value="alpha">{t('ed.moreFonts.aToZ', 'A to Z')}</option>
               </NativeSelect>
             </div>
             {failure ? (
@@ -282,7 +291,7 @@ export function MoreFonts({
             {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: arrow keys move between the rows' boxes */}
             <ul
               className="h-80 overflow-auto rounded-md border"
-              aria-label="Fonts found"
+              aria-label={t('ed.moreFonts.fontsFound', 'Fonts found')}
               onKeyDown={moveInList}
             >
               {rows.map((row) => {
@@ -312,18 +321,26 @@ export function MoreFonts({
                         size="sm"
                         aria-expanded={open}
                         aria-controls={`${id}-styles`}
-                        aria-label={`Styles of ${row.family}`}
+                        aria-label={t('ed.moreFonts.stylesOf2', 'Styles of {family}', {
+                          family: row.family,
+                        })}
                         onClick={() => setExpanded(open ? undefined : row.family)}
                       >
-                        {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+                        {open ? (
+                          <ChevronDown aria-hidden />
+                        ) : (
+                          <ChevronRight className="rtl:-scale-x-100" aria-hidden />
+                        )}
                       </Button>
                     </div>
                     {open && (
                       <fieldset
                         id={`${id}-styles`}
-                        className="m-0 mt-2 grid grid-cols-2 gap-1 border-0 p-0 pl-8"
+                        className="m-0 mt-2 grid grid-cols-2 gap-1 border-0 p-0 ps-8"
                       >
-                        <legend className="sr-only">Styles of {row.family}</legend>
+                        <legend className="sr-only">
+                          {t('ed.moreFonts.stylesOf', 'Styles of {family}', { family: row.family })}
+                        </legend>
                         {row.faces.map((face) => {
                           const key = styleKey(face);
                           const have = own?.faces.find((f) => styleKey(f) === key);
@@ -350,12 +367,17 @@ export function MoreFonts({
                 );
               })}
               {rows.length === 0 && !library.isLoading && (
-                <li className="px-3 py-6 text-center text-sm text-fg-muted">No fonts found.</li>
+                <li className="px-3 py-6 text-center text-sm text-fg-muted">
+                  {t('ed.moreFonts.noFontsFound', 'No fonts found.')}
+                </li>
               )}
             </ul>
           </div>
-          <section aria-label="My fonts" className="flex min-w-0 flex-col gap-2">
-            <h3 className="font-medium">My fonts</h3>
+          <section
+            aria-label={t('ed.moreFonts.myFonts', 'My fonts')}
+            className="flex min-w-0 flex-col gap-2"
+          >
+            <h3 className="font-medium">{t('ed.moreFonts.myFonts', 'My fonts')}</h3>
             <ul className="flex max-h-72 flex-col gap-1 overflow-auto">
               {workspace.map((family) => {
                 const isBrand = brandNames.includes(family.family);
@@ -363,15 +385,22 @@ export function MoreFonts({
                   <li key={family.family} className="flex items-center gap-1 text-sm">
                     <span className="flex-1 truncate">
                       {family.family}
-                      {isBrand && !admin && <span className="text-fg-muted"> (brand)</span>}
+                      {isBrand && !admin && (
+                        <span className="text-fg-muted"> {t('ed.moreFonts.brand', '(brand)')}</span>
+                      )}
                     </span>
                     {admin && (
                       <Button
                         variant="ghost"
                         size="sm"
                         aria-pressed={isBrand}
-                        aria-label={`Brand font: ${family.family}`}
-                        title="Brand fonts are offered first in every template"
+                        aria-label={t('ed.moreFonts.brandFont', 'Brand font: {family}', {
+                          family: family.family,
+                        })}
+                        title={t(
+                          'ed.moreFonts.brandFontsAreOffered',
+                          'Brand fonts are offered first in every template',
+                        )}
                         disabled={brand.isPending}
                         onClick={() => toggleBrand(family.family)}
                       >
@@ -381,17 +410,21 @@ export function MoreFonts({
                     <Button
                       variant="ghost"
                       size="sm"
-                      aria-label={`Remove ${family.family}`}
+                      aria-label={t('ed.moreFonts.remove2', 'Remove {family}', {
+                        family: family.family,
+                      })}
                       disabled={busy}
                       onClick={() => remove.mutate(family.faces)}
                     >
-                      Remove
+                      {t('ed.moreFonts.remove', 'Remove')}
                     </Button>
                   </li>
                 );
               })}
               {workspace.length === 0 && (
-                <li className="text-sm text-fg-muted">Only the built-in fonts so far.</li>
+                <li className="text-sm text-fg-muted">
+                  {t('ed.moreFonts.onlyTheBuiltIn', 'Only the built-in fonts so far.')}
+                </li>
               )}
             </ul>
             <input
@@ -400,7 +433,7 @@ export function MoreFonts({
               accept={FONT_FILES}
               multiple
               hidden
-              aria-label="Font files"
+              aria-label={t('ed.moreFonts.fontFiles', 'Font files')}
               onChange={(event) => {
                 const files = [...(event.target.files ?? [])];
                 event.target.value = '';
@@ -414,10 +447,15 @@ export function MoreFonts({
               onClick={() => fileInput.current?.click()}
             >
               <Upload aria-hidden />
-              {upload.isPending ? 'Uploading…' : 'Upload font'}
+              {upload.isPending
+                ? t('ed.moreFonts.uploading', 'Uploading…')
+                : t('ed.moreFonts.uploadFont', 'Upload font')}
             </Button>
             <p className="text-xs text-fg-muted">
-              TTF, OTF, WOFF or WOFF2. Fonts whose licence forbids embedding are refused.
+              {t(
+                'ed.moreFonts.ttfOtfWoffOr',
+                'TTF, OTF, WOFF or WOFF2. Fonts whose licence forbids embedding are refused.',
+              )}
             </p>
             {uploadProblems.length > 0 && (
               <div role="status" className="text-sm text-fg-muted">

@@ -21,6 +21,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useParams } from '@tanstack/react-router';
 import { MoreHorizontal, Search, Upload } from 'lucide-react';
 import { type DragEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, type AssetInfo, assets } from '../lib/api';
 import { assetsIn, insertAsset, replacePicture, selectedPicture } from './assets';
 import { useEditor } from './store';
@@ -41,7 +42,13 @@ export async function uploadAll(workspaceId: string, files: File[]): Promise<str
       await assets.upload(workspaceId, file);
     } catch (error) {
       problems.push(
-        `${file.name}: ${error instanceof ApiError ? error.message : 'the upload failed'}`,
+        t('ed.assetsPanel.text', '{name}: {failed}', {
+          name: file.name,
+          failed:
+            error instanceof ApiError
+              ? error.message
+              : t('ed.assetsPanel.theUploadFailed', 'the upload failed'),
+        }),
       );
     }
   }
@@ -66,14 +73,22 @@ function AssetTile({
       <button
         type="button"
         className="grid aspect-square place-items-center overflow-hidden rounded-md border bg-surface-muted hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
-        aria-label={`Insert ${asset.name}`}
-        title={`${asset.name}, ${asset.width} × ${asset.height} px, ${sizeText(asset.bytes)}`}
+        aria-label={t('ed.assetsPanel.insert2', 'Insert {name}', { name: asset.name })}
+        title={t('ed.assetsPanel.px', '{name}, {width} × {height} px, {size}', {
+          name: asset.name,
+          width: asset.width,
+          height: asset.height,
+          size: sizeText(asset.bytes),
+        })}
         // The text keeps its caret, so the picture goes where it was.
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           if (!insertAsset(asset)) {
             useEditor.setState({
-              problem: 'Click in the text, or select a block, to say where the picture goes.',
+              problem: t(
+                'ed.assetsPanel.clickInTheText',
+                'Click in the text, or select a block, to say where the picture goes.',
+              ),
             });
           }
         }}
@@ -89,10 +104,10 @@ function AssetTile({
       {used && (
         <Badge
           variant="neutral"
-          className="pointer-events-none absolute top-1 left-1 px-1 text-[10px]"
-          title="This template uses it"
+          className="pointer-events-none absolute top-1 start-1 px-1 text-[10px]"
+          title={t('ed.assetsPanel.thisTemplateUsesIt', 'This template uses it')}
         >
-          Used
+          {t('ed.assetsPanel.used', 'Used')}
         </Badge>
       )}
       <div className="flex min-w-0 items-center gap-1">
@@ -105,26 +120,28 @@ function AssetTile({
               variant="ghost"
               size="icon"
               className="size-6 shrink-0"
-              aria-label={`More for ${asset.name}`}
+              aria-label={t('ed.assetsPanel.moreFor', 'More for {name}', { name: asset.name })}
             >
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => insertAsset(asset)}>Insert</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => insertAsset(asset)}>
+              {t('ed.assetsPanel.insert', 'Insert')}
+            </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!picture}
               onSelect={() => picture && replacePicture(picture, asset.id)}
             >
-              Replace the selected picture
+              {t('ed.assetsPanel.replaceTheSelectedPicture', 'Replace the selected picture')}
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <a href={assets.content(workspaceId, asset.id, 'original')} download={asset.name}>
-                Download the original
+                {t('ed.assetsPanel.downloadTheOriginal', 'Download the original')}
               </a>
             </DropdownMenuItem>
             <DropdownMenuItem className="text-danger" onSelect={() => onDelete(asset)}>
-              Delete…
+              {t('ed.assetsPanel.delete', 'Delete…')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -169,7 +186,11 @@ export function AssetsPanel() {
   const add = async (files: File[]) => {
     const pictures = files.filter((file) => file.type.startsWith('image/'));
     if (pictures.length === 0) {
-      setProblems(files.length ? ['Only picture files can be added here.'] : []);
+      setProblems(
+        files.length
+          ? [t('ed.assetsPanel.onlyPictureFilesCan', 'Only picture files can be added here.')]
+          : [],
+      );
       return;
     }
     setBusy(true);
@@ -194,7 +215,7 @@ export function AssetsPanel() {
 
   return (
     <section
-      aria-label="Asset library"
+      aria-label={t('ed.assetsPanel.assetLibrary', 'Asset library')}
       className={cn('grid gap-3 p-3', dropping && 'outline-2 outline-dashed outline-primary')}
       onDragOver={(event) => {
         if (![...event.dataTransfer.types].includes('Files')) return;
@@ -208,23 +229,29 @@ export function AssetsPanel() {
     >
       <p className="text-sm text-fg-muted">
         {picture
-          ? 'A picture is selected: use a picture’s menu to replace it.'
-          : 'Click a picture to put it at the caret, or drop files here to add them.'}
+          ? t(
+              'ed.assetsPanel.aPictureIsSelected',
+              'A picture is selected: use a picture’s menu to replace it.',
+            )
+          : t(
+              'ed.assetsPanel.clickAPictureTo',
+              'Click a picture to put it at the caret, or drop files here to add them.',
+            )}
       </p>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-fg-muted"
+            className="pointer-events-none absolute top-1/2 start-2 size-4 -translate-y-1/2 text-fg-muted"
           />
           <label htmlFor={searchId} className="sr-only">
-            Search assets
+            {t('ed.assetsPanel.searchAssets', 'Search assets')}
           </label>
           <Input
             id={searchId}
             type="search"
-            className="pl-8"
-            placeholder="Search"
+            className="ps-8"
+            placeholder={t('ed.assetsPanel.search', 'Search')}
             value={q}
             onChange={(event) => setQ(event.target.value)}
           />
@@ -232,8 +259,8 @@ export function AssetsPanel() {
         <Button
           variant="outline"
           size="icon"
-          aria-label="Upload pictures"
-          title="Upload pictures"
+          aria-label={t('ed.assetsPanel.uploadPictures', 'Upload pictures')}
+          title={t('ed.assetsPanel.uploadPictures', 'Upload pictures')}
           disabled={busy}
           onClick={() => fileInput.current?.click()}
         >
@@ -255,7 +282,7 @@ export function AssetsPanel() {
       </div>
       {busy && (
         <p role="status" className="text-sm text-fg-muted">
-          Uploading…
+          {t('ed.assetsPanel.uploading', 'Uploading…')}
         </p>
       )}
       {problems.length > 0 && (
@@ -270,7 +297,7 @@ export function AssetsPanel() {
           The assets could not be loaded: {(list.error as Error).message}
         </p>
       )}
-      <ul aria-label="Pictures" className="grid grid-cols-2 gap-2">
+      <ul aria-label={t('ed.assetsPanel.pictures', 'Pictures')} className="grid grid-cols-2 gap-2">
         {shown.map((asset) => (
           <AssetTile
             key={asset.id}
@@ -284,7 +311,9 @@ export function AssetsPanel() {
       </ul>
       {list.isSuccess && shown.length === 0 && (
         <p className="text-sm text-fg-muted">
-          {debounced ? 'No pictures match.' : 'No pictures yet. Upload one to start.'}
+          {debounced
+            ? t('ed.assetsPanel.noPicturesMatch', 'No pictures match.')
+            : t('ed.assetsPanel.noPicturesYetUpload', 'No pictures yet. Upload one to start.')}
         </p>
       )}
       {list.hasNextPage && (
@@ -294,7 +323,7 @@ export function AssetsPanel() {
           disabled={list.isFetchingNextPage}
           onClick={() => void list.fetchNextPage()}
         >
-          Show more
+          {t('ed.assetsPanel.showMore', 'Show more')}
         </Button>
       )}
       <Dialog
@@ -311,27 +340,38 @@ export function AssetsPanel() {
             <DialogTitle>Delete {deleting?.name}?</DialogTitle>
             <DialogDescription>
               {deleting && used.has(deleting.id)
-                ? 'This template uses it: its draft will show a grey box until you pick another picture.'
-                : 'It leaves the library. Templates already published with it still print it.'}
+                ? t(
+                    'ed.assetsPanel.thisTemplateUsesIt2',
+                    'This template uses it: its draft will show a grey box until you pick another picture.',
+                  )
+                : t(
+                    'ed.assetsPanel.itLeavesTheLibrary',
+                    'It leaves the library. Templates already published with it still print it.',
+                  )}
             </DialogDescription>
           </DialogHeader>
           {remove.isError && (
             <p role="alert" className="text-sm text-danger">
               {remove.error instanceof ApiError && remove.error.code === 'ASSET_IN_USE'
-                ? 'A published template version uses this picture, so it stays in the library.'
-                : `It could not be deleted: ${(remove.error as Error).message}`}
+                ? t(
+                    'ed.assetsPanel.aPublishedTemplateVersion',
+                    'A published template version uses this picture, so it stays in the library.',
+                  )
+                : t('ed.assetsPanel.itCouldNotBe', 'It could not be deleted: {message}', {
+                    message: (remove.error as Error).message,
+                  })}
             </p>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleting(null)}>
-              Keep it
+              {t('ed.assetsPanel.keepIt', 'Keep it')}
             </Button>
             <Button
               variant="danger"
               disabled={remove.isPending}
               onClick={() => deleting && remove.mutate(deleting)}
             >
-              Delete
+              {t('ed.assetsPanel.delete2', 'Delete')}
             </Button>
           </DialogFooter>
         </DialogContent>

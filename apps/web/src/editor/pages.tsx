@@ -8,6 +8,7 @@ import type { PageInfo } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { measureStage } from '../rum/rum';
 import './editor.css';
+import { t } from '../i18n';
 import { focusText } from './a11y';
 import { DesignMarkers } from './check-panel';
 import { componentView, enterComponent, useComponentEdit, withInstances } from './components';
@@ -197,7 +198,8 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   const mode = useEditor((state) => state.mode);
   const unit = useEditor((state) => state.unit);
   const select = useEditor((state) => state.select);
-  const scroller = useRef<HTMLDivElement>(null);
+  const hasCaret = useEditor((state) => state.text !== null);
+  const scroller = useRef<HTMLElement>(null);
   const canvases = useRef(new Map<number, HTMLCanvasElement>());
   const drawn = useRef(new Map<number, string>());
   const [visible, setVisible] = useState<number[]>([0]);
@@ -552,10 +554,14 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       <div className="overflow-hidden border-r">
         <Ruler vertical frame={rulers?.y ?? null} unit={unit} scale={scale} />
       </div>
-      <div
+      <section
         ref={scroller}
         className="relative min-h-0 overflow-auto"
         data-testid="page-area"
+        // With no caret the text input takes no Tab stop: the pages themselves take it, so they can
+        // be scrolled by keyboard (axe scrollable-region-focusable).
+        tabIndex={hasCaret ? -1 : 0}
+        aria-label={t('ed.pages.pages', 'Pages')}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             useEditor.getState().setText(null);
@@ -565,10 +571,18 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       >
         {error && (
           <p role="alert" className="m-4 rounded-md border border-danger p-3 text-danger">
-            The engine could not lay out this template: {error}
+            {t(
+              'ed.pages.theEngineCouldNot',
+              'The engine could not lay out this template: {error}',
+              { error },
+            )}
           </p>
         )}
-        {!layout && !error && <p className="p-6 text-fg-muted">Laying out the pages…</p>}
+        {!layout && !error && (
+          <p className="p-6 text-fg-muted">
+            {t('ed.pages.layingOutThePages', 'Laying out the pages…')}
+          </p>
+        )}
         <ComponentBar />
         <TextInput scroller={scroller} scale={scale} area={area} />
         {layout && template && (
@@ -580,7 +594,10 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                 key={index}
                 data-page={index}
                 role="img"
-                aria-label={`Page ${index + 1} of ${layout.pages.length}`}
+                aria-label={t('ed.pages.pageOf', 'Page {n} of {count}', {
+                  n: index + 1,
+                  count: layout.pages.length,
+                })}
                 className="relative shrink-0 bg-white shadow-page"
                 onPointerDown={(event) => onPointerDown(event, index)}
                 onPointerMove={onPointerMove}
@@ -632,7 +649,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

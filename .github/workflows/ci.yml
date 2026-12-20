@@ -186,6 +186,10 @@ jobs:
         env:
           DATABASE_URL: postgres://pageloom_app:pageloom_app@localhost:5432/pageloom
           BETTER_AUTH_SECRET: openapi-check-openapi-check-openapi-check
+      # Every starter layout × style × sample set validates, passes the design check and prints the
+      # same PDF as its golden (adr/0165).
+      - run: bun run build:templates
+        working-directory: apps/api
       - run: bunx tmn doctor
         working-directory: apps/api
         env:

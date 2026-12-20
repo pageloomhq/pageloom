@@ -22,6 +22,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useFontFamilies } from '../editor/font-catalog';
 import type { ComparedPage } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
+import { locale, t } from '../i18n';
 import { ApiError, assets, type Regression, templates, type VersionSummary } from '../lib/api';
 
 type SetResult = Regression['sets'][number];
@@ -30,25 +31,36 @@ type Note = SetResult['newWarnings'][number];
 /** The most changed pages drawn for one data set; the rest are listed. */
 export const MOST_DRAWN = 6;
 
-const plural = (count: number, one: string, many = `${one}s`) =>
-  `${count} ${count === 1 ? one : many}`;
+const pageCount = (count: number) =>
+  t('publishDialog.pageCount', '{count, plural, one {# page} other {# pages}}', { count });
 
 /** Page numbers in words: "page 2", "pages 1, 3 and 4". */
 export function pagesText(pages: number[]): string {
-  if (pages.length === 1) return `page ${pages[0]}`;
-  return `pages ${pages.slice(0, -1).join(', ')} and ${pages.at(-1)}`;
+  if (pages.length === 1) return t('publishDialog.onePage', 'page {page}', { page: pages[0] ?? 0 });
+  return t('publishDialog.manyPages', 'pages {list}', {
+    list: new Intl.ListFormat(locale(), { type: 'conjunction' }).format(pages.map(String)),
+  });
 }
 
 /** What a data set's comparison says in one line. */
 export function setSummary(set: SetResult): string {
-  if (set.after.errors.length > 0) return 'Cannot be laid out with the draft';
-  if (!set.before) return plural(set.after.pages, 'page');
-  if (set.changedPages.length === 0) return 'No changes';
+  if (set.after.errors.length > 0)
+    return t('publishDialog.cannotLayOutDraft', 'Cannot be laid out with the draft');
+  if (!set.before) return pageCount(set.after.pages);
+  if (set.changedPages.length === 0) return t('publishDialog.noChanges', 'No changes');
   const count =
     set.before.pages === set.after.pages
-      ? `${plural(set.after.pages, 'page')}`
-      : `${plural(set.before.pages, 'page')} → ${plural(set.after.pages, 'page')}`;
-  return `${count}; ${pagesText(set.changedPages)} ${set.changedPages.length === 1 ? 'changes' : 'change'}`;
+      ? pageCount(set.after.pages)
+      : `${pageCount(set.before.pages)} → ${pageCount(set.after.pages)}`;
+  return t(
+    'publishDialog.summary',
+    '{count}; {pages} {changes, plural, one {changes} other {change}}',
+    {
+      count,
+      pages: pagesText(set.changedPages),
+      changes: set.changedPages.length,
+    },
+  );
 }
 
 /** Each problem that stopped a publish; the design check's point to the editor's Check panel. */
@@ -59,12 +71,19 @@ export function PublishProblems({ error }: { error: unknown }) {
   const design = problems.some((problem) => problem.code.startsWith('design.'));
   return (
     <>
-      <ul className="mt-1 list-disc pl-5" data-testid="publish-problems">
+      <ul className="mt-1 list-disc ps-5" data-testid="publish-problems">
         {[...new Set(problems.map((problem) => problem.message))].map((message) => (
           <li key={message}>{message}</li>
         ))}
       </ul>
-      {design && <p className="mt-1">The Check panel in the editor shows where each one is.</p>}
+      {design && (
+        <p className="mt-1">
+          {t(
+            'publishDialog.theCheckPanelIn',
+            'The Check panel in the editor shows where each one is.',
+          )}
+        </p>
+      )}
     </>
   );
 }
@@ -74,7 +93,7 @@ function Notes({ notes, tone, label }: { notes: Note[]; tone: string; label: str
   return (
     <div className="grid gap-1">
       <p className="text-sm font-medium">{label}</p>
-      <ul className={cn('list-disc pl-5 text-sm', tone)}>
+      <ul className={cn('list-disc ps-5 text-sm', tone)}>
         {notes.map((note) => (
           <li key={`${note.code}|${note.path ?? ''}|${note.message}`} data-code={note.code}>
             {note.message}
@@ -150,22 +169,27 @@ function VisualDiff({
       for (const page of result) close(page);
     };
   }, [key]);
-  if (failed) return <Alert variant="danger">The pages could not be drawn: {failed}</Alert>;
+  if (failed)
+    return (
+      <Alert variant="danger">
+        {t('publishDialog.thePagesCouldNot', 'The pages could not be drawn: {failed}', { failed })}
+      </Alert>
+    );
   if (!drawn) {
     return (
       <p role="status" className="text-sm text-fg-muted">
-        Drawing {pagesText(pages)}…
+        {t('publishDialog.drawing', 'Drawing {pages}…', { pages: pagesText(pages) })}
       </p>
     );
   }
   return (
     <div className="grid gap-3" data-testid={`visual-diff-${set.id}`}>
       <fieldset className="flex items-center gap-3 text-sm">
-        <legend className="sr-only">Show</legend>
+        <legend className="sr-only">{t('publishDialog.show', 'Show')}</legend>
         {(
           [
-            ['side', 'Side by side'],
-            ['diff', 'Differences'],
+            ['side', t('publishDialog.sideBySide', 'Side by side')],
+            ['diff', t('publishDialog.differences', 'Differences')],
           ] as const
         ).map(([value, label]) => (
           <label key={value} className="flex items-center gap-1.5">
@@ -182,27 +206,31 @@ function VisualDiff({
       {drawn.map((page) => (
         <figure key={page.page} className="grid gap-1.5" data-page={page.page}>
           <figcaption className="text-sm font-medium">
-            Page {page.page}
+            {t('publishDialog.page', 'Page {page}', { page: page.page })}
             <span className="font-normal text-fg-muted">
               {page.before && page.after
-                ? ` · ${(page.share * 100).toFixed(page.share < 0.001 ? 2 : 1)}% of the page differs`
+                ? ` · ${t('publishDialog.differs', '{share}% of the page differs', { share: (page.share * 100).toFixed(page.share < 0.001 ? 2 : 1) })}`
                 : page.after
-                  ? ' · new in the draft'
-                  : ' · gone from the draft'}
+                  ? ` · ${t('publishDialog.newInDraft', 'new in the draft')}`
+                  : ` · ${t('publishDialog.goneFromDraft', 'gone from the draft')}`}
             </span>
           </figcaption>
           {view === 'diff' && page.diff ? (
             <Bitmap
               bitmap={page.diff}
               ratio={ratio}
-              label={`Page ${page.page}: the draft with the differences marked in red`}
+              label={t(
+                'publishDialog.diffLabel',
+                'Page {page}: the draft with the differences marked in red',
+                { page: page.page },
+              )}
             />
           ) : (
             <div className="flex flex-wrap gap-3">
               {(
                 [
-                  ['Published', page.before],
-                  ['Draft', page.after],
+                  [t('publishDialog.published', 'Published'), page.before],
+                  [t('publishDialog.draft', 'Draft'), page.after],
                 ] as const
               ).map(([label, bitmap]) => (
                 <div key={label} className="grid gap-1">
@@ -215,7 +243,7 @@ function VisualDiff({
                     />
                   ) : (
                     <span className="grid h-24 w-40 place-items-center border border-dashed text-xs text-fg-muted">
-                      No page {page.page}
+                      {t('publishDialog.noPage', 'No page {page}', { page: page.page })}
                     </span>
                   )}
                 </div>
@@ -226,7 +254,9 @@ function VisualDiff({
       ))}
       {set.changedPages.length > MOST_DRAWN && (
         <p className="text-sm text-fg-muted">
-          Also changed: {pagesText(set.changedPages.slice(MOST_DRAWN))}.
+          {t('publishDialog.alsoChanged', 'Also changed: {pages}.', {
+            pages: pagesText(set.changedPages.slice(MOST_DRAWN)),
+          })}
         </p>
       )}
     </div>
@@ -264,23 +294,25 @@ function SetCard({
           {set.name}
         </h4>
         {set.after.errors.length > 0 ? (
-          <Badge variant="danger">Fails</Badge>
+          <Badge variant="danger">{t('publishDialog.fails', 'Fails')}</Badge>
         ) : set.before && changed ? (
-          <Badge variant="warning">Changed</Badge>
+          <Badge variant="warning">{t('publishDialog.changed', 'Changed')}</Badge>
         ) : set.before ? (
-          <Badge variant="success">Same</Badge>
+          <Badge variant="success">{t('publishDialog.same', 'Same')}</Badge>
         ) : null}
         <span className="text-sm text-fg-muted" data-testid="set-summary">
           {setSummary(set)}
         </span>
         {changed && data !== undefined && published && set.before?.errors.length === 0 && (
-          <Button size="sm" variant="outline" className="ml-auto" onClick={() => setOpen(!open)}>
-            {open ? 'Hide the pages' : 'Show the pages'}
+          <Button size="sm" variant="outline" className="ms-auto" onClick={() => setOpen(!open)}>
+            {open
+              ? t('publishDialog.hideThePages', 'Hide the pages')
+              : t('publishDialog.showThePages', 'Show the pages')}
           </Button>
         )}
       </div>
       {set.after.errors.length > 0 && (
-        <ul className="list-disc pl-5 text-sm text-danger">
+        <ul className="list-disc ps-5 text-sm text-danger">
           {set.after.errors.map((error) => (
             <li key={`${error.code}|${error.path ?? ''}|${error.message}`} data-code={error.code}>
               {error.message}
@@ -290,11 +322,23 @@ function SetCard({
       )}
       {set.before && set.before.errors.length > 0 && (
         <p className="text-sm text-fg-muted">
-          The published version cannot lay this data set out: {set.before.errors[0]?.message}
+          {t(
+            'publishDialog.cannotLayOut',
+            'The published version cannot lay this data set out: {message}',
+            { message: set.before.errors[0]?.message ?? '' },
+          )}
         </p>
       )}
-      <Notes notes={set.newWarnings} tone="" label="New warnings" />
-      <Notes notes={set.goneWarnings} tone="text-fg-muted" label="Warnings gone" />
+      <Notes
+        notes={set.newWarnings}
+        tone=""
+        label={t('publishDialog.newWarnings', 'New warnings')}
+      />
+      <Notes
+        notes={set.goneWarnings}
+        tone="text-fg-muted"
+        label={t('publishDialog.warningsGone', 'Warnings gone')}
+      />
       {open && data !== undefined && published && (
         <VisualDiff set={set} data={data} published={published} draft={draft} />
       )}
@@ -378,29 +422,44 @@ export default function PublishDialog({
   const next = (against ?? 0) + 1;
   const refused =
     publish.error instanceof ApiError && publish.error.code === 'SCHEMA_BREAKING'
-      ? 'The data schema changed since this check. Close and publish again to see the changes.'
+      ? t(
+          'publishDialog.theDataSchemaChanged',
+          'The data schema changed since this check. Close and publish again to see the changes.',
+        )
       : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Publish version {next}</DialogTitle>
+          <DialogTitle>
+            {t('publishDialog.publishVersion', 'Publish version {next}', { next })}
+          </DialogTitle>
           <DialogDescription>
             {data && !data.against
-              ? 'Nothing is published yet, so there is nothing to compare. Each sample data set is laid out once to check it.'
-              : 'Each sample data set is laid out with the published version and with this draft.'}
+              ? t(
+                  'publishDialog.nothingIsPublishedYet',
+                  'Nothing is published yet, so there is nothing to compare. Each sample data set is laid out once to check it.',
+                )
+              : t(
+                  'publishDialog.eachSampleDataSet',
+                  'Each sample data set is laid out with the published version and with this draft.',
+                )}
           </DialogDescription>
         </DialogHeader>
 
         {report.isPending && (
           <p role="status" className="text-sm text-fg-muted">
-            Laying out each sample data set…
+            {t('publishDialog.layingOutEachSample', 'Laying out each sample data set…')}
           </p>
         )}
         {report.isError && (
           <Alert variant="danger">
-            The comparison failed: {(report.error as Error).message}. You can still publish.
+            {t(
+              'publishDialog.comparisonFailed',
+              'The comparison failed: {message}. You can still publish.',
+              { message: (report.error as Error).message },
+            )}
           </Alert>
         )}
 
@@ -408,31 +467,47 @@ export default function PublishDialog({
           <div className="grid gap-4" data-testid="regression">
             {data.against && (
               <p className="text-sm" data-testid="regression-summary">
-                Compared with version {data.against.number}:{' '}
                 {changedSets.length === 0
-                  ? `no changes in ${plural(data.sets.length, 'data set')}.`
-                  : `${changedSets.length} of ${plural(data.sets.length, 'data set')} ${changedSets.length === 1 ? 'changes' : 'change'}.`}
+                  ? t(
+                      'publishDialog.comparedNone',
+                      'Compared with version {version}: no changes in {sets, plural, one {# data set} other {# data sets}}.',
+                      { version: data.against.number, sets: data.sets.length },
+                    )
+                  : t(
+                      'publishDialog.comparedSome',
+                      'Compared with version {version}: {changed} of {sets, plural, one {# data set} other {# data sets}} {changed, plural, one {changes} other {change}}.',
+                      {
+                        version: data.against.number,
+                        sets: data.sets.length,
+                        changed: changedSets.length,
+                      },
+                    )}
               </p>
             )}
 
             {data.engine.notes.length > 0 && (
               <section aria-labelledby="engine-notes" className="grid gap-1.5">
                 <h3 id="engine-notes" className="font-medium">
-                  Engine notes
+                  {t('publishDialog.engineNotes', 'Engine notes')}
                 </h3>
-                <ul className="list-disc pl-5 text-sm" data-testid="engine-notes">
+                <ul className="list-disc ps-5 text-sm" data-testid="engine-notes">
                   {data.engine.notes.map((note) => (
                     <li key={note}>{note}</li>
                   ))}
                 </ul>
                 {data.engine.sets.some((set) => set.changedPages.length > 0) && (
                   <p className="text-sm text-fg-muted">
-                    The newer engine alone changes{' '}
-                    {data.engine.sets
-                      .filter((set) => set.changedPages.length > 0)
-                      .map((set) => `${pagesText(set.changedPages)} of ${set.name}`)
-                      .join('; ')}
-                    .
+                    {t('publishDialog.engineAlone', 'The newer engine alone changes {pages}.', {
+                      pages: data.engine.sets
+                        .filter((set) => set.changedPages.length > 0)
+                        .map((set) =>
+                          t('publishDialog.pagesOf', '{pages} of {name}', {
+                            pages: pagesText(set.changedPages),
+                            name: set.name,
+                          }),
+                        )
+                        .join('; '),
+                    })}
                   </p>
                 )}
               </section>
@@ -441,7 +516,7 @@ export default function PublishDialog({
             {data.schema.changes.length > 0 && (
               <section aria-labelledby="schema-changes" className="grid gap-1.5">
                 <h3 id="schema-changes" className="font-medium">
-                  Data schema changes
+                  {t('publishDialog.dataSchemaChanges', 'Data schema changes')}
                 </h3>
                 <ul className="grid gap-1 text-sm" data-testid="schema-changes">
                   {data.schema.changes.map((change) => (
@@ -450,9 +525,9 @@ export default function PublishDialog({
                       className="flex items-start gap-2"
                     >
                       {change.breaking ? (
-                        <Badge variant="danger">Breaking</Badge>
+                        <Badge variant="danger">{t('publishDialog.breaking', 'Breaking')}</Badge>
                       ) : (
-                        <Badge variant="outline">Safe</Badge>
+                        <Badge variant="outline">{t('publishDialog.safe', 'Safe')}</Badge>
                       )}
                       <span>{change.message}</span>
                     </li>
@@ -467,8 +542,10 @@ export default function PublishDialog({
                       className="mt-0.5"
                     />
                     <Label htmlFor={acceptId} className="font-normal">
-                      I understand that data sent to the version in use may be refused by this one,
-                      so callers may need to change what they send before it is deployed.
+                      {t(
+                        'publishDialog.iUnderstandThatData',
+                        'I understand that data sent to the version in use may be refused by this one, so callers may need to change what they send before it is deployed.',
+                      )}
                     </Label>
                   </div>
                 )}
@@ -477,7 +554,7 @@ export default function PublishDialog({
 
             <section aria-labelledby="data-sets" className="grid gap-2">
               <h3 id="data-sets" className="font-medium">
-                Data sets
+                {t('publishDialog.dataSets', 'Data sets')}
               </h3>
               {data.sets.map((set) => (
                 <SetCard
@@ -499,19 +576,21 @@ export default function PublishDialog({
         {publish.isError && (
           <Alert variant="danger">
             {refused ??
-              (publish.error instanceof ApiError ? publish.error.message : 'Something went wrong.')}
+              (publish.error instanceof ApiError
+                ? publish.error.message
+                : t('publishDialog.somethingWentWrong', 'Something went wrong.'))}
             <PublishProblems error={publish.error} />
           </Alert>
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t('publishDialog.cancel', 'Cancel')}
           </Button>
           <Button
             onClick={() => publish.mutate()}
             disabled={publish.isPending || report.isPending || (breaking && !accepted)}
           >
-            Publish version {next}
+            {t('publishDialog.publishVersion2', 'Publish version {next}', { next })}
           </Button>
         </DialogFooter>
       </DialogContent>

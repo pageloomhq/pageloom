@@ -21,6 +21,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { FileUp, Folder, FolderOpen, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, type TemplateSummary, templates } from '../lib/api';
 import { folderTree, parseTags, timeAgo } from '../lib/format';
 
@@ -67,7 +68,7 @@ function TemplateForm({
   return (
     <form className="grid gap-3" onSubmit={submit}>
       <div className="grid gap-1.5">
-        <Label htmlFor="template-name">Name</Label>
+        <Label htmlFor="template-name">{t('templates.name', 'Name')}</Label>
         <Input
           id="template-name"
           required
@@ -77,34 +78,39 @@ function TemplateForm({
         />
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="template-folder">Folder</Label>
+        <Label htmlFor="template-folder">{t('templates.folder', 'Folder')}</Label>
         <Input
           id="template-folder"
-          placeholder="Finance/Invoices"
+          placeholder={t('templates.financeInvoices', 'Finance/Invoices')}
           aria-describedby="folder-hint"
           value={folder}
           onChange={(e) => setFolder(e.target.value)}
         />
         <p id="folder-hint" className="text-xs text-fg-muted">
-          Leave empty for the top. Use / for folders inside folders.
+          {t(
+            'templates.leaveEmptyForThe',
+            'Leave empty for the top. Use / for folders inside folders.',
+          )}
         </p>
       </div>
       <div className="grid gap-1.5">
-        <Label htmlFor="template-tags">Tags</Label>
+        <Label htmlFor="template-tags">{t('templates.tags', 'Tags')}</Label>
         <Input
           id="template-tags"
-          placeholder="billing, eu"
+          placeholder={t('templates.billingEu', 'billing, eu')}
           aria-describedby="tags-hint"
           value={tags}
           onChange={(e) => setTags(e.target.value)}
         />
         <p id="tags-hint" className="text-xs text-fg-muted">
-          Separate tags with commas.
+          {t('templates.separateTagsWithCommas', 'Separate tags with commas.')}
         </p>
       </div>
       {error ? (
         <Alert variant="danger">
-          {error instanceof ApiError ? error.message : 'Something went wrong.'}
+          {error instanceof ApiError
+            ? error.message
+            : t('templates.somethingWentWrong', 'Something went wrong.')}
         </Alert>
       ) : null}
       <DialogFooter>
@@ -155,16 +161,25 @@ function NewTemplateDialog({ workspaceId, folder }: { workspaceId: string; folde
       }}
     >
       <Button onClick={() => setOpen(true)}>
-        <Plus /> New template
+        <Plus /> {t('templates.newTemplate', 'New template')}
       </Button>
       <DialogContent className="max-h-[92dvh] max-w-4xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New template</DialogTitle>
+          <DialogTitle>{t('templates.newTemplate', 'New template')}</DialogTitle>
           <DialogDescription>
-            Start from a blank A4 page or from a starter with sample data you can change.
+            {t(
+              'templates.startFromABlank',
+              'Start from a blank A4 page or from a starter with sample data you can change.',
+            )}
           </DialogDescription>
         </DialogHeader>
-        <Suspense fallback={<p className="text-sm text-fg-muted">Loading starters…</p>}>
+        <Suspense
+          fallback={
+            <p className="text-sm text-fg-muted">
+              {t('templates.loadingStarters', 'Loading starters…')}
+            </p>
+          }
+        >
           <StarterGallery
             value={starter}
             onChange={(id, name) => {
@@ -176,7 +191,11 @@ function NewTemplateDialog({ workspaceId, folder }: { workspaceId: string; folde
         <TemplateForm
           initial={{ name: '', folder, tags: [] }}
           nameHint={nameHint}
-          submitLabel={starter ? 'Create and open' : 'Create'}
+          submitLabel={
+            starter
+              ? t('templates.createAndOpen', 'Create and open')
+              : t('templates.create', 'Create')
+          }
           pending={create.isPending}
           error={create.error}
           onSubmit={(value) => create.mutate(value)}
@@ -208,16 +227,19 @@ export function EditTemplateDialog({
       <Button
         variant="ghost"
         size="icon"
-        aria-label={`Rename or move ${template.name}`}
+        aria-label={t('templates.renameOrMove', 'Rename or move {name}', { name: template.name })}
         onClick={() => setOpen(true)}
       >
         <Pencil />
       </Button>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit “{template.name}”</DialogTitle>
+          <DialogTitle>{t('templates.edit', 'Edit “{name}”', { name: template.name })}</DialogTitle>
           <DialogDescription>
-            Rename it, move it to another folder or change its tags.
+            {t(
+              'templates.renameItMoveIt',
+              'Rename it, move it to another folder or change its tags.',
+            )}
           </DialogDescription>
         </DialogHeader>
         <TemplateForm
@@ -248,13 +270,23 @@ function environmentBadges(template: TemplateSummary) {
   const { staging, production } = template.environments;
   return (
     <span className="flex flex-wrap gap-1">
-      {production !== null && <Badge variant="success">production v{production}</Badge>}
-      {staging !== null && <Badge variant="outline">staging v{staging}</Badge>}
+      {production !== null && (
+        <Badge variant="success">
+          {t('templates.productionV', 'production v{production}', { production })}
+        </Badge>
+      )}
+      {staging !== null && (
+        <Badge variant="outline">
+          {t('templates.stagingV', 'staging v{staging}', { staging })}
+        </Badge>
+      )}
       {production === null && staging === null && (
         <Badge>
           {template.latestVersion === null
-            ? 'Draft only'
-            : `v${template.latestVersion} not deployed`}
+            ? t('templates.draftOnly', 'Draft only')
+            : t('templates.notDeployed', 'v{version} not deployed', {
+                version: template.latestVersion,
+              })}
         </Badge>
       )}
     </span>
@@ -291,17 +323,23 @@ export function TemplatesPage() {
 
   return (
     <div className="grid h-full grid-cols-[13rem_1fr]">
-      <aside aria-label="Folders and tags" className="border-r p-3">
-        <h2 className="mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">Folders</h2>
+      <aside
+        aria-label={t('templates.foldersAndTags', 'Folders and tags')}
+        className="border-e p-3"
+      >
+        <h2 className="mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">
+          {t('templates.folders', 'Folders')}
+        </h2>
         <ul className="grid gap-0.5">
           <li>
             <button
               type="button"
               aria-current={search.folder === undefined ? 'true' : undefined}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-start hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
               onClick={() => pick({ folder: undefined })}
             >
-              <FolderOpen className="size-4" aria-hidden /> All templates
+              <FolderOpen className="size-4" aria-hidden />{' '}
+              {t('templates.allTemplates', 'All templates')}
             </button>
           </li>
           {folders.map((folder) => {
@@ -311,7 +349,7 @@ export function TemplatesPage() {
                 <button
                   type="button"
                   aria-current={search.folder === folder ? 'true' : undefined}
-                  className="flex w-full items-center gap-2 truncate rounded-md py-1 pr-2 text-left hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
+                  className="flex w-full items-center gap-2 truncate rounded-md py-1 pe-2 text-start hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
                   style={{ paddingLeft: `${0.5 + depth}rem` }}
                   onClick={() => pick({ folder })}
                 >
@@ -324,7 +362,9 @@ export function TemplatesPage() {
         </ul>
         {tags.length > 0 && (
           <>
-            <h2 className="mt-4 mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">Tags</h2>
+            <h2 className="mt-4 mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">
+              {t('templates.tags', 'Tags')}
+            </h2>
             <div className="flex flex-wrap gap-1 px-2">
               {tags.map((tag) => (
                 <button
@@ -344,50 +384,54 @@ export function TemplatesPage() {
       <section className="grid content-start gap-4 p-6" aria-labelledby="templates-title">
         <div className="flex items-center gap-3">
           <h1 id="templates-title" className="text-2xl font-semibold">
-            {search.folder ? search.folder.split('/').join(' / ') : 'Templates'}
+            {search.folder
+              ? search.folder.split('/').join(' / ')
+              : t('templates.templates', 'Templates')}
           </h1>
-          <span className="ml-auto" />
+          <span className="ms-auto" />
           <div className="relative w-64">
             <Search
               aria-hidden
-              className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-fg-muted"
+              className="pointer-events-none absolute top-1/2 start-2 size-4 -translate-y-1/2 text-fg-muted"
             />
             <Input
-              aria-label="Search templates by name"
-              placeholder="Search by name"
-              className="pl-8"
+              aria-label={t('templates.searchTemplatesByName', 'Search templates by name')}
+              placeholder={t('templates.searchByName', 'Search by name')}
+              className="ps-8"
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
           </div>
           <Button asChild variant="outline">
             <Link to="/w/$workspaceId/templates/import" params={{ workspaceId }}>
-              <FileUp /> Import
+              <FileUp /> {t('templates.import', 'Import')}
             </Link>
           </Button>
           <NewTemplateDialog workspaceId={workspaceId} folder={search.folder ?? ''} />
         </div>
         {filtered.isError ? (
           <Alert variant="danger">
-            The templates could not be loaded: {(filtered.error as Error).message}
+            {t('templates.loadFailed', 'The templates could not be loaded: {message}', {
+              message: (filtered.error as Error).message,
+            })}
           </Alert>
         ) : filtered.data && filtered.data.length === 0 ? (
           <div className="rounded-lg border border-dashed p-10 text-center text-fg-muted">
             {search.q || search.folder || search.tag
-              ? 'No template matches.'
-              : 'No templates yet. Create the first one.'}
+              ? t('templates.noTemplateMatches', 'No template matches.')
+              : t('templates.noTemplatesYetCreate', 'No templates yet. Create the first one.')}
           </div>
         ) : (
           <Table aria-busy={filtered.isFetching}>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Folder</TableHead>
-                <TableHead>Tags</TableHead>
-                <TableHead>Serving</TableHead>
-                <TableHead>Changed</TableHead>
+                <TableHead>{t('templates.name', 'Name')}</TableHead>
+                <TableHead>{t('templates.folder', 'Folder')}</TableHead>
+                <TableHead>{t('templates.tags', 'Tags')}</TableHead>
+                <TableHead>{t('templates.serving', 'Serving')}</TableHead>
+                <TableHead>{t('templates.changed', 'Changed')}</TableHead>
                 <TableHead>
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t('templates.actions', 'Actions')}</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -403,7 +447,7 @@ export function TemplatesPage() {
                       {template.name}
                     </Link>
                     {template.kind === 'html' && (
-                      <Badge variant="outline" className="ml-2">
+                      <Badge variant="outline" className="ms-2">
                         HTML
                       </Badge>
                     )}
@@ -420,7 +464,7 @@ export function TemplatesPage() {
                   <TableCell className="whitespace-nowrap text-fg-muted">
                     {timeAgo(template.updatedAt)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     <EditTemplateDialog workspaceId={workspaceId} template={template} />
                   </TableCell>
                 </TableRow>

@@ -24,11 +24,15 @@ import {
   updateStyleToMatch,
   walkTemplate,
 } from '@pageloom/core';
+import { t } from '../i18n';
 import { announce } from './a11y';
 import { useEditor } from './store';
+import { styleName } from './style-name';
 import { cellRange, rangeBlocks } from './tables';
 import { TEXT_TYPES } from './text-view';
 import { collapsed, ordered, runsOf, textIndex, typingMarks } from './typing';
+
+export { styleName };
 
 /** A stretch of one block's text, in model offsets. */
 export interface Range {
@@ -202,17 +206,21 @@ function onRanges(change: (template: TemplateDocument, range: Range) => Template
 }
 
 const MARK_NAMES = {
-  bold: 'Bold',
-  italic: 'Italic',
-  underline: 'Underline',
-  strike: 'Strikethrough',
+  bold: t('ed.format.bold', 'Bold'),
+  italic: t('ed.format.italic', 'Italic'),
+  underline: t('ed.format.underline', 'Underline'),
+  strike: t('ed.format.strikethrough', 'Strikethrough'),
 };
 
 /** Says a mark's new state (spec section 11, live announcements). */
 function announceMark(mark: keyof typeof MARK_NAMES) {
   const template = useEditor.getState().template;
   if (template)
-    announce(`${MARK_NAMES[mark]} ${currentMarks(template)[mark] === true ? 'on' : 'off'}`);
+    announce(
+      currentMarks(template)[mark] === true
+        ? t('ed.format.markOn', '{name} on', { name: MARK_NAMES[mark] })
+        : t('ed.format.markOff', '{name} off', { name: MARK_NAMES[mark] }),
+    );
 }
 
 export function toggle(mark: 'bold' | 'italic' | 'underline' | 'strike') {
@@ -284,10 +292,10 @@ function onBlocks(change: (template: TemplateDocument, ids: string[]) => Templat
 }
 
 const ALIGN_NAMES: Record<string, string> = {
-  start: 'Aligned left',
-  center: 'Centred',
-  end: 'Aligned right',
-  justify: 'Justified',
+  start: t('ed.format.alignedStart', 'Aligned left'),
+  center: t('ed.format.centred', 'Centred'),
+  end: t('ed.format.alignedEnd', 'Aligned right'),
+  justify: t('ed.format.justified', 'Justified'),
 };
 
 export const setParagraph = (set: ParagraphPatch) => {
@@ -298,7 +306,7 @@ export const setParagraph = (set: ParagraphPatch) => {
 
 export const applyStyle = (style: string) => {
   onBlocks((t, ids) => setTextStyle(t, { ids, style }));
-  announce(style);
+  announce(styleName(style));
 };
 
 export function matchStyle() {
@@ -414,13 +422,21 @@ export function formatShortcut(event: KeyboardEvent): boolean {
   return true;
 }
 
-const LIST_NAMES = { bullet: 'Bulleted list', number: 'Numbered list', check: 'Checklist' };
+const LIST_NAMES = {
+  bullet: t('ed.format.bulletedList', 'Bulleted list'),
+  number: t('ed.format.numberedList', 'Numbered list'),
+  check: t('ed.format.checklist', 'Checklist'),
+};
 
 export const applyList = (kind: 'bullet' | 'number' | 'check') => {
   onBlocks((t, ids) => toggleList(t, { ids, kind }));
   const template = useEditor.getState().template;
   if (template)
-    announce(`${LIST_NAMES[kind]} ${currentList(template)?.kind === kind ? 'on' : 'off'}`);
+    announce(
+      currentList(template)?.kind === kind
+        ? t('ed.format.markOn', '{name} on', { name: LIST_NAMES[kind] })
+        : t('ed.format.markOff', '{name} off', { name: LIST_NAMES[kind] }),
+    );
 };
 
 export const indent = (by: 1 | -1) => onBlocks((t, ids) => indentList(t, { ids, by }));

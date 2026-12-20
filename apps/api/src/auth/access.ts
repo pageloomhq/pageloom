@@ -11,6 +11,8 @@ export const statements = {
   content: ['write', 'release'],
   /** The audit log (3.6): owners and admins read and export it. */
   audit: ['read'],
+  /** Plans, payments and the billing country (5.1): owners and admins. */
+  billing: ['manage'],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -22,6 +24,7 @@ export const roles = {
     workspace: ['update'],
     content: ['write', 'release'],
     audit: ['read'],
+    billing: ['manage'],
   }),
   /** Members, invitations and settings. */
   admin: ac.newRole({
@@ -29,6 +32,7 @@ export const roles = {
     workspace: ['update'],
     content: ['write', 'release'],
     audit: ['read'],
+    billing: ['manage'],
   }),
   /** Templates, assets and generation, and staging; not production. */
   editor: ac.newRole({ content: ['write'] }),

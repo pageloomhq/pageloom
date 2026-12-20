@@ -137,12 +137,12 @@ describe('checkDataSchema', () => {
   test('refuses rules it does not know, so none is skipped', () => {
     const errors = checkDataSchema({
       type: 'text',
-      pattern: '^a+$',
+      patternFlags: 'i',
       properties: { qty: { minimum: 'one' } },
       items: [],
     });
     expect(errors.map((e) => e.path)).toEqual([
-      'dataSchema.pattern',
+      'dataSchema.patternFlags',
       'dataSchema.type',
       'dataSchema.properties.qty.minimum',
       'dataSchema.items',

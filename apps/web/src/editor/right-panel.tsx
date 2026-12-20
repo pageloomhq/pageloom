@@ -17,8 +17,9 @@ import {
   TabsTrigger,
 } from '@pageloom/ui';
 import { Trash2 } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { lazy, Suspense, useId, useMemo } from 'react';
 import type { PageInfo } from '../engine/protocol';
+import { t } from '../i18n';
 import { CheckCount, CheckPanel } from './check-panel';
 import { detachOne, enterComponent } from './components';
 import { ArrangeSection, ItemSettings } from './design-tools';
@@ -29,6 +30,9 @@ import { BoundTableProperties, RowsFromData } from './table-data';
 import { TableProperties } from './table-props';
 import { cellAt, tableOf } from './tables';
 import { buildTree, typeLabel } from './tree';
+
+// Loaded when the tab first opens (adr/0171).
+const AssistantPanel = lazy(() => import('./assistant-panel'));
 
 type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
 
@@ -63,7 +67,10 @@ function Properties({ pages }: { pages: PageInfo[] }) {
   if (!selection) {
     return (
       <p className="p-3 text-sm text-fg-muted">
-        Select a block on the page or in the outline to see its properties.
+        {t(
+          'ed.rightPanel.selectABlockOn',
+          'Select a block on the page or in the outline to see its properties.',
+        )}
       </p>
     );
   }
@@ -90,14 +97,14 @@ function Properties({ pages }: { pages: PageInfo[] }) {
   };
 
   return (
-    <section className="grid gap-4 p-3" aria-label="Properties">
+    <section className="grid gap-4 p-3" aria-label={t('ed.rightPanel.properties', 'Properties')}>
       <div>
         <h2 className="font-medium">{typeLabel(block.t)}</h2>
         <p className="font-mono text-xs text-fg-muted">{block.id}</p>
       </div>
       {block.t === 'heading' && (
         <div className="grid gap-1">
-          <Label htmlFor={levelId}>Level</Label>
+          <Label htmlFor={levelId}>{t('ed.rightPanel.level', 'Level')}</Label>
           <NativeSelect
             id={levelId}
             value={String((block as { level?: number }).level ?? 1)}
@@ -109,7 +116,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
           >
             {[1, 2, 3, 4, 5, 6].map((level) => (
               <option key={level} value={level}>
-                Heading {level}
+                {t('ed.rightPanel.heading', 'Heading {level}', { level })}
               </option>
             ))}
           </NativeSelect>
@@ -123,13 +130,14 @@ function Properties({ pages }: { pages: PageInfo[] }) {
           className="justify-self-start"
           onClick={() => useEditor.getState().editFormula(block.id)}
         >
-          Edit formula
+          {t('ed.rightPanel.editFormula', 'Edit formula')}
         </Button>
       )}
       {block.t === 'component' && (
         <div className="grid gap-2" data-testid="instance-properties">
           <p className="text-sm">
-            Shows the component <strong>{(block as { ref: string }).ref}</strong>.
+            {t('ed.rightPanel.showsTheComponent', 'Shows the component')}{' '}
+            <strong>{(block as { ref: string }).ref}</strong>.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -137,14 +145,17 @@ function Properties({ pages }: { pages: PageInfo[] }) {
               size="sm"
               onClick={() => enterComponent((block as { ref: string }).ref)}
             >
-              Edit component
+              {t('ed.rightPanel.editComponent', 'Edit component')}
             </Button>
             <Button variant="outline" size="sm" onClick={() => detachOne(block.id)}>
-              Detach
+              {t('ed.rightPanel.detach', 'Detach')}
             </Button>
           </div>
           <p className="text-xs text-fg-muted">
-            Detach puts a copy here that no longer follows the component.
+            {t(
+              'ed.rightPanel.detachPutsACopy',
+              'Detach puts a copy here that no longer follows the component.',
+            )}
           </p>
         </div>
       )}
@@ -157,18 +168,20 @@ function Properties({ pages }: { pages: PageInfo[] }) {
       {table && table.binding !== undefined && <BoundTableProperties block={table} />}
       {frame && (
         <fieldset className="grid gap-2">
-          <legend className="mb-1 text-sm font-medium">Position and size</legend>
+          <legend className="mb-1 text-sm font-medium">
+            {t('ed.rightPanel.positionAndSize', 'Position and size')}
+          </legend>
           <div className="grid grid-cols-2 gap-2">
             <UnitField label="X" points={frame.x} unit={unit} onCommit={(x) => setFrame({ x })} />
             <UnitField label="Y" points={frame.y} unit={unit} onCommit={(y) => setFrame({ y })} />
             <UnitField
-              label="Width"
+              label={t('ed.rightPanel.width', 'Width')}
               points={frame.w}
               unit={unit}
               onCommit={(w) => setFrame({ w })}
             />
             <UnitField
-              label="Height"
+              label={t('ed.rightPanel.height', 'Height')}
               points={frame.h}
               unit={unit}
               onCommit={(h) => setFrame({ h })}
@@ -179,7 +192,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
       {frame && <ItemSettings id={selection} />}
       {frame && <ArrangeSection pages={pages} />}
       <Button variant="outline" onClick={removeSelected} className="w-fit">
-        <Trash2 aria-hidden /> Delete block
+        <Trash2 aria-hidden /> {t('ed.rightPanel.deleteBlock', 'Delete block')}
       </Button>
     </section>
   );
@@ -189,10 +202,12 @@ export function RightPanel({
   pageSize,
   pages,
   workspaceId,
+  templateId,
 }: {
   pageSize: { width: number; height: number } | null;
   pages: PageInfo[];
   workspaceId: string;
+  templateId: string;
 }) {
   const tab = useEditor((state) => state.rightTab);
   const setTab = useEditor((state) => state.setRightTab);
@@ -201,15 +216,17 @@ export function RightPanel({
       value={tab}
       onValueChange={(value) => setTab(value as RightTab)}
       className="flex min-h-0 flex-col border-l bg-surface"
-      aria-label="Right panel"
+      data-region="Right panel"
+      aria-label={t('ed.rightPanel.rightPanel', 'Right panel')}
     >
       <TabsList className="m-2">
-        <TabsTrigger value="properties">Properties</TabsTrigger>
-        <TabsTrigger value="page">Page</TabsTrigger>
+        <TabsTrigger value="properties">{t('ed.rightPanel.properties', 'Properties')}</TabsTrigger>
+        <TabsTrigger value="page">{t('ed.rightPanel.page', 'Page')}</TabsTrigger>
         <TabsTrigger value="check">
-          Check
+          {t('ed.rightPanel.check', 'Check')}
           <CheckCount />
         </TabsTrigger>
+        <TabsTrigger value="assistant">{t('ed.rightPanel.assistant', 'Assistant')}</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">
@@ -220,6 +237,17 @@ export function RightPanel({
         </TabsContent>
         <TabsContent value="check">
           <CheckPanel workspaceId={workspaceId} />
+        </TabsContent>
+        <TabsContent value="assistant">
+          <Suspense
+            fallback={
+              <p className="p-3 text-sm text-fg-muted">
+                {t('ed.rightPanel.openingTheAssistant', 'Opening the assistant…')}
+              </p>
+            }
+          >
+            <AssistantPanel workspaceId={workspaceId} templateId={templateId} />
+          </Suspense>
         </TabsContent>
       </div>
     </Tabs>

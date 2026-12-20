@@ -85,7 +85,20 @@ export {
   setRunMarks,
   type TextTarget,
 } from './commands/inline';
+export {
+  findBlockById,
+  type Outline,
+  type OutlineBlock,
+  templateOutline,
+} from './commands/outline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
+export {
+  MOST_COMMANDS,
+  type NamedCommand,
+  RUNNABLE,
+  RunError,
+  runCommands,
+} from './commands/run';
 export {
   type EnableHeaderVariantArgs,
   enableHeaderVariant,
@@ -144,6 +157,21 @@ export {
   formFromSchema,
   labelOf,
 } from './data/form';
+export {
+  COUNTRY_CODES,
+  CURRENCY_CODES,
+  LANGUAGE_CODES,
+  MOST_PATTERN_LENGTH,
+  matchesPattern,
+  matchesPreset,
+  NORMALIZE,
+  type Normalize,
+  normalizeValue,
+  PRESETS,
+  type Preset,
+  patternProblem,
+  presetById,
+} from './data/patterns';
 export {
   checkDataSchema,
   type DataFormat,

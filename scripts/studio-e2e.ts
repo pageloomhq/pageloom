@@ -6,6 +6,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SQL } from 'bun';
+import { build } from '../packages/core/src';
 import type { Page } from '../packages/testing/src/browser';
 import { chromium } from '../packages/testing/src/browser';
 
@@ -98,6 +100,8 @@ const api = Bun.spawn(['bun', 'src/main.ts'], {
     GOOGLE_FONTS_API_URL: `http://127.0.0.1:${fontPort}/webfonts`,
     GOOGLE_FONTS_FILE_HOSTS: `127.0.0.1:${fontPort}`,
     ASSET_ALLOW_PRIVATE: 'true',
+    // Mock payments return to the studio (adr/0167).
+    STUDIO_URL: origin,
   },
   stdout: 'ignore',
   stderr: 'inherit',
@@ -109,7 +113,11 @@ const web = Bun.serve({
   hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/api/auth/')) {
+    if (
+      url.pathname.startsWith('/v1/') ||
+      url.pathname.startsWith('/api/auth/') ||
+      url.pathname.startsWith('/docs')
+    ) {
       const target = new URL(url.pathname + url.search, `http://127.0.0.1:${apiPort}`);
       const headers = new Headers(request.headers);
       headers.set('x-forwarded-for', '127.0.0.1');
@@ -2112,6 +2120,28 @@ try {
       await schema.getByLabel('Name of customer.field').press('Tab');
       await schema.getByLabel('customer.email is required').click();
       await saved();
+      // A pattern (adr/0166): a look-ahead is explained and not saved; a full name is, and Ada fails it.
+      await rules('customer.name').click();
+      await schema.getByLabel('Pattern of customer.name').selectOption('__custom');
+      const pattern = schema.getByLabel('Custom pattern of customer.name');
+      await pattern.fill('(?=A)Ada');
+      await schema.getByText(/Look-ahead and look-behind/).waitFor();
+      await pattern.fill('[A-Z][a-z]+ [A-Z][a-z]+');
+      await pattern.press('Tab');
+      await saved();
+      const trial = schema.getByLabel('Try a value for customer.name');
+      await trial.fill('Ada');
+      await schema.getByText('Does not match the pattern.').waitFor();
+      await trial.fill('Ada Lovelace');
+      await schema.getByText('Matches.', { exact: true }).waitFor();
+      // A preset: the email address preset on the new email field.
+      await rules('customer.email').click();
+      await schema.getByLabel('Pattern of customer.email').selectOption('email');
+      await saved();
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'data-pattern.png') });
+      }
+      await axeOn(page, '[aria-label="Data schema"]', 'data schema with a pattern');
       const studio = (
         await page
           .getByTestId('data-problems')
@@ -2122,7 +2152,8 @@ try {
             ),
           )
       ).sort();
-      if (studio.length !== 3) throw new Error(`studio problems: ${studio.join('; ')}`);
+      if (studio.length !== 4 || !studio.includes('customer.name data.pattern'))
+        throw new Error(`studio problems: ${studio.join('; ')}`);
 
       // The same data checked by the API, on the published draft, finds the same problems.
       const api = await page.evaluate(
@@ -2150,7 +2181,7 @@ try {
         JSON.stringify({
           ...sample,
           qty: 2,
-          customer: { name: 'Ada', email: 'ada@example.com' },
+          customer: { name: 'Ada Lovelace', email: 'ada@example.com' },
           lines: [sample.lines[0], { sku: 'B', price: 3 }],
         }),
       );
@@ -2173,7 +2204,7 @@ try {
       await page.getByLabel('Set name').press('Tab');
       await json.fill(
         JSON.stringify({
-          customer: { name: 'Bo', email: 'bo@example.com' },
+          customer: { name: 'Bo Ek', email: 'bo@example.com' },
           qty: 100,
           lines: [{ sku: 'Z', price: 1 }],
         }),
@@ -3011,6 +3042,14 @@ try {
         .catch(() => {
           throw new Error('the name did not follow the starter');
         });
+      // Every layout comes in every style; the chosen document follows the style.
+      await dialog.getByLabel('Style').selectOption('Swiss');
+      await dialog.locator('[data-testid="starter-page-invoice-swiss"][data-ready]').waitFor({
+        timeout: 20_000,
+      });
+      if (!(await starter.isChecked())) throw new Error('the invoice is not chosen in Swiss');
+      await dialog.getByLabel('Style').selectOption('Classic');
+      await dialog.locator('[data-testid="starter-page-invoice"][data-ready]').waitFor();
       await axeOn(page, '[role="dialog"]', 'new template dialog');
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'starters.png') });
@@ -3085,6 +3124,93 @@ try {
         .toString('latin1');
       if (head !== '%PDF-') throw new Error(`the download is not a PDF (${head})`);
       await form.getByText('The PDF is downloaded.').waitFor();
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
+  await journey(
+    'shares the invoice as a public form link that a stranger fills, and turns it off',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Harbour billing' }).first().click();
+      await page.getByRole('heading', { name: 'Form links' }).waitFor();
+      // A link fills what production serves.
+      await page.getByRole('button', { name: 'Deploy to production' }).click();
+      await page.getByText('Deployed production version 1').waitFor();
+      await page.getByRole('button', { name: 'New form link' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New form link' });
+      await dialog.getByLabel('Name', { exact: true }).fill('Harbour web orders');
+      await dialog.getByLabel('Mode').selectOption('live');
+      await dialog.getByLabel('Most PDFs (optional)').fill('5');
+      await dialog.getByRole('button', { name: 'Create link' }).click();
+      const shown = dialog.getByLabel('New form link');
+      await shown.waitFor();
+      const url = await shown.inputValue();
+      if (!/\/f\/pf_[\w-]{43}$/.test(url)) throw new Error(`unexpected form link ${url}`);
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await page.getByRole('cell', { name: /^Harbour web orders/ }).waitFor();
+
+      // A stranger: no session, no cookies.
+      const stranger = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+      try {
+        const visitor = await stranger.newPage();
+        await visitor.goto(url);
+        await visitor.getByRole('heading', { name: 'Harbour billing' }).waitFor();
+        const form = visitor.getByRole('form', { name: 'Harbour billing' });
+        await form.getByRole('button', { name: 'Get the PDF' }).click();
+        await form.getByText(/problems to fix/).waitFor();
+        await form.getByLabel('Number', { exact: true }).fill('W-1001');
+        await form.getByLabel('Date', { exact: true }).fill('2026-12-20');
+        await form.getByLabel('Due date', { exact: true }).fill('2027-01-19');
+        await form.getByLabel('Tax rate', { exact: true }).fill('0.2');
+        const seller = form.getByRole('group', { name: 'Seller' });
+        await seller.getByLabel('Name', { exact: true }).fill('Harbour Supplies');
+        await seller.getByLabel('Address', { exact: true }).fill('1 Quay Street');
+        await seller.getByLabel('Vat id', { exact: true }).fill('GB123456789');
+        await seller.getByLabel('Iban', { exact: true }).fill('GB33BUKB20201555555555');
+        const customer = form.getByRole('group', { name: 'Customer' });
+        await customer.getByLabel('Name', { exact: true }).fill('Ada Lovelace');
+        await customer.getByLabel('Address', { exact: true }).fill('12 St James Square');
+        const rows = form.locator('[data-field="items"] tbody tr');
+        if ((await rows.count()) === 0)
+          await form.getByRole('button', { name: 'Add a row' }).click();
+        await form.getByLabel('Description, row 1', { exact: true }).fill('Rope, 20 m');
+        await form.getByLabel('Qty, row 1', { exact: true }).fill('2');
+        await form.getByLabel('Price, row 1', { exact: true }).fill('15.5');
+        await form.getByLabel('Amount, row 1', { exact: true }).fill('31');
+        await form.getByText(/problems? to fix/).waitFor({ state: 'detached' });
+        await axeOn(visitor, 'main', 'public form page');
+        if (process.env.STUDIO_SHOTS) {
+          await visitor.screenshot({ path: join(process.env.STUDIO_SHOTS, 'public-form.png') });
+        }
+        const [download] = await Promise.all([
+          visitor.waitForEvent('download', { timeout: 30_000 }),
+          form.getByRole('button', { name: 'Get the PDF' }).click(),
+        ]);
+        const head = Buffer.from(await Bun.file(await download.path()).arrayBuffer())
+          .subarray(0, 5)
+          .toString('latin1');
+        if (head !== '%PDF-') throw new Error(`the form gave no PDF (${head})`);
+        await form.getByText('Your PDF is downloaded.').waitFor();
+
+        // The owner sees the use and turns the link off; the stranger's page stops working.
+        await page.reload();
+        const row = page.getByRole('row', { name: /Harbour web orders/ });
+        await row.getByText('1 of 5').waitFor();
+        await row.getByRole('button', { name: 'Turn off Harbour web orders' }).click();
+        await row.getByText('Turned off').waitFor();
+        await visitor.reload();
+        await visitor.getByText(/does not work any more/).waitFor();
+      } catch (error) {
+        const visitor = stranger.pages()[0];
+        await visitor
+          ?.screenshot({ path: join(tmpdir(), 'studio-e2e-public-form.png') })
+          .catch(() => {});
+        throw error;
+      } finally {
+        await stranger.close();
+      }
       const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
       await page.goto(`${origin}/w/${workspaceId}/templates`);
     },
@@ -3226,6 +3352,455 @@ try {
     await filter.fill('');
     await page.getByRole('button', { name: 'Check the chain' }).click();
     await expectVisible(page, /events are intact/);
+  });
+
+  await journey(
+    'generates orders from a spreadsheet: columns, grouped rows, a job and its zip',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      // A published template with a list, made through the API.
+      const template = {
+        ...build.template(
+          [build.section([build.heading(1, [build.text('Order '), build.field('number')])])],
+          { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] },
+        ),
+        dataSchema: {
+          type: 'object',
+          required: ['number'],
+          properties: {
+            number: { type: 'string' },
+            lines: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { item: { type: 'string' }, qty: { type: 'integer' } },
+              },
+            },
+          },
+        },
+      };
+      const templateId = await page.evaluate(
+        async ([w, body]) => {
+          const made = await fetch(`/v1/workspaces/${w}/templates`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name: 'Spreadsheet orders', template: body }),
+          });
+          const { id } = (await made.json()) as { id: string };
+          await fetch(`/v1/workspaces/${w}/templates/${id}/publish`, { method: 'POST' });
+          return id;
+        },
+        [workspaceId, template as unknown] as [string, unknown],
+      );
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+      await page.getByRole('link', { name: 'From a spreadsheet' }).click();
+      await page
+        .getByRole('heading', { name: 'Generate Spreadsheet orders from a spreadsheet' })
+        .waitFor();
+      await page.getByLabel('File').setInputFiles({
+        name: 'orders.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Number,Item,Qty,Note\nA-1,Desk,2,x\nA-1,Chair,4,y\nA-2,Lamp,1,z\n'),
+      });
+      await expectVisible(page, '3 rows give 3 documents.');
+      await page.getByLabel('Field for Item').selectOption('lines[].item');
+      await page.getByLabel('Field for Qty').selectOption('lines[].qty');
+      await page.getByLabel('One document per').selectOption({ label: 'Value of “Number”' });
+      await expectVisible(page, '3 rows give 2 documents.');
+      await expectVisible(page, 'No problems');
+      await page.getByLabel('Name each PDF by').selectOption('number');
+      await page.getByRole('button', { name: 'Generate 2 documents' }).click();
+      await page.getByRole('link', { name: 'Download orders.zip' }).waitFor({ timeout: 30_000 });
+      await expectVisible(page, /Done: 2 documents/);
+    },
+  );
+
+  await journey(
+    'schedules the orders: a refused run says why, then runs and offers its file',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Schedules' }).click();
+      await page.getByRole('heading', { name: 'Schedules', level: 1 }).waitFor();
+      await page.getByRole('button', { name: 'New schedule' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New schedule' });
+      await dialog.getByLabel('Name').fill('Weekly orders');
+      await dialog.getByLabel('Template').selectOption({ label: 'Spreadsheet orders' });
+      await dialog.getByLabel('When').selectOption({ label: 'Every Monday at 08:00' });
+      await dialog.getByLabel('Time zone').fill('Europe/Berlin');
+      await dialog.getByLabel('Data', { exact: true }).selectOption('records');
+      await dialog.getByLabel('Records').fill('[{"number":"W-1"},{"number":"W-2"}]');
+      await dialog.getByRole('button', { name: 'Create schedule' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await expectVisible(page, 'Weekly orders');
+      await expectVisible(page, '2 kept records');
+      // Not deployed to production yet: the run is refused and says why.
+      await page.getByRole('button', { name: 'Run now' }).click();
+      await expectVisible(page, 'Did not run');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      await page.evaluate(async (w) => {
+        const list = (await (
+          await fetch(`/v1/workspaces/${w}/templates?q=Spreadsheet%20orders`)
+        ).json()) as { id: string }[];
+        await fetch(`/v1/workspaces/${w}/templates/${list[0]?.id}/environments/production`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ version: 1 }),
+        });
+      }, workspaceId);
+      await page.getByRole('button', { name: 'Run now' }).click();
+      await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 30_000 });
+      await page.getByRole('switch', { name: 'Weekly orders on' }).click();
+      await page.getByRole('switch', { name: 'Weekly orders on', checked: false }).waitFor();
+      await page.getByRole('button', { name: 'Delete Weekly orders' }).click();
+      await expectVisible(page, 'No schedules yet.');
+    },
+  );
+
+  await journey(
+    'delivers the orders: an email list gets a link to the file, and can unsubscribe',
+    page,
+    async () => {
+      const address = `accounts-${Date.now()}@example.com`;
+      await page.getByRole('link', { name: 'Delivery' }).click();
+      await page.getByRole('heading', { name: 'Delivery', level: 1 }).waitFor();
+      await expectVisible(page, 'No delivery targets yet.');
+      await page.getByRole('button', { name: 'New target' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New delivery target' });
+      await dialog.getByLabel('Name').fill('Accounts team');
+      await dialog.getByLabel('Addresses').fill(address);
+      await dialog.getByLabel('Message').fill('This week’s orders.');
+      await dialog.getByRole('button', { name: 'Create target' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await expectVisible(page, address);
+      await page.getByRole('button', { name: 'Send a test' }).click();
+      await expectVisible(page, 'Test sent');
+      // A schedule that sends each run's file to the list.
+      await page.getByRole('link', { name: 'Schedules' }).click();
+      await page.getByRole('button', { name: 'New schedule' }).click();
+      const form = page.getByRole('dialog', { name: 'New schedule' });
+      await form.getByLabel('Name').fill('Orders to accounts');
+      await form.getByLabel('Template').selectOption({ label: 'Spreadsheet orders' });
+      await form.getByLabel('Data', { exact: true }).selectOption('records');
+      await form.getByLabel('Records').fill('[{"number":"D-1"}]');
+      await form.getByLabel('Accounts team (email)').check();
+      await form.getByRole('button', { name: 'Create schedule' }).click();
+      await form.waitFor({ state: 'detached' });
+      await expectVisible(page, /sent to 1 target/);
+      await page.getByRole('button', { name: 'Run now' }).click();
+      await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 30_000 });
+      // The mock mail provider shows what it sent (mail is mocked until launch).
+      let text = '';
+      for (let i = 0; i < 60 && !text.includes('Download '); i += 1) {
+        const sent = (await (
+          await page.request.get(`${origin}/v1/dev/mail?to=${encodeURIComponent(address)}`)
+        ).json()) as { text: string }[];
+        text = sent[0]?.text ?? '';
+        if (!text.includes('Download ')) await page.waitForTimeout(500);
+      }
+      if (!text.includes('This week’s orders.')) throw new Error(`delivery mail: ${text}`);
+      const link = /Download \S+ \([^)]+\): (\S+)/.exec(text)?.[1] as string;
+      const file = await page.request.get(link);
+      if (file.status() !== 200 || (await file.body()).byteLength < 100) {
+        throw new Error(`download link answered ${file.status()}`);
+      }
+      const stop = /To stop these emails: (\S+)/.exec(text)?.[1] as string;
+      await page.goto(stop);
+      await page.getByRole('button', { name: `Stop emails to ${address}` }).click();
+      await expectVisible(page, /will get no more documents/);
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      await page.getByRole('link', { name: 'Schedules' }).click();
+      await page.getByRole('button', { name: 'Delete Orders to accounts' }).click();
+      await expectVisible(page, 'No schedules yet.');
+    },
+  );
+
+  await journey('buys a plan and credits with the mock payment page', page, async () => {
+    await page.getByRole('link', { name: 'Billing' }).click();
+    await page.getByRole('heading', { name: 'Billing', level: 1 }).waitFor();
+    await page.getByLabel('Country').selectOption('IN');
+    await page.getByLabel('Name on invoices').fill('Harbour Ltd');
+    await page.getByRole('button', { name: 'Save billing details' }).click();
+    await expectVisible(page, 'Prices in INR, paid through razorpay.');
+    // Rupees from the country's price list.
+    await expectVisible(page, /1,499\.00/);
+    // Starter: the support journey later moves this workspace to Pro.
+    await page.getByRole('button', { name: 'Choose Starter' }).click();
+    await page.waitForURL('**/billing/mock-checkout/**');
+    await expectVisible(page, 'Starter plan, monthly');
+    await page.getByRole('button', { name: /^Pay / }).click();
+    await page.waitForURL('**/billing?checkout=*');
+    await expectVisible(page, 'Paid: Starter plan, monthly. Thank you.');
+    await expectVisible(page, /Paid until/);
+    await page.getByRole('button', { name: 'Starter, current plan' }).waitFor();
+    // A declined card changes nothing and says so.
+    await page.getByRole('button', { name: 'Buy 1,000 credits' }).click();
+    await page.waitForURL('**/billing/mock-checkout/**');
+    await page.getByRole('button', { name: 'Decline the card' }).click();
+    await page.waitForURL('**/billing?checkout=*');
+    await expectVisible(page, /did not go through \(failed\)/);
+    await page.locator('tbody td', { hasText: 'succeeded' }).first().waitFor();
+    await page.getByRole('link', { name: 'Usage' }).click();
+    await page.getByText('starter', { exact: true }).waitFor();
+  });
+
+  await journey(
+    'finds the invoice through the API playground and copies the call',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      await page.getByRole('link', { name: 'API playground' }).click();
+      await page.getByRole('heading', { name: 'API playground' }).waitFor();
+      const find = page.getByLabel('Find an operation');
+      const operations = page.getByRole('navigation', { name: 'Operations' });
+      await operations.getByRole('button').first().waitFor();
+      // Staff routes are not offered.
+      await find.fill('/v1/admin');
+      await operations.getByRole('button').first().waitFor({ state: 'detached', timeout: 10_000 });
+      await find.fill('templates');
+      await operations.getByRole('button', { name: 'GET …/templates', exact: true }).click();
+      await page
+        .getByRole('heading', { name: 'GET /v1/workspaces/{workspaceId}/templates' })
+        .waitFor();
+      await page.getByLabel('q (query, optional)').fill('Harbour');
+      await page.getByRole('button', { name: 'Send' }).click();
+      const answer = page.getByTestId('playground-answer');
+      await answer.getByText('200', { exact: true }).waitFor();
+      await answer.getByText(/"name": "Harbour billing"/).waitFor();
+      // A body that is not JSON is caught before it is sent.
+      await operations.getByRole('button', { name: 'POST …/templates', exact: true }).click();
+      const body = page.getByLabel('Body (JSON)');
+      if (!(await body.inputValue()).includes('"name": ""')) throw new Error('no starting body');
+      await body.fill('{ not json');
+      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByText('The body is not valid JSON.').waitFor();
+      await page.getByRole('button', { name: 'Copy as curl' }).click();
+      const curl = await page.evaluate(() => navigator.clipboard.readText());
+      if (!curl.includes('$PAGELOOM_API_KEY') || !curl.startsWith('curl -X POST')) {
+        throw new Error(`unexpected curl: ${curl}`);
+      }
+      await axeOn(page, 'main', 'API playground');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'playground.png') });
+      }
+    },
+  );
+
+  await journey(
+    'support finds the workspace, adds credits and changes its plan',
+    page,
+    async () => {
+      const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const desk = await staff.newPage();
+        const staffEmail = `support-${Date.now()}@example.com`;
+        await desk.goto(`${origin}/sign-up`);
+        await desk.getByLabel('Name', { exact: true }).fill('Sam Support');
+        await desk.getByLabel('Email', { exact: true }).fill(staffEmail);
+        await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+        await desk.getByRole('button', { name: 'Create account' }).click();
+        await desk.waitForURL('**/w/*/templates');
+        // Not staff yet: the panel is not there.
+        await desk.goto(`${origin}/admin`);
+        await desk.getByText('Page not found.').waitFor();
+        const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+        await sql`update "user" set role = 'admin' where email = ${staffEmail}`;
+        await sql.close();
+        await desk.goto(origin);
+        await desk.waitForURL('**/w/*/templates');
+        await desk.getByRole('button', { name: 'Account: Sam Support' }).click();
+        await desk.getByRole('menuitem', { name: 'Admin' }).click();
+        await desk.getByRole('heading', { name: 'Pageloom admin' }).waitFor();
+        await desk.getByLabel('Workspace, email or ID').fill(email);
+        await desk.getByRole('button', { name: 'Find' }).click();
+        await desk.getByRole('cell', { name: email, exact: true }).first().waitFor();
+        await desk.getByRole('button', { name: "Ann Example's workspace" }).click();
+        await desk.getByRole('heading', { name: "Ann Example's workspace" }).waitFor();
+        const before = Number(
+          (await desk.getByText(/balance \d+/).textContent())?.match(/balance (\d+)/)?.[1],
+        );
+        await desk.getByLabel('Add credits').fill('50');
+        await desk.getByLabel('Reason').fill('Support goodwill');
+        await desk.getByRole('button', { name: 'Add', exact: true }).click();
+        await desk.getByText(`balance ${before + 50}`).waitFor();
+        await desk.getByLabel('Plan', { exact: true }).selectOption('pro');
+        await desk.getByRole('button', { name: 'Change plan' }).click();
+        await desk.locator('button:disabled', { hasText: 'Change plan' }).waitFor();
+        await desk.getByRole('tab', { name: 'Members' }).click();
+        await desk.getByRole('cell', { name: email, exact: true }).first().waitFor();
+        await desk.getByRole('tab', { name: 'Audit log' }).click();
+        await desk.getByText('admin.workspace_viewed').waitFor();
+        // The billing journey's purchase changed the plan too.
+        await desk.getByText('workspace.plan_changed').first().waitFor();
+        await axeOn(desk, 'main', 'admin panel');
+        if (process.env.STUDIO_SHOTS) {
+          await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'admin.png') });
+        }
+      } catch (error) {
+        await staff
+          .pages()[0]
+          ?.screenshot({ path: join(tmpdir(), 'studio-e2e-admin.png') })
+          .catch(() => {});
+        throw error;
+      } finally {
+        await staff.close();
+      }
+      // Ann sees in her own audit log that staff looked.
+      await page.goto(origin);
+      await page.getByRole('link', { name: 'Audit log' }).click();
+      await page.getByLabel('Filter by action').fill('admin.workspace_viewed');
+      await page.getByRole('cell', { name: 'admin.workspace_viewed' }).first().waitFor();
+    },
+  );
+
+  // Phase 4 gate: every screen, in every theme, passes axe (the journeys above check single panels).
+  await journey(
+    'every screen passes axe in the light, dark and high-contrast themes',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      // Harbour billing when the earlier journeys ran; a template of that name when run alone.
+      const templateId = await page.evaluate(async (w) => {
+        const found = await fetch(`/v1/workspaces/${w}/templates?q=Harbour`);
+        const list = (await found.json()) as { id: string }[];
+        if (list[0]) return list[0].id;
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Harbour billing' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      const w = `${origin}/w/${workspaceId}`;
+      // Each screen is ready when its heading shows (the editor when its first layout is drawn).
+      const heading = (name: string | RegExp) => () =>
+        page.getByRole('heading', { name, level: 1 }).first().waitFor();
+      const screens: [string, string, () => Promise<unknown>][] = [
+        ['templates', `${w}/templates`, heading('Templates')],
+        ['template page', `${w}/templates/${templateId}`, heading('Harbour billing')],
+        ['form fill', `${w}/templates/${templateId}/fill`, heading('Fill Harbour billing')],
+        ['import', `${w}/templates/import`, heading(/Import/)],
+        ['API keys', `${w}/keys`, heading('API keys')],
+        ['usage', `${w}/usage`, heading('Usage')],
+        ['billing', `${w}/billing`, heading('Billing')],
+        ['schedules', `${w}/schedules`, heading('Schedules')],
+        ['delivery', `${w}/delivery`, heading('Delivery')],
+        ['audit log', `${w}/audit`, heading('Audit log')],
+        ['API playground', `${w}/playground`, heading('API playground')],
+        [
+          'editor',
+          `${w}/templates/${templateId}/edit`,
+          () => page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true'),
+        ],
+      ];
+      const failures: string[] = [];
+      for (const theme of ['light', 'dark', 'contrast']) {
+        await page.evaluate((t) => localStorage.setItem('pageloom.theme', t), theme);
+        for (const [name, url, ready] of screens) {
+          await page.goto(url);
+          await ready();
+          if ((await page.evaluate(() => document.documentElement.dataset.theme)) !== theme)
+            throw new Error(`${name}: theme ${theme} not applied`);
+          await axeOn(page, 'body', `${name}, ${theme}`).catch((error: Error) =>
+            failures.push(error.message),
+          );
+        }
+      }
+      await page.evaluate(() => localStorage.removeItem('pageloom.theme'));
+      // Signed out: the sign-in and sign-up screens.
+      const stranger = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const visitor = await stranger.newPage();
+        await visitor.goto(`${origin}/sign-in`);
+        for (const theme of ['light', 'dark', 'contrast']) {
+          await visitor.evaluate((t) => localStorage.setItem('pageloom.theme', t), theme);
+          for (const path of ['sign-in', 'sign-up']) {
+            await visitor.goto(`${origin}/${path}`);
+            await visitor.getByLabel('Password', { exact: true }).waitFor();
+            await axeOn(visitor, 'body', `${path}, ${theme}`).catch((error: Error) =>
+              failures.push(error.message),
+            );
+          }
+        }
+      } finally {
+        await stranger.close();
+      }
+      // Back to the templates, where the next journey starts.
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      if (failures.length > 0) throw new Error(failures.join(' | '));
+    },
+  );
+
+  await journey(
+    'asks the assistant for a heading, taps a suggestion, and undoes it in one step',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Assisted memo' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.getByRole('tab', { name: 'Assistant' }).click();
+      const message = page.getByRole('textbox', { name: 'Message to the assistant' });
+      await message.fill('make it nicer');
+      await message.press('Enter');
+      // The mock model does not understand, so it asks with choices to tap.
+      await page.getByRole('button', { name: 'Add a heading "Overview"' }).click();
+      await expectVisible(page, 'Added the heading "Overview".');
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Heading: Overview' }).waitFor();
+      await axeOn(page, 'section[aria-label="Assistant"]', 'assistant panel');
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.getByRole('button', { name: 'Heading: Overview' }).waitFor({ state: 'detached' });
+      await page.getByRole('tab', { name: 'Assistant' }).click();
+      await message.fill('remove block nowhere');
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expectVisible(page, /I could not make that change/);
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
+  await journey('switches the studio to Arabic, right to left, and back', page, async () => {
+    await page.getByRole('button', { name: 'Language: English' }).click();
+    await page.getByRole('menuitemradio', { name: 'العربية' }).click();
+    await page.waitForFunction(() => document.documentElement.dir === 'rtl');
+    if ((await page.evaluate(() => document.documentElement.lang)) !== 'ar')
+      throw new Error('html lang is not ar');
+    await page.getByRole('link', { name: 'القوالب' }).first().waitFor();
+    await axeOn(page, 'body', 'templates in Arabic');
+    // The editor in Arabic: panels mirrored, texts translated, F6 still finds its regions.
+    await page.getByRole('link', { name: 'Offer letter 2027' }).first().click();
+    await page.getByRole('link', { name: 'افتح المحرر' }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+    await page.getByRole('toolbar', { name: 'التنسيق' }).waitFor();
+    await axeOn(page, 'body', 'editor in Arabic');
+    const inLeftPanel = () =>
+      page.evaluate(() => document.activeElement?.closest('[data-region="Left panel"]') != null);
+    for (let press = 0; press < 5 && !(await inLeftPanel()); press++)
+      await page.keyboard.press('F6');
+    if (!(await inLeftPanel())) throw new Error('F6 did not reach the left panel in Arabic');
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    await page.getByRole('button', { name: 'اللغة: العربية' }).click();
+    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await page.waitForFunction(() => document.documentElement.dir === 'ltr');
+    await page.getByRole('link', { name: 'Templates' }).first().waitFor();
   });
 
   await journey('signs out and back in', page, async () => {

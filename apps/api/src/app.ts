@@ -4,21 +4,35 @@ import { drizzle } from '@temenosjs/drizzle';
 import { createApp, tenantFromPath } from 'temenos';
 import { findApiKey } from './auth/api-keys';
 import { auth } from './auth/auth';
+import { mockAi } from './common/ai/mock-ai';
+import { mockPayments } from './common/billing/mock-payments';
+import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
-import { apiKeysRoutes } from './modules/api-keys/api-keys.routes';
+import { adminRoutes } from './modules/admin/admin.routes';
+import { apiKeysRoutes, currentKeyRoutes } from './modules/api-keys/api-keys.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
+import { assistantRoutes } from './modules/assistant/assistant.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
+import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
+import {
+  deliveriesRoutes,
+  jobDeliveriesRoutes,
+  publicDeliveryRoutes,
+} from './modules/deliveries/deliveries.routes';
 import { designCheckRoutes } from './modules/design-check/design-check.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
+import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/public-links.routes';
 import { regressionRoutes } from './modules/regression/regression.routes';
 import { rumRoutes } from './modules/rum/rum.routes';
+import { schedulesRoutes } from './modules/schedules/schedules.routes';
+import { spreadsheetsRoutes } from './modules/spreadsheets/spreadsheets.routes';
 import { startersRoutes } from './modules/starters/starters.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
 import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
@@ -41,15 +55,28 @@ export const app = createApp({
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
   .use(queue({ process: env.RUN_JOBS }))
   .use(files)
+  // Payments stay mocked until the product is complete (adr/0167).
+  .use(mockPayments({ checkoutUrl: `${env.STUDIO_URL}/billing/mock-checkout` }))
+  .use(mockMail())
+  // The assistant's model (adr/0171): mocked until the product is complete.
+  .use(mockAi())
   .use(workspacesRoutes)
   .use(templatesRoutes)
   .use(generateRoutes)
   .use(jobsRoutes)
+  .use(spreadsheetsRoutes)
+  .use(schedulesRoutes)
+  .use(deliveriesRoutes)
+  .use(jobDeliveriesRoutes)
+  .use(publicDeliveryRoutes)
   .use(creditsRoutes)
   .use(creditsAdminRoutes)
+  .use(catalogueRoutes)
+  .use(billingRoutes)
   .use(auditRoutes)
   .use(webhooksRoutes)
   .use(apiKeysRoutes)
+  .use(currentKeyRoutes)
   .use(assetsRoutes)
   .use(fontsRoutes)
   .use(designCheckRoutes)
@@ -57,7 +84,11 @@ export const app = createApp({
   .use(htmlRoutes)
   .use(importsRoutes)
   .use(rumRoutes)
-  .use(startersRoutes);
+  .use(startersRoutes)
+  .use(publicLinksRoutes)
+  .use(publicFormsRoutes)
+  .use(adminRoutes)
+  .use(assistantRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

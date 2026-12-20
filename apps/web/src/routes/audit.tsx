@@ -14,6 +14,7 @@ import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { Download, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '../i18n';
 import { audit } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
 
@@ -48,32 +49,40 @@ function AuditPage() {
   return (
     <div className="mx-auto grid max-w-6xl gap-4 p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold">Audit log</h1>
-        <span className="ml-auto" />
+        <h1 className="text-2xl font-semibold">{t('audit.auditLog', 'Audit log')}</h1>
+        <span className="ms-auto" />
         <Input
-          aria-label="Filter by action"
-          placeholder="Action, such as template.published"
+          aria-label={t('audit.filterByAction', 'Filter by action')}
+          placeholder={t('audit.actionSuchAsTemplate', 'Action, such as template.published')}
           className="w-72"
           value={action}
           onChange={(event) => setAction(event.target.value.trim())}
         />
         <Button variant="outline" onClick={() => verify.mutate()} disabled={verify.isPending}>
-          <ShieldCheck /> Check the chain
+          <ShieldCheck /> {t('audit.checkTheChain', 'Check the chain')}
         </Button>
         <Button variant="outline" asChild>
           <a href={audit.exportUrl(workspaceId)} download="audit-events.ndjson">
-            <Download /> Export
+            <Download /> {t('audit.export', 'Export')}
           </a>
         </Button>
       </div>
       {verify.data &&
         (verify.data.ok ? (
           <Alert variant="success">
-            All {verify.data.events} events are intact: each one chains to the one before.
+            {t(
+              'audit.allEventsAreIntact',
+              'All {events} events are intact: each one chains to the one before.',
+              { events: verify.data.events },
+            )}
           </Alert>
         ) : (
           <Alert variant="danger">
-            The chain breaks at event {verify.data.brokenAt}: it was changed or removed.
+            {t(
+              'audit.theChainBreaksAt',
+              'The chain breaks at event {brokenAt}: it was changed or removed.',
+              { brokenAt: verify.data.brokenAt ?? '' },
+            )}
           </Alert>
         ))}
       {verify.isError && <Alert variant="danger">{(verify.error as Error).message}</Alert>}
@@ -83,11 +92,11 @@ function AuditPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>When</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>By</TableHead>
-              <TableHead>Target</TableHead>
-              <TableHead>Changes</TableHead>
+              <TableHead>{t('audit.when', 'When')}</TableHead>
+              <TableHead>{t('audit.action', 'Action')}</TableHead>
+              <TableHead>{t('audit.by', 'By')}</TableHead>
+              <TableHead>{t('audit.target', 'Target')}</TableHead>
+              <TableHead>{t('audit.changes', 'Changes')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -119,7 +128,7 @@ function AuditPage() {
           onClick={() => events.fetchNextPage()}
           disabled={events.isFetchingNextPage}
         >
-          Show older events
+          {t('audit.showOlderEvents', 'Show older events')}
         </Button>
       )}
     </div>

@@ -10,6 +10,7 @@ import {
 } from '@pageloom/core';
 import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/ui';
 import { useMemo } from 'react';
+import { t } from '../i18n';
 import { focusText } from './a11y';
 import { AssetsPanel } from './assets-panel';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
@@ -64,7 +65,12 @@ export function placeBlock(block: Block, size: { w: number; h: number }, flowOnl
     const place = selection ? tree.places.get(selection) : undefined;
     const canvas = place?.canvas ?? sectionCanvas(template, place?.section ?? sectionIndex);
     if (!canvas) {
-      useEditor.setState({ problem: 'This section has no design canvas yet. Add one first.' });
+      useEditor.setState({
+        problem: t(
+          'ed.leftPanel.thisSectionHasNo',
+          'This section has no design canvas yet. Add one first.',
+        ),
+      });
       return false;
     }
     const items =
@@ -131,25 +137,34 @@ function AddPanel() {
     <div className="grid gap-3 p-3">
       <p className="text-sm text-fg-muted">
         {mode === 'design'
-          ? 'Blocks are placed on the design canvas, where you can position them freely.'
-          : 'Blocks go after the selected block, or at the end of the section.'}
+          ? t(
+              'ed.leftPanel.blocksArePlacedOn',
+              'Blocks are placed on the design canvas, where you can position them freely.',
+            )
+          : t(
+              'ed.leftPanel.blocksGoAfterThe',
+              'Blocks go after the selected block, or at the end of the section.',
+            )}
       </p>
       {mode === 'document' && (
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" onClick={() => enterRunningHere('header')}>
-            Header
+            {t('ed.leftPanel.header', 'Header')}
           </Button>
           <Button variant="outline" onClick={() => enterRunningHere('footer')}>
-            Footer
+            {t('ed.leftPanel.footer', 'Footer')}
           </Button>
         </div>
       )}
       {needsCanvas && (
         <Button variant="secondary" onClick={addCanvas}>
-          Add a design canvas
+          {t('ed.leftPanel.addADesignCanvas', 'Add a design canvas')}
         </Button>
       )}
-      <ul className="grid grid-cols-2 gap-2" aria-label="Blocks to add">
+      <ul
+        className="grid grid-cols-2 gap-2"
+        aria-label={t('ed.leftPanel.blocksToAdd', 'Blocks to add')}
+      >
         {BLOCK_KINDS.filter((kind) => !(mode === 'design' && FLOW_ONLY.has(kind.id))).map(
           (kind) => (
             <li key={kind.id}>
@@ -158,7 +173,14 @@ function AddPanel() {
                 className="w-full justify-start"
                 disabled={!kind.create && !kind.picker}
                 title={kind.later}
-                aria-label={kind.later ? `${kind.label}: ${kind.later}` : `Add ${kind.label}`}
+                aria-label={
+                  kind.later
+                    ? t('ed.leftPanel.text', '{label}: {later}', {
+                        label: kind.label,
+                        later: kind.later,
+                      })
+                    : t('ed.leftPanel.addKind', 'Add {kind}', { kind: kind.label })
+                }
                 onClick={() =>
                   kind.picker ? useEditor.getState().setLeftTab(kind.picker) : addBlock(kind)
                 }
@@ -219,7 +241,12 @@ export function headingsOf(template: TemplateDocument): HeadingEntry[] {
     };
     const text = modelText(block.runs).replaceAll('\uFFFC', '').trim();
     const section = template.sections[trail[1] as number]?.id as string;
-    found.push({ id: block.id, level: block.level, text: text || 'Untitled heading', section });
+    found.push({
+      id: block.id,
+      level: block.level,
+      text: text || t('ed.leftPanel.untitledHeading', 'Untitled heading'),
+      section,
+    });
   });
   return found;
 }
@@ -238,8 +265,13 @@ function HeadingsOutline({ template }: { template: TemplateDocument }) {
   if (headings.length === 0) return null;
   const top = Math.min(...headings.map((h) => h.level));
   return (
-    <section aria-label="Headings" className="grid gap-1 border-b pb-2">
-      <h2 className="px-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">Headings</h2>
+    <section
+      aria-label={t('ed.leftPanel.headings', 'Headings')}
+      className="grid gap-1 border-b pb-2"
+    >
+      <h2 className="px-2 text-xs font-semibold uppercase tracking-wide text-fg-muted">
+        {t('ed.leftPanel.headings', 'Headings')}
+      </h2>
       <ul className="grid" data-testid="headings-outline">
         {headings.map((heading) => (
           <li key={heading.id}>
@@ -270,7 +302,7 @@ function OutlinePanel() {
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
   if (!tree || !template) return null;
   return (
-    <nav aria-label="Outline" className="grid gap-2 p-2">
+    <nav aria-label={t('ed.leftPanel.outline', 'Outline')} className="grid gap-2 p-2">
       <HeadingsOutline template={template} />
       {tree.sections.map((section) => (
         <div key={section.id}>
@@ -282,7 +314,7 @@ function OutlinePanel() {
             {section.label}
           </button>
           {section.blocks.length === 0 ? (
-            <p className="px-2 py-1 text-sm text-fg-muted">Empty</p>
+            <p className="px-2 py-1 text-sm text-fg-muted">{t('ed.leftPanel.empty', 'Empty')}</p>
           ) : (
             <OutlineItems nodes={section.blocks} depth={0} />
           )}
@@ -322,10 +354,16 @@ function DataPanel() {
     <div className="grid gap-2 p-3">
       <p className="text-sm text-fg-muted">
         {editing
-          ? 'Pick a field to put it at the caret. You can also type two opening braces in the text.'
-          : 'Click in the text, then pick a field to put it there.'}
+          ? t(
+              'ed.leftPanel.pickAFieldTo',
+              'Pick a field to put it at the caret. You can also type two opening braces in the text.',
+            )
+          : t(
+              'ed.leftPanel.clickInTheText',
+              'Click in the text, then pick a field to put it there.',
+            )}
       </p>
-      <ul aria-label="Data fields" className="grid gap-0.5">
+      <ul aria-label={t('ed.leftPanel.dataFields', 'Data fields')} className="grid gap-0.5">
         {paths.map((path) => (
           <li key={path}>
             <button
@@ -340,7 +378,9 @@ function DataPanel() {
           </li>
         ))}
         {paths.length === 0 && (
-          <li className="text-sm text-fg-muted">No fields in the sample data yet.</li>
+          <li className="text-sm text-fg-muted">
+            {t('ed.leftPanel.noFieldsInThe', 'No fields in the sample data yet.')}
+          </li>
         )}
       </ul>
       <div className="grid gap-4 border-t pt-3">
@@ -360,15 +400,16 @@ export function LeftPanel() {
       value={tab}
       onValueChange={(value) => setTab(value as LeftTab)}
       className="flex min-h-0 flex-col border-r bg-surface"
-      aria-label="Left panel"
+      data-region="Left panel"
+      aria-label={t('ed.leftPanel.leftPanel', 'Left panel')}
     >
       {/* Five tabs wrap onto a second line in the narrow panel. */}
       <TabsList className="m-2 h-auto flex-wrap justify-start">
-        <TabsTrigger value="add">Add</TabsTrigger>
-        <TabsTrigger value="outline">Outline</TabsTrigger>
-        <TabsTrigger value="data">Data</TabsTrigger>
-        <TabsTrigger value="assets">Assets</TabsTrigger>
-        <TabsTrigger value="components">Components</TabsTrigger>
+        <TabsTrigger value="add">{t('ed.leftPanel.add', 'Add')}</TabsTrigger>
+        <TabsTrigger value="outline">{t('ed.leftPanel.outline', 'Outline')}</TabsTrigger>
+        <TabsTrigger value="data">{t('ed.leftPanel.data', 'Data')}</TabsTrigger>
+        <TabsTrigger value="assets">{t('ed.leftPanel.assets', 'Assets')}</TabsTrigger>
+        <TabsTrigger value="components">{t('ed.leftPanel.components', 'Components')}</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="add">

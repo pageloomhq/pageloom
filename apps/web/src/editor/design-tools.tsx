@@ -28,6 +28,7 @@ import {
 import { useId, useMemo } from 'react';
 import { create } from 'zustand';
 import type { PageInfo } from '../engine/protocol';
+import { t } from '../i18n';
 import { announce } from './a11y';
 import { newId } from './catalog';
 import {
@@ -203,7 +204,10 @@ export function endDrag(): boolean {
   session = null;
   useDesignPreview.setState({ preview: null });
   if (!s?.moved) return false;
-  applyChanges(s.result, s.kind === 'move' ? 'Moved' : 'Resized');
+  applyChanges(
+    s.result,
+    s.kind === 'move' ? t('ed.designTools.moved', 'Moved') : t('ed.designTools.resized', 'Resized'),
+  );
   return true;
 }
 
@@ -249,7 +253,11 @@ export function nudgeKey(event: KeyboardEvent): boolean {
   event.preventDefault();
   const [dx, dy] = delta;
   // Repeated presses are one undo step.
-  applyChanges(new Map(ids.map((id) => [id, { dx, dy }])), 'Moved', 'nudge');
+  applyChanges(
+    new Map(ids.map((id) => [id, { dx, dy }])),
+    t('ed.designTools.moved', 'Moved'),
+    'nudge',
+  );
   return true;
 }
 
@@ -366,12 +374,24 @@ function pointOf(event: React.PointerEvent, frame: PageFrame) {
 }
 
 const ALIGN: { how: AlignTo; label: string; Icon: typeof AlignStartVertical }[] = [
-  { how: 'left', label: 'Align left', Icon: AlignStartVertical },
-  { how: 'center', label: 'Align centre', Icon: AlignCenterVertical },
-  { how: 'right', label: 'Align right', Icon: AlignEndVertical },
-  { how: 'top', label: 'Align top', Icon: AlignStartHorizontal },
-  { how: 'middle', label: 'Align middle', Icon: AlignCenterHorizontal },
-  { how: 'bottom', label: 'Align bottom', Icon: AlignEndHorizontal },
+  { how: 'left', label: t('ed.designTools.alignLeft', 'Align left'), Icon: AlignStartVertical },
+  {
+    how: 'center',
+    label: t('ed.designTools.alignCentre', 'Align centre'),
+    Icon: AlignCenterVertical,
+  },
+  { how: 'right', label: t('ed.designTools.alignRight', 'Align right'), Icon: AlignEndVertical },
+  { how: 'top', label: t('ed.designTools.alignTop', 'Align top'), Icon: AlignStartHorizontal },
+  {
+    how: 'middle',
+    label: t('ed.designTools.alignMiddle', 'Align middle'),
+    Icon: AlignCenterHorizontal,
+  },
+  {
+    how: 'bottom',
+    label: t('ed.designTools.alignBottom', 'Align bottom'),
+    Icon: AlignEndHorizontal,
+  },
 ];
 
 /**
@@ -397,12 +417,20 @@ export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
   }
   const area = contentArea(page, pageMargins(template, pages, index));
   return (
-    <section className="grid gap-2 border-t pt-3" aria-label="Arrange">
+    <section
+      className="grid gap-2 border-t pt-3"
+      aria-label={t('ed.designTools.arrange', 'Arrange')}
+    >
       <h3 className="font-medium">
         Arrange
-        {ids.length > 1 && <span className="font-normal text-fg-muted"> ({ids.length} items)</span>}
+        {ids.length > 1 && (
+          <span className="font-normal text-fg-muted">
+            {' '}
+            {t('ed.designTools.items', '({count} items)', { count: ids.length })}
+          </span>
+        )}
       </h3>
-      <fieldset className="flex flex-wrap gap-1" aria-label="Align">
+      <fieldset className="flex flex-wrap gap-1" aria-label={t('ed.designTools.align', 'Align')}>
         {ALIGN.map(({ how, label, Icon }) => (
           <Button
             key={how}
@@ -410,32 +438,46 @@ export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
             size="icon"
             aria-label={ids.length > 1 ? label : `${label} to the margins`}
             title={ids.length > 1 ? label : `${label} to the margins`}
-            onClick={() => applyChanges(alignChanges(rects, how, area), 'Aligned')}
+            onClick={() =>
+              applyChanges(alignChanges(rects, how, area), t('ed.designTools.aligned', 'Aligned'))
+            }
           >
             <Icon aria-hidden />
           </Button>
         ))}
       </fieldset>
       {ids.length > 2 && (
-        <fieldset className="flex gap-1" aria-label="Distribute">
+        <fieldset className="flex gap-1" aria-label={t('ed.designTools.distribute', 'Distribute')}>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => applyChanges(distributeChanges(rects, 'x'), 'Spaced evenly')}
+            onClick={() =>
+              applyChanges(
+                distributeChanges(rects, 'x'),
+                t('ed.designTools.spacedEvenly', 'Spaced evenly'),
+              )
+            }
           >
-            <AlignHorizontalDistributeCenter aria-hidden /> Space across
+            <AlignHorizontalDistributeCenter aria-hidden />{' '}
+            {t('ed.designTools.spaceAcross', 'Space across')}
           </Button>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => applyChanges(distributeChanges(rects, 'y'), 'Spaced evenly')}
+            onClick={() =>
+              applyChanges(
+                distributeChanges(rects, 'y'),
+                t('ed.designTools.spacedEvenly', 'Spaced evenly'),
+              )
+            }
           >
-            <AlignVerticalDistributeCenter aria-hidden /> Space down
+            <AlignVerticalDistributeCenter aria-hidden />{' '}
+            {t('ed.designTools.spaceDown', 'Space down')}
           </Button>
         </fieldset>
       )}
       {ids.length === 1 && (
-        <fieldset className="flex flex-wrap gap-1" aria-label="Layer">
+        <fieldset className="flex flex-wrap gap-1" aria-label={t('ed.designTools.layer', 'Layer')}>
           {LAYERS.map(({ to, label }) => (
             <Button
               key={to}
@@ -456,7 +498,7 @@ export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
       )}
       {ids.length > 1 && (
         <Button variant="outline" size="sm" className="w-fit" onClick={() => group(ids)}>
-          <Group aria-hidden /> Group
+          <Group aria-hidden /> {t('ed.designTools.group', 'Group')}
         </Button>
       )}
       {ids.length === 1 && isGroup(template, tree, ids[0] as string) && (
@@ -466,7 +508,7 @@ export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
           className="w-fit"
           onClick={() => ungroup(ids[0] as string)}
         >
-          <Ungroup aria-hidden /> Ungroup
+          <Ungroup aria-hidden /> {t('ed.designTools.ungroup', 'Ungroup')}
         </Button>
       )}
     </section>
@@ -474,10 +516,10 @@ export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
 }
 
 const LAYERS: { to: LayerMove; label: string }[] = [
-  { to: 'front', label: 'Bring to front' },
-  { to: 'forward', label: 'Bring forward' },
-  { to: 'backward', label: 'Send backward' },
-  { to: 'back', label: 'Send to back' },
+  { to: 'front', label: t('ed.designTools.bringToFront', 'Bring to front') },
+  { to: 'forward', label: t('ed.designTools.bringForward', 'Bring forward') },
+  { to: 'backward', label: t('ed.designTools.sendBackward', 'Send backward') },
+  { to: 'back', label: t('ed.designTools.sendToBack', 'Send to back') },
 ];
 
 /** A canvas of fixed height standing on a canvas: a group (adr/0156). */
@@ -495,7 +537,7 @@ function group(ids: string[]) {
   });
   if (done) {
     select(made);
-    announce(`Grouped ${ids.length} items`);
+    announce(t('ed.designTools.groupedItems', 'Grouped {count} items', { count: ids.length }));
   }
 }
 
@@ -508,7 +550,7 @@ function ungroup(id: string) {
       : [];
   if (run((t) => ungroupCanvasItems(t, { id }))) {
     selectMany(inside);
-    announce('Ungrouped');
+    announce(t('ed.designTools.ungrouped', 'Ungrouped'));
   }
 }
 
@@ -534,10 +576,16 @@ export function ItemSettings({ id }: { id: string }) {
           checked={item.locked === true}
           onCheckedChange={(on) => {
             if (run((t) => setCanvasItem(t, { id, locked: on === true })))
-              announce(on === true ? 'Locked' : 'Unlocked');
+              announce(
+                on === true
+                  ? t('ed.designTools.locked', 'Locked')
+                  : t('ed.designTools.unlocked', 'Unlocked'),
+              );
           }}
         />
-        <Label htmlFor={lockId}>Lock (not picked or moved on the page)</Label>
+        <Label htmlFor={lockId}>
+          {t('ed.designTools.lockNotPickedOr', 'Lock (not picked or moved on the page)')}
+        </Label>
       </div>
       <div className="flex items-center gap-2">
         <Checkbox
@@ -545,7 +593,9 @@ export function ItemSettings({ id }: { id: string }) {
           checked={item.pushDown === true}
           onCheckedChange={(on) => run((t) => setCanvasItem(t, { id, pushDown: on === true }))}
         />
-        <Label htmlFor={pushId}>Push items below when it grows</Label>
+        <Label htmlFor={pushId}>
+          {t('ed.designTools.pushItemsBelowWhen', 'Push items below when it grows')}
+        </Label>
       </div>
     </div>
   );

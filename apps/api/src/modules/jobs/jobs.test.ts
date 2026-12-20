@@ -9,7 +9,7 @@ import { runWithContext } from 'temenos';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
 import { app } from '../../app';
-import { failStuckJobs } from './jobs.service';
+import { failStuckJobs, lastTryFailed } from './jobs.service';
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 const invoice: TemplateDocument = build.template(
@@ -154,6 +154,33 @@ describe.skipIf(!hasDatabase)('stuck jobs', () => {
     }
     const job = await json(await ann.call(`${jobs(ann)}/${jobId}`));
     expect(job).toMatchObject({ status: 'failed', error: { code: 'JOB_ABANDONED' } });
+    const after = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`))).balance;
+    expect(after).toBe(before);
+  }, 60_000);
+});
+
+describe.skipIf(!hasDatabase)('last try', () => {
+  it('fails the job when its last try throws, once, without charging it', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann);
+    const { SQL } = await import('bun');
+    const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+    const jobId = Bun.randomUUIDv7();
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${ann.workspaceId}, true)`;
+      await tx`insert into generation_job (id, template_id, version_id, output, records, file_name, status, started_at)
+        select ${jobId}, ${id}, v.id, 'zip', 3, 'x.zip', 'running', now()
+        from template_version v where v.template_id = ${id}`;
+    });
+    await sql.close();
+    const before = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`)))
+      .balance;
+    // As the queue runs it, and again when delivered twice.
+    const payload = { workspaceId: ann.workspaceId, jobId };
+    expect(await runWithContext(app, () => lastTryFailed(payload))).toBe(true);
+    expect(await runWithContext(app, () => lastTryFailed(payload))).toBe(false);
+    const job = await json(await ann.call(`${jobs(ann)}/${jobId}`));
+    expect(job).toMatchObject({ status: 'failed', error: { code: 'JOB_FAILED' } });
     const after = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`))).balance;
     expect(after).toBe(before);
   }, 60_000);

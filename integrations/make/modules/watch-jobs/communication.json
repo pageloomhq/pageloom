@@ -1,0 +1,3 @@
+{
+  "output": "{{merge(body.data; object(\"eventId\"; body.id; \"type\"; body.type; \"createdAt\"; body.createdAt))}}"
+}

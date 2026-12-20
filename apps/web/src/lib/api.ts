@@ -43,6 +43,24 @@ export class ApiError extends Error {
 
 type Query = Record<string, string | number | undefined>;
 
+export interface AssistantMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AssistantRequest {
+  draft: unknown;
+  messages: AssistantMessage[];
+  selection?: string[];
+}
+
+export interface AssistantReply {
+  reply: string;
+  commands: { command: string; args: unknown }[];
+  choices: string[];
+  steps: number;
+}
+
 export async function api<T>(
   path: string,
   init: { method?: string; body?: unknown; query?: Query } = {},
@@ -88,7 +106,8 @@ async function upload<T>(path: string, form: FormData): Promise<T> {
 }
 
 export interface SessionInfo {
-  user: { id: string; name: string; email: string };
+  /** `role` is the platform role: `admin` for Pageloom staff. */
+  user: { id: string; name: string; email: string; role?: string };
 }
 
 export interface Workspace {
@@ -180,6 +199,9 @@ export const templates = {
       method: 'POST',
       ...(acceptBreaking && { body: { acceptBreaking } }),
     }),
+  /** One turn of the template assistant (adr/0171): commands come back for the studio to apply. */
+  assistant: (workspaceId: string, templateId: string, body: AssistantRequest) =>
+    api<AssistantReply>(`${tpl(workspaceId, templateId)}/assistant`, { method: 'POST', body }),
   /** The draft against the latest published version, set by set (adr/0162). */
   regression: (workspaceId: string, templateId: string) =>
     api<Regression>(`${tpl(workspaceId, templateId)}/regression`, { method: 'POST', body: {} }),
@@ -216,6 +238,80 @@ export const templates = {
     }),
 };
 
+export interface PublicLink {
+  id: string;
+  templateId: string;
+  name: string;
+  environment: Environment;
+  mode: 'live' | 'test';
+  preview: string;
+  createdBy: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  maxUses: number | null;
+  uses: number;
+  revokedAt: string | null;
+  status: 'active' | 'expired' | 'used' | 'revoked';
+}
+
+/** Public form links of a template (adr/0163); the token comes once, when the link is made. */
+export const publicLinks = {
+  list: (workspaceId: string, templateId: string) =>
+    api<PublicLink[]>(`${tpl(workspaceId, templateId)}/public-links`),
+  create: (
+    workspaceId: string,
+    templateId: string,
+    input: {
+      name: string;
+      mode: 'live' | 'test';
+      environment?: Environment;
+      expiresAt?: string;
+      maxUses?: number;
+    },
+  ) =>
+    api<PublicLink & { token: string; path: string }>(
+      `${tpl(workspaceId, templateId)}/public-links`,
+      {
+        body: input,
+      },
+    ),
+  revoke: (workspaceId: string, linkId: string) =>
+    api<PublicLink>(`${ws(workspaceId)}/public-links/${encodeURIComponent(linkId)}`, {
+      method: 'DELETE',
+    }),
+};
+
+export interface PublicFormInfo {
+  name: string;
+  dataSchema: Record<string, unknown> | null;
+  test: boolean;
+}
+
+/** A public form, for anyone with its link: no session. */
+export const publicForms = {
+  get: (token: string) => api<PublicFormInfo>(`/v1/public/forms/${encodeURIComponent(token)}`),
+  pdf: async (token: string, data: unknown): Promise<Blob> => {
+    const response = await fetch(`/v1/public/forms/${encodeURIComponent(token)}/pdf`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data }),
+    });
+    if (!response.ok) return answer<never>(response);
+    return response.blob();
+  },
+};
+
+/** Saves a PDF the browser was given as a download. */
+export function download(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${fileName.replace(/[^\w.-]+/g, '-')}.pdf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** Starter templates for a new template (adr/0163); the same for everyone. */
 export const starters = {
   list: () => api<StarterSummary[]>('/v1/starters'),
@@ -235,6 +331,100 @@ export const apiKeys = {
     api<ApiKey & { key: string }>(`${ws(workspaceId)}/api-keys/${keyId}/renew`, { body: {} }),
   revoke: (workspaceId: string, keyId: string) =>
     api<ApiKey>(`${ws(workspaceId)}/api-keys/${keyId}`, { method: 'DELETE' }),
+};
+
+export interface AdminWorkspaceHit {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  members: number;
+}
+
+export interface AdminUserHit {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  banned: boolean;
+  banReason: string | null;
+  twoFactorEnabled: boolean;
+  createdAt: string;
+  workspaces: { id: string; name: string; role: string }[];
+}
+
+export interface AdminJob {
+  id: string;
+  templateId: string;
+  version: number;
+  output: string;
+  status: string;
+  records: number;
+  done: number;
+  fileName: string;
+  pages: number | null;
+  error: Record<string, unknown> | null;
+  test: boolean;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface AdminWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  plan: string;
+  requireTwoFactor: boolean;
+  credits: Credits;
+  members: {
+    userId: string;
+    name: string;
+    email: string;
+    role: string;
+    twoFactorEnabled: boolean;
+    banned: boolean;
+    joinedAt: string;
+  }[];
+  templates: number;
+  usage: {
+    source: string;
+    templateId: string | null;
+    version: number | null;
+    pages: number;
+    credits: number;
+    test: boolean;
+    createdAt: string;
+  }[];
+  jobs: AdminJob[];
+  webhooks: { id: string; url: string; status: 'active' | 'paused'; pausedReason: string | null }[];
+}
+
+export const PLANS = ['free', 'starter', 'pro', 'business', 'enterprise'] as const;
+
+/** Platform staff only (adr/0164); every look is in the workspace's audit log. */
+export const admin = {
+  workspaces: (q: string) => api<AdminWorkspaceHit[]>('/v1/admin/workspaces', { query: { q } }),
+  users: (q: string) => api<AdminUserHit[]>('/v1/admin/users', { query: { q } }),
+  workspace: (workspaceId: string) =>
+    api<AdminWorkspace>(`/v1/admin/workspaces/${encodeURIComponent(workspaceId)}`),
+  audit: (workspaceId: string) =>
+    api<{ events: AuditEvent[]; next: number | null }>(
+      `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/audit-events`,
+      { query: { limit: 25 } },
+    ),
+  setPlan: (workspaceId: string, plan: string) =>
+    api<{ plan: string }>(`/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/plan`, {
+      method: 'PUT',
+      body: { plan },
+    }),
+  grant: (workspaceId: string, amount: number, note: string) =>
+    api<Credits>(`/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/credits`, {
+      body: { amount, note },
+    }),
+  ban: (userId: string, banReason: string) =>
+    api('/api/auth/admin/ban-user', { body: { userId, ...(banReason && { banReason }) } }),
+  unban: (userId: string) => api('/api/auth/admin/unban-user', { body: { userId } }),
 };
 
 export const credits = {
@@ -364,4 +554,311 @@ export const assets = {
   content: (workspaceId: string, assetId: string, variant: 'thumb' | 'normalized' | 'original') =>
     `${ws(workspaceId)}/assets/${encodeURIComponent(assetId)}/content?variant=${variant}`,
   base: (workspaceId: string) => `${ws(workspaceId)}/assets`,
+};
+
+// Billing (build item 5.1, adr/0167). Amounts are integers in the currency's minor unit.
+export type Interval = 'month' | 'year';
+export type PaidPlan = 'starter' | 'pro' | 'business';
+export type Pack = 'credits-1k' | 'credits-10k' | 'credits-100k';
+
+export interface Catalogue {
+  country: string;
+  currency: string;
+  provider: string;
+  plans: { plan: PaidPlan; monthlyCredits: number; prices: Record<Interval, number> }[];
+  packs: { pack: Pack; credits: number; price: number }[];
+}
+
+export interface BillingAccount {
+  country: string;
+  currency: string;
+  provider: string;
+  name: string | null;
+  taxId: string | null;
+}
+
+export interface BillingSubscription {
+  id: string;
+  plan: PaidPlan;
+  interval: Interval;
+  status: 'active' | 'past_due' | 'canceled';
+  currency: string;
+  amount: number;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  renewableFrom: string;
+  endsAt: string;
+}
+
+export interface BillingPayment {
+  id: string;
+  checkoutId: string;
+  kind: string;
+  status: 'succeeded' | 'failed' | 'refunded';
+  currency: string;
+  amount: number;
+  description: string;
+  credits: number;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface BillingOverview {
+  plan: string;
+  account: BillingAccount | null;
+  subscription: BillingSubscription | null;
+  payments: BillingPayment[];
+}
+
+export interface CheckoutInfo {
+  id: string;
+  kind: string;
+  status: 'open' | 'paid' | 'failed' | 'expired' | 'cancelled';
+  currency: string;
+  amount: number;
+  description: string;
+  url: string | null;
+  createdAt: string;
+}
+
+export interface MockCheckout {
+  id: string;
+  state: 'pending' | 'paid' | 'expired' | 'cancelled';
+  amount: number;
+  currency: string;
+  description: string;
+  successUrl: string;
+  cancelUrl: string;
+}
+
+export const billing = {
+  catalogue: (country?: string) => api<Catalogue>('/v1/billing/catalogue', { query: { country } }),
+  get: (workspaceId: string) => api<BillingOverview>(`${ws(workspaceId)}/billing`),
+  setAccount: (
+    workspaceId: string,
+    body: { country: string; name?: string | null; taxId?: string | null },
+  ) => api<BillingAccount>(`${ws(workspaceId)}/billing/account`, { method: 'PUT', body }),
+  checkout: (
+    workspaceId: string,
+    body: { kind: 'plan'; plan: PaidPlan; interval: Interval } | { kind: 'credits'; pack: Pack },
+  ) => api<CheckoutInfo>(`${ws(workspaceId)}/billing/checkouts`, { body }),
+  checkoutStatus: (workspaceId: string, checkoutId: string) =>
+    api<CheckoutInfo>(`${ws(workspaceId)}/billing/checkouts/${encodeURIComponent(checkoutId)}`),
+  renew: (workspaceId: string) =>
+    api<CheckoutInfo>(`${ws(workspaceId)}/billing/renew`, { method: 'POST' }),
+  cancel: (workspaceId: string) =>
+    api<BillingOverview>(`${ws(workspaceId)}/billing/cancel`, { method: 'POST' }),
+  resume: (workspaceId: string) =>
+    api<BillingOverview>(`${ws(workspaceId)}/billing/resume`, { method: 'POST' }),
+  /** The mock payment page's checkout (payments are mocked until launch). */
+  mockCheckout: (id: string) =>
+    api<MockCheckout>(`/v1/billing/mock-checkouts/${encodeURIComponent(id)}`),
+  settleMock: (id: string, outcome: 'paid' | 'declined' | 'cancelled') =>
+    api<MockCheckout>(`/v1/billing/mock-checkouts/${encodeURIComponent(id)}`, {
+      body: { outcome },
+    }),
+};
+
+// Bulk generation from a spreadsheet (build item 5.2, adr/0168).
+export interface SpreadsheetRead {
+  sheets: string[];
+  sheet: string | null;
+  columns: string[];
+  rows: number;
+  fields: { path: string; type: string | null }[];
+  mapping: (string | null)[];
+  groupBy: number | null;
+  records: Record<string, unknown>[];
+  problems: { record: number; code: string; message: string; path?: string }[];
+  more: boolean;
+}
+
+export interface JobInfo {
+  id: string;
+  templateId: string;
+  version: number;
+  output: 'zip' | 'merged';
+  status: 'queued' | 'running' | 'succeeded' | 'failed';
+  records: number;
+  done: number;
+  fileName: string;
+  pages: number | null;
+  error: { code?: string; message?: string } | null;
+  test: boolean;
+  deliverTo: string[];
+  url?: string;
+}
+
+export const spreadsheets = {
+  read: (
+    workspaceId: string,
+    file: File,
+    options: {
+      templateId: string;
+      version: number;
+      sheet?: string | undefined;
+      mapping?: (string | null)[] | undefined;
+      groupBy?: number | undefined;
+    },
+  ) => {
+    const form = new FormData();
+    form.set('file', file);
+    form.set('templateId', options.templateId);
+    form.set('version', String(options.version));
+    if (options.sheet !== undefined) form.set('sheet', options.sheet);
+    if (options.mapping !== undefined) form.set('mapping', JSON.stringify(options.mapping));
+    if (options.groupBy !== undefined) form.set('groupBy', String(options.groupBy));
+    return upload<SpreadsheetRead>(`${ws(workspaceId)}/spreadsheets/read`, form);
+  },
+};
+
+export const jobs = {
+  create: (
+    workspaceId: string,
+    body: {
+      templateId: string;
+      version: number;
+      output: 'zip' | 'merged';
+      records: unknown[];
+      nameField?: string | undefined;
+      fileName?: string | undefined;
+      deliverTo?: string[] | undefined;
+    },
+  ) => api<JobInfo>(`${ws(workspaceId)}/jobs`, { body }),
+  get: (workspaceId: string, jobId: string) =>
+    api<JobInfo>(`${ws(workspaceId)}/jobs/${encodeURIComponent(jobId)}`),
+  deliveries: (workspaceId: string, jobId: string) =>
+    api<DeliveryInfo[]>(`${ws(workspaceId)}/jobs/${encodeURIComponent(jobId)}/deliveries`),
+};
+
+// Delivery (build item 5.3, adr/0169).
+export interface EmailSettings {
+  kind: 'email';
+  to: string[];
+  subject?: string;
+  message?: string;
+  replyTo?: string | null;
+}
+
+export interface S3Settings {
+  kind: 's3';
+  endpoint: string;
+  region: string;
+  bucket: string;
+  prefix?: string;
+  accessKeyId: string;
+  secretAccessKey?: string;
+  pathStyle?: boolean;
+}
+
+export interface DeliveryTargetInfo {
+  id: string;
+  name: string;
+  kind: 'email' | 's3';
+  settings: Record<string, unknown>;
+  enabled: boolean;
+  lastError: { code: string; message: string } | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface DeliveryInfo {
+  id: string;
+  jobId: string;
+  targetId: string | null;
+  targetName: string;
+  kind: string;
+  status: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  detail: Record<string, unknown> | null;
+  error: { code: string; message: string } | null;
+  sentAt: string | null;
+}
+
+export const deliveryTargets = {
+  list: (workspaceId: string) => api<DeliveryTargetInfo[]>(`${ws(workspaceId)}/delivery-targets`),
+  create: (workspaceId: string, body: { name: string; settings: EmailSettings | S3Settings }) =>
+    api<DeliveryTargetInfo>(`${ws(workspaceId)}/delivery-targets`, { body }),
+  update: (workspaceId: string, id: string, body: { enabled?: boolean; name?: string }) =>
+    api<DeliveryTargetInfo>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body,
+    }),
+  remove: (workspaceId: string, id: string) =>
+    api<void>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  test: (workspaceId: string, id: string) =>
+    api<{
+      ok: boolean;
+      detail: Record<string, unknown> | null;
+      error: { code: string; message: string } | null;
+    }>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}/test`, { method: 'POST' }),
+};
+
+/** A mail recipient's unsubscribe link (no session). */
+export const unsubscribe = {
+  get: (token: string) =>
+    api<{ workspace: string; email: string }>(
+      `/v1/public/unsubscribe/${encodeURIComponent(token)}`,
+    ),
+  confirm: (token: string) =>
+    api<{ workspace: string; email: string }>(
+      `/v1/public/unsubscribe/${encodeURIComponent(token)}`,
+      {
+        method: 'POST',
+      },
+    ),
+};
+
+// Scheduled generation (build item 5.2, adr/0168).
+export interface ScheduleInfo {
+  id: string;
+  name: string;
+  templateId: string;
+  environment: string;
+  cron: string;
+  timeZone: string;
+  source: 'records' | 'url';
+  url: string | null;
+  records: number | null;
+  output: string;
+  enabled: boolean;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastJobId: string | null;
+  lastError: { code: string; message: string } | null;
+  deliverTo: string[];
+  createdAt: string;
+}
+
+export interface NewScheduleInput {
+  name: string;
+  templateId: string;
+  environment?: 'production' | 'staging';
+  cron: string;
+  timeZone: string;
+  output: 'zip' | 'merged';
+  url?: string;
+  records?: unknown[];
+  groupBy?: number;
+  deliverTo?: string[];
+}
+
+export const schedules = {
+  list: (workspaceId: string) => api<ScheduleInfo[]>(`${ws(workspaceId)}/schedules`),
+  create: (workspaceId: string, body: NewScheduleInput) =>
+    api<ScheduleInfo>(`${ws(workspaceId)}/schedules`, { body }),
+  update: (workspaceId: string, id: string, body: { enabled?: boolean }) =>
+    api<ScheduleInfo>(`${ws(workspaceId)}/schedules/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body,
+    }),
+  remove: (workspaceId: string, id: string) =>
+    api<void>(`${ws(workspaceId)}/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  run: (workspaceId: string, id: string) =>
+    api<ScheduleInfo>(`${ws(workspaceId)}/schedules/${encodeURIComponent(id)}/run`, {
+      method: 'POST',
+    }),
 };

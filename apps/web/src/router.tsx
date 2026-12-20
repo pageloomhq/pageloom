@@ -105,6 +105,11 @@ const fillRoute = createRoute({
   path: '/templates/$templateId/fill',
 }).lazy(() => import('./routes/fill').then((module) => module.Route));
 
+const bulkRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/templates/$templateId/bulk',
+}).lazy(() => import('./routes/bulk').then((module) => module.Route));
+
 const importRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/templates/import',
@@ -117,6 +122,41 @@ const keysRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/ke
 const usageRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/usage' }).lazy(() =>
   import('./routes/usage').then((module) => module.Route),
 );
+
+const schedulesRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/schedules',
+}).lazy(() => import('./routes/schedules').then((module) => module.Route));
+
+const deliveryRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/delivery',
+}).lazy(() => import('./routes/delivery').then((module) => module.Route));
+
+/** A delivery mail's unsubscribe link: no session, no workspace frame (adr/0169). */
+const unsubscribeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/unsubscribe/$token',
+}).lazy(() => import('./routes/unsubscribe').then((module) => module.Route));
+
+const billingRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/billing',
+  // Back from a payment page with `?checkout=<id>` (adr/0167).
+  validateSearch: (search: Record<string, unknown>): { checkout?: string | undefined } =>
+    typeof search.checkout === 'string' ? { checkout: search.checkout } : {},
+}).lazy(() => import('./routes/billing').then((module) => module.Route));
+
+/** The mock payments provider's page; no session needed, like a provider's own page. */
+const mockCheckoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/billing/mock-checkout/$checkoutId',
+}).lazy(() => import('./routes/mock-checkout').then((module) => module.Route));
+
+const playgroundRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/playground',
+}).lazy(() => import('./routes/playground').then((module) => module.Route));
 
 const auditRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/audit' }).lazy(() =>
   import('./routes/audit').then((module) => module.Route),
@@ -132,6 +172,21 @@ const editorRoute = createRoute({
   },
 }).lazy(() => import('./routes/editor').then((module) => module.Route));
 
+/** Platform staff only (adr/0164); the page shows not-found to everyone else. */
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  beforeLoad: async ({ context, location }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session) throw redirect({ to: '/sign-in', search: { next: location.href } });
+  },
+}).lazy(() => import('./routes/admin').then((module) => module.Route));
+
+/** A public form link: no session, no workspace frame (adr/0163). */
+const publicFormRoute = createRoute({ getParentRoute: () => rootRoute, path: '/f/$token' }).lazy(
+  () => import('./routes/public-form').then((module) => module.Route),
+);
+
 const previewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/preview' }).lazy(() =>
   import('./routes/preview').then((module) => module.Route),
 );
@@ -145,11 +200,20 @@ const routeTree = rootRoute.addChildren([
     importRoute,
     templateRoute,
     fillRoute,
+    bulkRoute,
     keysRoute,
     usageRoute,
+    schedulesRoute,
+    deliveryRoute,
+    billingRoute,
     auditRoute,
+    playgroundRoute,
   ]),
   editorRoute,
+  adminRoute,
+  publicFormRoute,
+  mockCheckoutRoute,
+  unsubscribeRoute,
   previewRoute,
 ]);
 

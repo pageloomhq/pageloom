@@ -113,6 +113,41 @@
       "when": 1797732082458,
       "tag": "0015_design-check",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797737852089,
+      "tag": "0016_public-links",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797772919217,
+      "tag": "0017_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797778034031,
+      "tag": "0018_schedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797779441214,
+      "tag": "0019_deliveries",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797781939561,
+      "tag": "0020_assistant",
+      "breakpoints": true
     }
   ]
 }

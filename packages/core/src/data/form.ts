@@ -52,6 +52,9 @@ function typeOf(node: DataSchemaNode): { type: DataType | undefined; nullable: b
   return { type: types.find((t) => t !== 'null'), nullable: types.includes('null') };
 }
 
+/** Text fields without a length limit that take several lines. */
+const MULTILINE = /address|notes?$|comments?$|message$|terms$/i;
+
 /** The deepest a form nests: deeper parts are left out. */
 const MOST_DEPTH = 8;
 
@@ -76,7 +79,16 @@ function field(
   if (type === 'object' || (type === undefined && node.properties)) {
     if (depth >= MOST_DEPTH) return null;
     const needed = new Set(node.required ?? []);
+    // Stored templates have sorted keys, so the schema's `required` list gives the order: required
+    // fields as listed, then the optional ones.
+    const rank = (key: string) => {
+      const at = (node.required ?? []).indexOf(key);
+      return at < 0 ? Number.MAX_SAFE_INTEGER : at;
+    };
     const fields = Object.entries(node.properties ?? {})
+      .map((entry, at) => ({ entry, at }))
+      .sort((a, b) => rank(a.entry[0]) - rank(b.entry[0]) || a.at - b.at)
+      .map(({ entry }) => entry)
       .map(([key, child]) =>
         field(child, path ? `${path}.${key}` : key, key, needed.has(key), depth + 1),
       )
@@ -112,7 +124,8 @@ function field(
     ...(node.format && { format: node.format }),
     ...(node.minLength !== undefined && { minLength: node.minLength }),
     ...(node.maxLength !== undefined && { maxLength: node.maxLength }),
-    multiline: !node.format && (node.maxLength === undefined || node.maxLength > 200),
+    multiline:
+      !node.format && (node.maxLength === undefined ? MULTILINE.test(name) : node.maxLength > 200),
   };
 }
 
@@ -125,14 +138,19 @@ export function formFromSchema(schema: DataSchemaNode | undefined): FormField & 
 
 /**
  * Data for a new record: required groups and lists are made (lists with their fewest rows), required
- * booleans are false, and nothing else is filled in, so the check names what is still missing.
+ * booleans are false, optional plain texts are empty strings, and nothing else is filled in, so the
+ * check names what is still missing.
  */
 export function emptyRecord(form: FormField): JsonValue {
   switch (form.kind) {
     case 'group': {
       const out: JsonObject = {};
       for (const child of form.fields) {
-        if (!child.required) continue;
+        // An optional plain text is an empty string: a template that shows it still renders.
+        if (!child.required) {
+          if (child.kind === 'text' && !child.format) out[child.name] = '';
+          continue;
+        }
         if (child.kind === 'group' || child.kind === 'list' || child.kind === 'boolean')
           out[child.name] = emptyRecord(child);
       }

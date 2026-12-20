@@ -1,0 +1,47 @@
+[
+  {
+    "name": "templateId",
+    "type": "select",
+    "label": "Template",
+    "required": true,
+    "options": "rpc://list-templates"
+  },
+  {
+    "name": "records",
+    "type": "array",
+    "label": "Records",
+    "required": true,
+    "spec": {
+      "type": "any"
+    }
+  },
+  {
+    "name": "output",
+    "type": "select",
+    "label": "Output",
+    "default": "zip",
+    "options": [
+      {
+        "label": "A zip, one PDF per record",
+        "value": "zip"
+      },
+      {
+        "label": "One merged PDF",
+        "value": "merged"
+      }
+    ]
+  },
+  {
+    "name": "fileName",
+    "type": "text",
+    "label": "File name"
+  },
+  {
+    "name": "deliverTo",
+    "type": "array",
+    "label": "Delivery target IDs",
+    "spec": {
+      "type": "text"
+    }
+  }
+]

@@ -4,7 +4,9 @@
 // editor (F6 between regions, Alt+F10 to the formatting toolbar, arrows within it).
 import type { Block, Run, TemplateDocument } from '@pageloom/core';
 import { type ReactNode, useEffect, useSyncExternalStore } from 'react';
+import { t } from '../i18n';
 import { useEditor } from './store';
+import { styleName } from './style-name';
 import { cellAt } from './tables';
 import { fieldLabel } from './text-view';
 import { blockOf, collapsed, displayOf, ordered, subscribeIndex, textIndex } from './typing';
@@ -42,9 +44,9 @@ export function Announcer() {
 // ── Where the caret is ──────────────────────────────────────────────────────
 
 const LIST_NAMES = {
-  bullet: 'Bulleted list',
-  number: 'Numbered list',
-  check: 'Checklist',
+  bullet: t('ed.a11y.bulletedList', 'Bulleted list'),
+  number: t('ed.a11y.numberedList', 'Numbered list'),
+  check: t('ed.a11y.checklist', 'Checklist'),
 } as const;
 
 /** What a block is, in words, for the text input's description: "Heading 2", "Numbered list, level 2". */
@@ -52,19 +54,26 @@ export function describeBlock(template: TemplateDocument, id: string): string {
   const block = blockOf(template, id);
   if (!block) return '';
   const parts: string[] = [];
-  if (block.t === 'heading') parts.push(`Heading ${block.level ?? 1}`);
+  if (block.t === 'heading')
+    parts.push(t('ed.a11y.headingN', 'Heading {level}', { level: block.level ?? 1 }));
   const list = (
     block as { paragraph?: { list?: { kind: keyof typeof LIST_NAMES; level: number } } }
   ).paragraph?.list;
   if (list) {
-    parts.push(LIST_NAMES[list.kind] ?? 'List');
-    if (list.level > 0) parts.push(`level ${list.level + 1}`);
+    parts.push(LIST_NAMES[list.kind] ?? t('ed.a11y.list', 'List'));
+    if (list.level > 0) parts.push(t('ed.a11y.levelN', 'level {level}', { level: list.level + 1 }));
   }
   const style = (block as { style?: string }).style;
-  if (block.t === 'paragraph' && style && style !== 'Normal' && !list) parts.push(style);
+  if (block.t === 'paragraph' && style && style !== 'Normal' && !list) parts.push(styleName(style));
   const cell = cellAt(template, id);
-  if (cell) parts.push(`Table, row ${cell.row + 1}, column ${cell.col + 1}`);
-  return parts.join(', ') || 'Text';
+  if (cell)
+    parts.push(
+      t('ed.a11y.tableCell', 'Table, row {row}, column {column}', {
+        row: cell.row + 1,
+        column: cell.col + 1,
+      }),
+    );
+  return parts.join(', ') || t('ed.a11y.text', 'Text');
 }
 
 // ── The mirror ──────────────────────────────────────────────────────────────
@@ -176,7 +185,11 @@ export function TextMirror() {
   }
   close();
   return (
-    <section className="sr-only" aria-label="Text near the caret" data-testid="text-mirror">
+    <section
+      className="sr-only"
+      aria-label={t('ed.a11y.textNearTheCaret', 'Text near the caret')}
+      data-testid="text-mirror"
+    >
       {items}
     </section>
   );
@@ -214,8 +227,7 @@ export function focusText() {
 const REGIONS = ['editor-top', 'Formatting', 'Left panel', 'Pages', 'Right panel'] as const;
 
 function regionElement(name: (typeof REGIONS)[number]): HTMLElement | null {
-  if (name === 'editor-top') return document.querySelector('[data-region="editor-top"]');
-  return document.querySelector(`[aria-label="${name}"]`);
+  return document.querySelector(`[data-region="${name}"]`);
 }
 
 function firstFocusable(root: HTMLElement): HTMLElement | null {
@@ -260,7 +272,7 @@ function toolbarItems(toolbar: HTMLElement): HTMLElement[] {
 
 /** Alt+F10: to the formatting toolbar's first control. */
 export function focusToolbar() {
-  const toolbar = document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Formatting"]');
+  const toolbar = document.querySelector<HTMLElement>('[role="toolbar"][data-format-bar]');
   toolbar && toolbarItems(toolbar)[0]?.focus();
 }
 
@@ -301,9 +313,7 @@ export function toolbarKey(event: React.KeyboardEvent<HTMLElement>) {
 export function useRovingToolbar() {
   useEffect(() => {
     const update = () => {
-      const toolbar = document.querySelector<HTMLElement>(
-        '[role="toolbar"][aria-label="Formatting"]',
-      );
+      const toolbar = document.querySelector<HTMLElement>('[role="toolbar"][data-format-bar]');
       if (!toolbar) return;
       const items = toolbarItems(toolbar);
       const active = items.find((item) => item === document.activeElement) ?? items[0];
@@ -312,7 +322,7 @@ export function useRovingToolbar() {
     update();
     document.addEventListener('focusin', update);
     const observer = new MutationObserver(update);
-    const toolbar = document.querySelector('[role="toolbar"][aria-label="Formatting"]');
+    const toolbar = document.querySelector('[role="toolbar"][data-format-bar]');
     if (toolbar)
       observer.observe(toolbar, { subtree: true, attributes: true, attributeFilter: ['disabled'] });
     return () => {
@@ -334,9 +344,9 @@ export function blockKey(event: KeyboardEvent): boolean {
     if (next) {
       state.select(next);
       announce(
-        describeBlock(template, next) === 'Text'
-          ? 'Block selected'
-          : `${describeBlock(template, next)} selected`,
+        describeBlock(template, next) === t('ed.a11y.text', 'Text')
+          ? t('ed.a11y.blockSelected', 'Block selected')
+          : t('ed.a11y.selected', '{block} selected', { block: describeBlock(template, next) }),
       );
     }
     return true;

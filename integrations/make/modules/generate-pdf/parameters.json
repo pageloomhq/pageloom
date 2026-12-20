@@ -1,0 +1,37 @@
+[
+  {
+    "name": "templateId",
+    "type": "select",
+    "label": "Template",
+    "required": true,
+    "options": "rpc://list-templates"
+  },
+  {
+    "name": "data",
+    "type": "any",
+    "label": "Data",
+    "required": true,
+    "help": "The data the template is filled with: a collection or JSON."
+  },
+  {
+    "name": "environment",
+    "type": "select",
+    "label": "Environment",
+    "default": "production",
+    "options": [
+      {
+        "label": "Production",
+        "value": "production"
+      },
+      {
+        "label": "Staging",
+        "value": "staging"
+      }
+    ]
+  },
+  {
+    "name": "fileName",
+    "type": "text",
+    "label": "File name"
+  }
+]

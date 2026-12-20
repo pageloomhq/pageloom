@@ -20,6 +20,7 @@ export {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  uiText,
 } from './components/dialog';
 export {
   DropdownMenu,
@@ -46,7 +47,7 @@ export {
   TableRow,
 } from './components/table';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
-export { ThemeMenu } from './components/theme-menu';
+export { ThemeMenu, type ThemeMenuLabels } from './components/theme-menu';
 export {
   Tooltip,
   TooltipContent,
@@ -54,6 +55,7 @@ export {
   TooltipTrigger,
 } from './components/tooltip';
 export { cn } from './lib/cn';
+export { useScrollStop } from './lib/use-scroll-stop';
 export {
   parseThemeChoice,
   resolveTheme,

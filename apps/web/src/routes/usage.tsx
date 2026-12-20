@@ -14,6 +14,7 @@ import {
 } from '@pageloom/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
+import { t } from '../i18n';
 import { credits } from '../lib/api';
 import { dateTime, number, timeAgo } from '../lib/format';
 
@@ -29,7 +30,9 @@ function UsagePage() {
     return (
       <div className="p-6">
         <Alert variant="danger">
-          The usage could not be loaded: {(data.error as Error).message}
+          {t('usage.loadFailed', 'The usage could not be loaded: {message}', {
+            message: (data.error as Error).message,
+          })}
         </Alert>
       </div>
     );
@@ -39,11 +42,11 @@ function UsagePage() {
     .reduce((sum, e) => sum - e.amount, 0);
   return (
     <div className="mx-auto grid max-w-5xl gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Usage</h1>
+      <h1 className="text-2xl font-semibold">{t('usage.usage', 'Usage')}</h1>
       <div className="grid gap-3 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardDescription>Credits left</CardDescription>
+            <CardDescription>{t('usage.creditsLeft', 'Credits left')}</CardDescription>
             <CardTitle className="text-2xl tabular-nums">
               {data.data ? number(data.data.balance) : '…'}
             </CardTitle>
@@ -51,28 +54,32 @@ function UsagePage() {
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Plan</CardDescription>
+            <CardDescription>{t('usage.plan', 'Plan')}</CardDescription>
             <CardTitle className="text-2xl capitalize">{data.data?.plan ?? '…'}</CardTitle>
           </CardHeader>
         </Card>
         <Card>
           <CardHeader>
-            <CardDescription>Used in the entries below</CardDescription>
+            <CardDescription>
+              {t('usage.usedInTheEntries', 'Used in the entries below')}
+            </CardDescription>
             <CardTitle className="text-2xl tabular-nums">{number(used)}</CardTitle>
           </CardHeader>
         </Card>
       </div>
       <p className="text-sm text-fg-muted">
-        One credit is one page. Test keys are free. Buying credits arrives with payments; until then
-        credits are granted by an admin.
+        {t(
+          'usage.oneCreditIsOne',
+          'One credit is one page. Test keys are free. Plans and credit packs are on the Billing page.',
+        )}
       </p>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>When</TableHead>
-            <TableHead>Kind</TableHead>
-            <TableHead className="text-right">Credits</TableHead>
-            <TableHead>Note</TableHead>
+            <TableHead>{t('usage.when', 'When')}</TableHead>
+            <TableHead>{t('usage.kind', 'Kind')}</TableHead>
+            <TableHead className="text-end">{t('usage.credits', 'Credits')}</TableHead>
+            <TableHead>{t('usage.note', 'Note')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -82,7 +89,7 @@ function UsagePage() {
               <TableCell>
                 <Badge variant={KIND[entry.kind]}>{entry.kind}</Badge>
               </TableCell>
-              <TableCell className="text-right tabular-nums">
+              <TableCell className="text-end tabular-nums">
                 {entry.amount > 0 ? '+' : ''}
                 {number(entry.amount)}
               </TableCell>

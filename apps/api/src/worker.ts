@@ -2,12 +2,16 @@
 // `/health`, `/ready` and `/metrics`. Same jobs, same queue prefix as the api (adr/0136).
 import { drizzle } from '@temenosjs/drizzle';
 import { createApp, logger } from 'temenos';
+import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
 import { sealAuditLog } from './modules/audit/audit.service';
+import { billingSweep } from './modules/billing/billing.service';
+import { deliverJob } from './modules/deliveries/deliveries.service';
 import { failStuckJobsCron, renderJob } from './modules/jobs/jobs.service';
 import { rumCleanupCron } from './modules/rum/rum.service';
+import { scheduleCron } from './modules/schedules/schedules.service';
 import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
 
 export const worker = createApp({ docs: { enabled: false } })
@@ -15,13 +19,18 @@ export const worker = createApp({ docs: { enabled: false } })
   .use(cache)
   .use(queue({ process: true }))
   .use(files)
+  // Delivery mail (adr/0169): mocked until mail goes live, like the api.
+  .use(mockMail())
   .use(renderJob)
+  .use(deliverJob)
   .use(deliverWebhook)
   // A finished job emits webhook events here, so their deliveries are queued from here too.
   .use(webhookListeners)
   .use(sealAuditLog)
   .use(failStuckJobsCron)
-  .use(rumCleanupCron);
+  .use(rumCleanupCron)
+  .use(billingSweep)
+  .use(scheduleCron);
 
 if (import.meta.main) {
   if (!env.REDIS_URL)

@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { FileUp } from 'lucide-react';
 import { type FormEvent, useId, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, assets, type ImportResult, templates } from '../lib/api';
 
 type Format = 'html' | 'pdfme' | 'pdf-form';
@@ -25,19 +26,25 @@ const FORMATS: { value: Format; label: string; hint: string; accept: string }[] 
   {
     value: 'html',
     label: 'HTML',
-    hint: 'A page with its CSS. {{placeholders}} become data fields, pictures go to the asset library.',
+    hint: t(
+      'import.aPageWithIts',
+      'A page with its CSS. {{placeholders}} become data fields, pictures go to the asset library.',
+    ),
     accept: '.html,.htm,text/html',
   },
   {
     value: 'pdfme',
     label: 'pdfme template',
-    hint: 'A pdfme template JSON file.',
+    hint: t('import.aPdfmeTemplateJson', 'A pdfme template JSON file.'),
     accept: '.json,application/json',
   },
   {
     value: 'pdf-form',
-    label: 'Fillable PDF',
-    hint: 'Its form fields become data fields; the pages become the background.',
+    label: t('import.fillablePdf', 'Fillable PDF'),
+    hint: t(
+      'import.itsFormFieldsBecome',
+      'Its form fields become data fields; the pages become the background.',
+    ),
     accept: '.pdf,application/pdf',
   },
 ];
@@ -50,11 +57,12 @@ interface Problem {
 
 /** The name a file gives: its name without the extension. */
 export const nameOfFile = (file: string) =>
-  file.replace(/\.[^.]+$/, '').slice(0, 200) || 'Imported';
+  file.replace(/\.[^.]+$/, '').slice(0, 200) || t('import.imported', 'Imported');
 
 /** The problems of a failed import: every one the api listed, else its message. */
 export function importProblems(error: unknown): Problem[] {
-  if (!(error instanceof ApiError)) return [{ code: 'error', message: 'The import failed.' }];
+  if (!(error instanceof ApiError))
+    return [{ code: 'error', message: t('import.theImportFailed2', 'The import failed.') }];
   const listed = error.details?.errors;
   if (Array.isArray(listed) && listed.length > 0) return listed as Problem[];
   return [{ code: error.code, message: error.message }];
@@ -65,18 +73,27 @@ function Report({ workspaceId, result }: { workspaceId: string; result: ImportRe
   return (
     <Card>
       <CardHeader>
-        <CardTitle>“{result.name}” is ready to edit</CardTitle>
+        <CardTitle>
+          {t('import.isReadyToEdit', '“{name}” is ready to edit', { name: result.name })}
+        </CardTitle>
         <CardDescription>
           {warnings.length === 0
-            ? 'Everything was imported as it was.'
-            : `${warnings.length} ${warnings.length === 1 ? 'thing was' : 'things were'} lost or approximated.`}
+            ? t('import.everythingWasImportedAs', 'Everything was imported as it was.')
+            : t(
+                'import.lost',
+                '{count, plural, one {# thing was lost or approximated.} other {# things were lost or approximated.}}',
+                { count: warnings.length },
+              )}
           {stored.length > 0 &&
-            ` ${stored.length} ${stored.length === 1 ? 'picture was' : 'pictures were'} added to the asset library.`}
+            ` ${t('import.pictures', '{count, plural, one {# picture was added to the asset library.} other {# pictures were added to the asset library.}}', { count: stored.length })}`}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {warnings.length > 0 && (
-          <ul aria-label="Fidelity report" className="grid gap-2 text-sm">
+          <ul
+            aria-label={t('import.fidelityReport', 'Fidelity report')}
+            className="grid gap-2 text-sm"
+          >
             {warnings.map((warning, index) => (
               <li
                 // Warnings have no ID; their order is the report's.
@@ -86,7 +103,7 @@ function Report({ workspaceId, result }: { workspaceId: string; result: ImportRe
               >
                 <span className="font-mono text-xs text-fg-muted">{warning.code}</span>
                 {warning.path && (
-                  <span className="ml-2 font-mono text-xs text-fg-muted">{warning.path}</span>
+                  <span className="ms-2 font-mono text-xs text-fg-muted">{warning.path}</span>
                 )}
                 <p>{warning.message}</p>
               </li>
@@ -99,7 +116,7 @@ function Report({ workspaceId, result }: { workspaceId: string; result: ImportRe
               to="/w/$workspaceId/templates/$templateId/edit"
               params={{ workspaceId, templateId: result.id }}
             >
-              Open in the editor
+              {t('import.openInTheEditor', 'Open in the editor')}
             </Link>
           </Button>
           <Button asChild variant="outline">
@@ -107,7 +124,7 @@ function Report({ workspaceId, result }: { workspaceId: string; result: ImportRe
               to="/w/$workspaceId/templates/$templateId"
               params={{ workspaceId, templateId: result.id }}
             >
-              See the template
+              {t('import.seeTheTemplate', 'See the template')}
             </Link>
           </Button>
         </div>
@@ -129,7 +146,8 @@ function ImportPage() {
 
   const run = useMutation({
     mutationFn: async (): Promise<ImportResult> => {
-      const title = name.trim() || (file ? nameOfFile(file.name) : 'Imported');
+      const title =
+        name.trim() || (file ? nameOfFile(file.name) : t('import.imported', 'Imported'));
       if (format === 'html') {
         const text = file && !html.trim() ? await file.text() : html;
         return templates.import(workspaceId, {
@@ -138,13 +156,13 @@ function ImportPage() {
           source: css.trim() ? { html: text, css } : text,
         });
       }
-      if (!file) throw new ApiError(0, 'no_file', 'Choose a file first.');
+      if (!file) throw new ApiError(0, 'no_file', t('import.chooseFile', 'Choose a file first.'));
       if (format === 'pdfme') {
         let source: unknown;
         try {
           source = JSON.parse(await file.text());
         } catch {
-          throw new ApiError(0, 'not_json', 'The file is not JSON.');
+          throw new ApiError(0, 'not_json', t('import.notJson', 'The file is not JSON.'));
         }
         return templates.import(workspaceId, { name: title, format, source });
       }
@@ -166,9 +184,14 @@ function ImportPage() {
   return (
     <div className="mx-auto grid max-w-3xl gap-6 p-6">
       <div>
-        <h1 className="text-xl font-semibold">Import a template</h1>
+        <h1 className="text-xl font-semibold">
+          {t('import.importATemplate', 'Import a template')}
+        </h1>
         <p className="text-sm text-fg-muted">
-          The import becomes a new draft. Nothing is published until you publish it.
+          {t(
+            'import.theImportBecomesA',
+            'The import becomes a new draft. Nothing is published until you publish it.',
+          )}
         </p>
       </div>
       {run.data ? (
@@ -185,13 +208,15 @@ function ImportPage() {
               setName('');
             }}
           >
-            Import another
+            {t('import.importAnother', 'Import another')}
           </Button>
         </>
       ) : (
         <form onSubmit={submit} className="grid gap-4">
           <fieldset className="grid gap-2">
-            <legend className="mb-1 text-sm font-medium">What are you importing?</legend>
+            <legend className="mb-1 text-sm font-medium">
+              {t('import.whatAreYouImporting', 'What are you importing?')}
+            </legend>
             <div className="flex flex-wrap gap-4">
               {FORMATS.map((one) => (
                 <label key={one.value} className="flex items-center gap-2 text-sm">
@@ -213,18 +238,20 @@ function ImportPage() {
             <p className="text-sm text-fg-muted">{chosen.hint}</p>
           </fieldset>
           <div className="grid gap-1.5">
-            <Label htmlFor={ids.name}>Template name</Label>
+            <Label htmlFor={ids.name}>{t('import.templateName', 'Template name')}</Label>
             <Input
               id={ids.name}
               maxLength={200}
-              placeholder={file ? nameOfFile(file.name) : 'Imported'}
+              placeholder={file ? nameOfFile(file.name) : t('import.imported', 'Imported')}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor={ids.file}>
-              {format === 'html' ? 'HTML file (or paste below)' : 'File'}
+              {format === 'html'
+                ? t('import.htmlFileOrPaste', 'HTML file (or paste below)')
+                : t('import.file', 'File')}
             </Label>
             <div className="flex items-center gap-2">
               <FileUp aria-hidden className="size-4 text-fg-muted" />
@@ -246,13 +273,13 @@ function ImportPage() {
                   rows={12}
                   spellCheck={false}
                   className="rounded-md border bg-surface p-2 font-mono text-sm"
-                  placeholder="<h1>Invoice {{number}}</h1>"
+                  placeholder="<h1>{t('import.invoice', 'Invoice {{number}}')}</h1>"
                   value={html}
                   onChange={(event) => setHtml(event.target.value)}
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor={ids.css}>CSS (optional)</Label>
+                <Label htmlFor={ids.css}>{t('import.cssOptional', 'CSS (optional)')}</Label>
                 <textarea
                   id={ids.css}
                   rows={5}
@@ -266,8 +293,8 @@ function ImportPage() {
           )}
           {run.isError && (
             <Alert variant="danger">
-              <p>The import failed:</p>
-              <ul className="list-disc pl-5">
+              <p>{t('import.theImportFailed', 'The import failed:')}</p>
+              <ul className="list-disc ps-5">
                 {importProblems(run.error).map((problem) => (
                   <li key={`${problem.code}-${problem.path ?? ''}-${problem.message}`}>
                     {problem.message}
@@ -279,11 +306,11 @@ function ImportPage() {
           )}
           <div className="flex gap-2">
             <Button type="submit" disabled={!ready || run.isPending}>
-              {run.isPending ? 'Importing…' : 'Import'}
+              {run.isPending ? t('import.importing', 'Importing…') : t('import.import', 'Import')}
             </Button>
             <Button asChild variant="ghost">
               <Link to="/w/$workspaceId/templates" params={{ workspaceId }}>
-                Cancel
+                {t('import.cancel', 'Cancel')}
               </Link>
             </Button>
           </div>

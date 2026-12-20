@@ -1,0 +1,19 @@
+{
+  "url": "{{parameters.apiUrl}}/v1/key",
+  "headers": {
+    "authorization": "Bearer {{parameters.apiKey}}"
+  },
+  "response": {
+    "data": {
+      "workspaceId": "{{body.workspaceId}}",
+      "workspaceName": "{{body.workspaceName}}"
+    },
+    "metadata": {
+      "type": "text",
+      "value": "{{body.workspaceName}} ({{body.name}})"
+    },
+    "error": {
+      "message": "[{{statusCode}}] {{body.message}}"
+    }
+  }
+}

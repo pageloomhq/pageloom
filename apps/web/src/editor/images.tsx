@@ -6,6 +6,7 @@ import { Button, Input, Label, NativeSelect } from '@pageloom/ui';
 import { ImagePlus } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { PageInfo } from '../engine/protocol';
+import { t } from '../i18n';
 import { ApiError, assets } from '../lib/api';
 import { UnitField } from './page-setup';
 import { useEditor } from './store';
@@ -29,8 +30,10 @@ export async function insertPicture(workspaceId: string, file: File): Promise<st
     ({ id } = await assets.upload(workspaceId, file));
   } catch (error) {
     return error instanceof ApiError
-      ? `The picture could not be added: ${error.message}`
-      : 'The picture could not be uploaded.';
+      ? t('ed.images.thePictureCouldNot2', 'The picture could not be added: {message}', {
+          message: error.message,
+        })
+      : t('ed.images.thePictureCouldNot', 'The picture could not be uploaded.');
   }
   const added = insertBlockAtCaret((block) => ({
     id: block,
@@ -38,7 +41,7 @@ export async function insertPicture(workspaceId: string, file: File): Promise<st
     source: { kind: 'asset', assetId: id },
     alt: '',
   }));
-  if (!added) return 'Put the caret in the text first.';
+  if (!added) return t('ed.images.putTheCaretIn', 'Put the caret in the text first.');
   useEditor.getState().setText(null);
   useEditor.getState().select(added);
   return null;
@@ -151,8 +154,8 @@ export function InsertPicture({
       <Button
         variant="ghost"
         size="icon"
-        aria-label="Insert picture"
-        title="Insert picture"
+        aria-label={t('ed.images.insertPicture', 'Insert picture')}
+        title={t('ed.images.insertPicture', 'Insert picture')}
         disabled={disabled || busy}
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => input.current?.click()}
@@ -175,7 +178,7 @@ export function InsertPicture({
         }}
       />
       {problem && (
-        <span role="alert" className="ml-1 text-sm text-danger">
+        <span role="alert" className="ms-1 text-sm text-danger">
           {problem}
         </span>
       )}
@@ -204,8 +207,11 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
       <div className="grid gap-1">
         <p className="text-sm text-fg-muted">
           {block.source.kind === 'url'
-            ? 'Linked: fetched from its link each time a PDF is made.'
-            : 'From the asset library.'}
+            ? t(
+                'ed.images.linkedFetchedFromIts',
+                'Linked: fetched from its link each time a PDF is made.',
+              )
+            : t('ed.images.fromTheAssetLibrary', 'From the asset library.')}
         </p>
         <Button
           variant="outline"
@@ -213,33 +219,38 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
           className="w-fit"
           onClick={() => useEditor.getState().setLeftTab('assets')}
         >
-          Replace from the library…
+          {t('ed.images.replaceFromTheLibrary', 'Replace from the library…')}
         </Button>
       </div>
       {inFlow && (
         <div className="grid gap-1">
           <UnitField
-            label="Width"
+            label={t('ed.images.width', 'Width')}
             points={block.width ?? 0}
             unit={unit}
             onCommit={(width) => (width > 0 ? set({ width }) : unset('width'))}
           />
           {block.width !== undefined ? (
             <Button variant="outline" size="sm" className="w-fit" onClick={() => unset('width')}>
-              Own size
+              {t('ed.images.ownSize', 'Own size')}
             </Button>
           ) : (
-            <p className="text-sm text-fg-muted">Shown at its own size, within the column.</p>
+            <p className="text-sm text-fg-muted">
+              {t('ed.images.shownAtItsOwn', 'Shown at its own size, within the column.')}
+            </p>
           )}
         </div>
       )}
       <div className="grid gap-1">
-        <Label htmlFor={altId}>Description</Label>
+        <Label htmlFor={altId}>{t('ed.images.description', 'Description')}</Label>
         <Input
           id={altId}
           key={`alt-${block.id}-${block.alt ?? ''}`}
           defaultValue={block.alt ?? ''}
-          placeholder="What the picture shows, for screen readers"
+          placeholder={t(
+            'ed.images.whatThePictureShows',
+            'What the picture shows, for screen readers',
+          )}
           onBlur={(event) => {
             if (event.target.value !== (block.alt ?? '')) set({ alt: event.target.value });
           }}
@@ -249,12 +260,12 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
         />
       </div>
       <div className="grid gap-1">
-        <Label htmlFor={captionId}>Caption</Label>
+        <Label htmlFor={captionId}>{t('ed.images.caption', 'Caption')}</Label>
         <Input
           id={captionId}
           key={`caption-${block.id}-${captionText(caption)}`}
           defaultValue={captionText(caption)}
-          placeholder="No caption"
+          placeholder={t('ed.images.noCaption', 'No caption')}
           onBlur={(event) => {
             const value = event.target.value.trim();
             if (value === captionText(caption)) return;
@@ -268,7 +279,7 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
         />
         {caption && (
           <>
-            <Label htmlFor={positionId}>Caption position</Label>
+            <Label htmlFor={positionId}>{t('ed.images.captionPosition', 'Caption position')}</Label>
             <NativeSelect
               id={positionId}
               value={caption.position}
@@ -278,8 +289,8 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
                 })
               }
             >
-              <option value="below">Below</option>
-              <option value="above">Above</option>
+              <option value="below">{t('ed.images.below', 'Below')}</option>
+              <option value="above">{t('ed.images.above', 'Above')}</option>
             </NativeSelect>
           </>
         )}

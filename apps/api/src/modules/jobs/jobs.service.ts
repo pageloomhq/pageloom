@@ -33,6 +33,7 @@ import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
+import { deliveriesService } from '../deliveries/deliveries.service';
 import { GenerateError, type PdfPost } from '../generate/generate.schema';
 import { dataErrors, htmlErrors, postProcessing, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
@@ -60,6 +61,7 @@ async function shape(row: Row, version: number): Promise<Static<typeof Job>> {
     size: row.fileSize,
     error: (row.error as Record<string, unknown> | null) ?? null,
     test: row.test,
+    deliverTo: row.deliverTo,
     createdAt: row.createdAt,
     finishedAt: row.finishedAt,
     expiresAt: row.expiresAt,
@@ -83,6 +85,7 @@ const renderPool = () =>
 /** Runs one job: renders every record, stores the file, and records the outcome. */
 async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
   await withTenant(workspaceId, async () => {
+    let resend: string[] = [];
     const started = await transaction(async () => {
       const [found] = await db
         .select({
@@ -96,8 +99,13 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         .innerJoin(templateVersion, eq(templateVersion.id, generationJob.versionId))
         .where(eq(generationJob.id, jobId))
         .for('update', { of: generationJob });
-      // Delivery is at least once: a job that already finished is left as it is.
-      if (!found || found.job.status === 'succeeded' || found.job.status === 'failed') return;
+      // Delivery is at least once: a job that already finished is left as it is (its deliveries
+      // still waiting are queued again, in case the last run stopped before queueing them).
+      if (found?.job.status === 'succeeded') {
+        resend = await deliveriesService.waiting(jobId);
+        return;
+      }
+      if (!found || found.job.status === 'failed') return;
       const [settings] = await db.select().from(workspaceSettings);
       await db
         .update(generationJob)
@@ -105,8 +113,12 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         .where(eq(generationJob.id, jobId));
       return { ...found, expiryDays: settings?.pdfExpiryDays ?? 30 };
     });
-    if (!started) return;
+    if (!started) {
+      await deliveriesService.queue(workspaceId, resend);
+      return;
+    }
     const { job: row } = started;
+    let deliveries: string[] = [];
     const finish = (values: Partial<Row>, also?: () => Promise<void>) =>
       transaction(async () => {
         await db
@@ -211,6 +223,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         },
         // Charged in the same transaction that marks it succeeded, once per job (adr/0138).
         async () => {
+          deliveries = await deliveriesService.record(jobId, row.deliverTo);
           await creditsService.record(
             {
               source: `job:${jobId}`,
@@ -231,6 +244,8 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           });
         },
       );
+      // After the commit; a job delivered again (below) queues any that were missed.
+      await deliveriesService.queue(workspaceId, deliveries);
     } catch (error) {
       // An image that cannot be used fails the job for good, with its data path (adr/0143).
       if (error instanceof HttpException && error.code === 'IMAGE_REJECTED') {
@@ -281,14 +296,47 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
 /** The render job: the api adds it; the worker runs it (adr/0136). */
 export const renderJob = job('render-bulk', run, {
   retry: { attempts: 3, backoff: 'exponential', delay: 30 },
+  // The last try failed (temenos 1.8): the job fails now instead of waiting for the stuck-job
+  // sweep. The error is not stored or logged: it may quote document data.
+  onFailure: lastTryFailed,
 });
+
+/** `onFailure` of the render job (in its workspace, whoever added it: a request or a schedule). */
+export function lastTryFailed({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
+  return withTenant(workspaceId, () =>
+    giveUp(jobId, new Date(), 'JOB_FAILED', 'The job failed after its last try.'),
+  );
+}
+
+/**
+ * Fails a job that is still queued or running: its records are deleted, `job.failed` is sent and
+ * nothing is charged. A job that already finished is left as it is. Call inside its workspace.
+ */
+async function giveUp(jobId: string, now: Date, code: string, message: string): Promise<boolean> {
+  const found = await transaction(async () => {
+    const [row] = await db
+      .select({ templateId: generationJob.templateId, inputKey: generationJob.inputKey })
+      .from(generationJob)
+      .where(and(eq(generationJob.id, jobId), inArray(generationJob.status, ['queued', 'running'])))
+      .for('update');
+    if (!row) return undefined;
+    await db
+      .update(generationJob)
+      .set({ status: 'failed', finishedAt: now, inputKey: null, error: { code, message } })
+      .where(eq(generationJob.id, jobId));
+    await emitWebhook('job.failed', { jobId, templateId: row.templateId, code });
+    return row;
+  });
+  if (found?.inputKey) await storage.delete(found.inputKey).catch(() => {});
+  return found !== undefined;
+}
 
 /** A job running this long has been given up by its worker (adr/0150). */
 export const STUCK_AFTER_MS = 2 * 3600 * 1000;
 
 /**
- * Fails the jobs whose worker gave up after its last try: temenos has no final-failure hook yet, so
- * they would stay `running`. Their records are deleted and `job.failed` is sent; nothing is charged.
+ * Fails the jobs left `running` by a worker that died mid-try (`onFailure` covers a last try that
+ * threw). Their records are deleted and `job.failed` is sent; nothing is charged.
  */
 export async function failStuckJobs(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - STUCK_AFTER_MS);
@@ -302,26 +350,13 @@ export async function failStuckJobs(now = new Date()): Promise<number> {
           .from(generationJob)
           .where(and(eq(generationJob.status, 'running'), lt(generationJob.startedAt, before))),
       );
+      let count = 0;
       for (const row of stuck) {
-        await transaction(async () => {
-          await db
-            .update(generationJob)
-            .set({
-              status: 'failed',
-              finishedAt: now,
-              inputKey: null,
-              error: { code: 'JOB_ABANDONED', message: 'The job stopped after its last try.' },
-            })
-            .where(and(eq(generationJob.id, row.id), eq(generationJob.status, 'running')));
-          await emitWebhook('job.failed', {
-            jobId: row.id,
-            templateId: row.templateId,
-            code: 'JOB_ABANDONED',
-          });
-        });
-        if (row.inputKey) await storage.delete(row.inputKey).catch(() => {});
+        if (await giveUp(row.id, now, 'JOB_ABANDONED', 'The job stopped after its last try.')) {
+          count += 1;
+        }
       }
-      return stuck.length;
+      return count;
     });
   }
   return failed;
@@ -338,7 +373,7 @@ export const failStuckJobsCron = cron(
 // The records are kept only encrypted, and only until the job has run (docs/design/backend.md,
 // "Privacy"). They are never logged.
 export const jobsService = {
-  async create(workspaceId: string, userId: string, body: Static<typeof NewJob>) {
+  async create(workspaceId: string, userId: string | null, body: Static<typeof NewJob>) {
     if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
       throw JobError.MERGED_TOO_MANY();
     }
@@ -373,6 +408,7 @@ export const jobsService = {
     }
     // Checked now, so a missing PDF is refused before anything is queued.
     await postProcessing(body.pdf);
+    const deliverTo = await deliveriesService.checkTargets(body.deliverTo);
     // At least one page per record; the job's real pages are charged when it finishes.
     if (!test) await creditsService.require(body.records.length);
     const id = Bun.randomUUIDv7();
@@ -424,6 +460,7 @@ export const jobsService = {
           inputKey: input.key,
           createdBy: userId,
           test,
+          deliverTo,
         })
         .returning();
       // The records are document data: only their count is recorded.
@@ -435,6 +472,7 @@ export const jobsService = {
           version: { after: version.number },
           records: { after: body.records.length },
           output: { after: body.output },
+          ...(deliverTo.length > 0 && { deliverTo: { after: deliverTo } }),
         },
       });
       return inserted as Row;

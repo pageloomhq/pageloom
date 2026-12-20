@@ -1,0 +1,6 @@
+{
+  "type": "action",
+  "label": "Generate a PDF",
+  "description": "Fills a published template with data and makes a PDF.",
+  "connection": "api-key"
+}

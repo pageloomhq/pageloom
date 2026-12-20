@@ -13,6 +13,7 @@ import {
 import { Table } from 'lucide-react';
 import { type KeyboardEvent, useRef, useState } from 'react';
 import type { PageInfo } from '../engine/protocol';
+import { t } from '../i18n';
 import { useEditor } from './store';
 import {
   canRun,
@@ -39,23 +40,26 @@ const returnFocus = (event: Event) => {
 
 const ACTIONS: { action: TableAction; label: string }[][] = [
   [
-    { action: 'rowAbove', label: 'Insert row above' },
-    { action: 'rowBelow', label: 'Insert row below' },
-    { action: 'colLeft', label: 'Insert column left' },
-    { action: 'colRight', label: 'Insert column right' },
+    { action: 'rowAbove', label: t('ed.tableMenu.insertRowAbove', 'Insert row above') },
+    { action: 'rowBelow', label: t('ed.tableMenu.insertRowBelow', 'Insert row below') },
+    { action: 'colLeft', label: t('ed.tableMenu.insertColumnLeft', 'Insert column left') },
+    { action: 'colRight', label: t('ed.tableMenu.insertColumnRight', 'Insert column right') },
   ],
   [
-    { action: 'merge', label: 'Merge cells' },
-    { action: 'split', label: 'Split cell' },
+    { action: 'merge', label: t('ed.tableMenu.mergeCells', 'Merge cells') },
+    { action: 'split', label: t('ed.tableMenu.splitCell', 'Split cell') },
   ],
   [
-    { action: 'headerRow', label: 'Header row' },
-    { action: 'repeatHeader', label: 'Repeat header row on each page' },
+    { action: 'headerRow', label: t('ed.tableMenu.headerRow', 'Header row') },
+    {
+      action: 'repeatHeader',
+      label: t('ed.tableMenu.repeatHeaderRowOn', 'Repeat header row on each page'),
+    },
   ],
   [
-    { action: 'deleteRow', label: 'Delete row' },
-    { action: 'deleteCol', label: 'Delete column' },
-    { action: 'deleteTable', label: 'Delete table' },
+    { action: 'deleteRow', label: t('ed.tableMenu.deleteRow', 'Delete row') },
+    { action: 'deleteCol', label: t('ed.tableMenu.deleteColumn', 'Delete column') },
+    { action: 'deleteTable', label: t('ed.tableMenu.deleteTable', 'Delete table') },
   ],
 ];
 
@@ -130,12 +134,17 @@ export function TableMenu({ disabled }: { disabled: boolean }) {
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button variant="ghost" size="icon" aria-label="Table" title="Table">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('ed.tableMenu.table', 'Table')}
+          title={t('ed.tableMenu.table', 'Table')}
+        >
           <Table />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent onCloseAutoFocus={returnFocus} className="w-60">
-        <DropdownMenuLabel>Insert table</DropdownMenuLabel>
+        <DropdownMenuLabel>{t('ed.tableMenu.insertTable', 'Insert table')}</DropdownMenuLabel>
         <GridPicker onPick={pick} />
         {context &&
           ACTIONS.map((group) => (
@@ -159,7 +168,9 @@ export function TableMenu({ disabled }: { disabled: boolean }) {
                     })}
                   >
                     {label}
-                    {checked && <span className="ml-auto text-fg-muted">On</span>}
+                    {checked && (
+                      <span className="ms-auto text-fg-muted">{t('ed.tableMenu.on', 'On')}</span>
+                    )}
                   </DropdownMenuItem>
                 );
               })}
@@ -228,11 +239,11 @@ export function ColumnHandles({ page, scale }: { page: PageInfo; scale: number }
             key={edge}
             role="separator"
             aria-orientation="vertical"
-            aria-label={`Resize column ${edge}`}
+            aria-label={t('ed.tableMenu.resizeColumn', 'Resize column {edge}', { edge })}
             data-testid="column-handle"
             aria-valuenow={Math.round(x)}
             tabIndex={0}
-            className="pointer-events-auto absolute -ml-1 w-2 cursor-col-resize hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none"
+            className="pointer-events-auto absolute -ms-1 w-2 cursor-col-resize hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none"
             style={{ left: px(x + shift), top: px(top), height: px(bottom - top) }}
             onPointerDown={(event) => {
               event.stopPropagation();

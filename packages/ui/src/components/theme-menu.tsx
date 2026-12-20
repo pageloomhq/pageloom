@@ -20,26 +20,29 @@ const LABELS: Record<ThemeChoice, string> = {
 
 const ICONS = { light: Sun, dark: Moon, contrast: Contrast, system: Monitor } as const;
 
-/** A button that opens the theme choices. */
-export function ThemeMenu() {
+export type ThemeMenuLabels = Record<ThemeChoice, string> & { title: string };
+
+/** A button that opens the theme choices; `labels` translates it. */
+export function ThemeMenu({ labels }: { labels?: ThemeMenuLabels } = {}) {
   const { choice, theme, setChoice } = useTheme();
+  const words = labels ?? { ...LABELS, title: 'Theme' };
   const Icon = ICONS[theme];
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Theme: ${LABELS[choice]}`}>
+        <Button variant="ghost" size="icon" aria-label={`${words.title}: ${words[choice]}`}>
           <Icon />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <DropdownMenuLabel>{words.title}</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={choice}
           onValueChange={(value) => setChoice(value as ThemeChoice)}
         >
           {THEMES.map((option) => (
             <DropdownMenuRadioItem key={option} value={option}>
-              {LABELS[option]}
+              {words[option]}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -6,29 +6,33 @@ import { Badge, Checkbox, Label, NativeSelect, Switch } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertOctagon, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useId } from 'react';
+import { t } from '../i18n';
 import { designCheck } from '../lib/api';
 import { workspacesQuery } from '../lib/queries';
 import { designSettingsKey, ordered, useDesign, useDesignSettings } from './design-check';
 import { useEditor } from './store';
 
 export const RULE_NAMES: Record<DesignRule, string> = {
-  contrast: 'Text contrast',
-  text_size: 'Text size',
-  image_dpi: 'Picture resolution',
-  off_page: 'Text off the page',
-  edge: 'Text near the page edge',
-  overlap: 'Overlapping text boxes',
-  fonts: 'Too many fonts',
-  alt_text: 'Alternative text',
-  placeholder: 'Empty fields and text boxes',
-  shrunk: 'Text shrunk to fit',
+  contrast: t('ed.checkPanel.textContrast', 'Text contrast'),
+  text_size: t('ed.checkPanel.textSize', 'Text size'),
+  image_dpi: t('ed.checkPanel.pictureResolution', 'Picture resolution'),
+  off_page: t('ed.checkPanel.textOffThePage', 'Text off the page'),
+  edge: t('ed.checkPanel.textNearThePage', 'Text near the page edge'),
+  overlap: t('ed.checkPanel.overlappingTextBoxes', 'Overlapping text boxes'),
+  fonts: t('ed.checkPanel.tooManyFonts', 'Too many fonts'),
+  alt_text: t('ed.checkPanel.alternativeText', 'Alternative text'),
+  placeholder: t('ed.checkPanel.emptyFieldsAndText', 'Empty fields and text boxes'),
+  shrunk: t('ed.checkPanel.textShrunkToFit', 'Text shrunk to fit'),
 };
 
 const MEDIUMS: { value: DesignMedium | ''; label: string }[] = [
-  { value: '', label: 'Automatic' },
-  { value: 'document', label: 'Document (print or screen)' },
-  { value: 'print', label: 'Professional print' },
-  { value: 'screen', label: 'Screen only' },
+  { value: '', label: t('ed.checkPanel.automatic', 'Automatic') },
+  {
+    value: 'document',
+    label: t('ed.checkPanel.documentPrintOrScreen', 'Document (print or screen)'),
+  },
+  { value: 'print', label: t('ed.checkPanel.professionalPrint', 'Professional print') },
+  { value: 'screen', label: t('ed.checkPanel.screenOnly', 'Screen only') },
 ];
 
 /** The count on the tab: errors and warnings. */
@@ -37,9 +41,9 @@ export function CheckCount() {
   if (!issues || issues.length === 0) return null;
   const errors = issues.some((issue) => issue.severity === 'error');
   return (
-    <Badge variant={errors ? 'danger' : 'warning'} className="ml-1 px-1.5 py-0 text-xs">
+    <Badge variant={errors ? 'danger' : 'warning'} className="ms-1 px-1.5 py-0 text-xs">
       {issues.length}
-      <span className="sr-only"> problems</span>
+      <span className="sr-only"> {t('ed.checkPanel.problems', 'problems')}</span>
     </Badge>
   );
 }
@@ -54,7 +58,12 @@ function IssueRow({ issue }: { issue: DesignIssue }) {
     // Selecting opens the block's properties; the list stays in view.
     setRightTab('check');
   };
-  const label = issue.severity === 'error' ? 'Error' : issue.strong ? 'Strong warning' : 'Warning';
+  const label =
+    issue.severity === 'error'
+      ? t('ed.checkPanel.error', 'Error')
+      : issue.strong
+        ? t('ed.checkPanel.strongWarning', 'Strong warning')
+        : t('ed.checkPanel.warning', 'Warning');
   const body = (
     <>
       <Icon
@@ -108,10 +117,16 @@ function Settings({ workspaceId }: { workspaceId: string }) {
   };
   return (
     <details className="border-t px-3 py-2 text-sm" data-testid="design-settings">
-      <summary className="cursor-pointer font-medium">Rules for this workspace</summary>
-      {!admin && <p className="mt-1 text-fg-muted">Owners and admins can change these.</p>}
+      <summary className="cursor-pointer font-medium">
+        {t('ed.checkPanel.rulesForThisWorkspace', 'Rules for this workspace')}
+      </summary>
+      {!admin && (
+        <p className="mt-1 text-fg-muted">
+          {t('ed.checkPanel.ownersAndAdminsCan', 'Owners and admins can change these.')}
+        </p>
+      )}
       <div className="mt-2 grid gap-1">
-        <Label htmlFor={mediumId}>Documents are for</Label>
+        <Label htmlFor={mediumId}>{t('ed.checkPanel.documentsAreFor', 'Documents are for')}</Label>
         <NativeSelect
           id={mediumId}
           value={settings.medium ?? ''}
@@ -162,11 +177,11 @@ export function CheckPanel({ workspaceId }: { workspaceId: string }) {
   const list = issues ? ordered(issues) : [];
   const errors = list.filter((issue) => issue.severity === 'error').length;
   return (
-    <section aria-label="Design check" className="grid">
+    <section aria-label={t('ed.checkPanel.designCheck', 'Design check')} className="grid">
       <div className="flex items-center gap-2 px-3 py-2">
         <Switch id={markersId} checked={markers} onCheckedChange={setMarkers} />
         <Label htmlFor={markersId} className="font-normal">
-          Show markers on the pages
+          {t('ed.checkPanel.showMarkersOnThe', 'Show markers on the pages')}
         </Label>
       </div>
       <p
@@ -175,11 +190,11 @@ export function CheckPanel({ workspaceId }: { workspaceId: string }) {
         data-testid="design-summary"
       >
         {failed
-          ? `The check could not run: ${failed}`
+          ? t('ed.checkPanel.theCheckCouldNot', 'The check could not run: {failed}', { failed })
           : !issues
-            ? 'Checking…'
+            ? t('ed.checkPanel.checking', 'Checking…')
             : list.length === 0
-              ? 'No problems found.'
+              ? t('ed.checkPanel.noProblemsFound', 'No problems found.')
               : `${errors > 0 ? `${errors} ${errors === 1 ? 'error stops' : 'errors stop'} publishing. ` : ''}${list.length - errors} ${list.length - errors === 1 ? 'warning' : 'warnings'}.`}
       </p>
       {issues && list.length === 0 && !failed && (

@@ -5,11 +5,12 @@
 import { CommandError, type MarksPatch, type TemplateDocument } from '@pageloom/core';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import { t } from '../i18n';
 import type { Unit } from './units';
 
 export type Mode = 'document' | 'design';
 export type LeftTab = 'add' | 'outline' | 'data' | 'assets' | 'components';
-export type RightTab = 'properties' | 'page' | 'check';
+export type RightTab = 'properties' | 'page' | 'check' | 'assistant';
 
 export const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;
 /** Undo steps kept. */
@@ -140,12 +141,21 @@ const clampZoom = (zoom: number) => Math.min(4, Math.max(0.25, zoom));
 function explain(error: unknown): string {
   if (error instanceof CommandError) {
     const labels: Record<string, string> = {
-      'command.invalid_position': 'That can’t go there.',
-      'command.invalid_value': 'That value isn’t allowed here.',
-      'command.duplicate_id': 'That ID is already used.',
-      'command.unknown_target': 'That part of the template no longer exists.',
-      'command.frame_required': 'A block on a design canvas needs a position and size.',
-      'command.frame_not_allowed': 'Only a block on a design canvas has a position and size.',
+      'command.invalid_position': t('ed.store.cantGoThere', 'That can’t go there.'),
+      'command.invalid_value': t('ed.store.valueNotAllowed', 'That value isn’t allowed here.'),
+      'command.duplicate_id': t('ed.store.idUsed', 'That ID is already used.'),
+      'command.unknown_target': t(
+        'ed.store.goneTarget',
+        'That part of the template no longer exists.',
+      ),
+      'command.frame_required': t(
+        'ed.store.frameRequired',
+        'A block on a design canvas needs a position and size.',
+      ),
+      'command.frame_not_allowed': t(
+        'ed.store.frameNotAllowed',
+        'Only a block on a design canvas has a position and size.',
+      ),
     };
     return labels[error.code] ?? error.message;
   }

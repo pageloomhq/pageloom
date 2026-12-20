@@ -18,12 +18,20 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/html/render` | Raw HTML with the native renderer; `/html/validate` dry run; HTML templates (`kind: 'html'`) generate like any template (adr/0145) |
 | `POST /v1/workspaces/:w/templates/import` | HTML, pdfme or PDF form (adr/0146); bundles later |
 | `GET /v1/starters`, `GET /v1/starters/:id` | Starter templates, public; `starter` on create copies one (adr/0163) |
+| `POST/GET .../templates/:t/public-links`, `DELETE .../public-links/:id` | Public form links: live (owners, admins) or test; token shown once, stored hashed (adr/0163) |
+| `GET /v1/public/forms/:token`, `POST .../:token/pdf` | Public form: name and data schema only; PDF charged to the workspace for live links; 404 alike for unknown, expired, used-up, revoked (adr/0163) |
 | `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/workspaces/:w/assets` | Upload an image (`/import` copies one from a link); list, content by variant, soft delete (adr/0142); payload images and `maxDpi` prepared before each render (adr/0143); PDFs for section backgrounds (adr/0146) |
 | `POST /v1/workspaces/:w/webhooks` | Endpoints for job, template and credit events (key events with keys); signed, retried 3 days, replay (adr/0140) |
+| `GET /v1/billing/catalogue`, `GET/PUT /v1/workspaces/:w/billing...` | Prices by country; plan, account, checkouts, renew, cancel (adr/0167) |
+| `/v1/workspaces/:w/schedules` | Bulk jobs on a cron schedule from kept records or a data link (adr/0168) |
+| `POST /v1/workspaces/:w/spreadsheets/read` | CSV or .xlsx to a template's records: mapping, grouping, data problems; then `POST .../jobs` (adr/0168) |
 | `GET /v1/workspaces/:w/credits`, `.../usage` | Balance, plan, ledger and usage (adr/0138); `POST /v1/admin/workspaces/:w/credits` grants |
 | `POST /v1/workspaces/:w/api-keys` | `sk_live_`/`sk_test_` keys: scopes, environment pin, renew with grace, revoke (adr/0141) |
 | `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
+| `/v1/workspaces/:w/delivery-targets` | Email lists and S3 buckets a job's file is sent to (`deliverTo` on jobs and schedules), test sends, `.../jobs/:id/deliveries`; mail carries a download link and one-click unsubscribe (adr/0169) |
+| `GET /v1/key` | The key a request carries (workspace, scopes, test): the connection test of the Zapier, Make and n8n apps in `integrations/` (adr/0170) |
+| `POST /v1/workspaces/:w/templates/:t/assistant` | One turn of the AI template assistant: JSON steps over editor commands, the studio applies them as one undo step; daily turns per plan (adr/0171) |
 
 **For developers:** the reference at `/docs` and in `docs/api/openapi.json` (checked in CI), the guide `docs/api/README.md`, and `@pageloom/sdk` with the `pageloom` CLI and HTML `preview` (adr/0149).
 
@@ -51,6 +59,6 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | Self-hosted Enterprise | Customer, including offline | Contract with SLA, LTS releases |
 | Embedded (partners) | A SaaS in its product | Annual fee plus per customer or revenue share |
 
-Plans: Free (test keys, watermarked), Starter, Pro, Business, Enterprise. Test keys free and watermarked; live keys billed. Each successful page = one usage event and one debit; failed, invalid and dry runs free; prepaid credits, alerts, auto top-up; HTML pages and AI actions weighted. Entitlements via `can(org, 'feature')` and `limit(org, 'name')`; cloud from billing, self-hosted from a signed licence file, partners from contract; one `DEPLOYMENT_MODE` switch.
+Plans: Free (test keys, watermarked), Starter, Pro, Business, Enterprise. Test keys free and watermarked; live keys billed. Each successful page = one usage event and one debit; failed, invalid and dry runs free; prepaid credits, alerts, auto top-up; HTML pages and AI actions weighted. Entitlements via `can(org, 'feature')` and `limit(org, 'name')`; cloud from billing, self-hosted from a signed licence file, partners from contract; one `DEPLOYMENT_MODE` switch. Billing (adr/0167): price list in code per currency (USD, EUR, GBP, INR, BRL); the billing country picks currency and provider (Stripe, Razorpay in India, Mercado Pago in Brazil) through temenos's `Payments` contract (mocked until launch); plans renew by a paid checkout with 7 grace days.
 
 Self-hosting: Docker images (api, worker, web), Compose and Helm, private registry with per-customer tokens; licences signed with our private key, verified offline; after expiry plus 30-day grace, editing read-only but generation continues; counts-only usage reports (offline: signed monthly file); no browser to install. Packages: free TypeScript SDK; commercial `@pageloom/engine` and `@pageloom/designer` with licence keys.

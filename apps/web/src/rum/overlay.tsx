@@ -11,7 +11,7 @@ export function RumOverlay() {
   return (
     <aside
       aria-label="Performance samples"
-      className="fixed right-3 bottom-3 z-50 max-h-80 w-80 overflow-auto rounded-lg border bg-surface p-3 text-sm shadow-md"
+      className="fixed end-3 bottom-3 z-50 max-h-80 w-80 overflow-auto rounded-lg border bg-surface p-3 text-sm shadow-md"
     >
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-semibold">Performance</h2>

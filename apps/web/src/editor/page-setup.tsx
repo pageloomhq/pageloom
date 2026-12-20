@@ -3,6 +3,7 @@
 import { type Box, type PageSetup, type TemplateDocument, updatePageSetup } from '@pageloom/core';
 import { Label, NativeSelect } from '@pageloom/ui';
 import { useEffect, useId, useState } from 'react';
+import { t } from '../i18n';
 import { useEditor } from './store';
 import { MIN_CONTENT, MIN_SIDE, PRESETS, showIn, toPoints, type Unit } from './units';
 
@@ -100,7 +101,11 @@ export function PageSetupPanel({
       const height = pageSize.height - margins.top - margins.bottom;
       if (width < MIN_CONTENT || height < MIN_CONTENT) {
         setProblem(
-          `The margins must leave at least ${showIn(MIN_CONTENT, unit)} ${unit} for content.`,
+          t(
+            'ed.pageSetup.theMarginsMustLeave',
+            'The margins must leave at least {showIn} {unit} for content.',
+            { showIn: showIn(MIN_CONTENT, unit), unit },
+          ),
         );
         return;
       }
@@ -110,7 +115,12 @@ export function PageSetupPanel({
 
   const setCustom = (side: 'width' | 'height', value: number) => {
     if (value < MIN_SIDE) {
-      setProblem(`A page side must be at least ${showIn(MIN_SIDE, unit)} ${unit}.`);
+      setProblem(
+        t('ed.pageSetup.aPageSideMust', 'A page side must be at least {showIn} {unit}.', {
+          showIn: showIn(MIN_SIDE, unit),
+          unit,
+        }),
+      );
       return;
     }
     const size =
@@ -119,10 +129,10 @@ export function PageSetupPanel({
   };
 
   return (
-    <section className="grid gap-4 p-3" aria-label="Page setup">
+    <section className="grid gap-4 p-3" aria-label={t('ed.pageSetup.pageSetup', 'Page setup')}>
       {template.sections.length > 1 && (
         <div className="grid gap-1">
-          <Label htmlFor={sectionFieldId}>Section</Label>
+          <Label htmlFor={sectionFieldId}>{t('ed.pageSetup.section', 'Section')}</Label>
           <NativeSelect
             id={sectionFieldId}
             value={section.id}
@@ -137,7 +147,7 @@ export function PageSetupPanel({
         </div>
       )}
       <div className="grid gap-1">
-        <Label htmlFor={sizeId}>Page size</Label>
+        <Label htmlFor={sizeId}>{t('ed.pageSetup.pageSize', 'Page size')}</Label>
         <NativeSelect
           id={sizeId}
           value={custom ? 'custom' : (page.size as string)}
@@ -153,19 +163,19 @@ export function PageSetupPanel({
               {preset}
             </option>
           ))}
-          <option value="custom">Custom</option>
+          <option value="custom">{t('ed.pageSetup.custom', 'Custom')}</option>
         </NativeSelect>
       </div>
       {custom && (
         <div className="grid grid-cols-2 gap-2">
           <UnitField
-            label="Width"
+            label={t('ed.pageSetup.width', 'Width')}
             points={(page.size as { width: number }).width}
             unit={unit}
             onCommit={(value) => setCustom('width', value)}
           />
           <UnitField
-            label="Height"
+            label={t('ed.pageSetup.height', 'Height')}
             points={(page.size as { height: number }).height}
             unit={unit}
             onCommit={(value) => setCustom('height', value)}
@@ -173,7 +183,7 @@ export function PageSetupPanel({
         </div>
       )}
       <div className="grid gap-1">
-        <Label htmlFor={orientationId}>Orientation</Label>
+        <Label htmlFor={orientationId}>{t('ed.pageSetup.orientation', 'Orientation')}</Label>
         <NativeSelect
           id={orientationId}
           value={page.orientation ?? 'portrait'}
@@ -183,12 +193,12 @@ export function PageSetupPanel({
               : change({ orientation: 'landscape' })
           }
         >
-          <option value="portrait">Portrait</option>
-          <option value="landscape">Landscape</option>
+          <option value="portrait">{t('ed.pageSetup.portrait', 'Portrait')}</option>
+          <option value="landscape">{t('ed.pageSetup.landscape', 'Landscape')}</option>
         </NativeSelect>
       </div>
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Margins</legend>
+        <legend className="mb-1 text-sm font-medium">{t('ed.pageSetup.margins', 'Margins')}</legend>
         <div className="grid grid-cols-2 gap-2">
           {SIDES.map((side) => (
             <UnitField
@@ -202,15 +212,15 @@ export function PageSetupPanel({
         </div>
       </fieldset>
       <div className="grid gap-1">
-        <Label htmlFor={unitId}>Units</Label>
+        <Label htmlFor={unitId}>{t('ed.pageSetup.units', 'Units')}</Label>
         <NativeSelect
           id={unitId}
           value={unit}
           onChange={(event) => setUnit(event.target.value as Unit)}
         >
-          <option value="mm">Millimetres</option>
-          <option value="in">Inches</option>
-          <option value="pt">Points</option>
+          <option value="mm">{t('ed.pageSetup.millimetres', 'Millimetres')}</option>
+          <option value="in">{t('ed.pageSetup.inches', 'Inches')}</option>
+          <option value="pt">{t('ed.pageSetup.points', 'Points')}</option>
         </NativeSelect>
       </div>
       {problem && (

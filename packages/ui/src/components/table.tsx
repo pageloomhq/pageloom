@@ -1,9 +1,15 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useRef } from 'react';
 import { cn } from '../lib/cn';
+import { useScrollStop } from '../lib/use-scroll-stop';
 
 export function Table({ className, ...props }: ComponentProps<'table'>) {
+  const box = useRef<HTMLDivElement>(null);
   return (
-    <div className="w-full overflow-x-auto rounded-lg border bg-surface">
+    <div
+      ref={box}
+      tabIndex={useScrollStop(box)}
+      className="w-full overflow-x-auto rounded-lg border bg-surface"
+    >
       <table className={cn('w-full caption-bottom text-base', className)} {...props} />
     </div>
   );
@@ -24,7 +30,10 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
-      className={cn('h-9 px-3 text-left align-middle text-sm font-medium text-fg-muted', className)}
+      className={cn(
+        'h-9 px-3 text-start align-middle text-sm font-medium text-fg-muted',
+        className,
+      )}
       {...props}
     />
   );

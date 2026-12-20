@@ -1,0 +1,10 @@
+{
+  "name": "@pageloom/integrations",
+  "private": true,
+  "type": "module",
+  "description": "Zapier, Make and n8n apps for the Pageloom API (build item 5.3c, adr/0170). Not published yet.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  }
+}

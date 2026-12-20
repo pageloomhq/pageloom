@@ -11,8 +11,9 @@ import {
 } from '@pageloom/core';
 import { Button, Checkbox, Input, NativeSelect } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { getEngine } from '../engine/shared';
+import { t } from '../i18n';
 import { announce } from './a11y';
 import {
   calculationValues,
@@ -36,14 +37,19 @@ import { relayoutPreview } from './pages';
 import { useEditor } from './store';
 
 const KINDS: { kind: FieldKind; label: string }[] = [
-  { kind: 'string', label: 'Text' },
-  { kind: 'number', label: 'Number' },
-  { kind: 'integer', label: 'Whole number' },
-  { kind: 'boolean', label: 'Yes or no' },
-  { kind: 'object', label: 'Group' },
-  { kind: 'array', label: 'List of groups' },
-  { kind: 'list', label: 'List of values' },
+  { kind: 'string', label: t('ed.dataPanel.text', 'Text') },
+  { kind: 'number', label: t('ed.dataPanel.number', 'Number') },
+  { kind: 'integer', label: t('ed.dataPanel.wholeNumber', 'Whole number') },
+  { kind: 'boolean', label: t('ed.dataPanel.yesOrNo', 'Yes or no') },
+  { kind: 'object', label: t('ed.dataPanel.group', 'Group') },
+  { kind: 'array', label: t('ed.dataPanel.listOfGroups', 'List of groups') },
+  { kind: 'list', label: t('ed.dataPanel.listOfValues', 'List of values') },
 ];
+
+// The pattern rule (presets, custom patterns, a box to try values) loads with the first text field shown.
+const PatternRule = lazy(() =>
+  import('./pattern-rule').then((module) => ({ default: module.PatternRule })),
+);
 
 const EMPTY: DataSchemaNode = { type: 'object', properties: {} };
 
@@ -58,11 +64,16 @@ export function SchemaEditor() {
   const schema = template.dataSchema ?? EMPTY;
   const fields = Object.keys(fieldsOf(schema));
   return (
-    <section className="grid gap-2" aria-label="Data schema">
-      <h3 className="text-sm font-semibold">Fields and rules</h3>
+    <section className="grid gap-2" aria-label={t('ed.dataPanel.dataSchema', 'Data schema')}>
+      <h3 className="text-sm font-semibold">
+        {t('ed.dataPanel.fieldsAndRules', 'Fields and rules')}
+      </h3>
       {fields.length === 0 && (
         <p className="text-xs text-fg-muted">
-          No schema yet: data is not checked. Make one from the sample data, or add fields.
+          {t(
+            'ed.dataPanel.noSchemaYetData',
+            'No schema yet: data is not checked. Make one from the sample data, or add fields.',
+          )}
         </p>
       )}
       <ul className="grid gap-1">
@@ -76,7 +87,7 @@ export function SchemaEditor() {
           size="sm"
           onClick={() => saveSchema(setField(schema, [freshName(schema)], { type: 'string' }))}
         >
-          <Plus aria-hidden /> Add field
+          <Plus aria-hidden /> {t('ed.dataPanel.addField', 'Add field')}
         </Button>
         {fields.length === 0 && template.sampleData && (
           <Button
@@ -84,10 +95,10 @@ export function SchemaEditor() {
             size="sm"
             onClick={() => {
               if (saveSchema(schemaFromSample(template.sampleData)))
-                announce('Schema made from the sample data');
+                announce(t('ed.dataPanel.schemaMadeFromThe', 'Schema made from the sample data'));
             }}
           >
-            Make from sample data
+            {t('ed.dataPanel.makeFromSampleData', 'Make from sample data')}
           </Button>
         )}
       </div>
@@ -107,7 +118,7 @@ function FieldRow({ schema, path }: { schema: DataSchemaNode; path: FieldPath })
     <li className="grid gap-1 rounded-md border p-1.5" aria-label={`Field ${label}`}>
       <div className="flex items-center gap-1">
         <Input
-          aria-label={`Name of ${label}`}
+          aria-label={t('ed.dataPanel.nameOf', 'Name of {label}', { label })}
           className="h-7 min-w-0 flex-1 font-mono text-xs"
           defaultValue={name}
           key={name}
@@ -121,7 +132,7 @@ function FieldRow({ schema, path }: { schema: DataSchemaNode; path: FieldPath })
           variant="ghost"
           size="icon"
           className="size-7"
-          aria-label={`Remove ${label}`}
+          aria-label={t('ed.dataPanel.remove', 'Remove {label}', { label })}
           onClick={() => saveSchema(removeField(schema, path))}
         >
           <Trash2 aria-hidden />
@@ -129,7 +140,7 @@ function FieldRow({ schema, path }: { schema: DataSchemaNode; path: FieldPath })
       </div>
       <div className="flex items-center gap-1">
         <NativeSelect
-          aria-label={`Type of ${label}`}
+          aria-label={t('ed.dataPanel.typeOf', 'Type of {label}', { label })}
           className="h-7 flex-1 text-xs"
           value={kind}
           onChange={(event) => set(changeKind(node, event.target.value as FieldKind))}
@@ -147,15 +158,17 @@ function FieldRow({ schema, path }: { schema: DataSchemaNode; path: FieldPath })
           onCheckedChange={(on) => saveSchema(setRequired(schema, path, on === true))}
         />
         <label htmlFor={requiredId} className="text-xs">
-          Required
+          {t('ed.dataPanel.required', 'Required')}
         </label>
       </div>
       <details>
-        <summary className="cursor-pointer text-xs text-fg-muted">Rules</summary>
+        <summary className="cursor-pointer text-xs text-fg-muted">
+          {t('ed.dataPanel.rules', 'Rules')}
+        </summary>
         <Rules node={node} label={label} kind={kind} onChange={set} />
       </details>
       {children.length > 0 && (
-        <ul className="ml-2 grid gap-1 border-l pl-2">
+        <ul className="ms-2 grid gap-1 border-l ps-2">
           {children.map((child) => (
             <FieldRow key={child} schema={schema} path={[...path, child]} />
           ))}
@@ -170,7 +183,7 @@ function FieldRow({ schema, path }: { schema: DataSchemaNode; path: FieldPath })
             saveSchema(setField(schema, [...path, freshName(node)], { type: 'string' }))
           }
         >
-          <Plus aria-hidden /> Add field to {name}
+          <Plus aria-hidden /> {t('ed.dataPanel.addFieldTo', 'Add field to {name}', { name })}
         </Button>
       )}
     </li>
@@ -231,48 +244,63 @@ function Rules({
   const itemFields = kind === 'array' ? Object.keys(fieldsOf(node)) : [];
   return (
     <div className="mt-1 grid grid-cols-2 gap-1">
-      {kind === 'string' && [number('minLength', 'Shortest'), number('maxLength', 'Longest')]}
+      {kind === 'string' && [
+        number('minLength', t('ed.dataPanel.shortest', 'Shortest')),
+        number('maxLength', t('ed.dataPanel.longest', 'Longest')),
+      ]}
       {kind === 'string' && (
         <div className="col-span-2 grid gap-0.5 text-xs">
-          Format
+          {t('ed.dataPanel.format', 'Format')}
           <NativeSelect
-            aria-label={`Format of ${label}`}
+            aria-label={t('ed.dataPanel.formatOf', 'Format of {label}', { label })}
             className="h-7 text-xs"
             value={node.format ?? ''}
             onChange={(event) => put('format', event.target.value || undefined)}
           >
-            <option value="">Any text</option>
-            <option value="date">Date</option>
-            <option value="date-time">Date and time</option>
-            <option value="email">Email address</option>
-            <option value="latex">Formula (LaTeX)</option>
-            <option value="latex-chem">Chemistry (LaTeX)</option>
+            <option value="">{t('ed.dataPanel.anyText', 'Any text')}</option>
+            <option value="date">{t('ed.dataPanel.date', 'Date')}</option>
+            <option value="date-time">{t('ed.dataPanel.dateAndTime', 'Date and time')}</option>
+            <option value="email">{t('ed.dataPanel.emailAddress', 'Email address')}</option>
+            <option value="latex">{t('ed.dataPanel.formulaLatex', 'Formula (LaTeX)')}</option>
+            <option value="latex-chem">
+              {t('ed.dataPanel.chemistryLatex', 'Chemistry (LaTeX)')}
+            </option>
           </NativeSelect>
         </div>
       )}
+      {kind === 'string' && (
+        <Suspense fallback={null}>
+          <PatternRule node={node} label={label} onChange={onChange} />
+        </Suspense>
+      )}
       {(kind === 'number' || kind === 'integer') && [
-        number('minimum', 'Smallest', false),
-        number('maximum', 'Largest', false),
+        number('minimum', t('ed.dataPanel.smallest', 'Smallest'), false),
+        number('maximum', t('ed.dataPanel.largest', 'Largest'), false),
       ]}
-      {kind === 'number' && number('decimals', 'Decimals at most')}
+      {kind === 'number' &&
+        number('decimals', t('ed.dataPanel.decimalsAtMost', 'Decimals at most'))}
       {(kind === 'array' || kind === 'list') && [
-        number('minItems', 'Fewest rows'),
-        number('maxItems', 'Most rows'),
+        number('minItems', t('ed.dataPanel.fewestRows', 'Fewest rows')),
+        number('maxItems', t('ed.dataPanel.mostRows', 'Most rows')),
       ]}
       {(kind === 'array' || kind === 'list') && (
         <div className="col-span-2 grid gap-0.5 text-xs">
-          Unique
+          {t('ed.dataPanel.unique', 'Unique')}
           <NativeSelect
-            aria-label={`Unique values in ${label}`}
+            aria-label={t('ed.dataPanel.uniqueValuesIn', 'Unique values in {label}', { label })}
             className="h-7 text-xs"
             value={node.uniqueBy ?? ''}
             onChange={(event) => put('uniqueBy', event.target.value || undefined)}
           >
-            <option value="">Repeats allowed</option>
-            {kind === 'list' && <option value=".">Every value differs</option>}
+            <option value="">{t('ed.dataPanel.repeatsAllowed', 'Repeats allowed')}</option>
+            {kind === 'list' && (
+              <option value=".">
+                {t('ed.dataPanel.everyValueDiffers', 'Every value differs')}
+              </option>
+            )}
             {itemFields.map((field) => (
               <option key={field} value={field}>
-                Every {field} differs
+                {t('ed.dataPanel.everyDiffers', 'Every {field} differs', { field })}
               </option>
             ))}
           </NativeSelect>
@@ -280,9 +308,9 @@ function Rules({
       )}
       {(kind === 'string' || kind === 'integer' || kind === 'number') && (
         <div className="col-span-2 grid gap-0.5 text-xs">
-          Allowed values (comma separated)
+          {t('ed.dataPanel.allowedValuesCommaSeparated', 'Allowed values (comma separated)')}
           <Input
-            aria-label={`Allowed values of ${label}`}
+            aria-label={t('ed.dataPanel.allowedValuesOf', 'Allowed values of {label}', { label })}
             className="h-7 text-xs"
             defaultValue={(node.enum ?? []).join(', ')}
             key={`enum-${(node.enum ?? []).join(',')}`}
@@ -299,9 +327,9 @@ function Rules({
         </div>
       )}
       <div className="col-span-2 grid gap-0.5 text-xs">
-        Message when wrong
+        {t('ed.dataPanel.messageWhenWrong', 'Message when wrong')}
         <Input
-          aria-label={`Message for ${label}`}
+          aria-label={t('ed.dataPanel.messageFor', 'Message for {label}', { label })}
           className="h-7 text-xs"
           defaultValue={node.message ?? ''}
           key={`m-${node.message ?? ''}`}
@@ -341,7 +369,7 @@ export function SampleEditor() {
       return;
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      setProblem('Sample data is an object, in braces.');
+      setProblem(t('ed.dataPanel.sampleDataIsAn', 'Sample data is an object, in braces.'));
       return;
     }
     const done = current
@@ -352,15 +380,15 @@ export function SampleEditor() {
     if (done) {
       setProblem(null);
       setDraft(null);
-      announce('Sample data applied');
+      announce(t('ed.dataPanel.sampleDataApplied', 'Sample data applied'));
     }
   };
   return (
-    <section className="grid gap-2" aria-label="Sample data">
-      <h3 className="text-sm font-semibold">Sample data</h3>
+    <section className="grid gap-2" aria-label={t('ed.dataPanel.sampleData', 'Sample data')}>
+      <h3 className="text-sm font-semibold">{t('ed.dataPanel.sampleData', 'Sample data')}</h3>
       <div className="grid gap-1">
         <label htmlFor={pickId} className="text-xs">
-          Preview with
+          {t('ed.dataPanel.previewWith', 'Preview with')}
         </label>
         <NativeSelect
           id={pickId}
@@ -368,7 +396,7 @@ export function SampleEditor() {
           value={current?.id ?? ''}
           onChange={(event) => setDataSet(event.target.value || null)}
         >
-          <option value="">Default sample</option>
+          <option value="">{t('ed.dataPanel.defaultSample', 'Default sample')}</option>
           {sets.map((set) => (
             <option key={set.id} value={set.id}>
               {set.name}
@@ -382,19 +410,19 @@ export function SampleEditor() {
             disabled={sets.length >= 20}
             onClick={() => {
               const id = freshSetId(template);
-              const name = `Set ${sets.length + 1}`;
+              const name = t('ed.dataPanel.set', 'Set {count}', { count: sets.length + 1 });
               if (saveSets([...sets, { id, name, data: (data ?? {}) as JsonObject }])) {
                 setDataSet(id);
                 announce(`${name} made from the data shown`);
               }
             }}
           >
-            <Plus aria-hidden /> New set
+            <Plus aria-hidden /> {t('ed.dataPanel.newSet', 'New set')}
           </Button>
           {current && (
             <>
               <Input
-                aria-label="Set name"
+                aria-label={t('ed.dataPanel.setName', 'Set name')}
                 className="h-8 w-28 text-xs"
                 defaultValue={current.name}
                 key={current.id + current.name}
@@ -412,14 +440,14 @@ export function SampleEditor() {
                   if (saveSets(sets.filter((set) => set.id !== current.id))) setDataSet(null);
                 }}
               >
-                <Trash2 aria-hidden /> Delete set
+                <Trash2 aria-hidden /> {t('ed.dataPanel.deleteSet', 'Delete set')}
               </Button>
             </>
           )}
         </div>
       </div>
       <textarea
-        aria-label="Sample data JSON"
+        aria-label={t('ed.dataPanel.sampleDataJson', 'Sample data JSON')}
         spellCheck={false}
         className="h-48 w-full resize-y rounded-md border bg-surface p-2 font-mono text-xs"
         value={value}
@@ -433,19 +461,19 @@ export function SampleEditor() {
         disabled={value === text}
         onClick={apply}
       >
-        Apply sample data
+        {t('ed.dataPanel.applySampleData', 'Apply sample data')}
       </Button>
       {template.dataSchema && (
         <div aria-live="polite">
           {problems.length === 0 ? (
             <p className="text-xs text-fg-muted" data-testid="data-ok">
-              The sample data meets every rule.
+              {t('ed.dataPanel.theSampleDataMeets', 'The sample data meets every rule.')}
             </p>
           ) : (
             <ul
               className="grid gap-0.5 text-xs"
               data-testid="data-problems"
-              aria-label="Problems in the sample data"
+              aria-label={t('ed.dataPanel.problemsInTheSample', 'Problems in the sample data')}
             >
               {problems.map((p) => (
                 <li key={`${p.path}-${p.code}`} data-code={p.code} data-path={p.path}>
@@ -481,7 +509,11 @@ function CheckSets() {
   const check = async () => {
     setBusy(true);
     const all = [
-      { id: '', name: 'Default sample', data: template.sampleData ?? {} },
+      {
+        id: '',
+        name: t('ed.dataPanel.defaultSample', 'Default sample'),
+        data: template.sampleData ?? {},
+      },
       ...(template.sampleSets ?? []),
     ];
     const found: SetResult[] = [];
@@ -511,20 +543,24 @@ function CheckSets() {
     announce(
       failing
         ? `${failing} of ${found.length} sets have problems`
-        : `All ${found.length} sets pass`,
+        : t('ed.dataPanel.allSetsPass', 'All {count} sets pass', { count: found.length }),
     );
   };
   return (
     <div className="grid gap-1">
       <Button variant="outline" size="sm" className="w-fit" disabled={busy} onClick={check}>
-        Check every set
+        {t('ed.dataPanel.checkEverySet', 'Check every set')}
       </Button>
       {results && (
-        <table className="text-xs" aria-label="Sample set results" data-testid="set-results">
+        <table
+          className="text-xs"
+          aria-label={t('ed.dataPanel.sampleSetResults', 'Sample set results')}
+          data-testid="set-results"
+        >
           <tbody>
             {results.map((r) => (
               <tr key={r.id || 'default'} data-set={r.id || 'default'}>
-                <th scope="row" className="pr-2 text-left font-normal">
+                <th scope="row" className="pe-2 text-left font-normal">
                   {r.name}
                 </th>
                 <td className={r.problems || r.error ? 'text-danger' : 'text-fg-muted'}>
@@ -559,8 +595,8 @@ export function CalculationsEditor() {
   const computed = template.computed ?? {};
   const save = (next: Record<string, string>) => run((t) => setTemplateData(t, { computed: next }));
   return (
-    <section className="grid gap-2" aria-label="Calculations">
-      <h3 className="text-sm font-semibold">Calculations</h3>
+    <section className="grid gap-2" aria-label={t('ed.dataPanel.calculations', 'Calculations')}>
+      <h3 className="text-sm font-semibold">{t('ed.dataPanel.calculations', 'Calculations')}</h3>
       <ul className="grid gap-1">
         {Object.entries(computed).map(([key, source]) => {
           const result = values.get(key);
@@ -568,12 +604,12 @@ export function CalculationsEditor() {
             <li
               key={key}
               className="grid gap-0.5 rounded-md border p-1.5"
-              aria-label={`Calculation ${key}`}
+              aria-label={t('ed.dataPanel.calculation', 'Calculation {key}', { key })}
             >
               <div className="flex items-center gap-1">
                 <span className="font-mono text-xs">{key} =</span>
                 <Input
-                  aria-label={`Expression of ${key}`}
+                  aria-label={t('ed.dataPanel.expressionOf', 'Expression of {key}', { key })}
                   className="h-7 min-w-0 flex-1 font-mono text-xs"
                   defaultValue={source}
                   key={source}
@@ -591,7 +627,7 @@ export function CalculationsEditor() {
                   variant="ghost"
                   size="icon"
                   className="size-7"
-                  aria-label={`Remove ${key}`}
+                  aria-label={t('ed.dataPanel.remove2', 'Remove {key}', { key })}
                   onClick={() => {
                     const { [key]: _, ...rest } = computed;
                     save(rest);
@@ -614,15 +650,15 @@ export function CalculationsEditor() {
       </ul>
       <div className="grid gap-1">
         <Input
-          aria-label="New calculation name"
-          placeholder="total"
+          aria-label={t('ed.dataPanel.newCalculationName', 'New calculation name')}
+          placeholder={t('ed.dataPanel.total', 'total')}
           className="h-7 font-mono text-xs"
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
         <Input
-          aria-label="New calculation expression"
-          placeholder="subtotal + tax"
+          aria-label={t('ed.dataPanel.newCalculationExpression', 'New calculation expression')}
+          placeholder={t('ed.dataPanel.subtotalTax', 'subtotal + tax')}
           className="h-7 font-mono text-xs"
           value={expression}
           onChange={(event) => setExpression(event.target.value)}
@@ -634,7 +670,8 @@ export function CalculationsEditor() {
           className="w-fit"
           onClick={() => {
             const found =
-              (Object.hasOwn(computed, name) && 'That name is taken.') ||
+              (Object.hasOwn(computed, name) &&
+                t('ed.dataPanel.thatNameIsTaken', 'That name is taken.')) ||
               calculationProblem(name, expression);
             if (found) {
               setProblem(found);
@@ -647,7 +684,7 @@ export function CalculationsEditor() {
             }
           }}
         >
-          <Plus aria-hidden /> Add calculation
+          <Plus aria-hidden /> {t('ed.dataPanel.addCalculation', 'Add calculation')}
         </Button>
       </div>
     </section>

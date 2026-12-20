@@ -1,0 +1,42 @@
+[
+  {
+    "name": "eventId",
+    "type": "text",
+    "label": "Event ID"
+  },
+  {
+    "name": "type",
+    "type": "text",
+    "label": "Event"
+  },
+  {
+    "name": "jobId",
+    "type": "text",
+    "label": "Job ID"
+  },
+  {
+    "name": "templateId",
+    "type": "text",
+    "label": "Template ID"
+  },
+  {
+    "name": "records",
+    "type": "number",
+    "label": "Records"
+  },
+  {
+    "name": "pages",
+    "type": "number",
+    "label": "Pages"
+  },
+  {
+    "name": "code",
+    "type": "text",
+    "label": "Failure code"
+  },
+  {
+    "name": "createdAt",
+    "type": "date",
+    "label": "When"
+  }
+]

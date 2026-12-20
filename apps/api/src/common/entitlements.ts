@@ -16,20 +16,24 @@ interface PlanRules {
 
 /** `liveKeys`: billed `sk_live_` keys; without it only free, watermarked test keys. */
 export type Feature = 'liveKeys';
-/** `jobRecords`: records one job may have. */
-export type Limit = 'jobRecords';
+/**
+ * `jobRecords`: records one job may have. `mailPerDay`: delivery mail recipients a day (adr/0169),
+ * which keeps one workspace from hurting the sender's reputation for everyone. `assistantPerDay`:
+ * template assistant turns a day (adr/0171), which bounds what a workspace's model use costs.
+ */
+export type Limit = 'jobRecords' | 'mailPerDay' | 'assistantPerDay';
 
-const paid = (jobRecords: number): PlanRules => ({
+const paid = (jobRecords: number, mailPerDay: number, assistantPerDay: number): PlanRules => ({
   features: new Set(['liveKeys']),
-  limits: { jobRecords },
+  limits: { jobRecords, mailPerDay, assistantPerDay },
 });
 
 const RULES: Readonly<Record<Plan, PlanRules>> = {
-  free: { features: new Set(), limits: { jobRecords: 100 } },
-  starter: paid(1_000),
-  pro: paid(10_000),
-  business: paid(10_000),
-  enterprise: paid(10_000),
+  free: { features: new Set(), limits: { jobRecords: 100, mailPerDay: 50, assistantPerDay: 20 } },
+  starter: paid(1_000, 500, 200),
+  pro: paid(10_000, 2_000, 1_000),
+  business: paid(10_000, 10_000, 5_000),
+  enterprise: paid(10_000, 10_000, 5_000),
 };
 
 /** The workspace's plan; `free` when it has none yet. */

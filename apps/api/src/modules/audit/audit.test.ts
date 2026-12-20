@@ -33,9 +33,15 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/templates/:templateId/check': 'none: design check',
   // A dry run: lays out the sample data sets with the published version and the draft.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/regression': 'none: regression check',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/assistant':
+    'none: assistant (the studio applies its commands)',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/public-links': 'public_link.created',
+  'DELETE /v1/workspaces/:workspaceId/public-links/:linkId': 'public_link.revoked',
+  // Like generating from a template: usage and ledger.
+  'POST /v1/public/forms/:token/pdf': 'none: usage and ledger',
   'POST /v1/admin/workspaces/:workspaceId/credits': 'credits.granted',
   'POST /v1/workspaces/:workspaceId/jobs': 'job.started',
   'PATCH /v1/workspaces/:workspaceId/settings': 'workspace.settings_changed',
@@ -60,8 +66,29 @@ const AUDITED: Record<string, string> = {
   // Like generating from a template: usage and ledger; a dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/html/render': 'none: usage and ledger',
   'POST /v1/workspaces/:workspaceId/html/validate': 'none: dry run',
+  'POST /v1/workspaces/:workspaceId/spreadsheets/read': 'none: dry run',
+  'POST /v1/workspaces/:workspaceId/schedules': 'schedule.created',
+  'PATCH /v1/workspaces/:workspaceId/schedules/:scheduleId': 'schedule.updated',
+  'DELETE /v1/workspaces/:workspaceId/schedules/:scheduleId': 'schedule.deleted',
+  // Starts a job, audited as job.started.
+  'POST /v1/workspaces/:workspaceId/schedules/:scheduleId/run': 'job.started',
   // A dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
+  'PUT /v1/admin/workspaces/:workspaceId/plan': 'workspace.plan_changed',
+  'PUT /v1/workspaces/:workspaceId/billing/account': 'billing.account_updated',
+  'POST /v1/workspaces/:workspaceId/billing/checkouts': 'billing.checkout_started',
+  'POST /v1/workspaces/:workspaceId/billing/renew': 'billing.checkout_started',
+  'POST /v1/workspaces/:workspaceId/billing/cancel': 'billing.canceled',
+  'POST /v1/workspaces/:workspaceId/billing/resume': 'billing.resumed',
+  // The mock payment page (adr/0167): the outcome is audited as billing.payment_* by the listener.
+  'POST /v1/billing/mock-checkouts/:id': 'billing.payment_succeeded or billing.payment_failed',
+  'POST /v1/workspaces/:workspaceId/delivery-targets': 'delivery_target.created',
+  'PATCH /v1/workspaces/:workspaceId/delivery-targets/:targetId': 'delivery_target.updated',
+  'DELETE /v1/workspaces/:workspaceId/delivery-targets/:targetId': 'delivery_target.deleted',
+  // Sends a test; only the target's last error and use change.
+  'POST /v1/workspaces/:workspaceId/delivery-targets/:targetId/test': 'none: a test send',
+  // A mail recipient's own choice, kept in mail_suppression (adr/0169).
+  'POST /v1/public/unsubscribe/:token': 'none: recipient unsubscribed',
   // Anonymous performance samples, not workspace data (adr/0152).
   'POST /v1/rum': 'none: performance samples',
 };
