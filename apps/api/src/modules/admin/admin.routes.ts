@@ -7,12 +7,15 @@ import {
   AdminSearch,
   AdminWorkspace,
   AdminWorkspaceParams,
+  LicenceInfo,
   PlanChange,
   PlanSchema,
   ReportDecision,
   ReportParams,
   ReportQuery,
   SuspensionBody,
+  UsageReport,
+  UsageReportQuery,
   UserHit,
   WorkspaceHit,
 } from './admin.schema';
@@ -22,6 +25,12 @@ import { adminService } from './admin.service';
 const staff = { role: 'admin', detail: { hide: true } } as const;
 
 export const adminRoutes = routes('/v1/admin', { tag: 'Admin' })
+  .get('/licence', () => adminService.licence(), { ...staff, response: LicenceInfo })
+  .get('/usage-report', ({ query }) => adminService.usageReport(query.month), {
+    ...staff,
+    query: UsageReportQuery,
+    response: UsageReport,
+  })
   .get('/workspaces', ({ query }) => adminService.workspaces(query.q), {
     ...staff,
     query: AdminSearch,

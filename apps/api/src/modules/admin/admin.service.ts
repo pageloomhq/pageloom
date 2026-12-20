@@ -8,14 +8,16 @@ import {
   member,
   organization,
   template,
+  usageEvent,
   user,
   workspaceSettings,
   workspaceSuspension,
 } from '@pageloom/db';
-import { and, asc, count, desc, eq, gt, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lt, or, sql } from 'drizzle-orm';
 import { currentUser, NotFoundException, type Static, transaction, withTenant } from 'temenos';
 import { audit } from '../../common/audit';
 import { type Plan, planOf } from '../../common/entitlements';
+import { licenceState } from '../../common/licence';
 import { suspensionOf } from '../../common/suspension';
 import { db } from '../../database/db';
 import type { AuditQuery } from '../audit/audit.schema';
@@ -75,6 +77,69 @@ async function looked(workspaceId: string, action: string, target: { type: strin
 const withoutUrl = <T extends { url?: string }>({ url: _url, ...job }: T) => job;
 
 export const adminService = {
+  /** The deployment's licence state (adr/0190). */
+  async licence() {
+    const state = await licenceState();
+    const l = state.licence;
+    return {
+      ...state,
+      licence: l
+        ? {
+            id: l.id,
+            customer: l.customer,
+            plan: l.plan,
+            issuedAt: l.issuedAt,
+            expiresAt: l.expiresAt,
+          }
+        : null,
+    };
+  },
+
+  /**
+   * Counts of one UTC month across every workspace: what a self-hosted customer sends us (adr/0190).
+   * Usage events are per workspace (row-level security), so each workspace is read as itself.
+   */
+  async usageReport(month: string) {
+    const from = new Date(`${month}-01T00:00:00Z`);
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 1));
+    const workspaces = await db.select({ id: organization.id }).from(organization);
+    let active = 0;
+    let documents = 0;
+    let pages = 0;
+    let testDocuments = 0;
+    for (const { id } of workspaces) {
+      const [row] = await withTenant(id, () =>
+        transaction(() =>
+          db
+            .select({
+              live: sql<number>`count(*) filter (where not ${usageEvent.test})::int`,
+              test: sql<number>`count(*) filter (where ${usageEvent.test})::int`,
+              pages: sql<number>`coalesce(sum(${usageEvent.pages}) filter (where not ${usageEvent.test}), 0)::int`,
+            })
+            .from(usageEvent)
+            .where(and(gte(usageEvent.createdAt, from), lt(usageEvent.createdAt, to))),
+        ),
+      );
+      if (!row || row.live + row.test === 0) continue;
+      active += 1;
+      documents += row.live;
+      testDocuments += row.test;
+      pages += row.pages;
+    }
+    const report = {
+      month,
+      licenceId: (await licenceState()).licence?.id ?? null,
+      workspaces: active,
+      documents,
+      pages,
+      testDocuments,
+      generatedAt: new Date().toISOString(),
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(report));
+    const digest = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+    return { ...report, digest };
+  },
+
   /** Workspaces whose name, slug or ID matches, or that a matching user belongs to. */
   async workspaces(q: string): Promise<Static<typeof WorkspaceHit>[]> {
     const like = contains(q.trim());

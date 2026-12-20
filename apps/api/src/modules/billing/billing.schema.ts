@@ -98,6 +98,10 @@ export const BillingError = errors({
   BILLING_ACCOUNT_NEEDED: [409, 'Set the billing country first.'],
   ALREADY_ON_PLAN: [409, 'The workspace is already on this plan.'],
   PLAN_BY_CONTRACT: [409, "The workspace's plan is set by contract; contact us to change it."],
+  PLAN_BY_LICENCE: [
+    409,
+    'This deployment is self-hosted: plans come from its licence, not from checkout.',
+  ],
   CURRENCY_LOCKED: [
     409,
     'The workspace has a plan billed in another currency; cancel it before moving to this country.',

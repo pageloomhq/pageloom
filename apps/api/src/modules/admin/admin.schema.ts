@@ -89,6 +89,48 @@ export const ReportDecision = t.Object({
 });
 export const SuspensionBody = t.Object({ reason: t.String({ minLength: 1, maxLength: 500 }) });
 
+/** The deployment's licence (adr/0190); never the licence text. */
+export const LicenceInfo = t.Object({
+  mode: t.Union([t.Literal('cloud'), t.Literal('self-hosted')]),
+  status: t.Union([
+    t.Literal('cloud'),
+    t.Literal('missing'),
+    t.Literal('invalid'),
+    t.Literal('active'),
+    t.Literal('grace'),
+    t.Literal('expired'),
+  ]),
+  licence: t.Union([
+    t.Object({
+      id: t.String(),
+      customer: t.String(),
+      plan: t.String(),
+      issuedAt: t.String(),
+      expiresAt: t.String(),
+    }),
+    t.Null(),
+  ]),
+  problem: t.Union([t.String(), t.Null()]),
+  readOnlyFrom: t.Union([t.String(), t.Null()]),
+});
+
+export const UsageReportQuery = t.Object({
+  month: t.String({ pattern: '^\\d{4}-(0[1-9]|1[0-2])$', description: 'YYYY-MM (UTC)' }),
+});
+
+/** Counts only: no names, templates or data, so it can be sent to us as it is (adr/0190). */
+export const UsageReport = t.Object({
+  month: t.String(),
+  licenceId: t.Union([t.String(), t.Null()]),
+  workspaces: t.Integer(),
+  documents: t.Integer(),
+  pages: t.Integer(),
+  testDocuments: t.Integer(),
+  generatedAt: t.String(),
+  /** SHA-256 of the other fields as canonical JSON, to spot a changed file. */
+  digest: t.String(),
+});
+
 export const AdminWorkspaceParams = t.Object({ workspaceId: t.String({ maxLength: 100 }) });
 export const AdminJobParams = t.Object({
   workspaceId: t.String({ maxLength: 100 }),
