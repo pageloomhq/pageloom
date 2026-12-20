@@ -1,0 +1,15 @@
+{
+  "url": "/v1/workspaces/{{connection.workspaceId}}/jobs",
+  "method": "POST",
+  "body": {
+    "templateId": "{{parameters.templateId}}",
+    "environment": "production",
+    "output": "{{ifempty(parameters.output; 'zip')}}",
+    "records": "{{parameters.records}}",
+    "fileName": "{{ifempty(parameters.fileName; undefined)}}",
+    "deliverTo": "{{ifempty(parameters.deliverTo; undefined)}}"
+  },
+  "response": {
+    "output": "{{body}}"
+  }
+}

@@ -10,7 +10,7 @@ import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
 import { adminRoutes } from './modules/admin/admin.routes';
-import { apiKeysRoutes } from './modules/api-keys/api-keys.routes';
+import { apiKeysRoutes, currentKeyRoutes } from './modules/api-keys/api-keys.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
@@ -72,6 +72,7 @@ export const app = createApp({
   .use(auditRoutes)
   .use(webhooksRoutes)
   .use(apiKeysRoutes)
+  .use(currentKeyRoutes)
   .use(assetsRoutes)
   .use(fontsRoutes)
   .use(designCheckRoutes)

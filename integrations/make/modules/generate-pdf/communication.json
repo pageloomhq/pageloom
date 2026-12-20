@@ -1,0 +1,17 @@
+{
+  "url": "/v1/workspaces/{{connection.workspaceId}}/templates/{{parameters.templateId}}/generate",
+  "method": "POST",
+  "body": {
+    "data": "{{parameters.data}}",
+    "environment": "{{ifempty(parameters.environment; 'production')}}",
+    "fileName": "{{ifempty(parameters.fileName; undefined)}}"
+  },
+  "type": "binary",
+  "response": {
+    "output": {
+      "fileName": "{{ifempty(parameters.fileName; 'document')}}.pdf",
+      "data": "{{body}}",
+      "pages": "{{headers['x-pageloom-pages']}}"
+    }
+  }
+}

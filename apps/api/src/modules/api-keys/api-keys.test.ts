@@ -75,6 +75,19 @@ describe.skipIf(!hasDatabase)('api keys', () => {
     expect(list[0].key).toBeUndefined();
     // Only the hash is stored.
     expect(JSON.stringify(list)).not.toContain(key.key);
+    // The key tells an integration which workspace it works in.
+    const me = await withKey(key.key, '/v1/key');
+    expect(me.status).toBe(200);
+    expect(await json(me)).toMatchObject({
+      keyId: key.id,
+      name: 'CI',
+      workspaceId: ann.workspaceId,
+      scopes: ['read', 'generate'],
+      test: true,
+    });
+    const session = await ann.call('/v1/key');
+    expect((await json(session)).code).toBe('NOT_A_KEY');
+    expect((await withKey('sk_test_nope', '/v1/key')).status).toBe(401);
   });
 
   it('generates free, marked PDFs with a test key', async () => {

@@ -1,0 +1,6 @@
+{
+  "type": "instant_trigger",
+  "label": "Watch finished bulk jobs",
+  "description": "Starts when a bulk job succeeds or fails.",
+  "webhook": "job-finished"
+}

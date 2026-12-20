@@ -1,0 +1,6 @@
+{
+  "type": "action",
+  "label": "Start a bulk job",
+  "description": "Makes many PDFs from a list of records.",
+  "connection": "api-key"
+}

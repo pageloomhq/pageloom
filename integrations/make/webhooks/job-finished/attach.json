@@ -1,0 +1,14 @@
+{
+  "url": "/v1/workspaces/{{connection.workspaceId}}/webhooks",
+  "method": "POST",
+  "body": {
+    "url": "{{webhook.url}}",
+    "description": "Make: bulk job finished",
+    "events": ["job.succeeded", "job.failed"]
+  },
+  "response": {
+    "data": {
+      "externalHookId": "{{body.id}}"
+    }
+  }
+}

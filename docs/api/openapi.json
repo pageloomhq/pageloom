@@ -27283,11 +27283,10 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "Response for status 404",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Not found",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -27308,7 +27307,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_FOUND",
+                      "const": "NOT_A_KEY",
                       "type": "string"
                     },
                     "requestId": {
@@ -27790,11 +27789,10 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "Response for status 404",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Not found",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -27815,7 +27813,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_FOUND",
+                      "const": "NOT_A_KEY",
                       "type": "string"
                     },
                     "requestId": {
@@ -28304,11 +28302,10 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "Response for status 404",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Not found",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -28329,7 +28326,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_FOUND",
+                      "const": "NOT_A_KEY",
                       "type": "string"
                     },
                     "requestId": {
@@ -28817,11 +28814,10 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "Response for status 404",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Not found",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -28842,7 +28838,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_FOUND",
+                      "const": "NOT_A_KEY",
                       "type": "string"
                     },
                     "requestId": {
@@ -29410,11 +29406,10 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "Response for status 404",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Not found",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -29435,7 +29430,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_FOUND",
+                      "const": "NOT_A_KEY",
                       "type": "string"
                     },
                     "requestId": {
@@ -29564,6 +29559,216 @@
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdApi-keysByKeyIdRenew"
+      }
+    },
+    "/v1/key": {
+      "get": {
+        "tags": [
+          "API keys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "The API key this request carries: its workspace, scopes and whether it is a test key. Integrations call it to test a connection.",
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "keyId",
+                    "name",
+                    "workspaceId",
+                    "workspaceName",
+                    "scopes",
+                    "test"
+                  ],
+                  "properties": {
+                    "keyId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "workspaceId": {
+                      "type": "string"
+                    },
+                    "workspaceName": {
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "test": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "NOT_A_KEY",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "KEY_INACTIVE",
+                        "TOO_MANY_KEYS"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1Key"
       }
     },
     "/v1/workspaces/{workspaceId}/assets": {

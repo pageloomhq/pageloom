@@ -1,0 +1,16 @@
+[
+  {
+    "name": "apiUrl",
+    "type": "url",
+    "label": "API address",
+    "required": true,
+    "help": "The address of your Pageloom API, such as https://api.example.com."
+  },
+  {
+    "name": "apiKey",
+    "type": "password",
+    "label": "API key",
+    "required": true,
+    "help": "An sk_live_ or sk_test_ key from API keys in the Pageloom studio."
+  }
+]

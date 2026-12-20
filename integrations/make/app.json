@@ -1,0 +1,7 @@
+{
+  "name": "pageloom",
+  "label": "Pageloom",
+  "version": "0.1.0",
+  "description": "Make PDFs from Pageloom templates and react when bulk jobs finish.",
+  "note": "Make custom app (build item 5.3c, adr/0170). Not published yet: import with Make's app SDK once hosting is live."
+}

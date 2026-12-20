@@ -1,9 +1,10 @@
 // API keys of a workspace (build item 3.5 part B, adr/0141). The key is shown once; only its SHA-256
 // hash is stored. A key acts for the member who made it, within its scopes.
-import { apiKey } from '@pageloom/db';
+import { apiKey, organization } from '@pageloom/db';
 import { generateApiKey } from '@temenosjs/api-keys';
 import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
 import { currentTenant, NotFoundException, type Static, transaction } from 'temenos';
+import { keyOf } from '../../common/api-key';
 import { audit } from '../../common/audit';
 import { can } from '../../common/entitlements';
 import { db } from '../../database/db';
@@ -63,6 +64,33 @@ async function insertKey(
 }
 
 export const apiKeysService = {
+  /**
+   * The key this request carries and its workspace: how Zapier, Make and n8n test a connection
+   * and learn the workspace (adr/0170). A browser session has no key: 404.
+   */
+  async current() {
+    const key = keyOf();
+    if (!key?.tenant || !key.id) throw ApiKeyError.NOT_A_KEY();
+    const [workspace] = await db
+      .select({ name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, key.tenant));
+    const [row] = await transaction(() =>
+      db
+        .select({ name: apiKey.name })
+        .from(apiKey)
+        .where(eq(apiKey.id, key.id as string)),
+    );
+    return {
+      keyId: key.id,
+      name: row?.name ?? '',
+      workspaceId: key.tenant,
+      workspaceName: workspace?.name ?? '',
+      scopes: [...(key.scopes ?? [])],
+      test: key.data?.test === true,
+    };
+  },
+
   async create(
     userId: string,
     body: Static<typeof NewApiKey>,
