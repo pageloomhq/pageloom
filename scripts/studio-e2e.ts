@@ -2175,6 +2175,18 @@ try {
       await page.keyboard.type('ha ');
       await page.evaluate(() => navigator.clipboard.writeText('$\\sqrt{2}$'));
       await page.keyboard.press('Control+v');
+      // MathML as Word copies it (plain text with the mml prefix) is read by the HTML importer.
+      await page.evaluate(() =>
+        navigator.clipboard.writeText(
+          '<mml:math xmlns:mml="http://www.w3.org/1998/Math/MathML"><mml:mfrac><mml:mi>a</mml:mi><mml:mi>b</mml:mi></mml:mfrac></mml:math>',
+        ),
+      );
+      await page.keyboard.press('Control+v');
+      await page.waitForFunction(
+        () =>
+          (document.querySelector('[data-formula-mathml]')?.innerHTML.match(/<mfrac>/g) ?? [])
+            .length === 2,
+      );
       // Keystroke to screen in the formula editor: reported, as for text.
       await page.evaluate(() => performance.clearMarks('pageloom:formula.keystroke'));
       await page.keyboard.type('+x+y+z', { delay: 90 });
@@ -2224,8 +2236,61 @@ try {
       await saved();
       const [latex] = await formulas();
       const expected =
-        '\\frac{1}{2}\\vec{v}+\\begin{vmatrix} a & b & {} \\\\ {} & {} & {} \\end{vmatrix}\\alpha\\sqrt{2}';
+        '\\frac{1}{2}\\vec{v}+\\begin{vmatrix} a & b & {} \\\\ {} & {} & {} \\end{vmatrix}\\alpha\\sqrt{2}\\frac{a}{b}';
       if (latex !== expected) throw new Error(`formula: ${latex}`);
+      // Chemistry: the caret steps over tokens, the palette and the periodic table insert source.
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('/formula');
+      await input.press('Enter');
+      await sheet.waitFor();
+      await editor.getByRole('radio', { name: 'Chemistry' }).click();
+      const chem = editor.getByRole('textbox', { name: 'Chemistry' });
+      await chem.waitFor();
+      await page.keyboard.type('2H2 + O2');
+      await editor.getByRole('button', { name: /Arrow with conditions/ }).click();
+      await page.keyboard.type('2H2O');
+      const caretAt = () => chem.evaluate((el) => (el as HTMLInputElement).selectionStart);
+      for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+      const afterArrow = await chem.evaluate((el) =>
+        (el as HTMLInputElement).value.indexOf('2H2O'),
+      );
+      if ((await caretAt()) !== afterArrow) throw new Error(`chem caret ${await caretAt()}`);
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      const arrowAt = await chem.evaluate((el) => (el as HTMLInputElement).value.indexOf('->'));
+      if ((await caretAt()) !== arrowAt) throw new Error(`chem arrow step ${await caretAt()}`);
+      await page.keyboard.press('End');
+      await editor.getByRole('tab', { name: 'Elements' }).click();
+      await editor.getByRole('button', { name: 'Fe, 26' }).click();
+      await editor.getByRole('tab', { name: 'States' }).click();
+      await editor.getByRole('button', { name: '(s), Solid' }).click();
+      await editor.locator('[data-chem-preview] img').waitFor();
+      await editor
+        .locator('[data-formula-status]')
+        .filter({ hasText: 'Chemistry formula' })
+        .waitFor();
+      if (process.env.STUDIO_SHOTS) {
+        await editor.screenshot({ path: join(process.env.STUDIO_SHOTS, 'chemistry-editor.png') });
+      }
+      await chem.press('Enter');
+      await saved();
+      const chemistry = await page.evaluate(
+        async ([w, t]) => {
+          const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+          const body = (await response.json()) as {
+            draft: {
+              sections: { body: { runs?: { r: string; mode?: string; latex?: string }[] }[] }[];
+            };
+          };
+          return body.draft.sections[0]?.body
+            .flatMap((b) => b.runs ?? [])
+            .find((r) => r.r === 'formula' && r.mode === 'chem')?.latex;
+        },
+        [workspaceId, templateId] as const,
+      );
+      if (chemistry !== '2H2 + O2 ->[\\Delta][Pt] 2H2OFe(s)')
+        throw new Error(`chemistry: ${chemistry}`);
       // A formula block: the properties panel opens the same editor in a dialog.
       await page.getByRole('tab', { name: 'Add' }).click();
       await page.getByRole('button', { name: 'Add Formula' }).click();
