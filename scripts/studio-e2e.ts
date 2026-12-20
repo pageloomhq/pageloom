@@ -3861,6 +3861,65 @@ try {
     await page.waitForURL('**/w/*/templates');
   });
 
+  await journey(
+    'compares two published versions block by block and page by page',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const templateId = await page.evaluate(async (w) => {
+        const call = (path: string, method: string, body?: unknown) =>
+          fetch(`/v1/workspaces/${w}${path}`, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            ...(body !== undefined && { body: JSON.stringify(body) }),
+          }).then((r) => r.json());
+        const paragraph = (text: string) => ({
+          formatVersion: 2,
+          fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+          sections: [
+            {
+              id: 's1',
+              page: { size: 'A4', margins: { top: 56, right: 56, bottom: 56, left: 56 } },
+              body: [{ id: 'terms', t: 'paragraph', runs: [{ r: 'text', text }] }],
+            },
+          ],
+        });
+        const made = await call('/templates', 'POST', {
+          name: 'Versioned terms',
+          template: paragraph('Pay within 30 days.'),
+        });
+        if (!made.id) throw new Error(JSON.stringify(made).slice(0, 300));
+        await call(`/templates/${made.id}/publish`, 'POST');
+        await call(`/templates/${made.id}/draft`, 'PUT', {
+          template: paragraph('Pay within 14 days.'),
+          revision: 1,
+        });
+        await call(`/templates/${made.id}/publish`, 'POST');
+        return made.id as string;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+      await page.getByRole('button', { name: 'Compare versions' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Compare versions' });
+      const changes = dialog.getByTestId('version-changes');
+      await changes.getByText('Pay within 30 days.').waitFor();
+      await changes.getByText('Pay within 14 days.').waitFor();
+      await dialog
+        .getByTestId('pages-summary')
+        .getByText('1 of 1 page print differently.')
+        .waitFor();
+      await dialog.getByLabel('Differences').check();
+      await dialog
+        .getByRole('img', { name: 'Page 1 with the differences marked in red' })
+        .waitFor();
+      await axeOn(page, '[role="dialog"]', 'version compare');
+      await page.keyboard.press('Escape');
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
   await journey('translates the invoice into German and previews a page', page, async () => {
     await page.getByRole('link', { name: 'Invoice', exact: true }).first().click();
     await page.getByRole('link', { name: 'Open editor' }).click();
