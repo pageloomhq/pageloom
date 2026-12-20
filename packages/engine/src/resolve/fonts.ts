@@ -32,6 +32,8 @@ export interface DocumentFonts {
   chain: FontChain;
   /** The files of the loaded fonts, for the PDF writer. */
   data: FontData[];
+  /** A loaded font of the document by its ID, as the design check reads its glyphs' outlines. */
+  font(id: string): LoadedFont | undefined;
   /** Fonts and faces used in place of those asked for, and the conditions fonts set. */
   warnings: PageloomError[];
 }
@@ -247,6 +249,7 @@ export async function loadFonts(
       return chain;
     },
     data: [...used.values()],
+    font: (id) => (used.has(id) ? parsed.get(id) : undefined),
     warnings: warnings.list(),
   };
 }

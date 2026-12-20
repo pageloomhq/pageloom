@@ -1,5 +1,6 @@
 // The render report: what a layout did, for repro bundles, request logs and the layout inspector (adr/0059).
 import type { PageloomError } from '@pageloom/core';
+import type { DesignIssue } from '../check/design-check';
 import type { KeepIgnored } from '../contracts/pagination';
 
 export type Stage = 'resolve' | 'layout' | 'paginate' | 'displayList' | 'write';
@@ -59,6 +60,8 @@ export interface RenderReport {
   /** Fonts used in place of those asked for, conditions fonts set, and the linter's warnings. */
   warnings: PageloomError[];
   adjustments: ReportAdjustment[];
+  /** What the design check found, when it was asked for (adr/0161). */
+  design?: DesignIssue[];
   /**
    * Milliseconds in each stage, summed over the document, as the host's `clock` measured them. The engine never
    * reads the clock, so there are none unless a clock is given; they differ from run to run.

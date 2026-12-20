@@ -136,7 +136,9 @@ export function indexTemplate(template: TemplateDocument): TemplateIndex {
             insideRepeat(child, childPath(path, `children[${i}]`));
           }
         }
-        if (block.t === 'image' && !(block as { alt?: string }).alt?.trim()) {
+        // An empty description, `alt: ""`, marks a picture as decorative (adr/0161).
+        const alt = (block as { alt?: string }).alt;
+        if (block.t === 'image' && alt !== '' && !alt?.trim()) {
           index.unnamedImages.push(path);
         }
         if (block.t === 'table') {

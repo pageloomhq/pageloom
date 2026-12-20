@@ -8,6 +8,7 @@ import {
   createFontCache,
   createLayoutCache,
   createMemoryResources,
+  type DesignCheckOptions,
   type LaidOutDocument,
   layoutDocument,
   type MemoryImage,
@@ -164,12 +165,17 @@ export async function layoutVersion({
   images,
   fonts,
   pdfs,
-}: Omit<RenderRequest, 'maxPages' | 'onLaidOut'>): Promise<LaidOutDocument> {
+  designCheck,
+}: Omit<RenderRequest, 'maxPages' | 'onLaidOut'> & {
+  /** Runs the design check too (adr/0161): its results are in `report.design`. */
+  designCheck?: DesignCheckOptions;
+}): Promise<LaidOutDocument> {
   const { subsetter: _, ...shared } = await renderResources();
   return layoutDocument(template, data, {
     ...shared,
     resources: await withOwn(shared.resources, images, fonts, pdfs),
     profile,
     now,
+    ...(designCheck && { designCheck }),
   });
 }

@@ -1,7 +1,7 @@
 // Workspace-owned tables. Each has `tenant_id` (the workspace id) and a row-level security policy, so
 // a query sees only the rows of the workspace whose transaction it runs in (adr/0133).
 import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns';
-import { boolean, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { organization } from './auth';
 
 /** One row per workspace: settings that apply to all its members. */
@@ -21,6 +21,11 @@ export const workspaceSettings = pgTable(
     creditsLowAt: integer('credits_low_at').notNull().default(10),
     /** Font families every template offers first (fonts.md, brand fonts; adr/0160). */
     brandFonts: text('brand_fonts').array().notNull().default([]),
+    /**
+     * The design check's settings (adr/0161): the medium, rules turned off and thresholds; what is left
+     * out takes the engine's defaults. Checked by the API before it is stored.
+     */
+    designCheck: jsonb('design_check').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

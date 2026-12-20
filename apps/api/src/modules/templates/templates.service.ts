@@ -16,6 +16,7 @@ import { NotFoundException, type Static, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
 import { db } from '../../database/db';
+import { checkDesign, designCheckService } from '../design-check/design-check.service';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import {
   type Deployment,
@@ -265,6 +266,11 @@ export const templatesService = {
     });
   },
 
+  /** The draft as it is now. */
+  async draftOf(templateId: string): Promise<TemplateDocument> {
+    return transaction(async () => checked(JSON.parse((await row(templateId)).draft)));
+  },
+
   async get(templateId: string): Promise<Static<typeof TemplateDetail>> {
     return transaction(async () => {
       const found = await row(templateId);
@@ -306,12 +312,32 @@ export const templatesService = {
    * it was checked with and what it requires of them. Linter errors stop it; warnings do not.
    */
   async publish(templateId: string, userId: string): Promise<Static<typeof VersionSummary>> {
+    // The design check lays the draft out with its sample data, outside the transaction (adr/0161). Its
+    // errors stop publishing; a draft that cannot be laid out with its sample data is not judged.
+    const [checkedDraft, settings] = await Promise.all([
+      transaction(async () => (await row(templateId)).draft),
+      designCheckService.settings(),
+    ]);
+    const designErrors = (await checkDesign(checked(JSON.parse(checkedDraft)), settings)).design
+      .filter((issue) => issue.severity === 'error')
+      .map(({ code, message, blockId }) => ({
+        code,
+        message,
+        stage: 'template' as const,
+        ...(blockId !== undefined && { path: blockId }),
+      }));
     return transaction(async () => {
       const found = await row(templateId);
+      if (found.draft !== checkedDraft) {
+        throw TemplateError.DRAFT_CHANGED(undefined, {
+          details: { revision: found.draftRevision },
+        });
+      }
       const doc = checked(JSON.parse(found.draft));
       const problems: (PageloomError | LintIssue)[] = lint(doc).filter(
         (issue) => issue.severity === 'error',
       );
+      problems.push(...(designErrors as PageloomError[]));
       // An HTML template's blocks are made per record, so it records only the engine version.
       const { requires, errors } = isHtmlDocument(doc)
         ? { requires: { engine: engineVersion, plugins: {} }, errors: [] }
