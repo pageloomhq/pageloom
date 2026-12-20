@@ -49,7 +49,7 @@ const ENVIRONMENTS: Env[] = ['staging', 'production'];
  * (`kind: 'html'`, adr/0145) is checked by the HTML reader; it is typed as a document only to pass
  * through.
  */
-function checked(input: unknown): TemplateDocument {
+export function checked(input: unknown): TemplateDocument {
   if (isHtmlDocument(input)) {
     try {
       return checkHtmlDocument(input) as unknown as TemplateDocument;

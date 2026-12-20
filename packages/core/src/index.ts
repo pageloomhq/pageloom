@@ -19,6 +19,7 @@ export {
   setCanvasItem,
   ungroupCanvasItems,
 } from './commands/canvas';
+export { compareTemplates, type TemplateChange } from './commands/compare';
 export {
   type CreateComponentArgs,
   componentUses,

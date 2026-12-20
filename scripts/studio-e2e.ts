@@ -3776,6 +3776,55 @@ try {
     },
   );
 
+  await journey(
+    'comments on a template, resolves it, and accepts a suggested change',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Reviewed memo' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.getByRole('tab', { name: 'Review' }).click();
+      await page.getByRole('textbox', { name: 'New comment' }).fill('Who signs this memo?');
+      await page.getByRole('button', { name: 'Comment', exact: true }).click();
+      const threads = page.getByTestId('comment-threads');
+      await threads.getByText('Who signs this memo?').waitFor();
+      await threads.getByRole('button', { name: 'Resolve' }).click();
+      await page.getByRole('button', { name: 'Show resolved (1)' }).waitFor();
+
+      // Suggest a heading instead of saving it, then accept the suggestion.
+      await page.getByLabel('Suggest changes instead of saving them').check();
+      await page.getByRole('tab', { name: 'Assistant' }).click();
+      const message = page.getByRole('textbox', { name: 'Message to the assistant' });
+      await message.fill('add a heading "Approved"');
+      await message.press('Enter');
+      await expectVisible(page, 'Added the heading "Approved".');
+      await page.getByRole('tab', { name: 'Review' }).click();
+      await page.getByRole('textbox', { name: 'What your suggestion changes' }).fill('Add a title');
+      await page.getByRole('button', { name: 'Send suggestion' }).click();
+      const list = page.getByTestId('suggestions');
+      await list.getByText('Add a title').waitFor();
+      await list.getByRole('button', { name: 'Show changes' }).click();
+      await page.getByTestId('suggestion-changes').getByText('Approved').waitFor();
+      await axeOn(page, 'section[aria-label="Suggestions"]', 'review panel');
+      await list.getByRole('button', { name: 'Accept' }).click();
+      await page.getByRole('button', { name: 'Show decided (1)' }).waitFor();
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Heading: Approved' }).waitFor();
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
   await journey('translates the invoice into German and previews a page', page, async () => {
     await page.getByRole('link', { name: 'Invoice', exact: true }).first().click();
     await page.getByRole('link', { name: 'Open editor' }).click();
