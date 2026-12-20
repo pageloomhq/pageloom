@@ -88,7 +88,8 @@ async function upload<T>(path: string, form: FormData): Promise<T> {
 }
 
 export interface SessionInfo {
-  user: { id: string; name: string; email: string };
+  /** `role` is the platform role: `admin` for Pageloom staff. */
+  user: { id: string; name: string; email: string; role?: string };
 }
 
 export interface Workspace {
@@ -309,6 +310,100 @@ export const apiKeys = {
     api<ApiKey & { key: string }>(`${ws(workspaceId)}/api-keys/${keyId}/renew`, { body: {} }),
   revoke: (workspaceId: string, keyId: string) =>
     api<ApiKey>(`${ws(workspaceId)}/api-keys/${keyId}`, { method: 'DELETE' }),
+};
+
+export interface AdminWorkspaceHit {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  members: number;
+}
+
+export interface AdminUserHit {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  banned: boolean;
+  banReason: string | null;
+  twoFactorEnabled: boolean;
+  createdAt: string;
+  workspaces: { id: string; name: string; role: string }[];
+}
+
+export interface AdminJob {
+  id: string;
+  templateId: string;
+  version: number;
+  output: string;
+  status: string;
+  records: number;
+  done: number;
+  fileName: string;
+  pages: number | null;
+  error: Record<string, unknown> | null;
+  test: boolean;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface AdminWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+  createdAt: string;
+  plan: string;
+  requireTwoFactor: boolean;
+  credits: Credits;
+  members: {
+    userId: string;
+    name: string;
+    email: string;
+    role: string;
+    twoFactorEnabled: boolean;
+    banned: boolean;
+    joinedAt: string;
+  }[];
+  templates: number;
+  usage: {
+    source: string;
+    templateId: string | null;
+    version: number | null;
+    pages: number;
+    credits: number;
+    test: boolean;
+    createdAt: string;
+  }[];
+  jobs: AdminJob[];
+  webhooks: { id: string; url: string; status: 'active' | 'paused'; pausedReason: string | null }[];
+}
+
+export const PLANS = ['free', 'starter', 'pro', 'business', 'enterprise'] as const;
+
+/** Platform staff only (adr/0164); every look is in the workspace's audit log. */
+export const admin = {
+  workspaces: (q: string) => api<AdminWorkspaceHit[]>('/v1/admin/workspaces', { query: { q } }),
+  users: (q: string) => api<AdminUserHit[]>('/v1/admin/users', { query: { q } }),
+  workspace: (workspaceId: string) =>
+    api<AdminWorkspace>(`/v1/admin/workspaces/${encodeURIComponent(workspaceId)}`),
+  audit: (workspaceId: string) =>
+    api<{ events: AuditEvent[]; next: number | null }>(
+      `/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/audit-events`,
+      { query: { limit: 25 } },
+    ),
+  setPlan: (workspaceId: string, plan: string) =>
+    api<{ plan: string }>(`/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/plan`, {
+      method: 'PUT',
+      body: { plan },
+    }),
+  grant: (workspaceId: string, amount: number, note: string) =>
+    api<Credits>(`/v1/admin/workspaces/${encodeURIComponent(workspaceId)}/credits`, {
+      body: { amount, note },
+    }),
+  ban: (userId: string, banReason: string) =>
+    api('/api/auth/admin/ban-user', { body: { userId, ...(banReason && { banReason }) } }),
+  unban: (userId: string) => api('/api/auth/admin/unban-user', { body: { userId } }),
 };
 
 export const credits = {

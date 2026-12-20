@@ -7,6 +7,7 @@ import { auth } from './auth/auth';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
+import { adminRoutes } from './modules/admin/admin.routes';
 import { apiKeysRoutes } from './modules/api-keys/api-keys.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
@@ -60,7 +61,8 @@ export const app = createApp({
   .use(rumRoutes)
   .use(startersRoutes)
   .use(publicLinksRoutes)
-  .use(publicFormsRoutes);
+  .use(publicFormsRoutes)
+  .use(adminRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

@@ -132,6 +132,16 @@ const editorRoute = createRoute({
   },
 }).lazy(() => import('./routes/editor').then((module) => module.Route));
 
+/** Platform staff only (adr/0164); the page shows not-found to everyone else. */
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  beforeLoad: async ({ context, location }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session) throw redirect({ to: '/sign-in', search: { next: location.href } });
+  },
+}).lazy(() => import('./routes/admin').then((module) => module.Route));
+
 /** A public form link: no session, no workspace frame (adr/0163). */
 const publicFormRoute = createRoute({ getParentRoute: () => rootRoute, path: '/f/$token' }).lazy(
   () => import('./routes/public-form').then((module) => module.Route),
@@ -155,6 +165,7 @@ const routeTree = rootRoute.addChildren([
     auditRoute,
   ]),
   editorRoute,
+  adminRoute,
   publicFormRoute,
   previewRoute,
 ]);
