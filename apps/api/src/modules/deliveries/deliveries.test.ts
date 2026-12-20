@@ -209,7 +209,8 @@ describe.skipIf(!hasDatabase)('delivery targets', () => {
       true,
     );
     // A forged or changed token leads nowhere.
-    expect((await fetch(`${link.slice(0, -2)}xx`, { redirect: 'manual' })).status).toBe(404);
+    const changed = `${link.slice(0, -1)}${link.endsWith('A') ? 'B' : 'A'}`;
+    expect((await fetch(changed, { redirect: 'manual' })).status).toBe(404);
   }, 30_000);
 
   it('stops mail to an address that unsubscribed, and records refusals and the store’s errors', async () => {

@@ -34,12 +34,11 @@ async function open(token: string, purpose: Purpose): Promise<string[] | null> {
   const [payload, mac, extra] = token.split('.');
   if (!payload || !mac || extra !== undefined || token.length > 1000) return null;
   const bytes = Buffer.from(payload, 'base64url');
-  const ok = await crypto.subtle.verify(
-    'HMAC',
-    await signingKey(),
-    Buffer.from(mac, 'base64url'),
-    bytes,
-  );
+  const sent = Buffer.from(mac, 'base64url');
+  // Only the canonical spelling: the decoder ignores a last character's spare bits, so a link
+  // with a changed last character could otherwise still open.
+  if (b64(bytes) !== payload || b64(sent) !== mac) return null;
+  const ok = await crypto.subtle.verify('HMAC', await signingKey(), sent, bytes);
   if (!ok) return null;
   try {
     const parts = JSON.parse(bytes.toString()) as unknown;
