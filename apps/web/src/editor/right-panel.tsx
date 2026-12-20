@@ -20,6 +20,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import type { PageInfo } from '../engine/protocol';
 import { CheckCount, CheckPanel } from './check-panel';
+import { detachOne, enterComponent } from './components';
 import { ArrangeSection, ItemSettings } from './design-tools';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
@@ -124,6 +125,28 @@ function Properties({ pages }: { pages: PageInfo[] }) {
         >
           Edit formula
         </Button>
+      )}
+      {block.t === 'component' && (
+        <div className="grid gap-2" data-testid="instance-properties">
+          <p className="text-sm">
+            Shows the component <strong>{(block as { ref: string }).ref}</strong>.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => enterComponent((block as { ref: string }).ref)}
+            >
+              Edit component
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => detachOne(block.id)}>
+              Detach
+            </Button>
+          </div>
+          <p className="text-xs text-fg-muted">
+            Detach puts a copy here that no longer follows the component.
+          </p>
+        </div>
       )}
       {table && table.binding === undefined && (
         <>

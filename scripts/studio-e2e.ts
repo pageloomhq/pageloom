@@ -3034,6 +3034,129 @@ try {
     },
   );
 
+  await journey(
+    'makes a component, uses it twice, edits it once, and detaches a copy',
+    page,
+    async () => {
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const para = (id: string, text: string) => ({
+        id,
+        t: 'paragraph',
+        runs: [{ r: 'text', text }],
+      });
+      const templateId = await page.evaluate(
+        async ([w, body]) => {
+          const response = await fetch(`/v1/workspaces/${w}/templates`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body,
+          });
+          return ((await response.json()) as { id: string }).id;
+        },
+        [
+          workspaceId,
+          JSON.stringify({
+            name: 'Parts letter',
+            template: {
+              formatVersion: 2,
+              fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }],
+              sections: [
+                {
+                  id: 's1',
+                  page: { size: 'A4', margins: { top: 56, right: 56, bottom: 56, left: 56 } },
+                  body: [para('head', 'Acme letterhead'), para('text', 'Dear reader')],
+                },
+              ],
+            },
+          }),
+        ] as const,
+      );
+      const draft = () =>
+        page.evaluate(
+          async ([w, t]) =>
+            (
+              (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+                draft: {
+                  components?: Record<string, { runs?: { text: string }[] }[]>;
+                  sections: { body: { id: string; t: string; ref?: string }[] }[];
+                };
+              }
+            ).draft,
+          [workspaceId, templateId] as const,
+        );
+      const saved = () =>
+        page.getByText('Saved', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+
+      // Make a component of the letterhead.
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Text: Acme letterhead' }).click();
+      await page.getByRole('tab', { name: 'Components' }).click();
+      await page.getByRole('button', { name: 'Make component' }).click();
+      await page.getByLabel('Name of the new component').fill('Letterhead');
+      await page.getByRole('button', { name: 'Make', exact: true }).click();
+      await page.getByTestId('instance-properties').waitFor();
+      // A second instance after the text.
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Text: Dear reader' }).click();
+      await page.getByRole('tab', { name: 'Components' }).click();
+      await page.getByRole('button', { name: 'Add Letterhead' }).click();
+      await page.locator('[data-component="Letterhead"]').getByText('Used 2 times').waitFor();
+      await axeOn(page, '[aria-label="Left panel"]', 'components panel');
+      await saved();
+      let doc = await draft();
+      const kinds = doc.sections[0]?.body.map((b) => (b.t === 'component' ? `@${b.ref}` : b.id));
+      if (kinds?.join(',') !== '@Letterhead,text,@Letterhead')
+        throw new Error(`unexpected body: ${kinds?.join(',')}`);
+
+      // Edit it once: both places follow.
+      await page.getByRole('button', { name: 'More for Letterhead' }).click();
+      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByTestId('component-bar').waitFor();
+      await page.waitForTimeout(300);
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 8);
+      await page.getByTestId('caret').waitFor();
+      await page.getByTestId('text-input').press('End');
+      await page.keyboard.type(' Ltd');
+      await page.waitForTimeout(300);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'component-edit.png') });
+      }
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.getByTestId('component-bar').waitFor({ state: 'detached' });
+      await saved();
+      doc = await draft();
+      const text = doc.components?.Letterhead?.[0]?.runs?.map((r) => r.text).join('');
+      if (text !== 'Acme letterhead Ltd') throw new Error(`component text is ${text}`);
+      if (doc.sections[0]?.body.length !== 3) throw new Error('editing changed the document');
+
+      // Properties: edit from an instance, then detach the second one.
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Component: Letterhead' }).last().click();
+      await page.getByRole('button', { name: 'Edit component' }).click();
+      await page.getByTestId('component-bar').waitFor();
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
+      await page.getByRole('button', { name: 'Component: Letterhead' }).last().click();
+      await page.getByRole('button', { name: 'Detach' }).click();
+      await page.getByRole('tab', { name: 'Components' }).click();
+      await page.locator('[data-component="Letterhead"]').getByText('Used once').waitFor();
+      await saved();
+      doc = await draft();
+      const last = doc.sections[0]?.body.at(-1) as { t: string; runs?: { text: string }[] };
+      if (last.t !== 'paragraph' || last.runs?.[0]?.text !== 'Acme letterhead Ltd')
+        throw new Error('the detached copy is not the component’s text');
+      // Undo brings the instance back.
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.locator('[data-component="Letterhead"]').getByText('Used 2 times').waitFor();
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
   await journey('reads usage and the audit log, and checks the chain', page, async () => {
     await page.getByRole('link', { name: 'Usage' }).click();
     await expectVisible(page, 'Credits left');

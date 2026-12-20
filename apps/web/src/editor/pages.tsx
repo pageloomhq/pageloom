@@ -10,6 +10,8 @@ import { measureStage } from '../rum/rum';
 import './editor.css';
 import { focusText } from './a11y';
 import { DesignMarkers } from './check-panel';
+import { componentView, enterComponent, useComponentEdit, withInstances } from './components';
+import { ComponentBar } from './components-panel';
 import { previewData } from './data-model';
 import {
   beginMove,
@@ -67,9 +69,14 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
       if (!template) return;
       const ask = ++newest;
       const data = previewData(template, useEditor.getState().dataSet);
+      // While a component is edited, its blocks alone (adr/0163); gone after an undo, the document.
+      const editing = useComponentEdit.getState().editing;
+      if (editing && !template.components?.[editing]) useComponentEdit.setState({ editing: null });
+      const view =
+        editing && template.components?.[editing] ? componentView(template, editing) : template;
       getEngine()
         .layout(
-          template,
+          view,
           data,
           useRunning.getState().running ? 'running' : true,
           onScreen.scale > 0 ? { pages: onScreen.pages, scale: onScreen.scale } : undefined,
@@ -91,6 +98,9 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
         request(state.template);
     });
     relayout = () => request(useEditor.getState().template);
+    const stopComponent = useComponentEdit.subscribe((state, previous) => {
+      if (state.editing !== previous.editing) request(useEditor.getState().template);
+    });
     // Page numbers in headers and footers show as chips only while those are edited.
     const stopRunning = useRunning.subscribe((state, previous) => {
       if (Boolean(state.running) !== Boolean(previous.running)) {
@@ -106,6 +116,7 @@ export function useLayout(): { layout: Layout | null; error: string | null } {
       newest = -1;
       stop();
       stopRunning();
+      stopComponent();
       getEngine().onFontsLoaded(null);
     };
   }, []);
@@ -141,7 +152,7 @@ function Overlay({
   const selection = useEditor((state) => state.selection);
   const also = useEditor((state) => state.also);
   // A picture in the flow shows its own frame with handles instead.
-  const selected = page.boxes.filter(
+  const selected = withInstances(page.boxes).filter(
     (box) =>
       (box.id === selection || also.includes(box.id)) && (!box.picture || canvasItems.has(box.id)),
   );
@@ -411,7 +422,11 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       Math.abs(event.clientY - last.y) < 4;
     const count = again ? last.count + 1 : 1;
     clicks.current = { count, at: event.timeStamp, x: event.clientX, y: event.clientY };
-    const zone = template ? runningZone(template, layout.pages, index, x, y) : null;
+    // Headers and footers are not on the page while a component is edited.
+    const zone =
+      template && !useComponentEdit.getState().editing
+        ? runningZone(template, layout.pages, index, x, y)
+        : null;
     if (running) {
       if (count === 2 && (!zone || zone !== running.area || index !== running.page)) {
         // A double click elsewhere: back to the body, or to the header or footer clicked.
@@ -454,10 +469,23 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
     }
     useEditor.getState().setText(null);
     const items = pickable(tree);
-    const hit = hitBlock(page.boxes, x, y, tree.places, mode === 'design' ? items : undefined);
+    const hit = hitBlock(
+      withInstances(page.boxes),
+      x,
+      y,
+      tree.places,
+      mode === 'design' ? items : undefined,
+    );
     if (mode === 'design' && hit && tree.locked.has(hit)) {
       // A locked item is chosen from the outline, never on the page.
       select(null);
+      return;
+    }
+    // A double click on a component's instance edits the component (adr/0163).
+    const hitBlockValue = hit ? blockById(template as TemplateDocument, hit) : undefined;
+    if (count === 2 && hitBlockValue?.t === 'component') {
+      event.preventDefault();
+      enterComponent((hitBlockValue as { ref: string }).ref);
       return;
     }
     // A double click on a formula block opens its editor (4.9).
@@ -541,6 +569,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
           </p>
         )}
         {!layout && !error && <p className="p-6 text-fg-muted">Laying out the pages…</p>}
+        <ComponentBar />
         <TextInput scroller={scroller} scale={scale} area={area} />
         {layout && template && (
           <div className="flex w-max min-w-full flex-col items-center p-6" style={{ gap: GAP }}>
