@@ -11,6 +11,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useRouteContext } from '@tanstack/react-router';
 import {
+  Archive,
   BarChart3,
   CalendarClock,
   CreditCard,
@@ -40,6 +41,7 @@ const nav = () =>
     { to: '/w/$workspaceId/delivery', label: t('nav.delivery', 'Delivery'), icon: Send },
     { to: '/w/$workspaceId/usage', label: t('nav.usage', 'Usage'), icon: BarChart3 },
     { to: '/w/$workspaceId/billing', label: t('nav.billing', 'Billing'), icon: CreditCard },
+    { to: '/w/$workspaceId/archive', label: t('nav.archive', 'Archive'), icon: Archive },
     { to: '/w/$workspaceId/audit', label: t('nav.audit', 'Audit log'), icon: ScrollText },
     {
       to: '/w/$workspaceId/playground',

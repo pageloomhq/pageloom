@@ -594,6 +594,45 @@ export const credits = {
   get: (workspaceId: string) => api<Credits>(`${ws(workspaceId)}/credits`),
 };
 
+export interface ArchivedDocument {
+  id: string;
+  templateId: string | null;
+  templateName: string;
+  version: number | null;
+  source: string;
+  sourceId: string | null;
+  reference: string | null;
+  fileName: string;
+  contentType: string;
+  bytes: number;
+  pages: number;
+  sha256: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** The document archive (adr/0187): owners and admins. */
+export const archive = {
+  days: async (workspaceId: string) =>
+    (await api<{ settings: { archiveDays: number | null } }>(ws(workspaceId))).settings.archiveDays,
+  setDays: (workspaceId: string, archiveDays: number | null) =>
+    api<{ archiveDays: number | null }>(`${ws(workspaceId)}/settings`, {
+      method: 'PATCH',
+      body: { archiveDays },
+    }),
+  list: (
+    workspaceId: string,
+    query: { reference?: string | undefined; before?: string | undefined } = {},
+  ) =>
+    api<{ documents: ArchivedDocument[]; next: string | null }>(`${ws(workspaceId)}/archive`, {
+      query: { ...query, limit: 50 },
+    }),
+  fileUrl: (workspaceId: string, documentId: string) =>
+    `${ws(workspaceId)}/archive/${documentId}/file`,
+  remove: (workspaceId: string, documentId: string) =>
+    api<ArchivedDocument>(`${ws(workspaceId)}/archive/${documentId}`, { method: 'DELETE' }),
+};
+
 export const audit = {
   list: (
     workspaceId: string,

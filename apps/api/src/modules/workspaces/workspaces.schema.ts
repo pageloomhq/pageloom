@@ -15,6 +15,8 @@ export const WorkspaceSettings = t.Object({
   pdfExpiryDays: t.Integer(),
   /** A `credits.low` webhook is sent when the balance falls below this; 0 turns it off. */
   creditsLowAt: t.Integer(),
+  /** Days generated PDFs are kept in the archive (adr/0187); null keeps none. */
+  archiveDays: t.Union([t.Integer(), t.Null()]),
 });
 
 export const WorkspaceSettingsPatch = t.Partial(
@@ -22,6 +24,7 @@ export const WorkspaceSettingsPatch = t.Partial(
     requireTwoFactor: t.Boolean(),
     pdfExpiryDays: t.Integer({ minimum: 1, maximum: 365 }),
     creditsLowAt: t.Integer({ minimum: 0, maximum: 100_000_000 }),
+    archiveDays: t.Union([t.Integer({ minimum: 1, maximum: 3650 }), t.Null()]),
   }),
 );
 

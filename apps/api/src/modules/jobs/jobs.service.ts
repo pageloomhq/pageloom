@@ -31,6 +31,7 @@ import { HtmlProblems, isHtmlDocument, prepareOne } from '../../common/html';
 import { prepareRender } from '../../common/prepare';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
+import { archiveService } from '../archive/archive.service';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
 import { deliveriesService } from '../deliveries/deliveries.service';
@@ -111,7 +112,11 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         .update(generationJob)
         .set({ status: 'running', startedAt: new Date(), done: 0 })
         .where(eq(generationJob.id, jobId));
-      return { ...found, expiryDays: settings?.pdfExpiryDays ?? 30 };
+      return {
+        ...found,
+        expiryDays: settings?.pdfExpiryDays ?? 30,
+        archiveDays: settings?.archiveDays ?? null,
+      };
     });
     if (!started) {
       await deliveriesService.queue(workspaceId, resend);
@@ -212,6 +217,21 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         folder: 'outputs',
         allow: [row.output === 'zip' ? 'application/zip' : 'application/pdf'],
       });
+      // A workspace with an archive keeps a copy of live outputs for its retention (adr/0187).
+      if (started.archiveDays !== null && !row.test) {
+        await archiveService.keep({
+          file: Bun.file(path),
+          contentType: row.output === 'zip' ? 'application/zip' : 'application/pdf',
+          fileName: `job-${jobId}.${row.output === 'zip' ? 'zip' : 'pdf'}`,
+          pages: result.pages,
+          days: started.archiveDays,
+          source: 'job',
+          sourceId: jobId,
+          templateId: row.templateId,
+          version: started.number,
+          now,
+        });
+      }
       await finish(
         {
           status: 'succeeded',

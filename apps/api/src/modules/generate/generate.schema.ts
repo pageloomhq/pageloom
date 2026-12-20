@@ -3,6 +3,8 @@ import { Environment } from '../templates/templates.schema';
 
 /** What is done to the finished file (adr/0148). Passwords are never stored or logged. */
 export const PdfPost = t.Object({
+  /** Kept with the PDF in the workspace's archive, when it is on (adr/0187): such as an invoice number. */
+  archiveReference: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
   password: t.Optional(
     t.Object({
       /** Asked for when the file is opened; without it the file opens freely. */
@@ -139,5 +141,6 @@ export const GenerateError = errors({
     422,
     'A post-processing option cannot be used, such as a prepend that is not a PDF.',
   ],
+  ARCHIVE_FAILED: [500, 'The PDF was made but could not be archived, so it was not sent.'],
   TIMESTAMP_FAILED: [502, 'The timestamp authority did not give a timestamp; nothing was charged.'],
 });

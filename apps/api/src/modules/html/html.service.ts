@@ -40,6 +40,7 @@ export const htmlService = {
       fileName: body.fileName,
       idempotencyKey: options.idempotencyKey,
       request: { route: 'html/render', body },
+      source: 'html',
       pdf: body.pdf,
     });
   },

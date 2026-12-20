@@ -52,6 +52,7 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/publish-requests/:requestId/reviews':
     'publish_request.reviewed',
   'DELETE /v1/workspaces/:workspaceId/publish-requests/:requestId': 'publish_request.withdrawn',
+  'DELETE /v1/workspaces/:workspaceId/archive/:documentId': 'archive.deleted',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

@@ -13,6 +13,7 @@ import { db } from './database/db';
 import { adminRoutes } from './modules/admin/admin.routes';
 import { apiKeysRoutes, currentKeyRoutes } from './modules/api-keys/api-keys.routes';
 import { approvalsRoutes } from './modules/approvals/approvals.routes';
+import { archiveRoutes } from './modules/archive/archive.routes';
 import { assetsRoutes } from './modules/assets/assets.routes';
 import { assistantRoutes } from './modules/assistant/assistant.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
@@ -94,7 +95,8 @@ export const app = createApp({
   .use(assistantRoutes)
   .use(commentsRoutes)
   .use(suggestionsRoutes)
-  .use(approvalsRoutes);
+  .use(approvalsRoutes)
+  .use(archiveRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

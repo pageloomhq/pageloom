@@ -1,5 +1,6 @@
 export * from './api-keys';
 export * from './approvals';
+export * from './archive';
 export * from './assets';
 export * from './assistant';
 export * from './audit';

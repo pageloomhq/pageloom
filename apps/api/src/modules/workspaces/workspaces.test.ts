@@ -23,6 +23,7 @@ describe.skipIf(!hasDatabase)('workspaces', () => {
       requireTwoFactor: false,
       pdfExpiryDays: 30,
       creditsLowAt: 10,
+      archiveDays: null,
     });
   });
 

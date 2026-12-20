@@ -548,7 +548,8 @@
                       "required": [
                         "requireTwoFactor",
                         "pdfExpiryDays",
-                        "creditsLowAt"
+                        "creditsLowAt",
+                        "archiveDays"
                       ],
                       "properties": {
                         "requireTwoFactor": {
@@ -573,6 +574,24 @@
                             },
                             {
                               "type": "integer"
+                            }
+                          ]
+                        },
+                        "archiveDays": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "null"
                             }
                           ]
                         }
@@ -816,6 +835,28 @@
                         "type": "integer"
                       }
                     ]
+                  },
+                  "archiveDays": {
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 3650,
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 3650,
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -854,6 +895,28 @@
                         "minimum": 0,
                         "maximum": 100000000,
                         "type": "integer"
+                      }
+                    ]
+                  },
+                  "archiveDays": {
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 3650,
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 3650,
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
                       }
                     ]
                   }
@@ -896,6 +959,28 @@
                         "type": "integer"
                       }
                     ]
+                  },
+                  "archiveDays": {
+                    "anyOf": [
+                      {
+                        "minimum": 1,
+                        "maximum": 3650,
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 1,
+                            "maximum": 3650,
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 }
               }
@@ -912,7 +997,8 @@
                   "required": [
                     "requireTwoFactor",
                     "pdfExpiryDays",
-                    "creditsLowAt"
+                    "creditsLowAt",
+                    "archiveDays"
                   ],
                   "properties": {
                     "requireTwoFactor": {
@@ -937,6 +1023,24 @@
                         },
                         {
                           "type": "integer"
+                        }
+                      ]
+                    },
+                    "archiveDays": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
                         }
                       ]
                     }
@@ -7405,11 +7509,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -7430,7 +7533,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -7554,6 +7657,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -7762,6 +7870,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -7970,6 +8083,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -8420,11 +8538,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -8445,7 +8562,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -8581,6 +8698,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -8810,6 +8932,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -9039,6 +9166,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -9695,11 +9827,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -9720,7 +9851,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -10277,11 +10408,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -10302,7 +10432,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -10866,11 +10996,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -10891,7 +11020,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -12110,11 +12239,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -12135,7 +12263,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -13064,11 +13192,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -13089,7 +13216,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -13682,11 +13809,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -13707,7 +13833,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -14656,11 +14782,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -14681,7 +14806,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -15042,11 +15167,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -15067,7 +15191,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -15661,11 +15785,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -15686,7 +15809,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -38192,6 +38315,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -38378,6 +38506,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -38564,6 +38697,11 @@
                   "pdf": {
                     "type": "object",
                     "properties": {
+                      "archiveReference": {
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "type": "string"
+                      },
                       "password": {
                         "type": "object",
                         "required": [
@@ -38979,11 +39117,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -39004,7 +39141,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -39491,11 +39628,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -39516,7 +39652,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -42396,11 +42532,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -42421,7 +42556,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -42809,11 +42944,10 @@
             }
           },
           "500": {
-            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "description": "Response for status 500",
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
                   "type": "object",
                   "required": [
                     "statusCode",
@@ -42834,7 +42968,7 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "INTERNAL_SERVER_ERROR",
+                      "const": "ARCHIVE_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -51159,6 +51293,977 @@
           }
         },
         "operationId": "deleteV1WorkspacesByWorkspaceIdPublish-requestsByRequestId"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/archive": {
+      "get": {
+        "tags": [
+          "Archive"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Archived PDFs, newest first, by template, reference and date. Turn the archive on with `archiveDays` in the workspace settings.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "anyOf": [
+                {
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "maximum": 100,
+                  "type": "integer"
+                }
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "documents",
+                    "next"
+                  ],
+                  "properties": {
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "templateId",
+                          "templateName",
+                          "version",
+                          "source",
+                          "sourceId",
+                          "reference",
+                          "fileName",
+                          "contentType",
+                          "bytes",
+                          "pages",
+                          "sha256",
+                          "createdAt",
+                          "expiresAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "templateId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "templateName": {
+                            "type": "string"
+                          },
+                          "version": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "sourceId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "fileName": {
+                            "type": "string"
+                          },
+                          "contentType": {
+                            "type": "string"
+                          },
+                          "bytes": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "pages": {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "expiresAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "DOCUMENT_NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Response for status 500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "ARCHIVE_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdArchive"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/archive/{documentId}/file": {
+      "get": {
+        "tags": [
+          "Archive"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "The archived file. Each download is in the audit log.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "DOCUMENT_NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Response for status 500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "ARCHIVE_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdArchiveByDocumentIdFile"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/archive/{documentId}": {
+      "delete": {
+        "tags": [
+          "Archive"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Deletes the document and its file now, before its retention ends.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "templateId",
+                    "templateName",
+                    "version",
+                    "source",
+                    "sourceId",
+                    "reference",
+                    "fileName",
+                    "contentType",
+                    "bytes",
+                    "pages",
+                    "sha256",
+                    "createdAt",
+                    "expiresAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "templateName": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "sourceId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "type": "string"
+                    },
+                    "bytes": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pages": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "expiresAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "DOCUMENT_NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Response for status 500",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "ARCHIVE_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteV1WorkspacesByWorkspaceIdArchiveByDocumentId"
       }
     },
     "/api/auth/sign-in/social": {
