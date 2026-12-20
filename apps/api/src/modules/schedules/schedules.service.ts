@@ -10,6 +10,7 @@ import { audit, diff } from '../../common/audit';
 import { CronError, checkTimeZone, nextRun, parseCron } from '../../common/cron';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
+import { deliveriesService } from '../deliveries/deliveries.service';
 import { jobsService } from '../jobs/jobs.service';
 import { spreadsheetsService } from '../spreadsheets/spreadsheets.service';
 import { templatesService } from '../templates/templates.service';
@@ -48,6 +49,7 @@ function view(row: Row): Static<typeof ScheduleView> {
     nameField: row.nameField,
     fileName: row.fileName,
     enabled: row.enabled,
+    deliverTo: row.deliverTo,
     nextRunAt: row.nextRunAt,
     lastRunAt: row.lastRunAt,
     lastJobId: row.lastJobId,
@@ -177,6 +179,7 @@ async function run(workspaceId: string, found: Row, now: Date): Promise<string |
       records,
       ...(found.nameField && { nameField: found.nameField }),
       fileName: found.fileName ?? `${found.name} ${now.toISOString().slice(0, 10)}`,
+      ...(found.deliverTo.length > 0 && { deliverTo: found.deliverTo }),
     });
     jobId = job.id;
   } catch (error) {
@@ -224,6 +227,7 @@ export const schedulesService = {
     const enabled = body.enabled ?? true;
     const nextRunAt = planned(body.cron, timeZone, enabled);
     const url = body.url === undefined ? null : await checkedLink(body.url);
+    const deliverTo = await deliveriesService.checkTargets(body.deliverTo);
     const id = Bun.randomUUIDv7();
     const [created] = await transaction(async () => {
       const inserted = await db
@@ -245,6 +249,7 @@ export const schedulesService = {
           nameField: body.nameField ?? null,
           fileName: body.fileName ?? null,
           enabled,
+          deliverTo,
           nextRunAt,
           createdBy: userId,
         })
@@ -276,7 +281,12 @@ export const schedulesService = {
     const enabled = body.enabled ?? before.enabled;
     const nextRunAt = planned(cronText, timeZone, enabled);
     const url = body.url === undefined ? undefined : await checkedLink(body.url);
+    const deliverTo =
+      body.deliverTo === undefined
+        ? undefined
+        : await deliveriesService.checkTargets(body.deliverTo);
     const changes = {
+      ...(deliverTo !== undefined && { deliverTo }),
       ...(body.name !== undefined && { name: body.name }),
       ...(body.environment !== undefined && { environment: body.environment }),
       cron: cronText,

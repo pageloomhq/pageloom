@@ -5,6 +5,7 @@ import { createApp, tenantFromPath } from 'temenos';
 import { findApiKey } from './auth/api-keys';
 import { auth } from './auth/auth';
 import { mockPayments } from './common/billing/mock-payments';
+import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
@@ -14,6 +15,11 @@ import { assetsRoutes } from './modules/assets/assets.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
+import {
+  deliveriesRoutes,
+  jobDeliveriesRoutes,
+  publicDeliveryRoutes,
+} from './modules/deliveries/deliveries.routes';
 import { designCheckRoutes } from './modules/design-check/design-check.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
@@ -49,12 +55,16 @@ export const app = createApp({
   .use(files)
   // Payments stay mocked until the product is complete (adr/0167).
   .use(mockPayments({ checkoutUrl: `${env.STUDIO_URL}/billing/mock-checkout` }))
+  .use(mockMail())
   .use(workspacesRoutes)
   .use(templatesRoutes)
   .use(generateRoutes)
   .use(jobsRoutes)
   .use(spreadsheetsRoutes)
   .use(schedulesRoutes)
+  .use(deliveriesRoutes)
+  .use(jobDeliveriesRoutes)
+  .use(publicDeliveryRoutes)
   .use(creditsRoutes)
   .use(creditsAdminRoutes)
   .use(catalogueRoutes)

@@ -37,6 +37,8 @@ export const schedule = pgTable(
     nameField: text('name_field'),
     fileName: text('file_name'),
     enabled: boolean('enabled').notNull().default(true),
+    /** Delivery targets each run's file is sent to (adr/0169). */
+    deliverTo: text('deliver_to').array().notNull().default([]),
     /** When it runs next; null when disabled or the expression has no run within a year. */
     nextRunAt: time('next_run_at'),
     lastRunAt: time('last_run_at'),

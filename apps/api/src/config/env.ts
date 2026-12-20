@@ -58,4 +58,13 @@ export const env = defineEnv({
   /** Days a plan whose period ended unpaid is kept before the workspace moves to Free. */
   BILLING_GRACE_DAYS: t.Numeric({ default: 7, minimum: 0 }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
+  /**
+   * The mail provider (adr/0169). Only `mock` until mail goes live (mocked until the product is
+   * complete); `@temenosjs/resend` or `@temenosjs/smtp` replace it then.
+   */
+  MAIL: t.Union([t.Literal('mock')], { default: 'mock' }),
+  /** The sender of delivery mail; the workspace's name is shown before it. */
+  MAIL_FROM: t.String({ default: 'documents@pageloom.localhost' }),
+  /** Allows `http:` and private addresses for S3 delivery targets. Tests and local stores only. */
+  DELIVERY_ALLOW_PRIVATE: t.Boolean({ default: false }),
 });

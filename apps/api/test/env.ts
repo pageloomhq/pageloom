@@ -19,6 +19,8 @@ process.env.GENERATE_MAX_PAGES ??= '5';
 process.env.STARTING_CREDITS ??= '100';
 // Webhooks go to a local receiver, and retry quickly.
 process.env.WEBHOOK_ALLOW_PRIVATE ??= 'true';
+// Delivery targets: a local stand-in S3 (deliveries.test.ts).
+process.env.DELIVERY_ALLOW_PRIVATE ??= 'true';
 // Image imports from a local server.
 process.env.ASSET_ALLOW_PRIVATE ??= 'true';
 // The Google Fonts library is a local server (fonts.test.ts).

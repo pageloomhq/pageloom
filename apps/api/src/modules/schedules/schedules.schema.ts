@@ -19,6 +19,8 @@ const fields = {
   /** The finished file's name; the schedule's name and the run date when left out. */
   fileName: t.Union([t.String({ minLength: 1, maxLength: 200 }), t.Null()]),
   enabled: t.Boolean(),
+  /** Delivery targets each run's file is sent to (adr/0169). */
+  deliverTo: t.Array(t.String(), { maxItems: 5, uniqueItems: true }),
 };
 
 export const NewSchedule = t.Object({
@@ -39,6 +41,7 @@ export const NewSchedule = t.Object({
   nameField: t.Optional(fields.nameField),
   fileName: t.Optional(fields.fileName),
   enabled: t.Optional(fields.enabled),
+  deliverTo: t.Optional(fields.deliverTo),
 });
 
 /** Changes; the data source changes only by giving `records` or `url`. */
@@ -71,6 +74,7 @@ export const Schedule = t.Object({
   nameField: t.Union([t.String(), t.Null()]),
   fileName: t.Union([t.String(), t.Null()]),
   enabled: t.Boolean(),
+  deliverTo: t.Array(t.String()),
   nextRunAt: t.Union([t.Date(), t.Null()]),
   lastRunAt: t.Union([t.Date(), t.Null()]),
   lastJobId: t.Union([t.String(), t.Null()]),

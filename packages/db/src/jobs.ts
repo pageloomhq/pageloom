@@ -49,6 +49,8 @@ export const generationJob = pgTable(
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     /** Started with a test key: free, and every PDF watermarked (adr/0141). */
     test: boolean('test').notNull().default(false),
+    /** Delivery targets the finished file is sent to (adr/0169). */
+    deliverTo: text('deliver_to').array().notNull().default([]),
     createdAt: time('created_at').notNull().defaultNow(),
     startedAt: time('started_at'),
     finishedAt: time('finished_at'),

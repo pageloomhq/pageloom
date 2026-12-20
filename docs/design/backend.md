@@ -29,6 +29,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `GET /v1/workspaces/:w/credits`, `.../usage` | Balance, plan, ledger and usage (adr/0138); `POST /v1/admin/workspaces/:w/credits` grants |
 | `POST /v1/workspaces/:w/api-keys` | `sk_live_`/`sk_test_` keys: scopes, environment pin, renew with grace, revoke (adr/0141) |
 | `GET /v1/workspaces/:w/audit-events` | Audit log: filters, `/export` (JSON lines), `/verify` (hash chain); adr/0139 |
+| `/v1/workspaces/:w/delivery-targets` | Email lists and S3 buckets a job's file is sent to (`deliverTo` on jobs and schedules), test sends, `.../jobs/:id/deliveries`; mail carries a download link and one-click unsubscribe (adr/0169) |
 
 **For developers:** the reference at `/docs` and in `docs/api/openapi.json` (checked in CI), the guide `docs/api/README.md`, and `@pageloom/sdk` with the `pageloom` CLI and HTML `preview` (adr/0149).
 

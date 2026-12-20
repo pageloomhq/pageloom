@@ -33,6 +33,7 @@ import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
+import { deliveriesService } from '../deliveries/deliveries.service';
 import { GenerateError, type PdfPost } from '../generate/generate.schema';
 import { dataErrors, htmlErrors, postProcessing, safeFileName } from '../generate/generate.service';
 import { templatesService } from '../templates/templates.service';
@@ -60,6 +61,7 @@ async function shape(row: Row, version: number): Promise<Static<typeof Job>> {
     size: row.fileSize,
     error: (row.error as Record<string, unknown> | null) ?? null,
     test: row.test,
+    deliverTo: row.deliverTo,
     createdAt: row.createdAt,
     finishedAt: row.finishedAt,
     expiresAt: row.expiresAt,
@@ -83,6 +85,7 @@ const renderPool = () =>
 /** Runs one job: renders every record, stores the file, and records the outcome. */
 async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
   await withTenant(workspaceId, async () => {
+    let resend: string[] = [];
     const started = await transaction(async () => {
       const [found] = await db
         .select({
@@ -96,8 +99,13 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         .innerJoin(templateVersion, eq(templateVersion.id, generationJob.versionId))
         .where(eq(generationJob.id, jobId))
         .for('update', { of: generationJob });
-      // Delivery is at least once: a job that already finished is left as it is.
-      if (!found || found.job.status === 'succeeded' || found.job.status === 'failed') return;
+      // Delivery is at least once: a job that already finished is left as it is (its deliveries
+      // still waiting are queued again, in case the last run stopped before queueing them).
+      if (found?.job.status === 'succeeded') {
+        resend = await deliveriesService.waiting(jobId);
+        return;
+      }
+      if (!found || found.job.status === 'failed') return;
       const [settings] = await db.select().from(workspaceSettings);
       await db
         .update(generationJob)
@@ -105,8 +113,12 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         .where(eq(generationJob.id, jobId));
       return { ...found, expiryDays: settings?.pdfExpiryDays ?? 30 };
     });
-    if (!started) return;
+    if (!started) {
+      await deliveriesService.queue(workspaceId, resend);
+      return;
+    }
     const { job: row } = started;
+    let deliveries: string[] = [];
     const finish = (values: Partial<Row>, also?: () => Promise<void>) =>
       transaction(async () => {
         await db
@@ -211,6 +223,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         },
         // Charged in the same transaction that marks it succeeded, once per job (adr/0138).
         async () => {
+          deliveries = await deliveriesService.record(jobId, row.deliverTo);
           await creditsService.record(
             {
               source: `job:${jobId}`,
@@ -231,6 +244,8 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           });
         },
       );
+      // After the commit; a job delivered again (below) queues any that were missed.
+      await deliveriesService.queue(workspaceId, deliveries);
     } catch (error) {
       // An image that cannot be used fails the job for good, with its data path (adr/0143).
       if (error instanceof HttpException && error.code === 'IMAGE_REJECTED') {
@@ -393,6 +408,7 @@ export const jobsService = {
     }
     // Checked now, so a missing PDF is refused before anything is queued.
     await postProcessing(body.pdf);
+    const deliverTo = await deliveriesService.checkTargets(body.deliverTo);
     // At least one page per record; the job's real pages are charged when it finishes.
     if (!test) await creditsService.require(body.records.length);
     const id = Bun.randomUUIDv7();
@@ -444,6 +460,7 @@ export const jobsService = {
           inputKey: input.key,
           createdBy: userId,
           test,
+          deliverTo,
         })
         .returning();
       // The records are document data: only their count is recorded.
@@ -455,6 +472,7 @@ export const jobsService = {
           version: { after: version.number },
           records: { after: body.records.length },
           output: { after: body.output },
+          ...(deliverTo.length > 0 && { deliverTo: { after: deliverTo } }),
         },
       });
       return inserted as Row;
