@@ -1230,6 +1230,8 @@ export interface PdfOptions extends RenderOptions {
   encryption?: PdfEncryption;
   /** A PDF/A-2b or 3b file: sRGB output intent and identification (adr/0123). */
   pdfA?: '2b' | '3b';
+  /** A PDF/UA-1 file: needs a title and a language, from the metadata or the template (adr/0174). */
+  pdfUA?: '1';
   /** `cmyk`: every colour and picture as inks, without colour management (adr/0130). */
   color?: 'rgb' | 'cmyk';
   /**
@@ -1258,6 +1260,17 @@ export async function writeDocument(
 ): Promise<WrittenDocument> {
   const document = await layoutDocument(template, data, options);
   const copied = copiedPages(options.copied ?? {}, new Set(document.pdfPages.map(({ id }) => id)));
+  // PDF/UA says what the file is called and its language: a missing one is refused before any byte.
+  if (options.pdfUA !== undefined) {
+    if (options.tagged === false)
+      throw renderError('render.accessible_pdf', undefined, 'Missing: tagged output.');
+    if (options.metadata?.title === undefined) {
+      throw renderError('render.accessible_pdf', undefined, 'Missing: title.');
+    }
+    if ((options.metadata?.language ?? document.report.language) === undefined) {
+      throw renderError('render.accessible_pdf', undefined, 'Missing: language.');
+    }
+  }
   await options.beforeWrite?.(document, copied.before.length + copied.after.length);
   const writeStart = options.clock?.() ?? 0;
   const { fonts, images } = document;
@@ -1285,6 +1298,7 @@ export async function writeDocument(
       ...(options.attachments && { attachments: options.attachments }),
       ...(options.encryption && { encryption: options.encryption }),
       ...(options.pdfA && { pdfA: options.pdfA }),
+      ...(options.pdfUA && { pdfUA: options.pdfUA }),
       ...(options.color && { color: options.color }),
       ...(document.outline.length > 0 && {
         outline: document.outline.map(({ title, level, blockId }) => ({

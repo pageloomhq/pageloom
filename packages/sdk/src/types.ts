@@ -166,6 +166,12 @@ export interface PdfOptions {
   prepend?: string[];
   /** PDF asset ids whose pages come last. */
   append?: string[];
+  /** The title a PDF reader shows; for `pdfUA` it defaults to the file name. */
+  title?: string;
+  /** Archival PDF/A (adr/0123): not with a password or prepend/append; 2b takes no attachments. */
+  pdfA?: '2b' | '3b';
+  /** Accessible PDF/UA-1 (adr/0174): needs a title and the template's language. */
+  pdfUA?: '1';
   watermark?: {
     text: string;
     opacity?: number;

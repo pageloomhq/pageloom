@@ -143,6 +143,8 @@ export const ERROR_CODES = {
   'render.block_too_tall': 'Part of a block is taller than a page.',
   'render.language_unavailable':
     'The template has no text in the language asked for, so its own text is used.',
+  'render.accessible_pdf':
+    'An accessible PDF (PDF/UA) needs a title and a language: name them, or give the template a language.',
   'render.no_sections': 'Every section is left out by its condition, so no page is made.',
   'render.running_height': 'A header or footer changes its height between pages.',
   'html.unsupported': 'Part of the HTML is not supported and is left out.',

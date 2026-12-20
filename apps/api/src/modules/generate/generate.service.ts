@@ -82,6 +82,7 @@ function failed(error: unknown): never {
  */
 export async function postProcessing(
   pdf: Static<typeof PdfPost> | undefined,
+  fileName?: string,
 ): Promise<{ output?: RenderOutput; stamp?: Stamp }> {
   if (!pdf) return {};
   const read = async (ids: string[] | undefined, where: string) => {
@@ -98,11 +99,25 @@ export async function postProcessing(
     }
     return files;
   };
+  // What PDF/A cannot hold is refused before any charge (adr/0123).
+  if (pdf.pdfA !== undefined) {
+    if (pdf.password)
+      throw GenerateError.OUTPUT_INVALID('pdf.password: a PDF/A file cannot be encrypted.');
+    if ((pdf.prepend?.length ?? 0) + (pdf.append?.length ?? 0) > 0) {
+      throw GenerateError.OUTPUT_INVALID('pdf.prepend, pdf.append: not with pdf.pdfA.');
+    }
+  }
   const before = await read(pdf.prepend, 'pdf.prepend');
   const after = await read(pdf.append, 'pdf.append');
+  // An accessible file needs a title: the file's name unless one is given (adr/0174).
+  const title =
+    pdf.title ?? (pdf.pdfUA ? fileName?.replace(/\.pdf$/i, '') || undefined : undefined);
   const output: RenderOutput = {
     ...(before.length > 0 && { before }),
     ...(after.length > 0 && { after }),
+    ...(pdf.pdfA !== undefined && { pdfA: pdf.pdfA }),
+    ...(pdf.pdfUA !== undefined && { pdfUA: pdf.pdfUA }),
+    ...(title !== undefined && { title }),
     ...(pdf.password && {
       encryption: {
         ...(pdf.password.user !== undefined && { userPassword: pdf.password.user }),
@@ -146,7 +161,7 @@ async function streamPdf({
   pdf,
   language,
 }: StreamInput): Promise<Response> {
-  const post = await postProcessing(pdf);
+  const post = await postProcessing(pdf, fileName);
   const stamped = post.stamp ? withStamp(prepared.template, post.stamp) : prepared.template;
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();

@@ -106,7 +106,7 @@ export interface LayoutBox<C = unknown> {
    * The structure element of a box the engine makes for no block of its own, such as a row of a
    * table (adr/0050). A box of a block is tagged by its plugin.
    */
-  tag?: { role: StructureRole; scope?: TableScope };
+  tag?: { role: StructureRole; scope?: TableScope; colSpan?: number; rowSpan?: number };
   /** Block ID, or block ID and a suffix for generated boxes such as rows and list items. */
   id: string;
   kind: BoxKind;

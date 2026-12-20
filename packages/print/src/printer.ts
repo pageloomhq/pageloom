@@ -584,6 +584,7 @@ export function createPrinter(setup: PrinterSetup): Printer {
       // Their pages are copied as they are: no header, footer, watermark or page number (adr/0103).
       copied: { before: resolved.prepend, after: resolved.append },
       ...(resolved.output.pdfA !== false && { pdfA: resolved.output.pdfA }),
+      ...(resolved.output.pdfUA !== false && { pdfUA: resolved.output.pdfUA }),
       ...(resolved.output.color === 'cmyk' && { color: 'cmyk' as const }),
       // Random keys for each file, so encrypted output is not byte-identical (adr/0122).
       ...(resolved.output.password && {

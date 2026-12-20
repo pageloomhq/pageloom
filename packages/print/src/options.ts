@@ -111,6 +111,8 @@ export interface PrintOptions {
   output?: {
     tagged?: boolean;
     pdfA?: false | '2b' | '3b';
+    /** PDF/UA-1 (accessible PDF): needs `metadata.title` and `metadata.language` and tagged output (adr/0174). */
+    pdfUA?: false | '1';
     /**
      * `cmyk` writes every colour and picture as printer inks, converted without colour management.
      * Not with `pdfA`. CMYK colours from CSS `device-cmyk()` stay CMYK either way (adr/0130).
@@ -217,6 +219,7 @@ export interface ResolvedOptions {
   output: {
     tagged: boolean;
     pdfA: false | '2b' | '3b';
+    pdfUA: false | '1';
     color: 'rgb' | 'cmyk';
     compress: boolean;
     linearized: boolean;
@@ -593,6 +596,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
   const output = record(given.output ?? {}, 'output', [
     'tagged',
     'pdfA',
+    'pdfUA',
     'color',
     'compress',
     'linearized',
@@ -666,6 +670,17 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     output.pdfA === undefined || output.pdfA === false
       ? false
       : oneOf(output.pdfA, 'output.pdfA', ['2b', '3b'] as const);
+  const pdfUA =
+    output.pdfUA === undefined || output.pdfUA === false
+      ? false
+      : oneOf(output.pdfUA, 'output.pdfUA', ['1'] as const);
+  // An accessible file says what it is called and what language it is in (adr/0174).
+  if (pdfUA !== false) {
+    if (output.tagged === false) fail('output.tagged', 'PDF/UA needs tagged output.');
+    for (const key of ['title', 'language'] as const) {
+      if (typeof metadata[key] !== 'string') fail(`metadata.${key}`, 'Needed for output.pdfUA.');
+    }
+  }
   const linearized = optional(output, 'linearized', 'output', boolean) ?? false;
   const color =
     optional(output, 'color', 'output', (v, p) => oneOf(v, p, ['rgb', 'cmyk'] as const)) ?? 'rgb';
@@ -774,6 +789,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     output: {
       tagged: flag(output, 'tagged', 'output', true),
       pdfA,
+      pdfUA,
       color,
       compress: flag(output, 'compress', 'output', true),
       linearized,

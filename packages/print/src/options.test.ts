@@ -194,6 +194,21 @@ describe('options', () => {
       'print.invalid_options output.createdAt',
     );
     expect(refused({ html: '', output: { pdfA: '1a' } })).toBe('print.invalid_options output.pdfA');
+    // PDF/UA needs a title, a language and tags (adr/0174).
+    const named = { title: 'T', language: 'en' };
+    expect(refused({ html: '', metadata: named, output: { pdfUA: '1' } })).toBe('ok');
+    expect(refused({ html: '', metadata: named, output: { pdfUA: '2' } })).toBe(
+      'print.invalid_options output.pdfUA',
+    );
+    expect(refused({ html: '', metadata: { language: 'en' }, output: { pdfUA: '1' } })).toBe(
+      'print.invalid_options metadata.title',
+    );
+    expect(refused({ html: '', metadata: { title: 'T' }, output: { pdfUA: '1' } })).toBe(
+      'print.invalid_options metadata.language',
+    );
+    expect(refused({ html: '', metadata: named, output: { pdfUA: '1', tagged: false } })).toBe(
+      'print.invalid_options output.tagged',
+    );
     expect(refused({ html: '', toc: { enabled: true, levels: [7] } })).toBe(
       'print.invalid_options toc.levels[0]',
     );

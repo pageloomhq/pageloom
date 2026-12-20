@@ -7549,6 +7549,22 @@
                           "type": "string"
                         }
                       },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -7679,6 +7695,22 @@
                           "type": "string"
                         }
                       },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -7808,6 +7840,22 @@
                           "maxLength": 100,
                           "type": "string"
                         }
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
                       },
                       "watermark": {
                         "type": "object",
@@ -8304,6 +8352,22 @@
                           "type": "string"
                         }
                       },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -8455,6 +8519,22 @@
                           "type": "string"
                         }
                       },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -8605,6 +8685,22 @@
                           "maxLength": 100,
                           "type": "string"
                         }
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
                       },
                       "watermark": {
                         "type": "object",
@@ -37338,6 +37434,22 @@
                           "type": "string"
                         }
                       },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -37446,6 +37558,22 @@
                           "type": "string"
                         }
                       },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -37553,6 +37681,22 @@
                           "maxLength": 100,
                           "type": "string"
                         }
+                      },
+                      "title": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "pdfA": {
+                        "type": "string",
+                        "enum": [
+                          "2b",
+                          "3b"
+                        ]
+                      },
+                      "pdfUA": {
+                        "const": "1",
+                        "type": "string"
                       },
                       "watermark": {
                         "type": "object",

@@ -13,6 +13,7 @@ import { checkDisplayList, checkGlyph, glyphTexts, solidColor } from './check';
 import { PdfError } from './error';
 import { glyphWidth } from './font/embed';
 import type { FontInfo } from './font/sfnt';
+import { textString } from './metadata';
 import type { PageTags, TagRecorder } from './structure';
 import { formatName, formatNumber, hex16, hexByte, utf16Hex } from './syntax';
 
@@ -217,9 +218,23 @@ export function pageContent(
       marked = false;
     };
     const texts = glyphTexts(run);
+    // The text of the cluster the glyph belongs to.
+    let current: string | undefined;
     for (const [index, id] of run.glyphs.entries()) {
       checkGlyph(run.fontId, id, font.info.glyphCount);
       const cluster = texts[index];
+      if (cluster) current = cluster;
+      else if (current !== undefined && !use.fallback.has(id)) {
+        // A later glyph of a cluster, such as a piece of a tall bracket, is read through the span's
+        // ActualText, but PDF/UA still wants a map entry for every glyph shown (adr/0174).
+        const before = known.get(run.fontId)?.unicode.get(id) ?? use.unicode.get(id);
+        // Its own part of the cluster is unknown: the text after the first character, as a mark
+        // usually is, or the whole of a one-character cluster, as a piece of a bracket is.
+        // Invisible characters, such as a joiner, are left out of it.
+        const [first = '', ...rest] = [...current].filter((c) => !hasInvisible(c));
+        const own = rest.length > 0 ? rest.join('') : first;
+        if (before === undefined && own !== '') use.fallback.set(id, own);
+      }
       if (cluster) {
         endMark();
         const hex = utf16Hex(cluster);
@@ -304,7 +319,8 @@ export function pageContent(
 
   for (const command of list.commands) {
     if (command.op === 'beginTag') {
-      tags?.open(command.role, command.alt, command.lang, command.scope);
+      const { role, alt, lang, scope, colSpan, rowSpan } = command;
+      tags?.open(role, { alt, lang, scope, colSpan, rowSpan });
     } else if (command.op === 'endTag') tags?.close();
     else if (command.op === 'save') {
       saved.push(alpha);
@@ -353,16 +369,22 @@ export function pageContent(
       const { x, y, width: wide, height: high } = command.rect;
       const area = numbers(x, height - y - high, x + wide, height - y);
       let action: string;
+      // What a reader says of the link: where it leads (PDF/UA, adr/0174).
+      let said: string;
       if ('url' in command.target) {
         action = `/A << /S /URI /URI <${nameHex(command.target.url)}> >>`;
+        said = command.target.url;
       } else {
         const name = nameHex(command.target.blockId);
         wanted.push(name);
         action = `/Dest <${name}>`;
+        said = command.target.blockId;
       }
+      // Tagged as a Link element in the element around it, which the writer joins to the tree.
+      tags?.link(annotations.length);
       // No border: a link looks as its text does.
       annotations.push(
-        `/Type /Annot /Subtype /Link /F 4 /Rect [${area}] /Border [0 0 0] ${action}`,
+        `/Type /Annot /Subtype /Link /F 4 /Rect [${area}] /Border [0 0 0] /Contents ${textString(said)} ${action}`,
       );
     }
   }

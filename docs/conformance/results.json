@@ -7,7 +7,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -17,7 +18,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -26,10 +28,10 @@
     "deterministic": true,
     "warnings": [
       "html.unsupported: attribute lang is not supported.",
-      "html.unsupported: table footer on every page (shown once, at the end) is not supported.",
-      "html.unsupported: value font-style: italic (no italic font) is not supported."
+      "html.unsupported: table footer on every page (shown once, at the end) is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -39,7 +41,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -49,7 +52,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -59,7 +63,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -70,7 +75,8 @@
       "html.unsupported: attribute lang is not supported.",
       "html.unsupported: value font-family: monospace is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -80,7 +86,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "HTML documents and images",
@@ -90,7 +97,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "Paged.js print CSS",
@@ -101,7 +109,8 @@
       "html.unsupported: attribute lang is not supported.",
       "html.unsupported: cell padding under 4pt is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "Paged.js print CSS",
@@ -111,7 +120,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "MathML and LaTeX",
@@ -121,7 +131,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "MathML and LaTeX",
@@ -131,7 +142,8 @@
     "warnings": [
       "html.unsupported: attribute lang is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "Fonts and scripts",
@@ -142,7 +154,8 @@
       "html.unsupported: attribute lang is not supported.",
       "resource.face_substituted: Another weight or style of a font is used. \"fallback:TwemojiMozilla-Regular.ttf\" is 400 normal where 700 normal is asked for."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "Fonts and scripts",
@@ -150,7 +163,8 @@
     "pages": 1,
     "deterministic": true,
     "warnings": [],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "Puppeteer page.pdf() options",
@@ -164,7 +178,8 @@
       "html.unsupported: footer: property width (outside a row or table) is not supported.",
       "print.missing_value: {{title}} has no value; it is left empty."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   },
   {
     "category": "Puppeteer page.pdf() options",
@@ -177,6 +192,7 @@
       "html.unsupported: attribute lang is not supported.",
       "html.unsupported: table footer on every page (shown once, at the end) is not supported."
     ],
-    "pdfA": "pass"
+    "pdfA": "pass",
+    "pdfUA": "pass"
   }
 ]

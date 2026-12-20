@@ -27,6 +27,15 @@ export const PdfPost = t.Object({
   prepend: t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 20 })),
   /** PDF assets whose pages come after. */
   append: t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 20 })),
+  /** The title a PDF reader shows; needed for `pdfUA`, which defaults it to `fileName`. */
+  title: t.Optional(t.String({ minLength: 1, maxLength: 500 })),
+  /** An archival PDF/A file (adr/0123). 2b carries no attachments; not with a password or prepend/append. */
+  pdfA: t.Optional(t.Union([t.Literal('2b'), t.Literal('3b')])),
+  /**
+   * An accessible PDF/UA-1 file (adr/0174): tagged, with a title and the template's language (from
+   * `language`, the data's `languageFrom` field or the template). Missing either is a 422, never billed.
+   */
+  pdfUA: t.Optional(t.Literal('1')),
   /** Text across the middle of the pages. */
   watermark: t.Optional(
     t.Object({

@@ -34,6 +34,8 @@ export interface ConformanceResult {
   /** Warnings, as `code: message`, in order. */
   warnings: string[];
   pdfA: 'pass' | 'fail' | 'not checked' | 'not applicable';
+  /** PDF/UA-1, checked on the same file, which is printed with a title and a language (adr/0174). */
+  pdfUA: 'pass' | 'fail' | 'not checked' | 'not applicable';
   error?: string;
 }
 
@@ -118,10 +120,10 @@ export async function conformanceCases(): Promise<ConformanceCase[]> {
 
 const hex = (bytes: Uint8Array) => new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
 
-function veraPdf(path: string): 'pass' | 'fail' | 'not checked' {
+function veraPdf(path: string, flavour = '2b'): 'pass' | 'fail' | 'not checked' {
   const command = process.env.VERAPDF;
   if (!command) return 'not checked';
-  const run = spawnSync(command, ['-f', '2b', '--format', 'text', path], { encoding: 'utf8' });
+  const run = spawnSync(command, ['-f', flavour, '--format', 'text', path], { encoding: 'utf8' });
   if (run.stdout.includes(`PASS ${path}`)) return 'pass';
   if (run.stdout.includes(`FAIL ${path}`)) return 'fail';
   throw new Error(`veraPDF gave no result for ${path}: ${run.stderr.slice(0, 300)}`);
@@ -135,11 +137,21 @@ export async function runCase(item: ConformanceCase, scratch: string): Promise<C
     const first = await printHtml(options);
     const second = await printHtml(options);
     let pdfA: ConformanceResult['pdfA'] = 'not applicable';
+    let pdfUA: ConformanceResult['pdfUA'] = 'not applicable';
     if (!item.noPdfA) {
-      const archived = await printHtml({ ...options, output: { ...options.output, pdfA: '2b' } });
+      // Accessible as well, where the output is tagged: a title and a language, if none is given.
+      const accessible = options.output?.tagged !== false;
+      const archived = await printHtml({
+        ...options,
+        ...(accessible && {
+          metadata: { title: item.name, language: 'en', ...options.metadata },
+        }),
+        output: { ...options.output, pdfA: '2b', ...(accessible && { pdfUA: '1' as const }) },
+      });
       const path = join(scratch, `${hex(new TextEncoder().encode(item.name)).slice(0, 12)}.pdf`);
       await Bun.write(path, archived.pdf);
       pdfA = veraPdf(path);
+      if (accessible) pdfUA = veraPdf(path, 'ua1');
     }
     return {
       ...base,
@@ -150,6 +162,7 @@ export async function runCase(item: ConformanceCase, scratch: string): Promise<C
         ...first.warnings.map(({ code, message }) => `${code}: ${message}`),
       ],
       pdfA,
+      pdfUA,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -159,6 +172,7 @@ export async function runCase(item: ConformanceCase, scratch: string): Promise<C
       deterministic: false,
       warnings: [],
       pdfA: 'not applicable',
+      pdfUA: 'not applicable',
       error: message,
     };
   }
@@ -171,7 +185,8 @@ function report(results: readonly ConformanceResult[]): string {
     '',
     'Made by `bun run conformance` (adr/0125). Every document of the corpus is printed with `printHtml` and the',
     'bundled fonts; "warnings" are what the printer reports it left out or changed. Same bytes: two runs gave',
-    'identical files. PDF/A-2b: the same document printed with `output.pdfA: "2b"` and checked with veraPDF.',
+    'identical files. PDF/A-2b and PDF/UA-1: the same document printed with `output.pdfA: "2b"` and, where tagged,',
+    '`output.pdfUA: "1"` (with a title and the language `en` unless it names its own), checked with veraPDF.',
     '',
     `${ok.length} of ${results.length} documents print, with the same bytes each time.`,
     '',
@@ -180,8 +195,8 @@ function report(results: readonly ConformanceResult[]): string {
     lines.push(
       `## ${category}`,
       '',
-      '| Document | Pages | Same bytes | PDF/A-2b | Warnings |',
-      '|---|---|---|---|---|',
+      '| Document | Pages | Same bytes | PDF/A-2b | PDF/UA-1 | Warnings |',
+      '|---|---|---|---|---|---|',
     );
     for (const r of results.filter((r) => r.category === category)) {
       const warned = r.error
@@ -190,7 +205,7 @@ function report(results: readonly ConformanceResult[]): string {
           ? 'none'
           : r.warnings.map((w) => w.replaceAll('|', '\\|')).join('<br>');
       lines.push(
-        `| ${r.name} | ${r.pages} | ${r.deterministic ? 'yes' : 'no'} | ${r.pdfA} | ${warned} |`,
+        `| ${r.name} | ${r.pages} | ${r.deterministic ? 'yes' : 'no'} | ${r.pdfA} | ${r.pdfUA} | ${warned} |`,
       );
     }
     lines.push('');
@@ -208,7 +223,7 @@ if (import.meta.main) {
       results.push(result);
       const state = result.error
         ? `failed: ${result.error}`
-        : `${result.pages} page(s), ${result.warnings.length} warning(s), PDF/A ${result.pdfA}`;
+        : `${result.pages} page(s), ${result.warnings.length} warning(s), PDF/A ${result.pdfA}, PDF/UA ${result.pdfUA}`;
       console.log(`${result.category} / ${result.name}: ${state}`);
     }
   } finally {
@@ -216,7 +231,7 @@ if (import.meta.main) {
   }
   // Without veraPDF, PDF/A results are not compared: they were recorded where it ran.
   const comparable = (list: readonly ConformanceResult[]) =>
-    JSON.stringify(list.map(({ pdfA: _, ...rest }) => rest));
+    JSON.stringify(list.map(({ pdfA: _, pdfUA: __, ...rest }) => rest));
   const json = `${JSON.stringify(results, null, 2)}\n`;
   if (check) {
     const recorded: ConformanceResult[] = await Bun.file(join(OUT, 'results.json')).json();

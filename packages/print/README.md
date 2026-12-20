@@ -147,6 +147,10 @@ const { pdf } = await printer.print({ html });
 - **PDF/A:** `output.pdfA: '2b'` or `'3b'` adds an sRGB output intent and the PDF/A identification. It
   can't be combined with a password or with `prepend`/`append`. 2b takes no attachments; 3b takes any.
 
+- **PDF/UA (accessible PDF):** `output.pdfUA: '1'` writes the PDF/UA-1 identification. It needs
+  `metadata.title` and `metadata.language` and tagged output (the default). Links are tagged with
+  their address, table cells say what they span, and every glyph maps to text. It combines with PDF/A.
+
 - **Other image formats:** WebP, AVIF, GIF, TIFF and BMP with `resources.decoders` from
   `@pageloom/print-images`.
 

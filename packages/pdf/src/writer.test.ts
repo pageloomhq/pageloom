@@ -175,6 +175,28 @@ describe('createPdfWriter', () => {
       expect(cmap).toContain('<0054> <00710302>');
     });
 
+    test('maps every later glyph of a cluster, to its mark or to the one character', async () => {
+      const { cmap } = await parts([
+        run([
+          { id: 84, x: 10, y: 10, text: 'q\u0302' },
+          { id: 700, x: 14, y: 10 },
+        ]),
+        run([
+          { id: 90, x: 10, y: 10, text: '(' },
+          { id: 91, x: 10, y: 14 },
+          { id: 92, x: 10, y: 18 },
+        ]),
+        run([
+          { id: 93, x: 10, y: 10, text: 'a\u200d' },
+          { id: 94, x: 14, y: 10 },
+        ]),
+      ]);
+      expect(cmap).toContain('<02BC> <0302>');
+      expect(cmap).toContain('<005B> <0028>');
+      expect(cmap).toContain('<005C> <0028>');
+      expect(cmap).toContain('<005E> <0061>');
+    });
+
     test('marks a glyph that stands for other text than before, across pages', async () => {
       const { contents, cmap } = await parts([
         run([{ id: 3, x: 10, y: 10, text: ' ' }]),

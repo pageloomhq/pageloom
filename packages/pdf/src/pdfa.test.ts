@@ -50,6 +50,29 @@ describe('PDF/A', () => {
   });
 });
 
+describe('PDF/UA', () => {
+  test('names part 1 in the XMP, and describes its schema where the file is PDF/A as well', async () => {
+    const metadata = { title: 'Kept', language: 'en' };
+    const alone = await write({ pdfUA: '1', metadata });
+    expect(alone).toContain('<pdfuaid:part>1</pdfuaid:part>');
+    expect(alone).toContain('/DisplayDocTitle true');
+    expect(alone).not.toContain('pdfaExtension');
+    const both = await write({ pdfUA: '1', pdfA: '2b', metadata });
+    expect(both).toContain('<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>');
+    expect(await write({ pdfA: '2b', metadata })).not.toContain('pdfuaid');
+  });
+
+  test('needs a tagged file with a title and a language', () => {
+    const make = (extra: Partial<PdfResources>) => () =>
+      createPdfWriter(() => {}, { ...base, ...extra });
+    const metadata = { title: 'T', language: 'en' };
+    expect(make({ pdfUA: '1', metadata: { language: 'en' } })).toThrow('needs a title');
+    expect(make({ pdfUA: '1', metadata: { title: 'T' } })).toThrow('needs a language');
+    expect(make({ pdfUA: '1', metadata, tagged: false })).toThrow('must be tagged');
+    expect(make({ pdfUA: '2' as never, metadata })).toThrow('unknown PDF/UA part');
+  });
+});
+
 describe('the sRGB profile', () => {
   test('is a version 2.1 RGB display profile whose size matches its header', () => {
     const icc = srgbProfile();
