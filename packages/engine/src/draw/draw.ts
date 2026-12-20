@@ -5,6 +5,7 @@ import type {
   DisplayCommand,
   DisplayList,
   GlyphRun,
+  Layer,
   Matrix,
   PathData,
   PathSegment,
@@ -105,6 +106,8 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
   let faded = 1;
   // Boxes turned around this one: links and anchors stay out of them.
   let turned = 0;
+  // Inside a print-only or screen-only block: an inner one adds nothing (adr/0180).
+  let layered = false;
   // Paint that reaches an edge of the page runs on into the bleed (adr/0129). Only while nothing is
   // transformed: the stack holds, for each saved state, whether a transform was set in it.
   const bleed = page.print?.bleed ?? 0;
@@ -149,6 +152,11 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
           : { role: plugin.tags(own), ...(alt !== undefined && { alt }) }
         : undefined;
     const tag = ownTag ?? (tagged ? target.tag : undefined);
+    const layer = !layered ? (own as { layer?: Layer } | undefined)?.layer : undefined;
+    if (layer) {
+      emit({ op: 'beginLayer', layer });
+      layered = true;
+    }
     if (tag) emit({ op: 'beginTag', ...tag });
     const outer = faded;
     const fading = target.opacity !== undefined && target.opacity < 1;
@@ -202,6 +210,10 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
       faded = outer;
     }
     if (tag) emit({ op: 'endTag' });
+    if (layer) {
+      emit({ op: 'endLayer' });
+      layered = false;
+    }
     owners.pop();
   };
   const placed = (target: LayoutBox, tagged = true) =>

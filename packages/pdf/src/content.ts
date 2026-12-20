@@ -4,6 +4,7 @@ import {
   type DisplayList,
   type FormFieldSpec,
   type GlyphRun,
+  type Layer,
   type Paint,
   type PathData,
   type Stroke,
@@ -142,6 +143,9 @@ export function shadingPattern(
 /** The name of the graphics state that sets an opacity, which is made from the value. */
 export const opacityName = (value: number) => `A${formatNumber(value).replace('.', '_')}`;
 
+/** The resource name of a layer's optional content group (adr/0180). */
+export const layerName = (layer: Layer) => (layer === 'print' ? 'OCprint' : 'OCscreen');
+
 /** `known` is the use of each font on earlier pages; it is not changed. */
 export function pageContent(
   list: DisplayList,
@@ -160,6 +164,8 @@ export function pageContent(
 ): {
   /** Whether a colour was written as CMYK. */
   cmyk: boolean;
+  /** The layers the page uses. */
+  layers: Set<Layer>;
   content: string;
   used: Map<string, FontUse>;
   /** Link dictionaries, and form fields, which the writer makes objects of (adr/0176). */
@@ -178,6 +184,7 @@ export function pageContent(
   checkDisplayList(list);
   const { height } = list.pageSize;
   let cmyk = false;
+  const layers = new Set<Layer>();
   const ink = (color: Color): Color => {
     const out = space === 'cmyk' ? toCmyk(color) : color;
     if (out.length === 4) cmyk = true;
@@ -372,6 +379,12 @@ export function pageContent(
       marked(() => text(command.run));
     } else if (command.op === 'path') {
       marked(() => paint(command.path, command.fill, command.stroke));
+    } else if (command.op === 'beginLayer') {
+      // Optional content, named in the page's resources (adr/0180).
+      layers.add(command.layer);
+      content += `/OC /${layerName(command.layer)} BDC\n`;
+    } else if (command.op === 'endLayer') {
+      content += 'EMC\n';
     } else if (command.op === 'anchor') {
       anchors.push({ name: nameHex(command.blockId), x: command.x, y: height - command.y });
     } else if (command.op === 'field') {
@@ -413,6 +426,7 @@ export function pageContent(
   }
   return {
     cmyk,
+    layers,
     content,
     used,
     annotations,

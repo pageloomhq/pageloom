@@ -245,6 +245,9 @@ const everything: DisplayList = {
         fontSize: 9,
       },
     },
+    { op: 'beginLayer', layer: 'print' },
+    { op: 'beginLayer', layer: 'screen' },
+    { op: 'endLayer' },
     // Every value of every list is written out here, so that reordering one changes the bytes.
     ...(
       [
@@ -341,9 +344,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 7, then the page width and height as 64-bit floats.
+    // "PLDL", version 8, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0700000000000059400000000000004940',
+      '504c444c0800000000000059400000000000004940',
     );
   });
 
@@ -353,7 +356,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '4a33c971071623eb8399409b0748871c41868db72bca96be4ac4dd8d1a2d8cb8',
+      '5681ecfeebefa968843b06c9f8a15d25a3279f63deece0ce94bf88844504d0ca',
     );
   });
 
@@ -368,7 +371,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 8 : b)))).toThrow('version: 8');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 9 : b)))).toThrow('version: 9');
   });
 
   test.each([

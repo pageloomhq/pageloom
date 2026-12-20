@@ -1446,5 +1446,9 @@
   "ed.chart.rating": "Avaliação em estrelas",
   "ed.chart.kpi": "Número-chave",
   "ed.chart.number": "Número nos dados",
-  "ed.chart.compare": "Número para comparar"
+  "ed.chart.compare": "Número para comparar",
+  "ed.rightPanel.show": "Mostrar",
+  "ed.rightPanel.showAlways": "Sempre",
+  "ed.rightPanel.showPrint": "Só ao imprimir",
+  "ed.rightPanel.showScreen": "Só na tela"
 }

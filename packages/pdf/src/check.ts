@@ -6,6 +6,7 @@ import {
   FORM_FIELD_KINDS,
   type FormFieldSpec,
   type GlyphRun,
+  LAYERS,
   type Paint,
   type PathData,
   STRUCTURE_ROLES,
@@ -184,6 +185,7 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
   checkPageSize(pageSize.width, pageSize.height);
   let saved = 0;
   let open = 0;
+  let layered = false;
   // Transforms in force, by save level: links and anchors are placed in page space, so none may be
   // drawn under one.
   const turned: boolean[] = [false];
@@ -285,12 +287,24 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         for (const run of command.field.lines ?? []) checkRun(run);
         break;
       }
+      case 'beginLayer':
+        if (layered) throw new PdfError('layers are not nested');
+        if (!(LAYERS as readonly string[]).includes(command.layer)) {
+          throw new PdfError(`${command.layer} is not a layer`);
+        }
+        layered = true;
+        break;
+      case 'endLayer':
+        if (!layered) throw new PdfError('the end of a layer without its start');
+        layered = false;
+        break;
       default:
         throw new PdfError(`${command.op} is not supported yet`);
     }
   }
   if (saved > 0) throw new PdfError('save without restore');
   if (open > 0) throw new PdfError('a tag without its end');
+  if (layered) throw new PdfError('a layer without its end');
 }
 
 // The deepest nesting of tags, and the longest text of one.

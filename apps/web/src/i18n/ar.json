@@ -1446,5 +1446,9 @@
   "ed.chart.rating": "تقييم بالنجوم",
   "ed.chart.kpi": "رقم رئيسي",
   "ed.chart.number": "الرقم في البيانات",
-  "ed.chart.compare": "رقم للمقارنة"
+  "ed.chart.compare": "رقم للمقارنة",
+  "ed.rightPanel.show": "العرض",
+  "ed.rightPanel.showAlways": "دائمًا",
+  "ed.rightPanel.showPrint": "عند الطباعة فقط",
+  "ed.rightPanel.showScreen": "على الشاشة فقط"
 }

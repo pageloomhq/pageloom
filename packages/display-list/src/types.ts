@@ -141,6 +141,10 @@ export type TableScope = 'Column' | 'Row';
 export type LinkTarget = { url: string } | { blockId: string };
 
 /** What a fillable form field takes (adr/0176). */
+/** Content shown only when printed, or only on screen (adr/0180). */
+export const LAYERS = ['print', 'screen'] as const;
+export type Layer = (typeof LAYERS)[number];
+
 export const FORM_FIELD_KINDS = ['text', 'multiline', 'checkbox', 'choice', 'signature'] as const;
 export type FormFieldKind = (typeof FORM_FIELD_KINDS)[number];
 
@@ -208,7 +212,10 @@ export type DisplayCommand =
   /** A destination for links and bookmarks, at a point in the current user space. */
   | { op: 'anchor'; blockId: string; x: number; y: number }
   /** A fillable form field over a rectangle, in page space like a link (adr/0176). */
-  | { op: 'field'; rect: Rect; field: FormFieldSpec };
+  | { op: 'field'; rect: Rect; field: FormFieldSpec }
+  /** What follows, up to its end, is printed only, or shown on screen only (adr/0180). Not nested. */
+  | { op: 'beginLayer'; layer: Layer }
+  | { op: 'endLayer' };
 
 /** One page. */
 /** The most bleed a page may have: an inch. */

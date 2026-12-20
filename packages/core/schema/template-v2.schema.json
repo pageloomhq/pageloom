@@ -938,6 +938,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -1376,6 +1383,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -1784,6 +1798,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
@@ -2358,6 +2379,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -2747,6 +2775,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -3105,6 +3140,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -3436,6 +3478,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
@@ -3811,6 +3860,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -4110,6 +4166,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -4390,6 +4453,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
@@ -4682,6 +4752,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
@@ -5003,6 +5080,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -5277,6 +5361,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
@@ -5586,6 +5677,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -5879,6 +5977,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -6168,6 +6273,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -6445,6 +6557,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -6719,6 +6838,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -6982,6 +7108,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
@@ -7257,6 +7390,13 @@
                 }
               ]
             },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
             "effects": {
               "type": "array",
               "items": {
@@ -7520,6 +7660,13 @@
                 {
                   "type": "string"
                 }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
               ]
             },
             "effects": {
