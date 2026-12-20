@@ -64,6 +64,12 @@ const AUDITED: Record<string, string> = {
   // Like generating from a template: usage and ledger; a dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/html/render': 'none: usage and ledger',
   'POST /v1/workspaces/:workspaceId/html/validate': 'none: dry run',
+  'POST /v1/workspaces/:workspaceId/spreadsheets/read': 'none: dry run',
+  'POST /v1/workspaces/:workspaceId/schedules': 'schedule.created',
+  'PATCH /v1/workspaces/:workspaceId/schedules/:scheduleId': 'schedule.updated',
+  'DELETE /v1/workspaces/:workspaceId/schedules/:scheduleId': 'schedule.deleted',
+  // Starts a job, audited as job.started.
+  'POST /v1/workspaces/:workspaceId/schedules/:scheduleId/run': 'job.started',
   // A dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/validate': 'none: dry run',
   'PUT /v1/admin/workspaces/:workspaceId/plan': 'workspace.plan_changed',

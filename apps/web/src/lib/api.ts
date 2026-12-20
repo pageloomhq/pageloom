@@ -638,3 +638,120 @@ export const billing = {
       body: { outcome },
     }),
 };
+
+// Bulk generation from a spreadsheet (build item 5.2, adr/0168).
+export interface SpreadsheetRead {
+  sheets: string[];
+  sheet: string | null;
+  columns: string[];
+  rows: number;
+  fields: { path: string; type: string | null }[];
+  mapping: (string | null)[];
+  groupBy: number | null;
+  records: Record<string, unknown>[];
+  problems: { record: number; code: string; message: string; path?: string }[];
+  more: boolean;
+}
+
+export interface JobInfo {
+  id: string;
+  templateId: string;
+  version: number;
+  output: 'zip' | 'merged';
+  status: 'queued' | 'running' | 'succeeded' | 'failed';
+  records: number;
+  done: number;
+  fileName: string;
+  pages: number | null;
+  error: { code?: string; message?: string } | null;
+  test: boolean;
+  url?: string;
+}
+
+export const spreadsheets = {
+  read: (
+    workspaceId: string,
+    file: File,
+    options: {
+      templateId: string;
+      version: number;
+      sheet?: string | undefined;
+      mapping?: (string | null)[] | undefined;
+      groupBy?: number | undefined;
+    },
+  ) => {
+    const form = new FormData();
+    form.set('file', file);
+    form.set('templateId', options.templateId);
+    form.set('version', String(options.version));
+    if (options.sheet !== undefined) form.set('sheet', options.sheet);
+    if (options.mapping !== undefined) form.set('mapping', JSON.stringify(options.mapping));
+    if (options.groupBy !== undefined) form.set('groupBy', String(options.groupBy));
+    return upload<SpreadsheetRead>(`${ws(workspaceId)}/spreadsheets/read`, form);
+  },
+};
+
+export const jobs = {
+  create: (
+    workspaceId: string,
+    body: {
+      templateId: string;
+      version: number;
+      output: 'zip' | 'merged';
+      records: unknown[];
+      nameField?: string | undefined;
+      fileName?: string | undefined;
+    },
+  ) => api<JobInfo>(`${ws(workspaceId)}/jobs`, { body }),
+  get: (workspaceId: string, jobId: string) =>
+    api<JobInfo>(`${ws(workspaceId)}/jobs/${encodeURIComponent(jobId)}`),
+};
+
+// Scheduled generation (build item 5.2, adr/0168).
+export interface ScheduleInfo {
+  id: string;
+  name: string;
+  templateId: string;
+  environment: string;
+  cron: string;
+  timeZone: string;
+  source: 'records' | 'url';
+  url: string | null;
+  records: number | null;
+  output: string;
+  enabled: boolean;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastJobId: string | null;
+  lastError: { code: string; message: string } | null;
+  createdAt: string;
+}
+
+export interface NewScheduleInput {
+  name: string;
+  templateId: string;
+  environment?: 'production' | 'staging';
+  cron: string;
+  timeZone: string;
+  output: 'zip' | 'merged';
+  url?: string;
+  records?: unknown[];
+  groupBy?: number;
+}
+
+export const schedules = {
+  list: (workspaceId: string) => api<ScheduleInfo[]>(`${ws(workspaceId)}/schedules`),
+  create: (workspaceId: string, body: NewScheduleInput) =>
+    api<ScheduleInfo>(`${ws(workspaceId)}/schedules`, { body }),
+  update: (workspaceId: string, id: string, body: { enabled?: boolean }) =>
+    api<ScheduleInfo>(`${ws(workspaceId)}/schedules/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body,
+    }),
+  remove: (workspaceId: string, id: string) =>
+    api<void>(`${ws(workspaceId)}/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  run: (workspaceId: string, id: string) =>
+    api<ScheduleInfo>(`${ws(workspaceId)}/schedules/${encodeURIComponent(id)}/run`, {
+      method: 'POST',
+    }),
+};

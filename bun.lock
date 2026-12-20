@@ -30,20 +30,20 @@
         "@sinclair/typebox": "0.34.52",
         "@temenosjs/api-keys": "1.1.0",
         "@temenosjs/better-auth": "1.1.0",
-        "@temenosjs/bullmq": "1.1.0",
+        "@temenosjs/bullmq": "1.2.0",
         "@temenosjs/drizzle": "1.3.0",
-        "@temenosjs/redis": "1.1.0",
+        "@temenosjs/redis": "1.2.0",
         "@temenosjs/s3": "1.0.0",
         "better-auth": "1.7.29",
         "drizzle-orm": "0.45.4",
         "elysia": "1.4.32",
-        "temenos": "1.7.0",
+        "fflate": "0.8.3",
+        "temenos": "1.9.0",
         "woff2-encoder": "2.0.0",
       },
       "devDependencies": {
         "@elysiajs/eden": "1.4.9",
         "@pageloom/sdk": "workspace:*",
-        "fflate": "0.8.3",
       },
     },
     "apps/docs": {
@@ -122,7 +122,7 @@
       "dependencies": {
         "@temenosjs/drizzle": "1.3.0",
         "drizzle-orm": "0.45.4",
-        "temenos": "1.7.0",
+        "temenos": "1.9.0",
       },
       "devDependencies": {
         "drizzle-kit": "0.31.11",
@@ -798,11 +798,11 @@
 
     "@temenosjs/better-auth": ["@temenosjs/better-auth@1.1.0", "", { "peerDependencies": { "better-auth": "^1.7", "elysia": "^1.4", "temenos": "^1.1.0" } }, "sha512-T5J9CRa+rf5f3p3upiSLj4LD+8ssEYgSc9kCdcv7eOm/+DNszIR4SYm36Ii/gHnWY87WxrDFM0savUfnkR03aA=="],
 
-    "@temenosjs/bullmq": ["@temenosjs/bullmq@1.1.0", "", { "dependencies": { "bullmq": "^6.7.11", "ioredis": "^6.1.1" }, "peerDependencies": { "elysia": "^1.4", "temenos": "^1.6.0" } }, "sha512-e8jUxEMjU+ACLJ72LnJe/OxRo+lsrs8MynilAczteqEMJ2iSK3EjDffh/6KxjGwDoTHJ7CGNEsjxyVC4MiMDcQ=="],
+    "@temenosjs/bullmq": ["@temenosjs/bullmq@1.2.0", "", { "dependencies": { "bullmq": "^6.7.11", "ioredis": "^6.1.1" }, "peerDependencies": { "elysia": "^1.4", "temenos": "^1.8.0" } }, "sha512-droJjO1GPkyc+ySIchmWJiZSG1/A3IcuqApcj7mvnRSMj6zepreA78MPiRF6KgdsnZ5eVZKxhciPrB7ZFbTwog=="],
 
     "@temenosjs/drizzle": ["@temenosjs/drizzle@1.3.0", "", { "dependencies": { "drizzle-typebox": "^0.3.3" }, "peerDependencies": { "@libsql/client": ">=0.10", "@sinclair/typebox": ">=0.34.0 <1", "drizzle-orm": "^0.45", "elysia": "^1.4", "mysql2": ">=3", "temenos": "^1.6.0" }, "optionalPeers": ["@libsql/client", "mysql2"] }, "sha512-e7zEJLfPFY53cxJEZloxavWOhwYpSk2Cl2nqB9i13HZzXABXmUz8o6cAqQsqdOAEbSqAjwxHqm91kI8SedCrwg=="],
 
-    "@temenosjs/redis": ["@temenosjs/redis@1.1.0", "", { "peerDependencies": { "elysia": "^1.4", "temenos": "^1.4.0" } }, "sha512-qVlT2LcQ04sAu+8o9h0BnkiXz4yIgPcS8Xmqx/IjjztN2+KFkvOTd9h9YWZ1xMt/NEO316dPVq6GGRXhGcJQ0g=="],
+    "@temenosjs/redis": ["@temenosjs/redis@1.2.0", "", { "peerDependencies": { "elysia": "^1.4", "temenos": "^1.8.0" } }, "sha512-ylq4faTtgNrpqAkoaJJLtcR0z3lqCHI8+8yA7xO6mAMRCDPI0gb7rSg13Jt1meJKzVV5V3Fys0Y8MZDUTbEI+A=="],
 
     "@temenosjs/s3": ["@temenosjs/s3@1.0.0", "", { "peerDependencies": { "elysia": "^1.4", "temenos": "^1.0.0" } }, "sha512-pmgbRU8XYgYZlSxCVMVd5UIRtpcxymvmDd6ta5ZV8YHlDM4FWrfD0Tbfw8N5p67JhP8MPn2D0NRFuwuTyHjAKg=="],
 
@@ -1266,7 +1266,7 @@
 
     "tapable": ["tapable@2.3.5", "", {}, "sha512-d3v8XoKcB6f2Ez2phHYI8ywkzkSoApnmrgnEkd9JWSZAaWpUI9xWYJFpe1Qorw+iUCnPGAXSZzCQXxmsMib8IA=="],
 
-    "temenos": ["temenos@1.7.0", "", { "dependencies": { "@elysiajs/openapi": "^1.4.17", "croner": "^11.0.0", "libphonenumber-js": "^1.13.18", "oxc-parser": ">=0.150.0 <0.170.0" }, "peerDependencies": { "@elysiajs/eden": "^1.4", "@react-email/render": "^2", "@sinclair/typebox": ">=0.34.0 <1", "elysia": "^1.4", "react": "^19", "zod": "^4" }, "optionalPeers": ["@elysiajs/eden", "@react-email/render", "react", "zod"], "bin": { "tmn": "dist/cli/bin.js", "temenos": "dist/cli/bin.js" } }, "sha512-3iyguZrcaV5wqhaC2/oOFRz6TPtEusGFvPdcvuMmNJ0udsmn1XsbPsd/iaihKtmogLj/tNHTyiVnuTWqYOpJzA=="],
+    "temenos": ["temenos@1.9.0", "", { "dependencies": { "@elysiajs/openapi": "^1.4.17", "croner": "^11.0.0", "libphonenumber-js": "^1.13.18", "oxc-parser": ">=0.150.0 <0.170.0" }, "peerDependencies": { "@elysiajs/eden": "^1.4", "@react-email/render": "^2", "@sinclair/typebox": ">=0.34.0 <1", "elysia": "^1.4", "react": "^19", "zod": "^4" }, "optionalPeers": ["@elysiajs/eden", "@react-email/render", "react", "zod"], "bin": { "tmn": "dist/cli/bin.js", "temenos": "dist/cli/bin.js" } }, "sha512-tUs/IxAyumVIvbc/gUOtT9WVDQfYK8lqqqRnytC+NR8tJ5FcK6GnA9LHUCeL3hgI5a5a9BEyDJkHqfFYvkDPEw=="],
 
     "tinybench": ["tinybench@6.2.5", "", {}, "sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA=="],
 

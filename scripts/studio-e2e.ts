@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SQL } from 'bun';
+import { build } from '../packages/core/src';
 import type { Page } from '../packages/testing/src/browser';
 import { chromium } from '../packages/testing/src/browser';
 
@@ -3353,6 +3354,111 @@ try {
     await expectVisible(page, /events are intact/);
   });
 
+  await journey(
+    'generates orders from a spreadsheet: columns, grouped rows, a job and its zip',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      // A published template with a list, made through the API.
+      const template = {
+        ...build.template(
+          [build.section([build.heading(1, [build.text('Order '), build.field('number')])])],
+          { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] },
+        ),
+        dataSchema: {
+          type: 'object',
+          required: ['number'],
+          properties: {
+            number: { type: 'string' },
+            lines: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { item: { type: 'string' }, qty: { type: 'integer' } },
+              },
+            },
+          },
+        },
+      };
+      const templateId = await page.evaluate(
+        async ([w, body]) => {
+          const made = await fetch(`/v1/workspaces/${w}/templates`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name: 'Spreadsheet orders', template: body }),
+          });
+          const { id } = (await made.json()) as { id: string };
+          await fetch(`/v1/workspaces/${w}/templates/${id}/publish`, { method: 'POST' });
+          return id;
+        },
+        [workspaceId, template as unknown] as [string, unknown],
+      );
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+      await page.getByRole('link', { name: 'From a spreadsheet' }).click();
+      await page
+        .getByRole('heading', { name: 'Generate Spreadsheet orders from a spreadsheet' })
+        .waitFor();
+      await page.getByLabel('File').setInputFiles({
+        name: 'orders.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Number,Item,Qty,Note\nA-1,Desk,2,x\nA-1,Chair,4,y\nA-2,Lamp,1,z\n'),
+      });
+      await expectVisible(page, '3 rows give 3 documents.');
+      await page.getByLabel('Field for Item').selectOption('lines[].item');
+      await page.getByLabel('Field for Qty').selectOption('lines[].qty');
+      await page.getByLabel('One document per').selectOption({ label: 'Value of “Number”' });
+      await expectVisible(page, '3 rows give 2 documents.');
+      await expectVisible(page, 'No problems');
+      await page.getByLabel('Name each PDF by').selectOption('number');
+      await page.getByRole('button', { name: 'Generate 2 documents' }).click();
+      await page.getByRole('link', { name: 'Download orders.zip' }).waitFor({ timeout: 30_000 });
+      await expectVisible(page, /Done: 2 documents/);
+    },
+  );
+
+  await journey(
+    'schedules the orders: a refused run says why, then runs and offers its file',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Schedules' }).click();
+      await page.getByRole('heading', { name: 'Schedules', level: 1 }).waitFor();
+      await page.getByRole('button', { name: 'New schedule' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New schedule' });
+      await dialog.getByLabel('Name').fill('Weekly orders');
+      await dialog.getByLabel('Template').selectOption({ label: 'Spreadsheet orders' });
+      await dialog.getByLabel('When').selectOption({ label: 'Every Monday at 08:00' });
+      await dialog.getByLabel('Time zone').fill('Europe/Berlin');
+      await dialog.getByLabel('Data', { exact: true }).selectOption('records');
+      await dialog.getByLabel('Records').fill('[{"number":"W-1"},{"number":"W-2"}]');
+      await dialog.getByRole('button', { name: 'Create schedule' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await expectVisible(page, 'Weekly orders');
+      await expectVisible(page, '2 kept records');
+      // Not deployed to production yet: the run is refused and says why.
+      await page.getByRole('button', { name: 'Run now' }).click();
+      await expectVisible(page, 'Did not run');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      await page.evaluate(async (w) => {
+        const list = (await (
+          await fetch(`/v1/workspaces/${w}/templates?q=Spreadsheet%20orders`)
+        ).json()) as { id: string }[];
+        await fetch(`/v1/workspaces/${w}/templates/${list[0]?.id}/environments/production`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ version: 1 }),
+        });
+      }, workspaceId);
+      await page.getByRole('button', { name: 'Run now' }).click();
+      await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 30_000 });
+      await page.getByRole('switch', { name: 'Weekly orders on' }).click();
+      await page.getByRole('switch', { name: 'Weekly orders on', checked: false }).waitFor();
+      await page.getByRole('button', { name: 'Delete Weekly orders' }).click();
+      await expectVisible(page, 'No schedules yet.');
+    },
+  );
+
   await journey('buys a plan and credits with the mock payment page', page, async () => {
     await page.getByRole('link', { name: 'Billing' }).click();
     await page.getByRole('heading', { name: 'Billing', level: 1 }).waitFor();
@@ -3524,6 +3630,7 @@ try {
         ['API keys', `${w}/keys`, heading('API keys')],
         ['usage', `${w}/usage`, heading('Usage')],
         ['billing', `${w}/billing`, heading('Billing')],
+        ['schedules', `${w}/schedules`, heading('Schedules')],
         ['audit log', `${w}/audit`, heading('Audit log')],
         ['API playground', `${w}/playground`, heading('API playground')],
         [

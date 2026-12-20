@@ -152,7 +152,7 @@ describe.skipIf(!hasDatabase)('validation and dry run', () => {
     const ann = await signUp('Ann');
     const id = await publishedChecked(ann);
     const ok = await ann.call(at(ann, id, 'validate'), { body: { version: 1, data: good } });
-    expect(ok.status).toBe(201);
+    expect(ok.status).toBe(200);
     expect(await json(ok)).toEqual({ ok: true, version: 1, errors: [], warnings: [] });
     const result = await json(
       await ann.call(at(ann, id, 'validate'), { body: { version: 1, data: bad } }),
@@ -183,7 +183,7 @@ describe.skipIf(!hasDatabase)('validation and dry run', () => {
     const viewer = { ...vic, workspaceId: ann.workspaceId };
     expect(
       (await viewer.call(at(viewer, id, 'validate'), { body: { version: 1, data: good } })).status,
-    ).toBe(201);
+    ).toBe(200);
   });
 
   it('refuses invalid data before generating, with every problem', async () => {

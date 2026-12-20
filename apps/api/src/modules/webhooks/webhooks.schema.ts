@@ -12,6 +12,7 @@ export const EVENT_TYPES = [
   'billing.payment_failed',
   'billing.plan_changed',
   'billing.renewal_due',
+  'schedule.failed',
   'api_key.created',
   'api_key.renewed',
   'api_key.revoked',

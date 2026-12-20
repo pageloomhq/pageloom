@@ -281,14 +281,47 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
 /** The render job: the api adds it; the worker runs it (adr/0136). */
 export const renderJob = job('render-bulk', run, {
   retry: { attempts: 3, backoff: 'exponential', delay: 30 },
+  // The last try failed (temenos 1.8): the job fails now instead of waiting for the stuck-job
+  // sweep. The error is not stored or logged: it may quote document data.
+  onFailure: lastTryFailed,
 });
+
+/** `onFailure` of the render job (in its workspace, whoever added it: a request or a schedule). */
+export function lastTryFailed({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
+  return withTenant(workspaceId, () =>
+    giveUp(jobId, new Date(), 'JOB_FAILED', 'The job failed after its last try.'),
+  );
+}
+
+/**
+ * Fails a job that is still queued or running: its records are deleted, `job.failed` is sent and
+ * nothing is charged. A job that already finished is left as it is. Call inside its workspace.
+ */
+async function giveUp(jobId: string, now: Date, code: string, message: string): Promise<boolean> {
+  const found = await transaction(async () => {
+    const [row] = await db
+      .select({ templateId: generationJob.templateId, inputKey: generationJob.inputKey })
+      .from(generationJob)
+      .where(and(eq(generationJob.id, jobId), inArray(generationJob.status, ['queued', 'running'])))
+      .for('update');
+    if (!row) return undefined;
+    await db
+      .update(generationJob)
+      .set({ status: 'failed', finishedAt: now, inputKey: null, error: { code, message } })
+      .where(eq(generationJob.id, jobId));
+    await emitWebhook('job.failed', { jobId, templateId: row.templateId, code });
+    return row;
+  });
+  if (found?.inputKey) await storage.delete(found.inputKey).catch(() => {});
+  return found !== undefined;
+}
 
 /** A job running this long has been given up by its worker (adr/0150). */
 export const STUCK_AFTER_MS = 2 * 3600 * 1000;
 
 /**
- * Fails the jobs whose worker gave up after its last try: temenos has no final-failure hook yet, so
- * they would stay `running`. Their records are deleted and `job.failed` is sent; nothing is charged.
+ * Fails the jobs left `running` by a worker that died mid-try (`onFailure` covers a last try that
+ * threw). Their records are deleted and `job.failed` is sent; nothing is charged.
  */
 export async function failStuckJobs(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - STUCK_AFTER_MS);
@@ -302,26 +335,13 @@ export async function failStuckJobs(now = new Date()): Promise<number> {
           .from(generationJob)
           .where(and(eq(generationJob.status, 'running'), lt(generationJob.startedAt, before))),
       );
+      let count = 0;
       for (const row of stuck) {
-        await transaction(async () => {
-          await db
-            .update(generationJob)
-            .set({
-              status: 'failed',
-              finishedAt: now,
-              inputKey: null,
-              error: { code: 'JOB_ABANDONED', message: 'The job stopped after its last try.' },
-            })
-            .where(and(eq(generationJob.id, row.id), eq(generationJob.status, 'running')));
-          await emitWebhook('job.failed', {
-            jobId: row.id,
-            templateId: row.templateId,
-            code: 'JOB_ABANDONED',
-          });
-        });
-        if (row.inputKey) await storage.delete(row.inputKey).catch(() => {});
+        if (await giveUp(row.id, now, 'JOB_ABANDONED', 'The job stopped after its last try.')) {
+          count += 1;
+        }
       }
-      return stuck.length;
+      return count;
     });
   }
   return failed;
@@ -338,7 +358,7 @@ export const failStuckJobsCron = cron(
 // The records are kept only encrypted, and only until the job has run (docs/design/backend.md,
 // "Privacy"). They are never logged.
 export const jobsService = {
-  async create(workspaceId: string, userId: string, body: Static<typeof NewJob>) {
+  async create(workspaceId: string, userId: string | null, body: Static<typeof NewJob>) {
     if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
       throw JobError.MERGED_TOO_MANY();
     }

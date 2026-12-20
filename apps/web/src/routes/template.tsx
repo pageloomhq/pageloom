@@ -17,7 +17,7 @@ import {
 } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
-import { ChevronLeft, ClipboardList, PenLine, Rocket, Undo2 } from 'lucide-react';
+import { ChevronLeft, ClipboardList, FileSpreadsheet, PenLine, Rocket, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { ApiError, type Environment, templates, type VersionSummary } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
@@ -176,6 +176,14 @@ function TemplatePage() {
             params={{ workspaceId, templateId: template.id }}
           >
             <ClipboardList aria-hidden /> Fill in
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link
+            to="/w/$workspaceId/templates/$templateId/bulk"
+            params={{ workspaceId, templateId: template.id }}
+          >
+            <FileSpreadsheet aria-hidden /> From a spreadsheet
           </Link>
         </Button>
         <Button
