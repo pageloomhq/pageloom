@@ -3469,7 +3469,8 @@ try {
         await desk.getByRole('cell', { name: email, exact: true }).first().waitFor();
         await desk.getByRole('tab', { name: 'Audit log' }).click();
         await desk.getByText('admin.workspace_viewed').waitFor();
-        await desk.getByText('workspace.plan_changed').waitFor();
+        // The billing journey's purchase changed the plan too.
+        await desk.getByText('workspace.plan_changed').first().waitFor();
         await axeOn(desk, 'main', 'admin panel');
         if (process.env.STUDIO_SHOTS) {
           await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'admin.png') });
