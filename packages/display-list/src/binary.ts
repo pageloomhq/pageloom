@@ -22,6 +22,8 @@ import {
   type ColorStop,
   type DisplayCommand,
   type DisplayList,
+  FORM_FIELD_KINDS,
+  type FormFieldSpec,
   type GlyphRun,
   type LinkTarget,
   MAX_BLEED,
@@ -37,7 +39,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 6;
+export const FORMAT_VERSION = 7;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -206,6 +208,34 @@ const target = union<LinkTarget, 'url' | 'blockId'>(
   ],
 );
 
+const flag: Codec<boolean> = {
+  min: 1,
+  write(out, value) {
+    check(typeof value === 'boolean', 'not a true or false');
+    out.u8(value ? 1 : 0);
+  },
+  read(from) {
+    const value = from.u8();
+    check(value <= 1, 'not a true or false');
+    return value === 1;
+  },
+};
+
+// Version 7: form fields (adr/0176).
+const formField = struct<FormFieldSpec>({
+  name: string,
+  kind: oneOf(FORM_FIELD_KINDS),
+  value: optional(string),
+  checked: optional(flag),
+  options: optional(list(string)),
+  label: optional(string),
+  required: optional(flag),
+  readOnly: optional(flag),
+  maxLength: optional(number(1)),
+  fontSize: optional(number(0)),
+  lines: optional(list(glyphRun)),
+});
+
 type Op = DisplayCommand['op'];
 type CommandShape<K extends Op> = Shape<Omit<Extract<DisplayCommand, { op: K }>, 'op'>>;
 const command = <K extends Op>(
@@ -256,6 +286,7 @@ const displayCommand = union<DisplayCommand, Op>(
     }),
     command('endTag', {}),
     command('anchor', { blockId: string, x: coordinate, y: coordinate }),
+    command('field', { rect, field: formField }),
   ],
 );
 

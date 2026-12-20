@@ -48,6 +48,12 @@ export interface TagRecorder {
    * it. False where it lies in an artifact or outside every element, so it stays untagged.
    */
   link(annotation: number): boolean;
+  /**
+   * For the page's annotation of this number, a form field: a Form element in the innermost element
+   * that is not an artifact, or at the top. A field is content even where its box is drawn as
+   * decoration (adr/0176).
+   */
+  field(annotation: number): void;
   /** For a piece of content: the number and role it is marked with, or nothing for an artifact. */
   leaf(): { mcid: number; role: string } | undefined;
   /** The tags of the page, without the elements that hold no content. */
@@ -103,6 +109,12 @@ export function recordTags(
   // The element each open tag made, or -1 for an artifact, which makes none.
   const open: number[] = [];
   let artifacts = 0;
+  /** An element that holds one annotation, in `parent` (-1: at the top). */
+  const element = (role: string, parent: number, annotation: number) => {
+    if (nodes.length >= room.elements) throw tooMany('tagged elements', MOST_ELEMENTS);
+    nodes.push({ role, parent, kids: [{ annotation }] });
+    if (parent >= 0) (nodes[parent] as PageNode).kids.push({ node: nodes.length - 1 });
+  };
   return {
     open(role, info = {}) {
       if (role === 'Artifact' || artifacts > 0) {
@@ -129,10 +141,12 @@ export function recordTags(
     link(annotation) {
       const parent = open.at(-1);
       if (parent === undefined || parent < 0 || artifacts > 0) return false;
-      if (nodes.length >= room.elements) throw tooMany('tagged elements', MOST_ELEMENTS);
-      nodes.push({ role: 'Link', parent, kids: [{ annotation }] });
-      (nodes[parent] as PageNode).kids.push({ node: nodes.length - 1 });
+      element('Link', parent, annotation);
       return true;
+    },
+    field(annotation) {
+      const parent = open.findLast((index) => index >= 0) ?? -1;
+      element('Form', parent, annotation);
     },
     leaf() {
       const index = open.at(-1);

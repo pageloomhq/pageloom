@@ -180,7 +180,25 @@ export type BlockContent =
       cornerRadius?: number;
       opacity?: number;
     }
-  | { t: 'signature' | 'formField'; kind?: string; field: string }
+  | {
+      t: 'signature' | 'formField';
+      /** A form field's kind: text (the default), multiline, checkbox or choice (adr/0176). */
+      kind?: string;
+      /** The data path the field starts from, which also names it in the PDF form. */
+      field: string;
+      /** What a screen reader and a tooltip say of the field; else its data path. */
+      label?: string;
+      /** The choices of a choice field. */
+      options?: string[];
+      /** In points; else the width it is given, and a height for its kind. */
+      width?: number;
+      height?: number;
+      required?: boolean;
+      readOnly?: boolean;
+      maxLength?: number;
+      /** The size of the text in points; else the template's text size. */
+      fontSize?: number;
+    }
   | { t: 'chart'; kind: 'bar' | 'line' | 'pie'; binding: string; props?: JsonObject }
   | {
       t: 'keyValue';

@@ -140,6 +140,33 @@ export type TableScope = 'Column' | 'Row';
 
 export type LinkTarget = { url: string } | { blockId: string };
 
+/** What a fillable form field takes (adr/0176). */
+export const FORM_FIELD_KINDS = ['text', 'multiline', 'checkbox', 'choice', 'signature'] as const;
+export type FormFieldKind = (typeof FORM_FIELD_KINDS)[number];
+
+/** A field the reader of the PDF fills in, drawn as a widget over its box (adr/0176). */
+export interface FormFieldSpec {
+  /** The field's name in the PDF form, which a form's data is keyed by. */
+  name: string;
+  kind: FormFieldKind;
+  /** What a text or choice field holds to begin with. */
+  value?: string;
+  /** Whether a check box is ticked to begin with. */
+  checked?: boolean;
+  /** The choices of a choice field, in order. */
+  options?: string[];
+  /** What a screen reader and a tooltip say of the field. */
+  label?: string;
+  required?: boolean;
+  readOnly?: boolean;
+  /** The most characters a text field takes. */
+  maxLength?: number;
+  /** The size of the text typed in, in points. */
+  fontSize?: number;
+  /** The starting value as the engine laid it out, in page space: the field's appearance. */
+  lines?: GlyphRun[];
+}
+
 export type DisplayCommand =
   | { op: 'save' }
   | { op: 'restore' }
@@ -179,7 +206,9 @@ export type DisplayCommand =
     }
   | { op: 'endTag' }
   /** A destination for links and bookmarks, at a point in the current user space. */
-  | { op: 'anchor'; blockId: string; x: number; y: number };
+  | { op: 'anchor'; blockId: string; x: number; y: number }
+  /** A fillable form field over a rectangle, in page space like a link (adr/0176). */
+  | { op: 'field'; rect: Rect; field: FormFieldSpec };
 
 /** One page. */
 /** The most bleed a page may have: an inch. */

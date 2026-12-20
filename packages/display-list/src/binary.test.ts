@@ -229,6 +229,22 @@ const everything: DisplayList = {
     { op: 'beginTag', role: 'TH', scope: 'Column', colSpan: 3, rowSpan: 2 },
     { op: 'endTag' },
     { op: 'anchor', blockId: 'b', x: 3, y: 4 },
+    {
+      op: 'field',
+      rect: { x: 1, y: 2, width: 30, height: 12 },
+      field: {
+        name: 'n',
+        kind: 'choice',
+        value: 'a',
+        checked: true,
+        options: ['a', 'b'],
+        label: 'L',
+        required: true,
+        readOnly: false,
+        maxLength: 5,
+        fontSize: 9,
+      },
+    },
     // Every value of every list is written out here, so that reordering one changes the bytes.
     ...(
       [
@@ -325,9 +341,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 6, then the page width and height as 64-bit floats.
+    // "PLDL", version 7, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0600000000000059400000000000004940',
+      '504c444c0700000000000059400000000000004940',
     );
   });
 
@@ -337,7 +353,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '16b39d5f1ff8bdcfc0faec68ff59e7fb8112c5f8ee079da8dddea5966bc81861',
+      '4a33c971071623eb8399409b0748871c41868db72bca96be4ac4dd8d1a2d8cb8',
     );
   });
 
@@ -352,7 +368,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 7 : b)))).toThrow('version: 7');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 8 : b)))).toThrow('version: 8');
   });
 
   test.each([

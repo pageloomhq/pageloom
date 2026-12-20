@@ -149,10 +149,26 @@ export const BLOCK_KINDS: BlockKind[] = [
     size: { w: 0, h: 0 },
   },
   {
+    id: 'formField',
+    label: t('ed.catalog.formField', 'Form field'),
+    create: (id) => ({
+      id,
+      t: 'formField',
+      field: 'field',
+      label: t('ed.catalog.formField', 'Form field'),
+    }),
+    size: { w: 200, h: 18 },
+  },
+  {
     id: 'signature',
     label: t('ed.catalog.signature', 'Signature'),
-    later: t('ed.catalog.signatureFieldsNeedThe', 'Signature fields need the data panel.'),
-    size: { w: 0, h: 0 },
+    create: (id) => ({
+      id,
+      t: 'signature',
+      field: 'signature',
+      label: t('ed.catalog.signature', 'Signature'),
+    }),
+    size: { w: 200, h: 40 },
   },
   {
     id: 'address',

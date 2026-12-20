@@ -13,6 +13,7 @@ import {
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
+import { fieldNamer, fieldObjects, HELVETICA_FONT } from './form';
 import { sha256 } from './hash';
 import { srgbProfile } from './icc';
 import { imageObjects } from './image/embed';
@@ -247,6 +248,12 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   const offsets: number[] = [];
   const digests: Uint8Array[] = [];
   let nextId = RESOURCES + 1;
+  // Form fields (adr/0176): their widgets, unique names, Helvetica once used, and whether a reader
+  // must draw a value itself.
+  const fields: number[] = [];
+  const nameField = fieldNamer();
+  let helvetica: number | undefined;
+  let needsAppearances = false;
   // Whether a page has crop marks, which need the registration colour.
   let registration = false;
   let length = 0;
@@ -443,10 +450,29 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const keys = drawn.tagged
           ? structure.add(drawn.tagged, { id: pageId, annotations: links })
           : undefined;
-        for (const [i, dict] of annotations.entries()) {
+        for (const [i, entry] of annotations.entries()) {
           const key = keys?.annotations.get(i);
           const parent = key !== undefined ? ` /StructParent ${key}` : '';
-          await writeObject(links[i] as number, { dict: `${dict}${parent}` });
+          if (typeof entry === 'string') {
+            await writeObject(links[i] as number, { dict: `${entry}${parent}` });
+            continue;
+          }
+          if (helvetica === undefined) {
+            helvetica = nextId++;
+            await writeObject(helvetica, { dict: HELVETICA_FONT });
+          }
+          const made = fieldObjects(
+            entry,
+            nameField(entry.field.name),
+            pageId,
+            RESOURCES,
+            () => nextId++,
+            pdfA !== undefined,
+          );
+          for (const { id, body } of made.streams) await writeObject(id, body);
+          await writeObject(links[i] as number, { dict: `${made.dict}${parent}` });
+          fields.push(links[i] as number);
+          if (made.needsAppearance) needsAppearances = true;
         }
         const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         // Where the page's marked content leads, and that its links are read in that order.
@@ -592,6 +618,11 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
             ? [`/Outlines ${reference(outlineAt)} /PageMode /UseOutlines`]
             : []),
           `/Metadata ${reference(xmp)}`,
+          ...(fields.length > 0
+            ? [
+                `/AcroForm << /Fields [${fields.map(reference).join(' ')}] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv ${reference(helvetica as number)} >> >>${needsAppearances ? ' /NeedAppearances true' : ''} >>`,
+              ]
+            : []),
           ...(intent ? [intent] : []),
           ...(tagged ? [`/StructTreeRoot ${reference(treeAt)} /MarkInfo << /Marked true >>`] : []),
           ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),

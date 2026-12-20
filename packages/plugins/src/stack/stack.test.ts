@@ -177,7 +177,7 @@ describe('stack', () => {
       id: 'c',
       t: 'if',
       when: 'false',
-      children: [{ id: 'q', t: 'signature', field: 'x' }],
+      children: [{ id: 'q', t: 'chart', kind: 'bar', binding: 'x' }],
     };
     await expect(render([stack([hidden as never as Block])])).rejects.toThrow(
       'template.block_type',

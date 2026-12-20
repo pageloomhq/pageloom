@@ -8,6 +8,7 @@ import {
 import { barcode } from './barcode';
 import { canvas } from './canvas';
 import { columns } from './columns';
+import { formField, signatureField } from './form-field';
 import { formula } from './formula';
 import { grid } from './grid';
 import { heading } from './heading';
@@ -40,6 +41,8 @@ export const PLUGIN_LIST = [
   image,
   formula,
   pageBreak,
+  formField,
+  signatureField,
 ] as unknown as BlockPlugin<StoredBlock>[];
 
 export const builtinPlugins: PluginRegistry = createPluginRegistry(PLUGIN_LIST);

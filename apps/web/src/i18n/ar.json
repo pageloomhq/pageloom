@@ -774,7 +774,6 @@
   "ed.catalog.chart": "مخطط بياني",
   "ed.catalog.chartsNeedTheData": "تحتاج المخططات البيانية إلى لوحة البيانات.",
   "ed.catalog.signature": "توقيع",
-  "ed.catalog.signatureFieldsNeedThe": "تحتاج حقول التوقيع إلى لوحة البيانات.",
   "ed.catalog.address": "عنوان بريدي",
   "ed.catalog.addressesNeedTheData": "تحتاج العناوين البريدية إلى لوحة البيانات.",
   "ed.catalog.component": "مكوّن",
@@ -1422,5 +1421,16 @@
   "ed.languages.empty": "(فارغ)",
   "ed.languages.textIn": "{text}، باللغة {language}",
   "ed.leftPanel.languages": "اللغات",
-  "ed.leftPanel.opening": "جارٍ الفتح…"
+  "ed.leftPanel.opening": "جارٍ الفتح…",
+  "ed.catalog.formField": "حقل نموذج",
+  "ed.field.kindText": "سطر واحد من النص",
+  "ed.field.kindMultiline": "عدة أسطر من النص",
+  "ed.field.kindCheckbox": "مربع اختيار",
+  "ed.field.kindChoice": "اختيار من قائمة",
+  "ed.field.dataField": "حقل البيانات",
+  "ed.field.label": "تسمية لقارئات الشاشة",
+  "ed.field.kind": "النوع",
+  "ed.field.choices": "الخيارات، خيار في كل سطر",
+  "ed.field.required": "مطلوب",
+  "ed.field.readOnly": "للقراءة فقط"
 }

@@ -2,6 +2,7 @@
 import {
   type Color,
   type DisplayList,
+  type FormFieldSpec,
   type GlyphRun,
   type Paint,
   type PathData,
@@ -20,6 +21,14 @@ import { formatName, formatNumber, hex16, hexByte, utf16Hex } from './syntax';
 export interface FontSlot {
   name: string;
   info: FontInfo;
+}
+
+/** A form field of a page: its rectangle in PDF space (left, bottom, right, top) and settings. */
+export interface PageField {
+  rect: [number, number, number, number];
+  field: FormFieldSpec;
+  /** The operators that show its starting value, in page space. */
+  shown?: string;
 }
 
 export interface FontUse {
@@ -153,7 +162,8 @@ export function pageContent(
   cmyk: boolean;
   content: string;
   used: Map<string, FontUse>;
-  annotations: string[];
+  /** Link dictionaries, and form fields, which the writer makes objects of (adr/0176). */
+  annotations: (string | PageField)[];
   /** Places that links lead to, by name, and the names that links of this page lead to. */
   anchors: { name: string; x: number; y: number }[];
   wanted: string[];
@@ -175,7 +185,7 @@ export function pageContent(
   };
   const used = new Map<string, FontUse>();
   let content = '';
-  const annotations: string[] = [];
+  const annotations: (string | PageField)[] = [];
   const anchors: { name: string; x: number; y: number }[] = [];
   const wanted: string[] = [];
   const shownImages = new Set<string>();
@@ -364,6 +374,20 @@ export function pageContent(
       marked(() => paint(command.path, command.fill, command.stroke));
     } else if (command.op === 'anchor') {
       anchors.push({ name: nameHex(command.blockId), x: command.x, y: height - command.y });
+    } else if (command.op === 'field') {
+      const { x, y, width: wide, height: high } = command.rect;
+      tags?.field(annotations.length);
+      // The starting value as the engine set it, drawn into the field's appearance, not the page.
+      const page = content;
+      content = '';
+      for (const run of command.field.lines ?? []) text(run);
+      const shown = content;
+      content = page;
+      annotations.push({
+        rect: [x, height - y - high, x + wide, height - y],
+        field: command.field,
+        shown,
+      });
     } else if (command.op === 'link') {
       const { x, y, width: wide, height: high } = command.rect;
       const area = numbers(x, height - y - high, x + wide, height - y);

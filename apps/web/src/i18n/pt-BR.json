@@ -774,7 +774,6 @@
   "ed.catalog.chart": "Gráfico",
   "ed.catalog.chartsNeedTheData": "Gráficos precisam do painel de dados.",
   "ed.catalog.signature": "Assinatura",
-  "ed.catalog.signatureFieldsNeedThe": "Campos de assinatura precisam do painel de dados.",
   "ed.catalog.address": "Endereço",
   "ed.catalog.addressesNeedTheData": "Endereços precisam do painel de dados.",
   "ed.catalog.component": "Componente",
@@ -1422,5 +1421,16 @@
   "ed.languages.empty": "(vazio)",
   "ed.languages.textIn": "{text}, em {language}",
   "ed.leftPanel.languages": "Idiomas",
-  "ed.leftPanel.opening": "Abrindo…"
+  "ed.leftPanel.opening": "Abrindo…",
+  "ed.catalog.formField": "Campo de formulário",
+  "ed.field.kindText": "Uma linha de texto",
+  "ed.field.kindMultiline": "Várias linhas de texto",
+  "ed.field.kindCheckbox": "Caixa de seleção",
+  "ed.field.kindChoice": "Escolha em uma lista",
+  "ed.field.dataField": "Campo de dados",
+  "ed.field.label": "Rótulo para leitores de tela",
+  "ed.field.kind": "Tipo",
+  "ed.field.choices": "Opções, uma por linha",
+  "ed.field.required": "Obrigatório",
+  "ed.field.readOnly": "Somente leitura"
 }
