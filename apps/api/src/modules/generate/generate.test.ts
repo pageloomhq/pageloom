@@ -3,16 +3,42 @@
 // On a real port against PostgreSQL as the app role.
 
 import { describe, expect, it } from 'bun:test';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { build, type DataSchemaNode, type TemplateDocument } from '@pageloom/core';
 import { SQL } from 'bun';
-import { testSigner } from '../../../../../packages/pdf/src/sign/test-cert';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
 import { safeFileName } from './generate.service';
 
-/** DER as PEM. */
-const pem = (label: string, der: Uint8Array) =>
-  `-----BEGIN ${label}-----\n${Buffer.from(der).toString('base64')}\n-----END ${label}-----\n`;
+/** A self-signed P-256 certificate and its PKCS #8 key, in PEM, made by openssl. */
+function testSigner(): { certificate: string; key: string } {
+  const dir = mkdtempSync(join(tmpdir(), 'pageloom-signer-'));
+  const made = Bun.spawnSync([
+    'openssl',
+    'req',
+    '-x509',
+    '-newkey',
+    'ec',
+    '-pkeyopt',
+    'ec_paramgen_curve:P-256',
+    '-nodes',
+    '-subj',
+    '/CN=Test Signer',
+    '-days',
+    '2',
+    '-keyout',
+    join(dir, 'key.pem'),
+    '-out',
+    join(dir, 'cert.pem'),
+  ]);
+  if (made.exitCode !== 0) throw new Error(made.stderr.toString());
+  return {
+    certificate: readFileSync(join(dir, 'cert.pem'), 'utf8'),
+    key: readFileSync(join(dir, 'key.pem'), 'utf8'),
+  };
+}
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 
@@ -167,11 +193,11 @@ describe.skipIf(!hasDatabase)('generate', () => {
       fonts,
     );
     const id = await published(ann, signed);
-    const signer = await testSigner('ec');
-    const other = await testSigner('ec');
+    const signer = testSigner();
+    const other = testSigner();
     const signature = {
-      certificate: pem('CERTIFICATE', signer.certificate),
-      privateKey: pem('PRIVATE KEY', signer.key),
+      certificate: signer.certificate,
+      privateKey: signer.key,
       reason: 'Approved',
       field: 'sign',
     };
@@ -190,7 +216,7 @@ describe.skipIf(!hasDatabase)('generate', () => {
     expect(text).not.toContain('PRIVATE KEY');
     const before = await balance();
     for (const pdf of [
-      { signature: { ...signature, privateKey: pem('PRIVATE KEY', other.key) } },
+      { signature: { ...signature, privateKey: other.key } },
       { signature: { ...signature, certificate: 'not a certificate' } },
       { signature: { ...signature, timestampUrl: 'file:///etc/passwd' } },
       { signature: { ...signature, field: 'nobody' } },
