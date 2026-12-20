@@ -1,0 +1,8 @@
+{
+  "name": "pageloom/pageloom",
+  "description": "PHP client for the Pageloom API: templates to PDFs.",
+  "type": "library",
+  "license": "Apache-2.0",
+  "require": { "php": ">=8.1", "ext-curl": "*", "ext-json": "*" },
+  "autoload": { "classmap": ["src/"] }
+}
