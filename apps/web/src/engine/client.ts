@@ -2,7 +2,14 @@
 // answered; an older one rejects with `StaleLayout`, which callers ignore.
 import type { JsonValue, MathRow } from '@pageloom/core';
 import type { DesignIssue, DesignSettings } from '@pageloom/engine';
-import type { CatalogFace, EngineFailure, EngineReply, EngineRequest, PageInfo } from './protocol';
+import type {
+  CatalogFace,
+  ComparedPage,
+  EngineFailure,
+  EngineReply,
+  EngineRequest,
+  PageInfo,
+} from './protocol';
 
 export class StaleLayout extends Error {
   override name = 'StaleLayout';
@@ -40,6 +47,16 @@ export interface EngineClient {
     data: JsonValue,
     settings: DesignSettings,
   ): Promise<{ design: DesignIssue[]; ms: number }>;
+  /**
+   * The publish dialog's visual diffs (adr/0162): `pages` (from 1) of the published version and the draft,
+   * drawn as they print, with their difference. The latest layout stays as it is.
+   */
+  compare(
+    before: { template: unknown; data: JsonValue; profile: string },
+    after: { template: unknown; data: JsonValue },
+    pages: number[],
+    scale: number,
+  ): Promise<{ pages: ComparedPage[]; ms: number }>;
   /** The formula editor's drawing of a math tree, with its caret marks (adr/0159). */
   formula(
     tree: MathRow,
@@ -179,6 +196,16 @@ export function createEngineClient(
     async check(template, data, settings) {
       const reply = await send<'checked'>({ kind: 'check', template, data, settings } as never);
       return { design: reply.design, ms: reply.ms };
+    },
+    async compare(before, after, pages, scale) {
+      const reply = await send<'compared'>({
+        kind: 'compare',
+        before,
+        after,
+        pages,
+        scale,
+      } as never);
+      return { pages: reply.pages, ms: reply.ms };
     },
     async formula(tree, size, display, scale) {
       const {

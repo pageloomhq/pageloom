@@ -24,6 +24,19 @@ export type EngineRequest =
    * workspace's settings. It leaves the latest layout and its pages alone.
    */
   | { kind: 'check'; id: number; template: unknown; data: JsonValue; settings: DesignSettings }
+  /**
+   * The publish dialog's visual diffs (adr/0162): the published version (with its profile) and the draft,
+   * both as they print, with the given pages (from 1) drawn side by side and their difference. It leaves the
+   * latest layout and its pages alone.
+   */
+  | {
+      kind: 'compare';
+      id: number;
+      before: { template: unknown; data: JsonValue; profile: string };
+      after: { template: unknown; data: JsonValue };
+      pages: number[];
+      scale: number;
+    }
   /** The faces the worker may load, replacing the list before. */
   | { kind: 'fonts'; id: number; faces: CatalogFace[] }
   /** Where the workspace's pictures are, as `/v1/workspaces/:w/assets`; null for none. */
@@ -97,6 +110,18 @@ export interface PageInfo {
   texts: PageText[];
 }
 
+/** One page of a comparison: either side may be missing (a page on one side only). */
+export interface ComparedPage {
+  /** From 1. */
+  page: number;
+  before: ImageBitmap | null;
+  after: ImageBitmap | null;
+  /** The draft faded with every differing pixel marked; null unless both sides have the page. */
+  diff: ImageBitmap | null;
+  /** The share of pixels that differ, 0 to 1 (1 for a page on one side only). */
+  share: number;
+}
+
 export interface EngineFailure {
   code: string;
   message: string;
@@ -108,6 +133,7 @@ export type EngineReply =
   | { kind: 'drawn'; id: number; page: number; bitmap: ImageBitmap; ms: number }
   | { kind: 'checked'; id: number; design: DesignIssue[]; ms: number }
   | { kind: 'stale'; id: number }
+  | { kind: 'compared'; id: number; pages: ComparedPage[]; ms: number }
   /** Points: the drawing's size, its baseline from the top, and caret marks from its top-left corner. */
   | {
       kind: 'formula-drawn';

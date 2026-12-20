@@ -5,7 +5,7 @@ import { Badge, Button, cn } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Announcer,
   announce,
@@ -31,6 +31,7 @@ import { RunningBar } from '../editor/running-bar';
 import { type Mode, useEditor } from '../editor/store';
 import { getEngine } from '../engine/shared';
 
+const PublishDialog = lazy(() => import('./publish-dialog'));
 const FormulaBlockDialog = lazy(() =>
   import('../editor/formula-editor').then((module) => ({ default: module.FormulaBlockDialog })),
 );
@@ -238,6 +239,9 @@ function Toolbar({
   const canUndo = useEditor((state) => state.past.length > 0);
   const canRedo = useEditor((state) => state.future.length > 0);
   const { setMode, undo, redo, zoomIn, zoomOut } = useEditor.getState();
+  const saved = useEditor((state) => state.save.state === 'saved');
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<number | null>(null);
   return (
     <header
       className="flex items-center gap-2 border-b bg-surface px-3 py-1.5"
@@ -273,6 +277,35 @@ function Toolbar({
       <Button variant="ghost" size="icon" aria-label="Zoom in" onClick={zoomIn}>
         <ZoomIn />
       </Button>
+      <span className="mx-1 h-5 w-px bg-border" />
+      {published !== null && (
+        <span className="text-sm text-fg-muted" data-testid="published-version">
+          Version {published} published
+        </span>
+      )}
+      {/* The comparison is of the saved draft, so it waits for the save. */}
+      <Button
+        size="sm"
+        onClick={() => setPublishing(true)}
+        disabled={!saved}
+        title={saved ? undefined : 'Publishing waits until the draft is saved.'}
+      >
+        Publish
+      </Button>
+      {publishing && (
+        <Suspense fallback={null}>
+          <PublishDialog
+            workspaceId={workspaceId}
+            templateId={templateId}
+            open={publishing}
+            onOpenChange={setPublishing}
+            onPublished={(version) => {
+              setPublished(version.number);
+              announce(`Published version ${version.number}.`);
+            }}
+          />
+        </Suspense>
+      )}
     </header>
   );
 }

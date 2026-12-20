@@ -3,7 +3,7 @@
 // wait for the engine (docs/design/editor.md). The same engine and display list as the PDF; this file only
 // loads fonts, keeps the latest layout and draws its pages on an OffscreenCanvas.
 
-import type { TemplateDocument } from '@pageloom/core';
+import type { JsonValue, TemplateDocument } from '@pageloom/core';
 import {
   createFontCache,
   createLayoutCache,
@@ -31,8 +31,10 @@ import { lineGeometry } from './caret';
 import { createLazyFonts } from './font-provider';
 import { BODY_FAMILY, PREVIEW_FONTS, STUDIO_FONTS } from './fonts';
 import { createLazyImages } from './image-provider';
+import { diffPixels } from './pixel-diff';
 import type {
   CatalogFace,
+  ComparedPage,
   EngineFailure,
   EngineReply,
   EngineRequest,
@@ -207,6 +209,118 @@ async function check(request: Extract<EngineRequest, { kind: 'check' }>) {
     design: laidOut.report.design ?? [],
     ms: performance.now() - started,
   });
+}
+
+// ---- The publish dialog's visual diffs (adr/0162) ----
+
+/** A page drawn on a canvas of its own, white under it; null past the document's end. */
+function drawToCanvas(
+  laidOut: LaidOutDocument,
+  fonts: LoadedFont[],
+  images: ReadonlyMap<string, ImageBitmap>,
+  index: number,
+  scale: number,
+): OffscreenCanvas | null {
+  const page = laidOut.pages[index];
+  const list = laidOut.displayLists[index];
+  if (!page || !list) return null;
+  const canvas = new OffscreenCanvas(
+    Math.ceil(page.size.width * scale),
+    Math.ceil(page.size.height * scale),
+  );
+  const surface = canvas.getContext('2d');
+  if (!surface) throw new Error('No 2D canvas in this worker.');
+  surface.fillStyle = 'white';
+  surface.fillRect(0, 0, canvas.width, canvas.height);
+  drawCanvasPage(surface as never, list, {
+    fonts,
+    images,
+    scale,
+    createPath: (data) => new Path2D(data),
+  });
+  return canvas;
+}
+
+/** Pictures for a comparison, decoded apart from the editor's, which keeps only its own layout's. */
+async function decodeOwn(images: LaidOutDocument['images']): Promise<Map<string, ImageBitmap>> {
+  const out = new Map<string, ImageBitmap>();
+  for (const { id, data } of images) {
+    const bitmap = await createImageBitmap(new Blob([forPreview(data).slice()]), {
+      colorSpaceConversion: 'none',
+    }).catch(() => null);
+    if (bitmap) out.set(id, bitmap);
+  }
+  return out;
+}
+
+const pixelsOf = (canvas: OffscreenCanvas) => {
+  const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+  return {
+    width: canvas.width,
+    height: canvas.height,
+    data: context.getImageData(0, 0, canvas.width, canvas.height).data,
+  };
+};
+
+async function compare(request: Extract<EngineRequest, { kind: 'compare' }>) {
+  const started = performance.now();
+  const layOut = async (template: unknown, data: JsonValue, profile?: string) => {
+    const run = async () =>
+      layoutDocument(template, data, {
+        plugins: builtinPlugins,
+        resources: lazyImages.provider(lazyFonts.provider(await ready())),
+        fontCache,
+        ...(profile !== undefined && { profile }),
+      });
+    try {
+      return await run();
+    } catch (error) {
+      // A font still loading: wait for it, then once more (as `layout` does).
+      if (!(await lazyFonts.settled())) throw error;
+      return run();
+    }
+  };
+  const before = await layOut(request.before.template, request.before.data, request.before.profile);
+  const after = await layOut(request.after.template, request.after.data);
+  afterFonts();
+  const sides = await Promise.all(
+    [before, after].map(async (laidOut) => ({
+      laidOut,
+      fonts: laidOut.fonts.map(loaded),
+      images: await decodeOwn(laidOut.images),
+    })),
+  );
+  const pages: ComparedPage[] = [];
+  const transfer: ImageBitmap[] = [];
+  for (const number of request.pages) {
+    const [a, b] = sides.map((side) =>
+      drawToCanvas(side.laidOut, side.fonts, side.images, number - 1, request.scale),
+    );
+    let diff: ImageBitmap | null = null;
+    let share = 1;
+    if (a && b) {
+      const result = diffPixels(pixelsOf(a), pixelsOf(b));
+      share = result.share;
+      const canvas = new OffscreenCanvas(result.overlay.width, result.overlay.height);
+      (canvas.getContext('2d') as OffscreenCanvasRenderingContext2D).putImageData(
+        new ImageData(result.overlay.data as never, result.overlay.width, result.overlay.height),
+        0,
+        0,
+      );
+      diff = canvas.transferToImageBitmap();
+    }
+    const page: ComparedPage = {
+      page: number,
+      before: a ? a.transferToImageBitmap() : null,
+      after: b ? b.transferToImageBitmap() : null,
+      diff,
+      share,
+    };
+    for (const bitmap of [page.before, page.after, page.diff]) if (bitmap) transfer.push(bitmap);
+    pages.push(page);
+  }
+  for (const side of sides) for (const bitmap of side.images.values()) bitmap.close();
+  post({ kind: 'compared', id: request.id, pages, ms: performance.now() - started }, transfer);
 }
 
 function failure(error: unknown): EngineFailure {
@@ -508,6 +622,7 @@ scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
     if (data.kind === 'layout') await layout(data);
     else if (data.kind === 'formula') await formula(data);
     else if (data.kind === 'check') await check(data);
+    else if (data.kind === 'compare') await compare(data);
     else if (data.kind === 'fonts') {
       lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
       // Text set in a stand-in before the list arrived can now load its own font.

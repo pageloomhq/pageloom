@@ -18,8 +18,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, PenLine, Rocket, Undo2 } from 'lucide-react';
-import { useState } from 'react';
-import { ApiError, type Environment, templates } from '../lib/api';
+import { lazy, Suspense, useState } from 'react';
+import { ApiError, type Environment, templates, type VersionSummary } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
 import { EditTemplateDialog } from './templates';
 
@@ -32,26 +32,11 @@ const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
   },
 ];
 
+// The comparison and its page drawings load only when Publish is pressed.
+const PublishDialog = lazy(() => import('./publish-dialog'));
+
 const failure = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong.';
-
-/** Each problem that stopped a publish; the design check's point to the editor's Check panel. */
-function PublishProblems({ error }: { error: unknown }) {
-  if (!(error instanceof ApiError) || error.code !== 'TEMPLATE_NOT_PUBLISHABLE') return null;
-  const problems = (error.details?.errors ?? []) as { code: string; message: string }[];
-  if (problems.length === 0) return null;
-  const design = problems.some((problem) => problem.code.startsWith('design.'));
-  return (
-    <>
-      <ul className="mt-1 list-disc pl-5" data-testid="publish-problems">
-        {[...new Set(problems.map((problem) => problem.message))].map((message) => (
-          <li key={message}>{message}</li>
-        ))}
-      </ul>
-      {design && <p className="mt-1">The Check panel in the editor shows where each one is.</p>}
-    </>
-  );
-}
 
 function EnvironmentCard({
   workspaceId,
@@ -130,7 +115,6 @@ function EnvironmentCard({
 
 function TemplatePage() {
   const { workspaceId, templateId } = useParams({ from: '/w/$workspaceId/templates/$templateId' });
-  const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: ['templates', workspaceId, 'detail', templateId],
     queryFn: () => templates.get(workspaceId, templateId),
@@ -143,10 +127,8 @@ function TemplatePage() {
     queryKey: ['templates', workspaceId, 'deployments', templateId],
     queryFn: () => templates.deployments(workspaceId, templateId),
   });
-  const publish = useMutation({
-    mutationFn: () => templates.publish(workspaceId, templateId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['templates', workspaceId] }),
-  });
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<VersionSummary | null>(null);
 
   if (detail.isError) {
     return (
@@ -187,7 +169,12 @@ function TemplatePage() {
             <PenLine aria-hidden /> Open editor
           </Link>
         </Button>
-        <Button onClick={() => publish.mutate()} disabled={publish.isPending}>
+        <Button
+          onClick={() => {
+            setPublished(null);
+            setPublishing(true);
+          }}
+        >
           Publish draft
         </Button>
       </div>
@@ -196,15 +183,18 @@ function TemplatePage() {
         {template.warnings.length > 0 &&
           ` ${template.warnings.length} lint notes${errors ? `, ${errors} of them errors` : ''}.`}{' '}
       </p>
-      {publish.isError && (
-        <Alert variant="danger">
-          {failure(publish.error)}
-          <PublishProblems error={publish.error} />
-        </Alert>
+      {publishing && (
+        <Suspense fallback={null}>
+          <PublishDialog
+            workspaceId={workspaceId}
+            templateId={templateId}
+            open={publishing}
+            onOpenChange={setPublishing}
+            onPublished={setPublished}
+          />
+        </Suspense>
       )}
-      {publish.isSuccess && (
-        <Alert variant="success">Published version {publish.data.number}.</Alert>
-      )}
+      {published && <Alert variant="success">Published version {published.number}.</Alert>}
 
       <section aria-labelledby="environments" className="grid gap-3">
         <h2 id="environments" className="text-lg font-semibold">

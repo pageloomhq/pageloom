@@ -6,12 +6,23 @@ import type {
   Credits,
   Deployment,
   ImportResult,
+  Regression,
   TemplateDetail,
   TemplateSummary,
+  VersionDetail,
   VersionSummary,
 } from '@pageloom/sdk';
 
-export type { Credits, Deployment, ImportResult, TemplateDetail, TemplateSummary, VersionSummary };
+export type {
+  Credits,
+  Deployment,
+  ImportResult,
+  Regression,
+  TemplateDetail,
+  TemplateSummary,
+  VersionDetail,
+  VersionSummary,
+};
 
 export class ApiError extends Error {
   override name = 'ApiError';
@@ -156,8 +167,17 @@ export const templates = {
       `${tpl(workspaceId, templateId)}/draft`,
       { method: 'PUT', body: { template, revision } },
     ),
-  publish: (workspaceId: string, templateId: string) =>
-    api<VersionSummary>(`${tpl(workspaceId, templateId)}/publish`, { method: 'POST' }),
+  /** `acceptBreaking` publishes although the data schema changes in a breaking way (adr/0162). */
+  publish: (workspaceId: string, templateId: string, acceptBreaking = false) =>
+    api<VersionSummary>(`${tpl(workspaceId, templateId)}/publish`, {
+      method: 'POST',
+      ...(acceptBreaking && { body: { acceptBreaking } }),
+    }),
+  /** The draft against the latest published version, set by set (adr/0162). */
+  regression: (workspaceId: string, templateId: string) =>
+    api<Regression>(`${tpl(workspaceId, templateId)}/regression`, { method: 'POST', body: {} }),
+  version: (workspaceId: string, templateId: string, number: number) =>
+    api<VersionDetail>(`${tpl(workspaceId, templateId)}/versions/${number}`),
   versions: (workspaceId: string, templateId: string) =>
     api<VersionSummary[]>(`${tpl(workspaceId, templateId)}/versions`),
   deployments: (workspaceId: string, templateId: string) =>
