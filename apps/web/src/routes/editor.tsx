@@ -16,6 +16,7 @@ import {
   useRovingToolbar,
 } from '../editor/a11y';
 import { setPasteWorkspace } from '../editor/clipboard';
+import { useDesignCheck } from '../editor/design-check';
 import { nudgeKey } from '../editor/design-tools';
 import { FindBar, openFind, openWordCount, WordCount } from '../editor/find-bar';
 import { formatShortcut } from '../editor/format';
@@ -339,6 +340,7 @@ function Editor() {
   }, [workspaceId]);
   const { layout, error } = useLayout();
   useAutosave(workspaceId, templateId);
+  useDesignCheck(workspaceId);
   useShortcuts();
   useRovingToolbar();
 
@@ -375,6 +377,7 @@ function Editor() {
         <RightPanel
           pageSize={page ? { width: page.width, height: page.height } : null}
           pages={layout?.pages ?? []}
+          workspaceId={workspaceId}
         />
       </div>
     </div>

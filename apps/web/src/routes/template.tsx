@@ -35,6 +35,24 @@ const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
 const failure = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Something went wrong.';
 
+/** Each problem that stopped a publish; the design check's point to the editor's Check panel. */
+function PublishProblems({ error }: { error: unknown }) {
+  if (!(error instanceof ApiError) || error.code !== 'TEMPLATE_NOT_PUBLISHABLE') return null;
+  const problems = (error.details?.errors ?? []) as { code: string; message: string }[];
+  if (problems.length === 0) return null;
+  const design = problems.some((problem) => problem.code.startsWith('design.'));
+  return (
+    <>
+      <ul className="mt-1 list-disc pl-5" data-testid="publish-problems">
+        {problems.map((problem, i) => (
+          <li key={`${problem.code}-${i}`}>{problem.message}</li>
+        ))}
+      </ul>
+      {design && <p className="mt-1">The Check panel in the editor shows where each one is.</p>}
+    </>
+  );
+}
+
 function EnvironmentCard({
   workspaceId,
   templateId,
@@ -178,7 +196,12 @@ function TemplatePage() {
         {template.warnings.length > 0 &&
           ` ${template.warnings.length} lint notes${errors ? `, ${errors} of them errors` : ''}.`}{' '}
       </p>
-      {publish.isError && <Alert variant="danger">{failure(publish.error)}</Alert>}
+      {publish.isError && (
+        <Alert variant="danger">
+          {failure(publish.error)}
+          <PublishProblems error={publish.error} />
+        </Alert>
+      )}
       {publish.isSuccess && (
         <Alert variant="success">Published version {publish.data.number}.</Alert>
       )}

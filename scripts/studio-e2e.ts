@@ -2758,6 +2758,84 @@ try {
     await expectVisible(page, 'revoked');
   });
 
+  await journey(
+    'checks the design: problems listed with fixes, markers, rules and a refused publish',
+    page,
+    async () => {
+      const [, workspaceId] = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/) ?? [];
+      // A fresh template with pale and tiny text, made through the API.
+      const templateId = await page.evaluate(async (w) => {
+        const base = `/v1/workspaces/${w}/templates`;
+        const created = await fetch(base, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Design check sample' }),
+        });
+        const made = (await created.json()) as {
+          id: string;
+          draft: { sections: { body: unknown[] }[] };
+          draftRevision: number;
+        };
+        const section = made.draft.sections[0] as { body: unknown[] };
+        section.body = [
+          {
+            id: 'pale',
+            t: 'paragraph',
+            runs: [{ r: 'text', text: 'Hard to read', marks: { color: '#CCCCCC' } }],
+          },
+          {
+            id: 'tiny',
+            t: 'paragraph',
+            runs: [{ r: 'text', text: 'Small print', marks: { size: 5 } }],
+          },
+        ];
+        const saved = await fetch(`${base}/${made.id}/draft`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ template: made.draft, revision: made.draftRevision }),
+        });
+        if (!saved.ok) throw new Error(`seed: ${saved.status} ${await saved.text()}`);
+        return made.id;
+      }, workspaceId as string);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.getByRole('tab', { name: /^Check/ }).click();
+      const contrast = page.locator('[data-design-issue="contrast"][data-severity="error"]');
+      await contrast.waitFor({ timeout: 15_000 });
+      await page.locator('[data-design-issue="text_size"]').waitFor();
+      await expectVisible(page, /Darken the text to #[0-9A-F]{6}/);
+      await expectVisible(page, '1 error stops publishing. 1 warning.');
+      // Subtle markers on the page, which the switch hides.
+      await page.locator('[data-design-marker="contrast"]').waitFor();
+      await page.getByLabel('Show markers on the pages').click();
+      await page.locator('[data-design-marker]').first().waitFor({ state: 'detached' });
+      await page.getByLabel('Show markers on the pages').click();
+      // Picking a problem selects its block and keeps the list in view.
+      await contrast.getByRole('button').click();
+      await page.locator('[data-selected="pale"]').waitFor();
+      await page.getByRole('tab', { name: /^Check/, selected: true }).waitFor();
+      await axeOn(page, '[aria-label="Design check"]', 'the Check panel');
+      // The workspace's owner turns a rule off and on again.
+      await page.getByText('Rules for this workspace').click();
+      await page.getByLabel('Text size', { exact: true }).click();
+      await page
+        .locator('[data-design-issue="text_size"]')
+        .waitFor({ state: 'detached', timeout: 15_000 });
+      await page.getByLabel('Text size', { exact: true }).click();
+      await page.locator('[data-design-issue="text_size"]').waitFor({ timeout: 15_000 });
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'design-check.png') });
+      }
+      // The design error stops publishing, and the template page says why.
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+      await page.getByRole('button', { name: 'Publish draft' }).click();
+      await page.getByTestId('publish-problems').waitFor();
+      await expectVisible(page, /Text contrast is 1\.6:1/);
+      await expectVisible(page, 'The Check panel in the editor shows where each one is.');
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
   await journey('reads usage and the audit log, and checks the chain', page, async () => {
     await page.getByRole('link', { name: 'Usage' }).click();
     await expectVisible(page, 'Credits left');

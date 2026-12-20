@@ -1,5 +1,7 @@
 // Calls to the Pageloom api from the studio: same origin (Vite proxies in development), with the Better
 // Auth session cookie. Errors keep the api's code so screens can explain them.
+
+import type { DesignSettings } from '@pageloom/engine';
 import type {
   Credits,
   Deployment,
@@ -234,6 +236,13 @@ export interface LibraryQuery {
   offset?: number;
   limit?: number;
 }
+
+/** The design check's settings for the workspace (adr/0161); admins set them. */
+export const designCheck = {
+  settings: (workspaceId: string) => api<DesignSettings>(`${ws(workspaceId)}/design-check`),
+  setSettings: (workspaceId: string, settings: DesignSettings) =>
+    api<DesignSettings>(`${ws(workspaceId)}/design-check`, { method: 'PUT', body: settings }),
+};
 
 /** The workspace's fonts (My fonts) and the Google Fonts library (fonts.md, "Font picker"). */
 export const fonts = {

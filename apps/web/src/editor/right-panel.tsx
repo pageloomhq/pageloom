@@ -19,6 +19,7 @@ import {
 import { Trash2 } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import type { PageInfo } from '../engine/protocol';
+import { CheckCount, CheckPanel } from './check-panel';
 import { ArrangeSection, ItemSettings } from './design-tools';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
@@ -164,9 +165,11 @@ function Properties({ pages }: { pages: PageInfo[] }) {
 export function RightPanel({
   pageSize,
   pages,
+  workspaceId,
 }: {
   pageSize: { width: number; height: number } | null;
   pages: PageInfo[];
+  workspaceId: string;
 }) {
   const tab = useEditor((state) => state.rightTab);
   const setTab = useEditor((state) => state.setRightTab);
@@ -180,6 +183,10 @@ export function RightPanel({
       <TabsList className="m-2">
         <TabsTrigger value="properties">Properties</TabsTrigger>
         <TabsTrigger value="page">Page</TabsTrigger>
+        <TabsTrigger value="check">
+          Check
+          <CheckCount />
+        </TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">
@@ -187,6 +194,9 @@ export function RightPanel({
         </TabsContent>
         <TabsContent value="page">
           <PageSetupPanel pageSize={pageSize} />
+        </TabsContent>
+        <TabsContent value="check">
+          <CheckPanel workspaceId={workspaceId} />
         </TabsContent>
       </div>
     </Tabs>

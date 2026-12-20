@@ -1,6 +1,7 @@
 // Messages between the studio and its engine worker (docs/design/editor.md, "Never blocking"). A newer
 // layout makes older ones stale: the worker answers them `stale` instead of with pages.
 import type { JsonValue, MathRow } from '@pageloom/core';
+import type { DesignIssue, DesignSettings } from '@pageloom/engine';
 import type { FormulaMark } from '../editor/formula-model';
 
 export type EngineRequest =
@@ -18,6 +19,11 @@ export type EngineRequest =
       draw?: { pages: number[]; scale: number };
     }
   | { kind: 'draw'; id: number; layout: number; page: number; scale: number }
+  /**
+   * The design check (adr/0161): the template laid out as it prints, not the designer's view, with the
+   * workspace's settings. It leaves the latest layout and its pages alone.
+   */
+  | { kind: 'check'; id: number; template: unknown; data: JsonValue; settings: DesignSettings }
   /** The faces the worker may load, replacing the list before. */
   | { kind: 'fonts'; id: number; faces: CatalogFace[] }
   /** Where the workspace's pictures are, as `/v1/workspaces/:w/assets`; null for none. */
@@ -100,6 +106,7 @@ export type EngineReply =
   | { kind: 'ready' }
   | { kind: 'laid-out'; id: number; pages: PageInfo[]; ms: number }
   | { kind: 'drawn'; id: number; page: number; bitmap: ImageBitmap; ms: number }
+  | { kind: 'checked'; id: number; design: DesignIssue[]; ms: number }
   | { kind: 'stale'; id: number }
   /** Points: the drawing's size, its baseline from the top, and caret marks from its top-left corner. */
   | {

@@ -1,6 +1,7 @@
 // The page side of the engine worker: promises for layouts and page bitmaps. Only the newest layout is
 // answered; an older one rejects with `StaleLayout`, which callers ignore.
 import type { JsonValue, MathRow } from '@pageloom/core';
+import type { DesignIssue, DesignSettings } from '@pageloom/engine';
 import type { CatalogFace, EngineFailure, EngineReply, EngineRequest, PageInfo } from './protocol';
 
 export class StaleLayout extends Error {
@@ -33,6 +34,12 @@ export interface EngineClient {
     draw?: { pages: number[]; scale: number },
   ): Promise<Layout>;
   draw(layout: number, page: number, scale: number): Promise<{ bitmap: ImageBitmap; ms: number }>;
+  /** The design check of the template as it prints (adr/0161); the latest layout stays as it is. */
+  check(
+    template: unknown,
+    data: JsonValue,
+    settings: DesignSettings,
+  ): Promise<{ design: DesignIssue[]; ms: number }>;
   /** The formula editor's drawing of a math tree, with its caret marks (adr/0159). */
   formula(
     tree: MathRow,
@@ -168,6 +175,10 @@ export function createEngineClient(
         }
       }
       return { id: reply.id, pages: reply.pages, ms: reply.ms };
+    },
+    async check(template, data, settings) {
+      const reply = await send<'checked'>({ kind: 'check', template, data, settings } as never);
+      return { design: reply.design, ms: reply.ms };
     },
     async formula(tree, size, display, scale) {
       const {
