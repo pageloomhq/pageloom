@@ -772,7 +772,6 @@
   "ed.catalog.contents": "विषय-सूची",
   "ed.catalog.image": "चित्र",
   "ed.catalog.chart": "चार्ट",
-  "ed.catalog.chartsNeedTheData": "चार्ट के लिए डेटा पैनल चाहिए।",
   "ed.catalog.signature": "हस्ताक्षर",
   "ed.catalog.address": "पता",
   "ed.catalog.addressesNeedTheData": "पतों के लिए डेटा पैनल चाहिए।",
@@ -1432,5 +1431,14 @@
   "ed.field.kind": "प्रकार",
   "ed.field.choices": "विकल्प, हर पंक्ति में एक",
   "ed.field.required": "आवश्यक",
-  "ed.field.readOnly": "केवल पढ़ने के लिए"
+  "ed.field.readOnly": "केवल पढ़ने के लिए",
+  "ed.chart.bar": "बार",
+  "ed.chart.line": "रेखाएँ",
+  "ed.chart.pie": "पाई",
+  "ed.chart.kind": "प्रकार",
+  "ed.chart.list": "डेटा में सूची",
+  "ed.chart.labelField": "हर आइटम का नाम बताने वाला फ़ील्ड",
+  "ed.chart.valueFields": "संख्याओं वाले फ़ील्ड, हर पंक्ति में एक",
+  "ed.chart.title": "शीर्षक",
+  "ed.chart.alt": "स्क्रीन रीडर के लिए विवरण"
 }

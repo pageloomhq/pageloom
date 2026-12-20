@@ -68,7 +68,9 @@ describe('components', () => {
     await expect(lay([use('a', 'name', { breakBefore: 'page' })], name)).rejects.toThrow(
       'a.breakBefore',
     );
-    const codes = { code: [{ id: 'q', t: 'chart', kind: 'bar', binding: 'x' } as never as Block] };
+    const codes = {
+      code: [{ id: 'q', t: 'address', binding: 'x', lines: 'auto' } as never as Block],
+    };
     const hidden = { id: 'c', t: 'if', when: 'false', children: [use('a', 'code')] };
     await expect(lay([hidden as never as Block], codes)).rejects.toThrow('template.block_type');
   });

@@ -145,8 +145,14 @@ export const BLOCK_KINDS: BlockKind[] = [
   {
     id: 'chart',
     label: t('ed.catalog.chart', 'Chart'),
-    later: t('ed.catalog.chartsNeedTheData', 'Charts need the data panel.'),
-    size: { w: 0, h: 0 },
+    create: (id) => ({
+      id,
+      t: 'chart',
+      kind: 'bar',
+      binding: 'items',
+      props: { label: 'label', values: ['value'] },
+    }),
+    size: { w: 300, h: 200 },
   },
   {
     id: 'formField',

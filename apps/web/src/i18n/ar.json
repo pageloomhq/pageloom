@@ -772,7 +772,6 @@
   "ed.catalog.contents": "المحتويات",
   "ed.catalog.image": "صورة",
   "ed.catalog.chart": "مخطط بياني",
-  "ed.catalog.chartsNeedTheData": "تحتاج المخططات البيانية إلى لوحة البيانات.",
   "ed.catalog.signature": "توقيع",
   "ed.catalog.address": "عنوان بريدي",
   "ed.catalog.addressesNeedTheData": "تحتاج العناوين البريدية إلى لوحة البيانات.",
@@ -1432,5 +1431,14 @@
   "ed.field.kind": "النوع",
   "ed.field.choices": "الخيارات، خيار في كل سطر",
   "ed.field.required": "مطلوب",
-  "ed.field.readOnly": "للقراءة فقط"
+  "ed.field.readOnly": "للقراءة فقط",
+  "ed.chart.bar": "أعمدة",
+  "ed.chart.line": "خطوط",
+  "ed.chart.pie": "دائري",
+  "ed.chart.kind": "النوع",
+  "ed.chart.list": "القائمة في البيانات",
+  "ed.chart.labelField": "الحقل الذي يسمّي كل عنصر",
+  "ed.chart.valueFields": "الحقول التي فيها الأرقام، واحد في كل سطر",
+  "ed.chart.title": "العنوان",
+  "ed.chart.alt": "وصف لقارئات الشاشة"
 }
