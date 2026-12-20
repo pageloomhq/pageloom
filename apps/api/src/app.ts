@@ -23,6 +23,7 @@ import { jobsRoutes } from './modules/jobs/jobs.routes';
 import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/public-links.routes';
 import { regressionRoutes } from './modules/regression/regression.routes';
 import { rumRoutes } from './modules/rum/rum.routes';
+import { schedulesRoutes } from './modules/schedules/schedules.routes';
 import { spreadsheetsRoutes } from './modules/spreadsheets/spreadsheets.routes';
 import { startersRoutes } from './modules/starters/starters.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
@@ -53,6 +54,7 @@ export const app = createApp({
   .use(generateRoutes)
   .use(jobsRoutes)
   .use(spreadsheetsRoutes)
+  .use(schedulesRoutes)
   .use(creditsRoutes)
   .use(creditsAdminRoutes)
   .use(catalogueRoutes)

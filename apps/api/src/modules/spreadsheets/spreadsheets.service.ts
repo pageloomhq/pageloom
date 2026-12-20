@@ -54,6 +54,54 @@ function parseMapping(given: string | unknown[], columns: number): (string | nul
 }
 
 export const spreadsheetsService = {
+  /** A file's records for a template: the shared step of a read and of a scheduled run. */
+  records(
+    bytes: Uint8Array,
+    template: unknown,
+    options: {
+      sheet?: string | undefined;
+      mapping?: string | unknown[] | undefined;
+      groupBy?: number | undefined;
+    },
+  ) {
+    let read: ReturnType<typeof sheetRows>;
+    try {
+      read = sheetRows(bytes, options.sheet);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw SpreadsheetError.SPREADSHEET_TOO_LARGE(`A sheet may have at most ${MOST_ROWS} rows.`);
+      }
+      if (error instanceof ReadError) throw SpreadsheetError.SPREADSHEET_UNREADABLE(error.message);
+      throw SpreadsheetError.SPREADSHEET_UNREADABLE();
+    }
+    const [header, ...data] = read.rows;
+    if (!header || header.every((c) => c === null || c === ''))
+      throw SpreadsheetError.SPREADSHEET_EMPTY();
+    const columns = header.map((c) => (c === null ? '' : String(c).trim()));
+    const fields = fieldsOf((template as { dataSchema?: DataSchemaNode }).dataSchema);
+    const mapping =
+      options.mapping === undefined
+        ? suggestMapping(columns, fields)
+        : parseMapping(options.mapping, columns.length);
+    const known = new Set(fields.map((f) => f.path));
+    for (const path of mapping) {
+      if (path !== null && !known.has(path)) {
+        throw SpreadsheetError.MAPPING_INVALID(`The template's data has no field "${path}".`);
+      }
+    }
+    const groupBy =
+      options.groupBy !== undefined && options.groupBy < columns.length
+        ? options.groupBy
+        : undefined;
+    const records = rowsToRecords(data, { mapping, fields, groupBy });
+    if (records.length > MOST_RECORDS) {
+      throw SpreadsheetError.SPREADSHEET_TOO_LARGE(
+        `One job takes at most ${MOST_RECORDS} records.`,
+      );
+    }
+    return { read, columns, data, fields, mapping, groupBy, records };
+  },
+
   async read(body: typeof ReadSpreadsheet.static) {
     const pin = pinned({
       ...(body.environment !== undefined && { environment: body.environment }),
@@ -66,39 +114,11 @@ export const spreadsheetsService = {
         : pin,
     );
     const bytes = new Uint8Array(await body.file.arrayBuffer());
-    let read: ReturnType<typeof sheetRows>;
-    try {
-      read = sheetRows(bytes, body.sheet);
-    } catch (error) {
-      if (error instanceof RangeError) {
-        throw SpreadsheetError.SPREADSHEET_TOO_LARGE(`A sheet may have at most ${MOST_ROWS} rows.`);
-      }
-      if (error instanceof ReadError) throw SpreadsheetError.SPREADSHEET_UNREADABLE(error.message);
-      throw SpreadsheetError.SPREADSHEET_UNREADABLE();
-    }
-    const [header, ...data] = read.rows;
-    if (!header || header.every((c) => c === null || c === ''))
-      throw SpreadsheetError.SPREADSHEET_EMPTY();
-    const columns = header.map((c) => (c === null ? '' : String(c).trim()));
-    const fields = fieldsOf((version.template as { dataSchema?: DataSchemaNode }).dataSchema);
-    const mapping =
-      body.mapping === undefined
-        ? suggestMapping(columns, fields)
-        : parseMapping(body.mapping, columns.length);
-    const known = new Set(fields.map((f) => f.path));
-    for (const path of mapping) {
-      if (path !== null && !known.has(path)) {
-        throw SpreadsheetError.MAPPING_INVALID(`The template's data has no field "${path}".`);
-      }
-    }
-    const groupBy =
-      body.groupBy !== undefined && body.groupBy < columns.length ? body.groupBy : undefined;
-    const records = rowsToRecords(data, { mapping, fields, groupBy });
-    if (records.length > MOST_RECORDS) {
-      throw SpreadsheetError.SPREADSHEET_TOO_LARGE(
-        `One job takes at most ${MOST_RECORDS} records.`,
-      );
-    }
+    const { read, columns, data, fields, mapping, groupBy, records } = this.records(
+      bytes,
+      version.template,
+      body,
+    );
     const problems: { record: number; code: string; message: string; path?: string }[] = [];
     let more = false;
     for (let i = 0; i < records.length; i += 1) {

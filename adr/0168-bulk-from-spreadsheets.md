@@ -1,4 +1,4 @@
-# 0168. Bulk generation from spreadsheets
+# 0168. Bulk generation from spreadsheets and schedules
 
 - Status: accepted
 - Date: 2026-12-20
@@ -33,8 +33,22 @@ No new dependency: fflate 0.8.3 (approved, used by pdf and the worker) unpacks .
   first appearance; its own fields come from its first row, and each row with a list value adds one
   item to that list.
 
+- **Schedules** (`schedule` table, routes `/v1/workspaces/:w/schedules`): a template's deployment
+  (production or staging) run as a bulk job on a five-field cron expression in an IANA time zone.
+  Our own parser (`common/cron.ts`): numbers, `*`, ranges, steps, lists, day of month or day of
+  week as in Vixie cron; one minute only, so at most once an hour. Data from kept records (stored
+  encrypted, never shown again, only counted) or a data link fetched at each run through the
+  SSRF-safe fetcher (JSON list or `{ records }`, or CSV/.xlsx read with the schedule's sheet,
+  mapping and grouping). A minutely cron (`run-schedules`, in the worker) claims each due schedule
+  by moving its next run with a compare-and-set, then starts the job as the schedule's maker; a run
+  that cannot start (link down, data problems, too few credits) keeps `lastError` and sends a
+  `schedule.failed` webhook. `POST .../schedules/:id/run` runs one now. Same access as jobs.
+
 ## Consequences
 
 - A number Excel stored as a number (a postal code `02134`) arrives without its leading zero; the
   person formats that column as text.
 - Formulas are read from their cached values; a workbook saved without them gives empty cells.
+- A run time skipped by a daylight-saving change does not run that day; a repeated hour runs once.
+- Delivery of a scheduled job's file is the `job.succeeded` webhook for now; mail and storage
+  delivery come with 5.3.

@@ -9,6 +9,7 @@ import { sealAuditLog } from './modules/audit/audit.service';
 import { billingSweep } from './modules/billing/billing.service';
 import { failStuckJobsCron, renderJob } from './modules/jobs/jobs.service';
 import { rumCleanupCron } from './modules/rum/rum.service';
+import { scheduleCron } from './modules/schedules/schedules.service';
 import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
 
 export const worker = createApp({ docs: { enabled: false } })
@@ -23,7 +24,8 @@ export const worker = createApp({ docs: { enabled: false } })
   .use(sealAuditLog)
   .use(failStuckJobsCron)
   .use(rumCleanupCron)
-  .use(billingSweep);
+  .use(billingSweep)
+  .use(scheduleCron);
 
 if (import.meta.main) {
   if (!env.REDIS_URL)

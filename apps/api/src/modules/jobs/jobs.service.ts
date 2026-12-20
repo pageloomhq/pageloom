@@ -338,7 +338,7 @@ export const failStuckJobsCron = cron(
 // The records are kept only encrypted, and only until the job has run (docs/design/backend.md,
 // "Privacy"). They are never logged.
 export const jobsService = {
-  async create(workspaceId: string, userId: string, body: Static<typeof NewJob>) {
+  async create(workspaceId: string, userId: string | null, body: Static<typeof NewJob>) {
     if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
       throw JobError.MERGED_TOO_MANY();
     }

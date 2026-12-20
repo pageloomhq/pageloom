@@ -127,6 +127,13 @@
       "when": 1797772919217,
       "tag": "0017_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797778034031,
+      "tag": "0018_schedules",
+      "breakpoints": true
     }
   ]
 }
