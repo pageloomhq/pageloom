@@ -143,6 +143,20 @@ export {
   tableCells,
 } from './commands/tables';
 export { splitRuns, textLength } from './commands/text';
+export {
+  addLanguage,
+  isLanguageTag,
+  matchLanguage,
+  removeLanguage,
+  setTemplateLanguage,
+  setTranslation,
+  type TemplateLanguageArgs,
+  type Translated,
+  templateLanguages,
+  translatableIds,
+  translatableTexts,
+  translateTemplate,
+} from './commands/translations';
 export type { PdfmeAsset } from './convert/pdfme/context';
 export { convertPdfme, type PdfmeOptions, type PdfmeResult } from './convert/pdfme/convert';
 export {

@@ -16,6 +16,8 @@ export const LIMITS = {
   /** Named sample sets, and the UTF-8 bytes of all of them, compact (adr/0157). */
   sampleSets: 20,
   sampleSetsBytes: 4_194_304,
+  /** Languages a template is translated into (adr/0173). */
+  languages: 20,
 } as const;
 
 export const MAX_ERRORS = 100;
@@ -23,7 +25,7 @@ export const MAX_ERRORS = 100;
 /** Properties holding free JSON, in which `t` does not mark a block. */
 const FREE_JSON = new Set(['meta', 'sampleData', 'sampleSets', 'dataSchema', 'props']);
 /** Maps whose keys are chosen by the author, so a key such as `meta` means nothing there. */
-const NAMED_MAPS = new Set(['styles', 'components']);
+const NAMED_MAPS = new Set(['styles', 'components', 'translations']);
 
 /** Extension data is free JSON too. */
 const isFreeKey = (key: string) => FREE_JSON.has(key) || key.startsWith('x-');

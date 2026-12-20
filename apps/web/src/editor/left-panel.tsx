@@ -21,6 +21,12 @@ import { pageMarginsOf } from './page-setup';
 import { fieldPaths } from './popups';
 import { enterRunningHere } from './running';
 import { type LeftTab, useEditor } from './store';
+
+// The Languages tab is its own chunk (adr/0173).
+const LanguagesPanel = lazy(() =>
+  import('./languages-panel').then((module) => ({ default: module.LanguagesPanel })),
+);
+
 import { buildTree, type OutlineNode, sectionCanvas, type Tree } from './tree';
 import { ordered } from './typing';
 
@@ -403,17 +409,18 @@ export function LeftPanel() {
     <Tabs
       value={tab}
       onValueChange={(value) => setTab(value as LeftTab)}
-      className="flex min-h-0 flex-col border-r bg-surface"
+      className="flex min-h-0 flex-col border-e bg-surface"
       data-region="Left panel"
       aria-label={t('ed.leftPanel.leftPanel', 'Left panel')}
     >
-      {/* Five tabs wrap onto a second line in the narrow panel. */}
+      {/* Six tabs wrap onto a second line in the narrow panel. */}
       <TabsList className="m-2 h-auto flex-wrap justify-start">
         <TabsTrigger value="add">{t('ed.leftPanel.add', 'Add')}</TabsTrigger>
         <TabsTrigger value="outline">{t('ed.leftPanel.outline', 'Outline')}</TabsTrigger>
         <TabsTrigger value="data">{t('ed.leftPanel.data', 'Data')}</TabsTrigger>
         <TabsTrigger value="assets">{t('ed.leftPanel.assets', 'Assets')}</TabsTrigger>
         <TabsTrigger value="components">{t('ed.leftPanel.components', 'Components')}</TabsTrigger>
+        <TabsTrigger value="languages">{t('ed.leftPanel.languages', 'Languages')}</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="add">
@@ -432,6 +439,15 @@ export function LeftPanel() {
         </TabsContent>
         <TabsContent value="components">
           <ComponentsPanel />
+        </TabsContent>
+        <TabsContent value="languages">
+          <Suspense
+            fallback={
+              <p className="p-3 text-sm text-fg-muted">{t('ed.leftPanel.opening', 'Opening…')}</p>
+            }
+          >
+            <LanguagesPanel />
+          </Suspense>
         </TabsContent>
       </div>
     </Tabs>

@@ -9,6 +9,7 @@ import { expressions } from './rules/expressions';
 import { footnotes } from './rules/footnotes';
 import { formats } from './rules/formats';
 import { imageAlt } from './rules/image-alt';
+import { languages } from './rules/languages';
 import { links } from './rules/links';
 import { references } from './rules/references';
 import { uniqueIds } from './rules/unique-ids';
@@ -30,5 +31,5 @@ const RULES: Rule[] = [
 /** The template must already have passed `validateTemplate`. */
 export function lintTemplate(template: TemplateDocument): LintIssue[] {
   const index = indexTemplate(template);
-  return RULES.flatMap((rule) => rule(index));
+  return [...RULES.flatMap((rule) => rule(index)), ...languages(template)];
 }

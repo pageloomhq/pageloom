@@ -40,7 +40,7 @@ import {
   union,
   withDefault,
 } from './helpers';
-import { marks, numberScope, run, style, styleRef } from './text';
+import { marks, numberScope, run, runs, style, styleRef } from './text';
 
 export const SCHEMA_ID = 'urn:pageloom:schema:template:2';
 
@@ -158,6 +158,9 @@ const document = object<TemplateDocument>()(
     dataSchema: withDefault(Type.Unsafe<DataSchemaNode>({ type: 'object' }), {}),
     sampleData: withDefault(jsonObject, {}),
     sampleSets: withDefault(list(sampleSet), []),
+    language: nonEmpty,
+    translations: withDefault(record(record(runs)), {}),
+    languageFrom: nonEmpty,
     meta: withDefault(jsonObject, {}),
   },
 );

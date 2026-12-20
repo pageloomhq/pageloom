@@ -3,6 +3,8 @@ import type { CanvasItem, PageItem, PageKind, Run, TableCell } from '@pageloom/c
 // (docs/design/engine.md, "Pipeline").
 import {
   type Block,
+  ERROR_CODES,
+  type ErrorCode,
   type FlowOptions,
   type JsonValue,
   lintTemplate,
@@ -10,6 +12,7 @@ import {
   type Section,
   type Style,
   type TemplateDocument,
+  translateTemplate,
   validateData,
   validateTemplate,
 } from '@pageloom/core';
@@ -108,6 +111,11 @@ export interface RenderOptions {
    * (docs/specs/design-check.md; adr/0161).
    */
   designCheck?: DesignCheckOptions;
+  /**
+   * The language to show the template in (adr/0173): its translation for that language, else its own
+   * text. Without one, the data value at the template's `languageFrom` path, if it has one.
+   */
+  language?: string;
 }
 
 export interface LaidOutDocument {
@@ -164,6 +172,26 @@ function pagesOf(pages: readonly Page[]): Map<string, number> {
 
 /** Whether a block, or one in it, shows a running title. Templates hold no data, so this reads only them. */
 const showsTitles = (block: Block) => JSON.stringify(block).includes('"r":"runningTitle"');
+
+/** The text at a data path, such as `customer.language`; undefined when it is not a string. */
+function languageFromData(path: string | undefined, data: unknown): string | undefined {
+  if (path === undefined) return undefined;
+  let value: unknown = data;
+  for (const key of path.split('.')) {
+    if (value === null || typeof value !== 'object' || !Object.hasOwn(value, key)) return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+function warningOf(code: ErrorCode, path: string, detail?: string): PageloomError {
+  return {
+    code,
+    message: detail ? `${ERROR_CODES[code]} ${detail}` : ERROR_CODES[code],
+    stage: 'render',
+    path,
+  };
+}
 
 function check(input: unknown, warnings: PageloomError[]): TemplateDocument {
   const result = validateTemplate(input);
@@ -292,6 +320,7 @@ export async function layoutDocument(
     profiles,
     mathFont,
     designCheck: designOptions,
+    language: asked,
   }: RenderOptions,
 ): Promise<LaidOutDocument> {
   // Blocks with fields whose data is empty, for the design check.
@@ -304,7 +333,14 @@ export async function layoutDocument(
   const started = tick();
   const profile = resolveProfile(profileName, profiles);
   const lintWarnings: PageloomError[] = [];
-  const template = check(input, lintWarnings);
+  const checked = check(input, lintWarnings);
+  // The language (adr/0173): the one asked for, else the data's, then the template's text in it.
+  const wanted = asked ?? languageFromData(checked.languageFrom, data);
+  const translated = translateTemplate(checked, wanted);
+  const languageWarnings = translated.unavailable
+    ? [warningOf('render.language_unavailable', 'language', wanted)]
+    : [];
+  const template = translated.template;
   // The data stage (adr/0137): every problem at once, before anything is laid out.
   const dataCheck = validateData(template.dataSchema, data);
   if (!dataCheck.ok) throw new RenderError(dataCheck.errors);
@@ -1119,7 +1155,14 @@ export async function layoutDocument(
       fonts: fontFiles.length,
     },
     fonts: fontFiles,
-    warnings: [...lintWarnings, ...contentsWarnings, ...fonts.warnings, ...(math?.warnings ?? [])],
+    ...(translated.language !== undefined && { language: translated.language }),
+    warnings: [
+      ...lintWarnings,
+      ...languageWarnings,
+      ...contentsWarnings,
+      ...fonts.warnings,
+      ...(math?.warnings ?? []),
+    ],
     shrunk,
     overflowed,
     kept,
@@ -1159,7 +1202,12 @@ export async function layoutDocument(
     fonts: fontFiles,
     images: files,
     pdfPages: pdfPages.files(),
-    warnings: [...contentsWarnings, ...fonts.warnings, ...(math?.warnings ?? [])],
+    warnings: [
+      ...languageWarnings,
+      ...contentsWarnings,
+      ...fonts.warnings,
+      ...(math?.warnings ?? []),
+    ],
   };
 }
 
@@ -1227,7 +1275,12 @@ export async function writeDocument(
         page,
       })),
       subsetter: options.subsetter,
-      metadata: { ...metadata, ...dates },
+      // The document's language unless the host names one (adr/0173).
+      metadata: {
+        ...(document.report.language !== undefined && { language: document.report.language }),
+        ...metadata,
+        ...dates,
+      },
       ...(options.tagged !== undefined && { tagged: options.tagged }),
       ...(options.attachments && { attachments: options.attachments }),
       ...(options.encryption && { encryption: options.encryption }),

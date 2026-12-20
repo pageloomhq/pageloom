@@ -270,12 +270,15 @@ export interface GenerateInput extends Pin {
   data: unknown;
   fileName?: string;
   pdf?: PdfOptions;
+  /** The language to show the template in, such as `de` or `pt-BR`; else its `languageFrom` field. */
+  language?: string;
 }
 
 export interface ValidateInput extends Pin {
   data: unknown;
   /** Also lay out and paginate, without a PDF. */
   layout?: boolean;
+  language?: string;
 }
 
 export interface ImportInput {

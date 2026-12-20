@@ -6910,6 +6910,13 @@
                   },
                   "layout": {
                     "type": "boolean"
+                  },
+                  "language": {
+                    "minLength": 1,
+                    "maxLength": 35,
+                    "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                    "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
+                    "type": "string"
                   }
                 }
               }
@@ -6946,6 +6953,13 @@
                   },
                   "layout": {
                     "type": "boolean"
+                  },
+                  "language": {
+                    "minLength": 1,
+                    "maxLength": 35,
+                    "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                    "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
+                    "type": "string"
                   }
                 }
               }
@@ -6982,6 +6996,13 @@
                   },
                   "layout": {
                     "type": "boolean"
+                  },
+                  "language": {
+                    "minLength": 1,
+                    "maxLength": 35,
+                    "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                    "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
+                    "type": "string"
                   }
                 }
               }
@@ -7563,6 +7584,13 @@
                         }
                       }
                     }
+                  },
+                  "language": {
+                    "minLength": 1,
+                    "maxLength": 35,
+                    "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                    "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
+                    "type": "string"
                   }
                 }
               }
@@ -7686,6 +7714,13 @@
                         }
                       }
                     }
+                  },
+                  "language": {
+                    "minLength": 1,
+                    "maxLength": 35,
+                    "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                    "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
+                    "type": "string"
                   }
                 }
               }
@@ -7809,6 +7844,13 @@
                         }
                       }
                     }
+                  },
+                  "language": {
+                    "minLength": 1,
+                    "maxLength": 35,
+                    "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
+                    "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
+                    "type": "string"
                   }
                 }
               }
