@@ -1,6 +1,7 @@
 // Messages between the studio and its engine worker (docs/design/editor.md, "Never blocking"). A newer
 // layout makes older ones stale: the worker answers them `stale` instead of with pages.
-import type { JsonValue } from '@pageloom/core';
+import type { JsonValue, MathRow } from '@pageloom/core';
+import type { FormulaMark } from '../editor/formula-model';
 
 export type EngineRequest =
   /**
@@ -20,7 +21,9 @@ export type EngineRequest =
   /** The faces the worker may load, replacing the list before. */
   | { kind: 'fonts'; id: number; faces: CatalogFace[] }
   /** Where the workspace's pictures are, as `/v1/workspaces/:w/assets`; null for none. */
-  | { kind: 'assets'; id: number; base: string | null };
+  | { kind: 'assets'; id: number; base: string | null }
+  /** The formula editor's drawing of a math tree, with caret marks (adr/0159); not a page layout. */
+  | { kind: 'formula'; id: number; tree: MathRow; size: number; display: boolean; scale: number };
 
 /** A font face the editor can load on first use: built in, or one of the workspace's fonts. */
 export interface CatalogFace {
@@ -98,6 +101,17 @@ export type EngineReply =
   | { kind: 'laid-out'; id: number; pages: PageInfo[]; ms: number }
   | { kind: 'drawn'; id: number; page: number; bitmap: ImageBitmap; ms: number }
   | { kind: 'stale'; id: number }
+  /** Points: the drawing's size, its baseline from the top, and caret marks from its top-left corner. */
+  | {
+      kind: 'formula-drawn';
+      id: number;
+      bitmap: ImageBitmap;
+      width: number;
+      height: number;
+      baseline: number;
+      marks: FormulaMark[];
+      ms: number;
+    }
   /** Fonts asked for by a layout have arrived: laying out again shows them. `failed` lists families. */
   | { kind: 'fonts-loaded'; failed: string[] }
   | { kind: 'failed'; id: number; error: EngineFailure };

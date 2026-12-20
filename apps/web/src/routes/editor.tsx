@@ -5,7 +5,7 @@ import { Badge, Button, cn } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Redo2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import {
   Announcer,
   announce,
@@ -28,6 +28,11 @@ import { enterRunningHere, leaveRunning, useRunning } from '../editor/running';
 import { RunningBar } from '../editor/running-bar';
 import { type Mode, useEditor } from '../editor/store';
 import { getEngine } from '../engine/shared';
+
+const FormulaBlockDialog = lazy(() =>
+  import('../editor/formula-editor').then((module) => ({ default: module.FormulaBlockDialog })),
+);
+
 import { ApiError, assets, templates } from '../lib/api';
 
 /** Saves this long after the last change. */
@@ -321,6 +326,7 @@ function Editor() {
   }, [detail.data, templateId]);
   const ready = useEditor((state) => state.template !== null) && loadedFor.current === templateId;
   const section = useEditor((state) => state.section);
+  const formulaBlock = useEditor((state) => state.formulaBlock);
   const sectionIndex = useEditor((state) =>
     Math.max(0, state.template?.sections.findIndex((s) => s.id === section) ?? 0),
   );
@@ -351,6 +357,11 @@ function Editor() {
       <RunningBar />
       <Problem />
       <Popups />
+      {formulaBlock && (
+        <Suspense fallback={null}>
+          <FormulaBlockDialog />
+        </Suspense>
+      )}
       <Announcer />
       <TextMirror />
       <div className="grid min-h-0 flex-1 grid-cols-[16rem_1fr_18rem]">

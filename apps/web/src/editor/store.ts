@@ -75,6 +75,8 @@ export interface EditorState {
   also: string[];
   /** The named sample set the preview shows (adr/0157); null for the default sample data. */
   dataSet: string | null;
+  /** The formula block whose editor dialog is open (4.9). */
+  formulaBlock: string | null;
   /** The section the page setup panel edits. */
   section: string | null;
   leftTab: LeftTab;
@@ -110,6 +112,7 @@ export interface EditorState {
   /** Selects several canvas items: the first is the selected block, the rest `also`. */
   selectMany(ids: readonly string[]): void;
   setDataSet(id: string | null): void;
+  editFormula(id: string | null): void;
   /**
    * Sets the caret or text selection; the selected block follows its focus. Pending marks go, and
    * unless `byEdit` (the caret after a change), so does the undo group.
@@ -169,6 +172,7 @@ export const useEditor = create<EditorState>()(
     selection: null,
     also: [],
     dataSet: null,
+    formulaBlock: null,
     section: null,
     leftTab: 'add',
     rightTab: 'page',
@@ -192,6 +196,7 @@ export const useEditor = create<EditorState>()(
         state.selection = null;
         state.also = [];
         state.dataSet = null;
+        state.formulaBlock = null;
         state.section = template.sections[0]?.id ?? null;
         state.problem = null;
         state.text = null;
@@ -306,6 +311,10 @@ export const useEditor = create<EditorState>()(
     setDataSet: (id) =>
       set((state) => {
         state.dataSet = id;
+      }),
+    editFormula: (id) =>
+      set((state) => {
+        state.formulaBlock = id;
       }),
     selectMany: (ids) =>
       set((state) => {

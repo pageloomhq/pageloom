@@ -28,6 +28,7 @@ export function mathRuns(
   const runs: GlyphRun[] = [];
   const rules: MathRule[] = [];
   for (const item of box.items) {
+    if (item.k === 'mark') continue;
     if (item.k === 'rule') {
       const top = baseline - item.y - item.height;
       rules.push({ x: x + item.x, y: top, width: item.width, height: item.height });

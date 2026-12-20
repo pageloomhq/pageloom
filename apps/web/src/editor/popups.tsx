@@ -21,8 +21,17 @@ import {
 } from '@pageloom/core';
 import { Button, cn, Input } from '@pageloom/ui';
 import { ExternalLink, Pencil, Unlink } from 'lucide-react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { BLOCK_KINDS, newId } from './catalog';
+import type { FormulaValue } from './formula-editor';
 import { CSS_PX_PER_PT } from './geometry';
 import { enterRunningHere } from './running';
 import { type Popup, useEditor } from './store';
@@ -56,10 +65,13 @@ function Floating({
   at,
   label,
   children,
+  width = 224,
 }: {
   at: { block: string; offset: number };
   label: string;
   children: ReactNode;
+  /** About how wide the popup is, in CSS pixels, so it stays inside the window. */
+  width?: number;
 }) {
   const [point, setPoint] = useState(() => caretPoint(at.block, at.offset));
   const version = useEditor((state) => state.version);
@@ -76,7 +88,10 @@ function Floating({
       aria-label={label}
       data-editor-popup
       className="fixed z-50 min-w-56 rounded-md border bg-surface p-1 text-fg shadow-md"
-      style={{ left: Math.max(8, point.x), top: point.y + 4 }}
+      style={{
+        left: Math.max(8, Math.min(point.x, window.innerWidth - width - 8)),
+        top: point.y + 4,
+      }}
     >
       {children}
     </div>
@@ -645,23 +660,18 @@ function LinkCard() {
 
 // ---- Formulas ----
 
-function FormulaEditor({ popup }: { popup: Extract<Popup, { kind: 'formula' }> }) {
+// The structural formula editor loads when first opened: it is not needed to open the studio.
+const FormulaEditor = lazy(() =>
+  import('./formula-editor').then((module) => ({ default: module.FormulaEditor })),
+);
+
+function FormulaPopup({ popup }: { popup: Extract<Popup, { kind: 'formula' }> }) {
   const template = useEditor.getState().template;
   const old = template ? splitAt(runsOf(template, popup.block) ?? [], popup.at)[1][0] : undefined;
-  const [latex, setLatex] = useState(popup.latex);
-  const [chem, setChem] = useState(old?.r === 'formula' && old.mode === 'chem');
-  const save = () => {
+  const mode = old?.r === 'formula' && popup.replace ? old.mode : 'math';
+  const save = ({ mode, latex }: FormulaValue) => {
     const { block, at } = popup;
-    const value = latex.trim();
-    if (!value) {
-      cancel();
-      return;
-    }
-    const run = {
-      r: 'formula' as const,
-      mode: chem ? ('chem' as const) : ('math' as const),
-      latex: value,
-    };
+    const run = { r: 'formula' as const, mode, latex };
     apply(
       (t) =>
         popup.replace
@@ -675,34 +685,10 @@ function FormulaEditor({ popup }: { popup: Extract<Popup, { kind: 'formula' }> }
     backToText();
   };
   return (
-    <Floating at={{ block: popup.block, offset: popup.at }} label="Formula">
-      <div className="flex w-80 flex-col gap-2 p-2">
-        <textarea
-          // biome-ignore lint/a11y/noAutofocus: the editor opens to be typed in, as the formula editor in place.
-          autoFocus
-          aria-label="LaTeX"
-          className="min-h-16 rounded-md border bg-surface p-2 font-mono text-sm"
-          placeholder={chem ? 'H2O' : 'x^2 + \\frac{a}{b}'}
-          value={latex}
-          onChange={(e) => setLatex(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              save();
-            } else if (event.key === 'Escape') {
-              event.preventDefault();
-              cancel();
-            }
-          }}
-        />
-        <div className="flex items-center justify-between gap-2">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={chem} onChange={(e) => setChem(e.target.checked)} />
-            Chemistry
-          </label>
-          <span className="text-sm text-fg-muted">Enter to insert, Esc to cancel</span>
-        </div>
-      </div>
+    <Floating at={{ block: popup.block, offset: popup.at }} label="Formula" width={480}>
+      <Suspense fallback={<p className="p-2 text-sm text-fg-muted">Opening the formula editor…</p>}>
+        <FormulaEditor value={{ mode, latex: popup.latex }} onSave={save} onCancel={cancel} />
+      </Suspense>
     </Floating>
   );
 }
@@ -740,5 +726,5 @@ export function Popups() {
   if (popup.kind === 'slash') return <SlashMenu key={key} popup={popup} />;
   if (popup.kind === 'field') return <FieldPicker key={key} popup={popup} />;
   if (popup.kind === 'link') return <LinkEditor key={key} popup={popup} />;
-  return <FormulaEditor key={key} popup={popup} />;
+  return <FormulaPopup key={key} popup={popup} />;
 }

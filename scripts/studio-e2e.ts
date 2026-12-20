@@ -89,7 +89,11 @@ async function apiReady() {
 }
 
 const results: { name: string; ok: boolean; error?: string | undefined }[] = [];
+/** STUDIO_JOURNEYS=text runs only the journeys whose names contain it (after signing up), for local runs. */
+const only = process.env.STUDIO_JOURNEYS;
+
 async function journey(name: string, page: Page, steps: () => Promise<void>) {
+  if (only && !name.includes(only) && !name.startsWith('a new person signs up')) return;
   try {
     await steps();
     results.push({ name, ok: true });
@@ -590,8 +594,13 @@ try {
       await input.press('Enter');
       await page.keyboard.type('/formula');
       await input.press('Enter');
-      await page.getByLabel('LaTeX').fill('x^2+1');
-      await page.getByLabel('LaTeX').press('Enter');
+      // The structural editor: ^ enters a superscript, Tab leaves it.
+      const sheet = page.getByRole('textbox', { name: 'Formula' });
+      await sheet.waitFor();
+      await page.keyboard.type('x^2');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('+1');
+      await page.keyboard.press('Enter');
       await saved();
       now = await blocks();
       const field = now[3]?.runs?.find((run) => run.r === 'field');
@@ -2066,6 +2075,181 @@ try {
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'data-panel.png') });
       }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
+  await journey(
+    'builds a formula with the structural editor: keys, palette, matrix tools, undo, paste, MathML',
+    page,
+    async () => {
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Formulas' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      const formulas = () =>
+        page.evaluate(
+          async ([w, t]) => {
+            type Body = { runs?: { r: string; latex?: string }[] }[];
+            const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+            const body = (await response.json()) as { draft: { sections: { body: Body }[] } };
+            return (body.draft.sections[0]?.body ?? []).flatMap((block) =>
+              (block.runs ?? []).filter((run) => run.r === 'formula').map((run) => run.latex),
+            );
+          },
+          [workspaceId, templateId] as const,
+        );
+      // A blank template: a text block first, then a formula typed into it.
+      await page.getByRole('button', { name: 'Add Text' }).click();
+      await saved();
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      const input = page.getByTestId('text-input');
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('/formula');
+      await input.press('Enter');
+      const editor = page.locator('[data-formula-editor]');
+      const sheet = editor.getByRole('textbox', { name: 'Formula' });
+      await sheet.waitFor();
+      await editor.locator('[data-formula-caret]').waitFor();
+      const status = editor.locator('[data-formula-status]');
+      const expectStatus = (text: string) =>
+        status.filter({ hasText: text }).waitFor({ timeout: 5_000 });
+      // / makes a fraction of what is before the caret and moves to the denominator.
+      await page.keyboard.type('1/');
+      await expectStatus('Fraction, denominator');
+      await editor.locator('[data-placeholder]').first().waitFor();
+      await page.keyboard.type('2');
+      await page.keyboard.press('Tab');
+      await expectStatus('Formula');
+      // Palette: an accent from its tab.
+      await editor.getByRole('tab', { name: 'Accents' }).click();
+      await editor.getByRole('button', { name: 'Vector (\\vec)' }).click();
+      await expectStatus('Accent');
+      await page.keyboard.type('v');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('+');
+      // The matrix size picker, then the matrix toolbar.
+      await editor.getByRole('tab', { name: 'Structures' }).click();
+      await editor.getByRole('button', { name: 'Matrix: choose rows and columns' }).click();
+      await editor.getByRole('button', { name: '2 rows × 3 columns' }).click();
+      const tools = editor.getByRole('toolbar', { name: 'Matrix tools' });
+      await tools.getByText('Matrix 2 × 3').waitFor();
+      await expectStatus('Matrix 2 × 3, row 1, column 1');
+      await page.keyboard.type('a');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('b');
+      await tools.getByRole('button', { name: 'Row below' }).click();
+      await tools.getByText('Matrix 3 × 3').waitFor();
+      await expectStatus('row 2, column 2');
+      await tools.getByRole('button', { name: 'Determinant' }).click();
+      await tools.getByRole('button', { name: 'Delete row' }).click();
+      await tools.getByText('Matrix 2 × 3').waitFor();
+      // Undo and redo, by keyboard; the sheet keeps the focus after toolbar clicks.
+      await page.keyboard.press('Control+z');
+      await tools.getByText('Matrix 3 × 3').waitFor();
+      await page.keyboard.press('Control+y');
+      await tools.getByText('Matrix 2 × 3').waitFor();
+      await page.keyboard.press('Escape');
+      await expectStatus('Formula');
+      if (await tools.isVisible()) throw new Error('matrix tools after leaving the matrix');
+      // A \command, then pasted LaTeX.
+      await page.keyboard.type('\\alp');
+      await expectStatus('Typing a command: \\alp');
+      await page.keyboard.type('ha ');
+      await page.evaluate(() => navigator.clipboard.writeText('$\\sqrt{2}$'));
+      await page.keyboard.press('Control+v');
+      // Keystroke to screen in the formula editor: reported, as for text.
+      await page.evaluate(() => performance.clearMarks('pageloom:formula.keystroke'));
+      await page.keyboard.type('+x+y+z', { delay: 90 });
+      for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace', { delay: 90 });
+      const formulaKeys = await page.evaluate(() =>
+        performance
+          .getEntriesByName('pageloom:formula.keystroke')
+          .map((entry) => Math.round((entry as PerformanceMark).detail.ms)),
+      );
+      console.log(
+        `formula keystroke to screen, ms: ${formulaKeys.sort((a, b) => a - b).join(' ')}`,
+      );
+      // The MathML mirror and the spoken slot follow the tree.
+      await page.waitForFunction(() => {
+        const mirror = document.querySelector('[data-formula-mathml]')?.innerHTML ?? '';
+        return mirror.includes('<mfrac>') && mirror.includes('<msqrt>');
+      });
+      const box = await editor.locator('[data-formula-canvas]').boundingBox();
+      if (!box || box.width < 100) throw new Error(`formula drawing: ${JSON.stringify(box)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await editor.screenshot({ path: join(process.env.STUDIO_SHOTS, 'formula-editor.png') });
+      }
+      // axe on the whole editor.
+      await page.addScriptTag({ path: axePath });
+      const violations = await page.evaluate(async () => {
+        const axe = (
+          window as unknown as {
+            axe: {
+              run: (
+                c: unknown,
+                o: unknown,
+              ) => Promise<{ violations: { id: string; nodes: { target: string[] }[] }[] }>;
+            };
+          }
+        ).axe;
+        const result = await axe.run(
+          { include: [['[data-formula-editor]']] },
+          { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+        );
+        return result.violations.map(
+          (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+        );
+      });
+      if (violations.length > 0) throw new Error(`axe: ${violations.join(' | ')}`);
+      await sheet.focus();
+      await page.keyboard.press('Enter');
+      await saved();
+      const [latex] = await formulas();
+      const expected =
+        '\\frac{1}{2}\\vec{v}+\\begin{vmatrix} a & b & {} \\\\ {} & {} & {} \\end{vmatrix}\\alpha\\sqrt{2}';
+      if (latex !== expected) throw new Error(`formula: ${latex}`);
+      // A formula block: the properties panel opens the same editor in a dialog.
+      await page.getByRole('tab', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add Formula' }).click();
+      await saved();
+      await page.getByRole('tab', { name: 'Properties' }).click();
+      await page.getByRole('button', { name: 'Edit formula' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Edit formula' });
+      await dialog.getByRole('textbox', { name: 'Formula' }).waitFor();
+      await dialog.locator('[data-formula-caret]').waitFor();
+      await page.keyboard.type('+d');
+      await page.keyboard.press('Enter');
+      await dialog.waitFor({ state: 'detached' });
+      await saved();
+      const block = await page.evaluate(
+        async ([w, t]) => {
+          const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+          const body = (await response.json()) as {
+            draft: { sections: { body: { t: string; latex?: string }[] }[] };
+          };
+          return body.draft.sections[0]?.body.find((b) => b.t === 'formula')?.latex;
+        },
+        [workspaceId, templateId] as const,
+      );
+      if (block !== 'a^2+b^2=c^2+d') throw new Error(`formula block: ${block}`);
       await page.getByRole('link', { name: 'Back to the template' }).click();
     },
   );
