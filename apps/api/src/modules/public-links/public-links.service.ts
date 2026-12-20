@@ -238,6 +238,7 @@ export const publicLinksService = {
           version: version.number,
           idempotencyKey: undefined,
           request: { route: 'public-form', linkId: row.id },
+          source: 'form',
         });
       } catch (error) {
         await transaction(() =>

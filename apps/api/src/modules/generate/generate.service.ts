@@ -14,6 +14,7 @@ import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
 import { env } from '../../config/env';
+import { archiveDays, archiveService } from '../archive/archive.service';
 import { assetsService } from '../assets/assets.service';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
@@ -254,6 +255,8 @@ export interface StreamInput {
   pdf?: Static<typeof PdfPost> | undefined;
   /** The language to show the template in (adr/0173). */
   language?: string | undefined;
+  /** Where the PDF came from, for the archive (adr/0187). */
+  source?: 'generate' | 'form' | 'html';
 }
 
 async function streamPdf({
@@ -268,8 +271,13 @@ async function streamPdf({
   request,
   pdf,
   language,
+  source = 'generate',
 }: StreamInput): Promise<Response> {
   const post = await postProcessing(pdf, fileName);
+  // A workspace with an archive keeps every live PDF: it is held whole and archived before it is
+  // sent, so a PDF that was sent is always in the archive (adr/0187). Test PDFs are not kept.
+  const days = test ? null : await withTenant(workspaceId, archiveDays);
+  const whole = Boolean(post.signature) || days !== null;
   const stamped = post.stamp ? withStamp(prepared.template, post.stamp) : prepared.template;
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
@@ -283,7 +291,7 @@ async function streamPdf({
   const now = new Date();
   const written = renderVersion(
     async (chunk) => {
-      if (post.signature) {
+      if (whole) {
         kept.push(chunk.slice());
         return;
       }
@@ -342,11 +350,33 @@ async function streamPdf({
       'x-pageloom-warnings': warningsHeader(prepared.warnings),
     }),
   };
-  if (post.signature) {
+  if (whole) {
     let signed: Uint8Array;
     try {
       await written;
-      signed = await signFile(Bun.concatArrayBuffers(kept, Infinity, true), post.signature, now);
+      signed = Bun.concatArrayBuffers(kept, Infinity, true);
+      if (post.signature) signed = await signFile(signed, post.signature, now);
+      if (days !== null) {
+        const file = signed;
+        await withTenant(workspaceId, () =>
+          archiveService.keep({
+            file,
+            contentType: 'application/pdf',
+            fileName: safeFileName(fileName),
+            pages,
+            days,
+            source,
+            sourceId: held.source,
+            templateId,
+            version,
+            reference: pdf?.archiveReference,
+            now,
+          }),
+        ).catch((error) => {
+          console.error('generate: archiving failed', error);
+          throw GenerateError.ARCHIVE_FAILED();
+        });
+      }
     } catch (error) {
       writer.abort(error).catch(() => {});
       // Not made: the credits go back, and an engine error is the usual 422.

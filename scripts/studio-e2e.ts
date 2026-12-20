@@ -3920,6 +3920,46 @@ try {
     },
   );
 
+  await journey(
+    'turns the archive on and finds a generated PDF by its reference',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      await page.getByRole('link', { name: 'Archive' }).click();
+      await page.getByLabel('Keep generated PDFs for').selectOption('30');
+      await expectVisible(page, 'No archived documents.');
+      const status = await page.evaluate(async (w) => {
+        const call = (path: string, method: string, body?: unknown) =>
+          fetch(`/v1/workspaces/${w}${path}`, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            ...(body !== undefined && { body: JSON.stringify(body) }),
+          });
+        const made = await (await call('/templates', 'POST', { name: 'Archived receipt' })).json();
+        await call(`/templates/${made.id}/publish`, 'POST');
+        const pdf = await call(`/templates/${made.id}/generate`, 'POST', {
+          version: 1,
+          pdf: { archiveReference: 'RCPT-1' },
+        });
+        return pdf.status;
+      }, workspaceId);
+      if (status !== 200) throw new Error(`generate: ${status}`);
+      await page.reload();
+      await page.getByLabel('Find by reference').fill('RCPT-1');
+      const table = page.getByTestId('archive-table');
+      await table.getByText('Archived receipt').waitFor();
+      await table.getByRole('link', { name: /Download/ }).waitFor();
+      await axeOn(page, 'main', 'archive');
+      await table.getByRole('button', { name: /Delete/ }).click();
+      await expectVisible(page, 'No archived documents.');
+      await page.getByLabel('Keep generated PDFs for').selectOption('');
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
   await journey('translates the invoice into German and previews a page', page, async () => {
     await page.getByRole('link', { name: 'Invoice', exact: true }).first().click();
     await page.getByRole('link', { name: 'Open editor' }).click();

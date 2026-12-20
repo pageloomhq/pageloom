@@ -6,6 +6,7 @@ import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
+import { archiveSweepCron } from './modules/archive/archive.service';
 import { sealAuditLog } from './modules/audit/audit.service';
 import { billingSweep } from './modules/billing/billing.service';
 import { deliverJob } from './modules/deliveries/deliveries.service';
@@ -30,7 +31,8 @@ export const worker = createApp({ docs: { enabled: false } })
   .use(failStuckJobsCron)
   .use(rumCleanupCron)
   .use(billingSweep)
-  .use(scheduleCron);
+  .use(scheduleCron)
+  .use(archiveSweepCron);
 
 if (import.meta.main) {
   if (!env.REDIS_URL)

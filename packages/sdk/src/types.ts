@@ -180,6 +180,8 @@ export interface PdfOptions {
     xml: string;
     profile?: 'MINIMUM' | 'BASIC WL' | 'BASIC' | 'EN 16931' | 'EXTENDED' | 'XRECHNUNG';
   };
+  /** Kept with the PDF in the workspace's archive, when it is on (adr/0187): such as an invoice number. */
+  archiveReference?: string;
   /**
    * A PAdES signature (adr/0177), on a direct generate only (jobs refuse it): the key is used for
    * this request and kept nowhere. `field` names an empty signature block to sign in.
