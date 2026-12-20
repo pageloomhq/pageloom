@@ -4998,6 +4998,306 @@
           "type": "object",
           "required": [
             "id",
+            "t"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "t": {
+              "const": "code",
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "style": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "styleWhen": {
+              "type": "array",
+              "items": {
+                "patternProperties": {
+                  "^x-": {}
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "when",
+                  "style"
+                ],
+                "properties": {
+                  "when": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "style": {
+                    "$ref": "#/$defs/Style"
+                  }
+                }
+              },
+              "default": []
+            },
+            "caption": {
+              "patternProperties": {
+                "^x-": {}
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "kind",
+                "position",
+                "runs",
+                "numbered"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "figure",
+                    "table",
+                    "equation"
+                  ]
+                },
+                "position": {
+                  "type": "string",
+                  "enum": [
+                    "above",
+                    "below"
+                  ]
+                },
+                "runs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Run"
+                  }
+                },
+                "numbered": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "bookmark": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "layer": {
+              "type": "string",
+              "enum": [
+                "print",
+                "screen"
+              ]
+            },
+            "effects": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "patternProperties": {
+                      "^x-": {}
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "dx",
+                      "dy",
+                      "blur",
+                      "paint",
+                      "opacity"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "shadow",
+                        "type": "string"
+                      },
+                      "dx": {
+                        "x-unit": "pt",
+                        "type": "number"
+                      },
+                      "dy": {
+                        "x-unit": "pt",
+                        "type": "number"
+                      },
+                      "blur": {
+                        "minimum": 0,
+                        "x-unit": "pt",
+                        "type": "number"
+                      },
+                      "paint": {
+                        "$ref": "#/$defs/Paint"
+                      },
+                      "opacity": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "patternProperties": {
+                      "^x-": {}
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "radius",
+                      "paint",
+                      "opacity"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "glow",
+                        "type": "string"
+                      },
+                      "radius": {
+                        "minimum": 0,
+                        "x-unit": "pt",
+                        "type": "number"
+                      },
+                      "paint": {
+                        "$ref": "#/$defs/Paint"
+                      },
+                      "opacity": {
+                        "minimum": 0,
+                        "maximum": 1,
+                        "type": "number"
+                      }
+                    }
+                  },
+                  {
+                    "patternProperties": {
+                      "^x-": {}
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "radius"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "const": "blur",
+                        "type": "string"
+                      },
+                      "radius": {
+                        "minimum": 0,
+                        "x-unit": "pt",
+                        "type": "number"
+                      }
+                    }
+                  }
+                ]
+              },
+              "default": []
+            },
+            "meta": {
+              "type": "object",
+              "default": {}
+            },
+            "keepTogether": {
+              "type": "boolean"
+            },
+            "keepWithNext": {
+              "type": "boolean"
+            },
+            "breakBefore": {
+              "type": "string",
+              "enum": [
+                "page",
+                "oddPage",
+                "evenPage",
+                "column"
+              ]
+            },
+            "breakAfter": {
+              "type": "string",
+              "enum": [
+                "page",
+                "oddPage",
+                "evenPage",
+                "column"
+              ]
+            },
+            "orphans": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "widows": {
+              "minimum": 1,
+              "type": "integer"
+            },
+            "allowSplit": {
+              "type": "boolean"
+            },
+            "anchor": {
+              "type": "string",
+              "enum": [
+                "flow",
+                "bottomOfPage",
+                "bottomOfLastPage"
+              ]
+            },
+            "breakBeforeIfLessThan": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "x-unit": "pt",
+                  "type": "number"
+                },
+                {
+                  "const": "content",
+                  "type": "string"
+                }
+              ]
+            },
+            "code": {
+              "type": "string"
+            },
+            "binding": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "language": {
+              "type": "string",
+              "enum": [
+                "js",
+                "ts",
+                "json",
+                "python",
+                "sql",
+                "shell",
+                "html",
+                "xml",
+                "css"
+              ]
+            },
+            "lineNumbers": {
+              "type": "boolean"
+            },
+            "font": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        },
+        {
+          "patternProperties": {
+            "^x-": {}
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "id",
             "t",
             "kind",
             "binding"

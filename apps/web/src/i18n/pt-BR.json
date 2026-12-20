@@ -1454,5 +1454,11 @@
   "ed.pageSetup.lineNumbers": "Números de linha",
   "ed.pageSetup.linesOff": "Nenhum",
   "ed.pageSetup.linesEvery": "Todas as linhas",
-  "ed.pageSetup.linesFifth": "A cada cinco linhas"
+  "ed.pageSetup.linesFifth": "A cada cinco linhas",
+  "ed.catalog.code": "Código",
+  "ed.code.code": "Código",
+  "ed.code.language": "Linguagem",
+  "ed.code.plain": "Texto simples",
+  "ed.code.lineNumbers": "Números de linha",
+  "ed.tree.code": "Código"
 }

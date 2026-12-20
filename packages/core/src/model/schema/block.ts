@@ -271,6 +271,17 @@ export const block = union(
       fontSize: number,
     },
   ),
+  object<Content<'code'>>()(
+    { id, t: literal('code') },
+    {
+      ...baseOptional,
+      code: string,
+      binding: nonEmpty,
+      language: oneOfStrings('js', 'ts', 'json', 'python', 'sql', 'shell', 'html', 'xml', 'css'),
+      lineNumbers: boolean,
+      font: nonEmpty,
+    },
+  ),
   object<Content<'chart'>>()(
     {
       id,

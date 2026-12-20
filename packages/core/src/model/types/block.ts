@@ -202,6 +202,17 @@ export type BlockContent =
       fontSize?: number;
     }
   | {
+      t: 'code';
+      /** The code, or the data path of the code with `binding`. */
+      code?: string;
+      binding?: string;
+      /** The language it is highlighted as (adr/0182). */
+      language?: 'js' | 'ts' | 'json' | 'python' | 'sql' | 'shell' | 'html' | 'xml' | 'css';
+      lineNumbers?: boolean;
+      /** A font of the template, by ID: a monospaced one keeps columns. */
+      font?: string;
+    }
+  | {
       t: 'chart';
       /** Charts of a list, and small data graphics of one number or a list (adr/0178, adr/0179). */
       kind: 'bar' | 'line' | 'pie' | 'progress' | 'sparkline' | 'rating' | 'kpi';

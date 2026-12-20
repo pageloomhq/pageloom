@@ -1454,5 +1454,11 @@
   "ed.pageSetup.lineNumbers": "أرقام الأسطر",
   "ed.pageSetup.linesOff": "بلا",
   "ed.pageSetup.linesEvery": "كل سطر",
-  "ed.pageSetup.linesFifth": "كل خامس سطر"
+  "ed.pageSetup.linesFifth": "كل خامس سطر",
+  "ed.catalog.code": "شيفرة",
+  "ed.code.code": "الشيفرة",
+  "ed.code.language": "اللغة",
+  "ed.code.plain": "نص عادي",
+  "ed.code.lineNumbers": "أرقام الأسطر",
+  "ed.tree.code": "شيفرة"
 }

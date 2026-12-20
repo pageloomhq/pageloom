@@ -51,6 +51,7 @@ const TYPE_LABELS: Record<string, string> = {
   signature: t('ed.tree.signature', 'Signature'),
   formField: t('ed.tree.formField', 'Form field'),
   chart: t('ed.tree.chart', 'Chart'),
+  code: t('ed.tree.code', 'Code'),
   keyValue: t('ed.tree.keyValueList', 'Key-value list'),
   address: t('ed.tree.address', 'Address'),
   repeat: t('ed.tree.repeat', 'Repeat'),

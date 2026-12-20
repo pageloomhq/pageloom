@@ -1454,5 +1454,11 @@
   "ed.pageSetup.lineNumbers": "पंक्ति संख्याएँ",
   "ed.pageSetup.linesOff": "कोई नहीं",
   "ed.pageSetup.linesEvery": "हर पंक्ति",
-  "ed.pageSetup.linesFifth": "हर पाँचवीं पंक्ति"
+  "ed.pageSetup.linesFifth": "हर पाँचवीं पंक्ति",
+  "ed.catalog.code": "कोड",
+  "ed.code.code": "कोड",
+  "ed.code.language": "भाषा",
+  "ed.code.plain": "सादा टेक्स्ट",
+  "ed.code.lineNumbers": "पंक्ति संख्याएँ",
+  "ed.tree.code": "कोड"
 }
