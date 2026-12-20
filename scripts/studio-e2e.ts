@@ -2671,7 +2671,7 @@ try {
     await page.goto(`${origin}/w/${workspaceId}/templates`);
     await page.getByRole('link', { name: 'Import' }).click();
     await page.getByRole('heading', { name: 'Import a template' }).waitFor();
-    await page.getByLabel('Template name').fill('Imported invoice');
+    await page.getByLabel('Template name').fill('Imported notice');
     const logo = readFileSync(join(root, 'tests/golden/image-blocks/assets/logo.png')).toString(
       'base64',
     );
@@ -2683,7 +2683,7 @@ try {
     await page.getByLabel('CSS (optional)').fill('h1 { color: #1155cc; animation: spin 1s; }');
     await axeOn(page, 'main', 'import screen');
     await page.getByRole('button', { name: 'Import', exact: true }).click();
-    await page.getByRole('heading', { name: '“Imported invoice” is ready to edit' }).waitFor();
+    await page.getByRole('heading', { name: '“Imported notice” is ready to edit' }).waitFor();
     await page.getByText(/1 picture was added to the asset library/).waitFor();
     await axeOn(page, 'main', 'import report');
     await page.getByRole('link', { name: 'Open in the editor' }).click();
