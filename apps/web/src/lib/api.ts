@@ -134,6 +134,35 @@ export interface NewComment {
   quote?: string;
 }
 
+export interface Suggestion {
+  id: string;
+  templateId: string;
+  baseRevision: number;
+  summary: string;
+  status: 'open' | 'accepted' | 'rejected' | 'withdrawn';
+  authorId: string | null;
+  authorName: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  createdAt: string;
+  /** The draft was saved since: it can no longer be accepted. */
+  stale: boolean;
+}
+
+export interface SuggestionChange {
+  kind: 'added' | 'removed' | 'changed' | 'moved' | 'settings';
+  blockId?: string;
+  t?: string;
+  area?: string;
+  before?: string;
+  after?: string;
+}
+
+export interface SuggestionDetail extends Suggestion {
+  draft: Record<string, unknown>;
+  changes: SuggestionChange[];
+}
+
 export interface SessionInfo {
   /** `role` is the platform role: `admin` for Pageloom staff. */
   user: { id: string; name: string; email: string; role?: string };
@@ -246,6 +275,24 @@ export const templates = {
     api<TemplateComment>(`/v1/workspaces/${workspaceId}/comments/${commentId}/resolve`, {
       method: 'POST',
       body: { resolved },
+    }),
+  /** Suggested changes (adr/0184), newest first. */
+  suggestions: (workspaceId: string, templateId: string) =>
+    api<Suggestion[]>(`${tpl(workspaceId, templateId)}/suggestions`),
+  suggest: (
+    workspaceId: string,
+    templateId: string,
+    body: { template: unknown; baseRevision: number; summary: string },
+  ) => api<Suggestion>(`${tpl(workspaceId, templateId)}/suggestions`, { method: 'POST', body }),
+  suggestion: (workspaceId: string, suggestionId: string) =>
+    api<SuggestionDetail>(`/v1/workspaces/${workspaceId}/suggestions/${suggestionId}`),
+  decideSuggestion: (workspaceId: string, suggestionId: string, decision: 'accept' | 'reject') =>
+    api<Suggestion>(`/v1/workspaces/${workspaceId}/suggestions/${suggestionId}/${decision}`, {
+      method: 'POST',
+    }),
+  withdrawSuggestion: (workspaceId: string, suggestionId: string) =>
+    api<Suggestion>(`/v1/workspaces/${workspaceId}/suggestions/${suggestionId}`, {
+      method: 'DELETE',
     }),
   /** One turn of the template assistant (adr/0171): commands come back for the studio to apply. */
   assistant: (workspaceId: string, templateId: string, body: AssistantRequest) =>

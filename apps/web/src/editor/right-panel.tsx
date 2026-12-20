@@ -253,7 +253,7 @@ export function RightPanel({
           <CheckCount />
         </TabsTrigger>
         <TabsTrigger value="assistant">{t('ed.rightPanel.assistant', 'Assistant')}</TabsTrigger>
-        <TabsTrigger value="comments">{t('ed.rightPanel.comments', 'Comments')}</TabsTrigger>
+        <TabsTrigger value="comments">{t('ed.rightPanel.review', 'Review')}</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">

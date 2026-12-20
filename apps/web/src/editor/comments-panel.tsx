@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { type NewComment, type TemplateComment, templates } from '../lib/api';
 import { sessionQuery, workspacesQuery } from '../lib/queries';
 import { useEditor } from './store';
+import { SuggestionsSection } from './suggestions-panel';
 import { selectedText } from './typing';
 
 const MOST_TEXT = 4000;
@@ -69,54 +70,60 @@ export function CommentsPanel({
   const resolvedCount = threads.filter((c) => c.resolvedAt).length;
 
   return (
-    <section aria-label={t('ed.comments.comments', 'Comments')} className="grid gap-3 p-3">
-      <form onSubmit={submit} className="grid gap-1.5">
-        <textarea
-          aria-label={t('ed.comments.newComment', 'New comment')}
-          placeholder={t(
-            'ed.comments.commentOnTheSelection',
-            'Comment on the selected text or block',
-          )}
-          className="h-16 w-full resize-y rounded-md border bg-surface p-2 text-sm"
-          maxLength={MOST_TEXT}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <div className="flex justify-end">
-          <Button type="submit" size="sm" disabled={!text.trim() || add.isPending}>
-            <MessageSquare aria-hidden /> {t('ed.comments.comment', 'Comment')}
-          </Button>
-        </div>
-        {add.isError && <p className="text-sm text-danger">{(add.error as Error).message}</p>}
-      </form>
-      {list.isPending && (
-        <p className="text-sm text-fg-muted">{t('ed.comments.loading', 'Loading comments…')}</p>
-      )}
-      {list.isSuccess && shown.length === 0 && (
-        <p className="text-sm text-fg-muted">{t('ed.comments.noComments', 'No open comments.')}</p>
-      )}
-      <ol className="grid gap-2" data-testid="comment-threads">
-        {shown.map((thread) => (
-          <Thread
-            key={thread.id}
-            thread={thread}
-            replies={comments.filter((c) => c.threadId === thread.id)}
-            me={me}
-            editor={editor}
-            workspaceId={workspaceId}
-            templateId={templateId}
-            onChange={refresh}
+    <>
+      <SuggestionsSection workspaceId={workspaceId} templateId={templateId} />
+      <section aria-label={t('ed.comments.comments', 'Comments')} className="grid gap-3 p-3">
+        <h3 className="text-sm font-medium">{t('ed.comments.comments', 'Comments')}</h3>
+        <form onSubmit={submit} className="grid gap-1.5">
+          <textarea
+            aria-label={t('ed.comments.newComment', 'New comment')}
+            placeholder={t(
+              'ed.comments.commentOnTheSelection',
+              'Comment on the selected text or block',
+            )}
+            className="h-16 w-full resize-y rounded-md border bg-surface p-2 text-sm"
+            maxLength={MOST_TEXT}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
           />
-        ))}
-      </ol>
-      {resolvedCount > 0 && (
-        <Button variant="ghost" size="sm" onClick={() => setShowResolved(!showResolved)}>
-          {showResolved
-            ? t('ed.comments.hideResolved', 'Hide resolved')
-            : t('ed.comments.showResolved', 'Show resolved ({count})', { count: resolvedCount })}
-        </Button>
-      )}
-    </section>
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" disabled={!text.trim() || add.isPending}>
+              <MessageSquare aria-hidden /> {t('ed.comments.comment', 'Comment')}
+            </Button>
+          </div>
+          {add.isError && <p className="text-sm text-danger">{(add.error as Error).message}</p>}
+        </form>
+        {list.isPending && (
+          <p className="text-sm text-fg-muted">{t('ed.comments.loading', 'Loading comments…')}</p>
+        )}
+        {list.isSuccess && shown.length === 0 && (
+          <p className="text-sm text-fg-muted">
+            {t('ed.comments.noComments', 'No open comments.')}
+          </p>
+        )}
+        <ol className="grid gap-2" data-testid="comment-threads">
+          {shown.map((thread) => (
+            <Thread
+              key={thread.id}
+              thread={thread}
+              replies={comments.filter((c) => c.threadId === thread.id)}
+              me={me}
+              editor={editor}
+              workspaceId={workspaceId}
+              templateId={templateId}
+              onChange={refresh}
+            />
+          ))}
+        </ol>
+        {resolvedCount > 0 && (
+          <Button variant="ghost" size="sm" onClick={() => setShowResolved(!showResolved)}>
+            {showResolved
+              ? t('ed.comments.hideResolved', 'Hide resolved')
+              : t('ed.comments.showResolved', 'Show resolved ({count})', { count: resolvedCount })}
+          </Button>
+        )}
+      </section>
+    </>
   );
 }
 

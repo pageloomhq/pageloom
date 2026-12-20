@@ -94,6 +94,9 @@ export interface EditorState {
   fontProblem: string[];
   popup: Popup | null;
 
+  /** Changes are kept here and sent as a suggestion instead of saved (adr/0184); viewers always. */
+  suggesting: boolean;
+  setSuggesting(on: boolean): void;
   load(template: TemplateDocument, revision: number): void;
   /**
    * Applies a command; false, with `problem` set, if it refused. Changes with the same `group` soon
@@ -192,7 +195,12 @@ export const useEditor = create<EditorState>()(
     pending: null,
     fontProblem: [],
     popup: null,
+    suggesting: false,
 
+    setSuggesting: (on) =>
+      set((state) => {
+        state.suggesting = on;
+      }),
     load: (template, revision) =>
       set((state) => {
         state.template = template as never;

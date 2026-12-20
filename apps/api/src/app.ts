@@ -35,6 +35,7 @@ import { rumRoutes } from './modules/rum/rum.routes';
 import { schedulesRoutes } from './modules/schedules/schedules.routes';
 import { spreadsheetsRoutes } from './modules/spreadsheets/spreadsheets.routes';
 import { startersRoutes } from './modules/starters/starters.routes';
+import { suggestionsRoutes } from './modules/suggestions/suggestions.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
 import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
 import { workspacesRoutes } from './modules/workspaces/workspaces.routes';
@@ -90,7 +91,8 @@ export const app = createApp({
   .use(publicFormsRoutes)
   .use(adminRoutes)
   .use(assistantRoutes)
-  .use(commentsRoutes);
+  .use(commentsRoutes)
+  .use(suggestionsRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

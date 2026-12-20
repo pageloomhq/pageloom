@@ -10,6 +10,7 @@ export * from './jobs';
 export * from './public-links';
 export * from './rum';
 export * from './schedules';
+export * from './suggestions';
 export * from './templates';
 export * from './webhooks';
 export * from './workspace';

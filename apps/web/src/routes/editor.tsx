@@ -38,6 +38,7 @@ const FormulaBlockDialog = lazy(() =>
 
 import { t } from '../i18n';
 import { ApiError, assets, templates } from '../lib/api';
+import { workspacesQuery } from '../lib/queries';
 
 /** Saves this long after the last change. */
 const SAVE_AFTER = 800;
@@ -45,11 +46,18 @@ const SAVE_AFTER = 800;
 function useAutosave(workspaceId: string, templateId: string) {
   const version = useEditor((state) => state.version);
   const save = useEditor((state) => state.save);
+  const suggesting = useEditor((state) => state.suggesting);
   const queryClient = useQueryClient();
   const busy = useRef(false);
+  // Viewers cannot save the draft: their changes become a suggestion (adr/0184).
+  const role = useQuery(workspacesQuery).data?.find((w) => w.id === workspaceId)?.role;
+  useEffect(() => {
+    useEditor.getState().setSuggesting(role === 'viewer');
+  }, [role]);
   useEffect(() => {
     const state = useEditor.getState();
-    if (version === state.savedVersion || busy.current || save.state === 'conflict') return;
+    if (suggesting || version === state.savedVersion || busy.current || save.state === 'conflict')
+      return;
     const timer = setTimeout(async () => {
       const { template, revision } = useEditor.getState();
       if (!template) return;
@@ -72,7 +80,7 @@ function useAutosave(workspaceId: string, templateId: string) {
       }
     }, SAVE_AFTER);
     return () => clearTimeout(timer);
-  }, [version, save.state, workspaceId, templateId, queryClient]);
+  }, [version, save.state, suggesting, workspaceId, templateId, queryClient]);
 
   // Warn before leaving with changes not yet saved.
   useEffect(() => {
@@ -88,6 +96,8 @@ function useAutosave(workspaceId: string, templateId: string) {
 function SaveState() {
   const save = useEditor((state) => state.save);
   const dirty = useEditor((state) => state.version !== state.savedVersion);
+  const suggesting = useEditor((state) => state.suggesting);
+  if (suggesting) return <Badge variant="outline">{t('ed.editor.suggesting', 'Suggesting')}</Badge>;
   if (save.state === 'conflict')
     return <Badge variant="danger">{t('ed.editor.changedElsewhere', 'Changed elsewhere')}</Badge>;
   if (save.state === 'failed')
