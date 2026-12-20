@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { SQL } from 'bun';
 import type { Page } from '../packages/testing/src/browser';
 import { chromium } from '../packages/testing/src/browser';
 
@@ -3314,6 +3315,72 @@ try {
     await page.getByRole('button', { name: 'Check the chain' }).click();
     await expectVisible(page, /events are intact/);
   });
+
+  await journey(
+    'support finds the workspace, adds credits and changes its plan',
+    page,
+    async () => {
+      const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      try {
+        const desk = await staff.newPage();
+        const staffEmail = `support-${Date.now()}@example.com`;
+        await desk.goto(`${origin}/sign-up`);
+        await desk.getByLabel('Name', { exact: true }).fill('Sam Support');
+        await desk.getByLabel('Email', { exact: true }).fill(staffEmail);
+        await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+        await desk.getByRole('button', { name: 'Create account' }).click();
+        await desk.waitForURL('**/w/*/templates');
+        // Not staff yet: the panel is not there.
+        await desk.goto(`${origin}/admin`);
+        await desk.getByText('Page not found.').waitFor();
+        const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+        await sql`update "user" set role = 'admin' where email = ${staffEmail}`;
+        await sql.close();
+        await desk.goto(origin);
+        await desk.waitForURL('**/w/*/templates');
+        await desk.getByRole('button', { name: 'Account: Sam Support' }).click();
+        await desk.getByRole('menuitem', { name: 'Admin' }).click();
+        await desk.getByRole('heading', { name: 'Pageloom admin' }).waitFor();
+        await desk.getByLabel('Workspace, email or ID').fill(email);
+        await desk.getByRole('button', { name: 'Find' }).click();
+        await desk.getByRole('cell', { name: email, exact: true }).first().waitFor();
+        await desk.getByRole('button', { name: "Ann Example's workspace" }).click();
+        await desk.getByRole('heading', { name: "Ann Example's workspace" }).waitFor();
+        const before = Number(
+          (await desk.getByText(/balance \d+/).textContent())?.match(/balance (\d+)/)?.[1],
+        );
+        await desk.getByLabel('Add credits').fill('50');
+        await desk.getByLabel('Reason').fill('Support goodwill');
+        await desk.getByRole('button', { name: 'Add', exact: true }).click();
+        await desk.getByText(`balance ${before + 50}`).waitFor();
+        await desk.getByLabel('Plan', { exact: true }).selectOption('pro');
+        await desk.getByRole('button', { name: 'Change plan' }).click();
+        await desk.locator('button:disabled', { hasText: 'Change plan' }).waitFor();
+        await desk.getByRole('tab', { name: 'Members' }).click();
+        await desk.getByRole('cell', { name: email, exact: true }).first().waitFor();
+        await desk.getByRole('tab', { name: 'Audit log' }).click();
+        await desk.getByText('admin.workspace_viewed').waitFor();
+        await desk.getByText('workspace.plan_changed').waitFor();
+        await axeOn(desk, 'main', 'admin panel');
+        if (process.env.STUDIO_SHOTS) {
+          await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'admin.png') });
+        }
+      } catch (error) {
+        await staff
+          .pages()[0]
+          ?.screenshot({ path: join(tmpdir(), 'studio-e2e-admin.png') })
+          .catch(() => {});
+        throw error;
+      } finally {
+        await staff.close();
+      }
+      // Ann sees in her own audit log that staff looked.
+      await page.goto(origin);
+      await page.getByRole('link', { name: 'Audit log' }).click();
+      await page.getByLabel('Filter by action').fill('admin.workspace_viewed');
+      await page.getByRole('cell', { name: 'admin.workspace_viewed' }).first().waitFor();
+    },
+  );
 
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();

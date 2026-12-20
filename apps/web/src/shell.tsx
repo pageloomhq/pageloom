@@ -11,7 +11,15 @@ import {
 } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useRouteContext } from '@tanstack/react-router';
-import { BarChart3, FileText, KeyRound, LogOut, ScrollText, UserRound } from 'lucide-react';
+import {
+  BarChart3,
+  FileText,
+  KeyRound,
+  LogOut,
+  ScrollText,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { auth } from './lib/api';
 import { workspacesQuery } from './lib/queries';
 
@@ -79,6 +87,11 @@ export function WorkspaceShell() {
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>{session.user.email}</DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {session.user.role === 'admin' && (
+              <DropdownMenuItem onSelect={() => navigate({ to: '/admin' })}>
+                <ShieldCheck /> Admin
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={signOut}>
               <LogOut /> Sign out
             </DropdownMenuItem>
