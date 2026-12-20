@@ -5,7 +5,8 @@ import {
   validateData,
 } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
-import { invoiceLevelOf } from '@pageloom/pdf';
+import { checkUrl, safeFetch } from '@pageloom/net';
+import { checkSigner, invoiceLevelOf, type PdfSignature, signPdf } from '@pageloom/pdf';
 import type { RenderOutput } from '@pageloom/worker/render';
 import { layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark';
@@ -84,7 +85,7 @@ function failed(error: unknown): never {
 export async function postProcessing(
   pdf: Static<typeof PdfPost> | undefined,
   fileName?: string,
-): Promise<{ output?: RenderOutput; stamp?: Stamp }> {
+): Promise<{ output?: RenderOutput; stamp?: Stamp; signature?: Signing }> {
   if (!pdf) return {};
   const read = async (ids: string[] | undefined, where: string) => {
     const files: Uint8Array[] = [];
@@ -129,6 +130,10 @@ export async function postProcessing(
       throw GenerateError.OUTPUT_INVALID('pdf.prepend, pdf.append: not with pdf.pdfA.');
     }
   }
+  const signature = pdf.signature ? await signing(pdf.signature) : undefined;
+  if (signature && pdf.password) {
+    throw GenerateError.OUTPUT_INVALID('pdf.signature: not with pdf.password.');
+  }
   const before = await read(pdf.prepend, 'pdf.prepend');
   const after = await read(pdf.append, 'pdf.append');
   // An accessible file needs a title: the file's name unless one is given (adr/0174).
@@ -152,7 +157,87 @@ export async function postProcessing(
   return {
     ...(Object.keys(output).length > 0 && { output }),
     ...(pdf.watermark && { stamp: pdf.watermark }),
+    ...(signature && { signature }),
   };
+}
+
+/** A checked signer, ready to sign the finished file (adr/0177). */
+export type Signing = Omit<PdfSignature, 'signedAt'>;
+
+const TIMESTAMP_BYTES = 64 * 1024;
+const encode = (text: string) => new TextEncoder().encode(text);
+
+/** The signer is read and tried, and the timestamp URL checked, before anything is charged. */
+async function signing(
+  options: NonNullable<Static<typeof PdfPost>['signature']>,
+): Promise<Signing> {
+  const certificate = encode(options.certificate);
+  const key = encode(options.privateKey);
+  try {
+    await checkSigner(certificate, key);
+  } catch (error) {
+    // The message names what is wrong with the key, never the key itself.
+    const message = error instanceof Error ? error.message : 'the signer could not be used';
+    throw GenerateError.OUTPUT_INVALID(`pdf.signature: ${message}.`);
+  }
+  const url = options.timestampUrl;
+  if (url !== undefined) {
+    try {
+      const { url: parsed } = await checkUrl(url, { allowPrivate: env.ASSET_ALLOW_PRIVATE });
+      if (parsed.protocol !== 'https:' && !env.ASSET_ALLOW_PRIVATE) throw new Error('https only');
+    } catch {
+      throw GenerateError.OUTPUT_INVALID(
+        'pdf.signature.timestampUrl: needs a public https address.',
+      );
+    }
+  }
+  return {
+    certificate,
+    key,
+    ...(options.reason !== undefined && { reason: options.reason }),
+    ...(options.location !== undefined && { location: options.location }),
+    ...(options.field !== undefined && { field: options.field }),
+    ...(url !== undefined && { timestamp: (request) => askTimestamp(url, request) }),
+  };
+}
+
+/** One RFC 3161 request through the SSRF-safe fetcher. */
+async function askTimestamp(url: string, request: Uint8Array): Promise<Uint8Array> {
+  let response: Awaited<ReturnType<typeof safeFetch>>;
+  try {
+    response = await safeFetch(url, {
+      method: 'POST',
+      body: request,
+      headers: {
+        'content-type': 'application/timestamp-query',
+        accept: 'application/timestamp-reply',
+        'user-agent': 'pageloom-fetcher/1.0',
+      },
+      maxBytes: TIMESTAMP_BYTES,
+      timeoutMs: 10_000,
+      allowPrivate: env.ASSET_ALLOW_PRIVATE,
+    });
+  } catch {
+    throw new TimestampFailure('the authority could not be reached');
+  }
+  if (response.status !== 200)
+    throw new TimestampFailure(`the authority answered ${response.status}`);
+  return response.body;
+}
+
+class TimestampFailure extends Error {}
+
+/** Signs the finished file; a failure is the API's error, after which the caller refunds. */
+async function signFile(bytes: Uint8Array, signature: Signing, now: Date): Promise<Uint8Array> {
+  try {
+    return await signPdf(bytes, { ...signature, signedAt: now });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'signing failed';
+    if (error instanceof TimestampFailure || message.startsWith('signature.timestamp')) {
+      throw GenerateError.TIMESTAMP_FAILED(`pdf.signature.timestampUrl: ${message}.`);
+    }
+    throw GenerateError.OUTPUT_INVALID(`pdf.signature: ${message}.`);
+  }
 }
 
 export interface StreamInput {
@@ -193,8 +278,15 @@ async function streamPdf({
   // connection is never a free document; a retry with the same Idempotency-Key replays it free
   // (adr/0150). Only an engine failure gives the credits back.
   let gone = false;
+  // A signed file is kept whole until it is signed: the signature covers every byte (adr/0177).
+  const kept: Uint8Array[] = [];
+  const now = new Date();
   const written = renderVersion(
     async (chunk) => {
+      if (post.signature) {
+        kept.push(chunk.slice());
+        return;
+      }
       if (gone) return;
       try {
         await writer.ready;
@@ -210,7 +302,7 @@ async function streamPdf({
       data: prepared.data as JsonValue,
       output: post.output,
       profile,
-      now: new Date(),
+      now,
       maxPages: env.GENERATE_MAX_PAGES,
       images: prepared.images,
       fonts: prepared.fonts,
@@ -241,6 +333,34 @@ async function streamPdf({
     throw error;
   }
   const charge = { source: held.source, pages, ...about, test };
+  const headers = {
+    'content-type': 'application/pdf',
+    'content-disposition': `attachment; filename="${safeFileName(fileName)}"`,
+    'x-pageloom-pages': String(pages),
+    ...(version !== undefined && { 'x-pageloom-version': String(version) }),
+    ...(prepared.warnings.length > 0 && {
+      'x-pageloom-warnings': warningsHeader(prepared.warnings),
+    }),
+  };
+  if (post.signature) {
+    let signed: Uint8Array;
+    try {
+      await written;
+      signed = await signFile(Bun.concatArrayBuffers(kept, Infinity, true), post.signature, now);
+    } catch (error) {
+      writer.abort(error).catch(() => {});
+      // Not made: the credits go back, and an engine error is the usual 422.
+      if (held.charged) {
+        await withTenant(workspaceId, () => creditsService.refund(held.source)).catch((e) =>
+          console.error('generate: refunding failed', e),
+        );
+      }
+      if (error instanceof RenderError) return failed(error);
+      throw error;
+    }
+    await withTenant(workspaceId, () => creditsService.record(charge, { debit: false }));
+    return new Response(signed, { headers });
+  }
   written
     .then(
       () =>
@@ -255,17 +375,7 @@ async function streamPdf({
           : undefined,
     )
     .catch((error) => console.error('generate: recording the outcome failed', error));
-  return new Response(readable, {
-    headers: {
-      'content-type': 'application/pdf',
-      'content-disposition': `attachment; filename="${safeFileName(fileName)}"`,
-      'x-pageloom-pages': String(pages),
-      ...(version !== undefined && { 'x-pageloom-version': String(version) }),
-      ...(prepared.warnings.length > 0 && {
-        'x-pageloom-warnings': warningsHeader(prepared.warnings),
-      }),
-    },
-  });
+  return new Response(readable, { headers });
 }
 
 // The payload stays in memory and is never logged (docs/design/backend.md, "Privacy").

@@ -7427,6 +7427,43 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdTemplatesByTemplateIdValidate"
@@ -7586,6 +7623,44 @@
                               "EXTENDED",
                               "XRECHNUNG"
                             ]
+                          }
+                        }
+                      },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
                           }
                         }
                       },
@@ -7759,6 +7834,44 @@
                           }
                         }
                       },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -7926,6 +8039,44 @@
                               "EXTENDED",
                               "XRECHNUNG"
                             ]
+                          }
+                        }
+                      },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
                           }
                         }
                       },
@@ -8290,6 +8441,43 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdTemplatesByTemplateIdGenerate"
@@ -8461,6 +8649,44 @@
                               "EXTENDED",
                               "XRECHNUNG"
                             ]
+                          }
+                        }
+                      },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
                           }
                         }
                       },
@@ -8655,6 +8881,44 @@
                           }
                         }
                       },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -8843,6 +9107,44 @@
                               "EXTENDED",
                               "XRECHNUNG"
                             ]
+                          }
+                        }
+                      },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
                           }
                         }
                       },
@@ -9403,6 +9705,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -9957,6 +10296,43 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "getV1WorkspacesByWorkspaceIdJobs"
@@ -10498,6 +10874,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -11713,6 +12126,43 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "getV1WorkspacesByWorkspaceIdSchedules"
@@ -12629,6 +13079,43 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdSchedules"
@@ -13199,6 +13686,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -14145,6 +14669,43 @@
                 }
               }
             }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
           }
         },
         "operationId": "patchV1WorkspacesByWorkspaceIdSchedulesByScheduleId"
@@ -14483,6 +15044,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -15064,6 +15662,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -37618,6 +38253,44 @@
                           }
                         }
                       },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -37766,6 +38439,44 @@
                           }
                         }
                       },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -37911,6 +38622,44 @@
                               "EXTENDED",
                               "XRECHNUNG"
                             ]
+                          }
+                        }
+                      },
+                      "signature": {
+                        "type": "object",
+                        "required": [
+                          "certificate",
+                          "privateKey"
+                        ],
+                        "properties": {
+                          "certificate": {
+                            "minLength": 1,
+                            "maxLength": 65536,
+                            "type": "string"
+                          },
+                          "privateKey": {
+                            "minLength": 1,
+                            "maxLength": 16384,
+                            "secret": true,
+                            "type": "string"
+                          },
+                          "reason": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "location": {
+                            "maxLength": 1024,
+                            "type": "string"
+                          },
+                          "field": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "timestampUrl": {
+                            "minLength": 1,
+                            "maxLength": 2048,
+                            "type": "string"
                           }
                         }
                       },
@@ -38231,6 +38980,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -38706,6 +39492,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {
@@ -41581,6 +42404,43 @@
               }
             }
           },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "503": {
             "description": "Response for status 503",
             "content": {
@@ -41946,6 +42806,43 @@
                     },
                     "code": {
                       "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "TIMESTAMP_FAILED",
                       "type": "string"
                     },
                     "requestId": {

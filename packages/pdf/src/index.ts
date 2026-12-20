@@ -28,5 +28,5 @@ export {
 export { MOST_OUTLINE_ITEMS, type PdfOutlineItem } from './outline';
 export * from './parse';
 export type { PdfSignerFn } from './sign/cms';
-export { type PdfSignature, signPdf } from './sign/sign';
+export { checkSigner, type PdfSignature, signPdf } from './sign/sign';
 export * from './writer';

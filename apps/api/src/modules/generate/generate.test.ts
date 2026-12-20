@@ -5,9 +5,14 @@
 import { describe, expect, it } from 'bun:test';
 import { build, type DataSchemaNode, type TemplateDocument } from '@pageloom/core';
 import { SQL } from 'bun';
+import { testSigner } from '../../../../../packages/pdf/src/sign/test-cert';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
 import { safeFileName } from './generate.service';
+
+/** DER as PEM. */
+const pem = (label: string, der: Uint8Array) =>
+  `-----BEGIN ${label}-----\n${Buffer.from(der).toString('base64')}\n-----END ${label}-----\n`;
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 
@@ -148,6 +153,60 @@ describe.skipIf(!hasDatabase)('generate', () => {
       expect(refused.status).toBe(422);
       expect((await json(refused)).code).toBe('OUTPUT_INVALID');
     }
+  });
+
+  it('signs in a signature field, checks the signer first and charges nothing it refuses (adr/0177)', async () => {
+    const ann = await signUp('Ann');
+    const signed = build.template(
+      [
+        build.section([
+          build.paragraph('Agreed.'),
+          { id: 'sig', t: 'signature', field: 'sign' } as never,
+        ]),
+      ],
+      fonts,
+    );
+    const id = await published(ann, signed);
+    const signer = await testSigner('ec');
+    const other = await testSigner('ec');
+    const signature = {
+      certificate: pem('CERTIFICATE', signer.certificate),
+      privateKey: pem('PRIVATE KEY', signer.key),
+      reason: 'Approved',
+      field: 'sign',
+    };
+    const balance = async () =>
+      (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`))).balance;
+    const made = await generate(ann, id, {
+      environment: 'production',
+      data: {},
+      pdf: { signature },
+    });
+    expect(made.status).toBe(200);
+    const text = new TextDecoder('latin1').decode(new Uint8Array(await made.arrayBuffer()));
+    expect(text).toContain('/SubFilter /ETSI.CAdES.detached');
+    // The block's own field holds the signature.
+    expect(/\/T <FEFF007300690067006E>[^\n]*\/FT \/Sig[^\n]*\/V \d+ 0 R/.test(text)).toBe(true);
+    expect(text).not.toContain('PRIVATE KEY');
+    const before = await balance();
+    for (const pdf of [
+      { signature: { ...signature, privateKey: pem('PRIVATE KEY', other.key) } },
+      { signature: { ...signature, certificate: 'not a certificate' } },
+      { signature: { ...signature, timestampUrl: 'file:///etc/passwd' } },
+      { signature: { ...signature, field: 'nobody' } },
+      { signature, password: { owner: 'x' } },
+    ]) {
+      const refused = await generate(ann, id, { environment: 'production', data: {}, pdf });
+      expect(refused.status).toBe(422);
+      const body = await json(refused);
+      expect(body.code).toBe('OUTPUT_INVALID');
+      expect(JSON.stringify(body)).not.toContain('PRIVATE KEY');
+    }
+    expect(await balance()).toBe(before);
+    const job = await ann.call(`/v1/workspaces/${ann.workspaceId}/jobs`, {
+      body: { templateId: id, version: 1, output: 'zip', records: [{}], pdf: { signature } },
+    });
+    expect(job.status).toBe(422);
   });
 
   it('needs a pin, a deployment and an editor', async () => {
