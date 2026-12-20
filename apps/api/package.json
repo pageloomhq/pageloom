@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "doctor": "tmn doctor",
-    "openapi": "bun scripts/openapi.ts",
+    "openapi": "tmn openapi --out ../../docs/api/openapi.json",
     "load-test": "bun scripts/load-test.ts"
   },
   "dependencies": {
