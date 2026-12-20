@@ -172,6 +172,14 @@ export interface PdfOptions {
   pdfA?: '2b' | '3b';
   /** Accessible PDF/UA-1 (adr/0174): needs a title and the template's language. */
   pdfUA?: '1';
+  /**
+   * An e-invoice (Factur-X, ZUGFeRD 2, XRechnung; adr/0175): the invoice's CII XML is attached and the
+   * file is PDF/A-3b. The profile is read from the XML unless given.
+   */
+  invoice?: {
+    xml: string;
+    profile?: 'MINIMUM' | 'BASIC WL' | 'BASIC' | 'EN 16931' | 'EXTENDED' | 'XRECHNUNG';
+  };
   watermark?: {
     text: string;
     opacity?: number;

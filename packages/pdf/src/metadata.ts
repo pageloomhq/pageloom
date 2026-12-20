@@ -134,22 +134,120 @@ export function infoDictionary(metadata: CheckedMetadata): ObjectBody {
   return { dict: entries.join(' ') };
 }
 
-/** The description of PDF/UA's identification schema, for a file that is PDF/A as well. */
-const PDFUA_EXTENSION =
-  '<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" ' +
-  'xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">' +
-  '<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource">' +
-  '<pdfaSchema:schema>PDF/UA Universal Accessibility Schema</pdfaSchema:schema>' +
-  '<pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>' +
-  '<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>' +
-  '<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType="Resource">' +
-  '<pdfaProperty:name>part</pdfaProperty:name><pdfaProperty:valueType>Integer</pdfaProperty:valueType>' +
-  '<pdfaProperty:category>internal</pdfaProperty:category>' +
-  '<pdfaProperty:description>Indicates, which part of ISO 14289 standard is followed</pdfaProperty:description>' +
-  '</rdf:li></rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>';
+/** The Factur-X (and ZUGFeRD 2) profiles, as the XMP names them (adr/0175). */
+export const INVOICE_LEVELS = [
+  'MINIMUM',
+  'BASIC WL',
+  'BASIC',
+  'EN 16931',
+  'EXTENDED',
+  'XRECHNUNG',
+] as const;
+export type InvoiceLevel = (typeof INVOICE_LEVELS)[number];
+
+/** The name the invoice's XML has inside the PDF, which readers of e-invoices look for. */
+export const invoiceFileName = (level: InvoiceLevel) =>
+  level === 'XRECHNUNG' ? 'xrechnung.xml' : 'factur-x.xml';
+
+const FACTUR_X = 'urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#';
+
+/**
+ * The profile a CII invoice says it follows, from its guideline ID (BT-24), read without parsing
+ * the XML: the text of the first ID element after the guideline parameter. Undefined if none.
+ */
+export function invoiceLevelOf(xml: string): InvoiceLevel | undefined {
+  const at = xml.indexOf('GuidelineSpecifiedDocumentContextParameter');
+  if (at < 0) return undefined;
+  const open = xml.indexOf('ID>', at);
+  const close = open < 0 ? -1 : xml.indexOf('<', open);
+  if (close < 0) return undefined;
+  const id = xml
+    .slice(open + 3, close)
+    .trim()
+    .toLowerCase();
+  if (id.includes('xrechnung')) return 'XRECHNUNG';
+  if (id.endsWith(':minimum')) return 'MINIMUM';
+  if (id.endsWith(':basicwl')) return 'BASIC WL';
+  if (id.endsWith(':basic')) return 'BASIC';
+  if (id.endsWith(':extended')) return 'EXTENDED';
+  if (id === 'urn:cen.eu:en16931:2017') return 'EN 16931';
+  return undefined;
+}
+
+/** One property of a described schema. */
+const property = (name: string, type: string, category: string, description: string) =>
+  '<rdf:li rdf:parseType="Resource">' +
+  `<pdfaProperty:name>${name}</pdfaProperty:name><pdfaProperty:valueType>${type}</pdfaProperty:valueType>` +
+  `<pdfaProperty:category>${category}</pdfaProperty:category>` +
+  `<pdfaProperty:description>${description}</pdfaProperty:description></rdf:li>`;
+
+/** A schema described for PDF/A, which allows only the schemas it knows or that the file describes. */
+const schema = (name: string, uri: string, prefix: string, properties: string[]) =>
+  '<rdf:li rdf:parseType="Resource">' +
+  `<pdfaSchema:schema>${name}</pdfaSchema:schema>` +
+  `<pdfaSchema:namespaceURI>${uri}</pdfaSchema:namespaceURI>` +
+  `<pdfaSchema:prefix>${prefix}</pdfaSchema:prefix>` +
+  `<pdfaSchema:property><rdf:Seq>${properties.join('')}</rdf:Seq></pdfaSchema:property></rdf:li>`;
+
+const PDFUA_SCHEMA = schema(
+  'PDF/UA Universal Accessibility Schema',
+  'http://www.aiim.org/pdfua/ns/id/',
+  'pdfuaid',
+  [
+    property(
+      'part',
+      'Integer',
+      'internal',
+      'Indicates, which part of ISO 14289 standard is followed',
+    ),
+  ],
+);
+
+const FACTUR_X_SCHEMA = schema('Factur-X PDFA Extension Schema', FACTUR_X, 'fx', [
+  property('DocumentFileName', 'Text', 'external', 'The name of the embedded XML document'),
+  property(
+    'DocumentType',
+    'Text',
+    'external',
+    'The type of the hybrid document in capital letters, e.g. INVOICE or ORDER',
+  ),
+  property(
+    'Version',
+    'Text',
+    'external',
+    'The actual version of the standard applying to the embedded XML document',
+  ),
+  property(
+    'ConformanceLevel',
+    'Text',
+    'external',
+    'The conformance level of the embedded XML document',
+  ),
+]);
+
+/** What the XMP says the file conforms to, beside what the Info dictionary says. */
+export interface Conformance {
+  pdfA?: '2b' | '3b' | undefined;
+  pdfUA?: '1' | undefined;
+  /** An e-invoice: the profile of its XML (adr/0175). */
+  invoice?: InvoiceLevel | undefined;
+}
+
+/** The schemas a PDF/A file uses beyond those PDF/A knows, described in one place. */
+function extensions(schemas: string[]): string {
+  if (schemas.length === 0) return '';
+  return (
+    '<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" ' +
+    'xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">' +
+    `<pdfaExtension:schemas><rdf:Bag>${schemas.join('')}</rdf:Bag></pdfaExtension:schemas></rdf:Description>`
+  );
+}
 
 /** The XMP packet, which says what the Info dictionary says. */
-export function xmpPacket(metadata: CheckedMetadata, pdfA?: '2b' | '3b', pdfUA?: '1'): ObjectBody {
+export function xmpPacket(
+  metadata: CheckedMetadata,
+  { pdfA, pdfUA, invoice }: Conformance = {},
+): ObjectBody {
   const own: string[] = [];
   const language = metadata.language ?? 'x-default';
   if (metadata.title !== undefined) {
@@ -194,8 +292,15 @@ export function xmpPacket(metadata: CheckedMetadata, pdfA?: '2b' | '3b', pdfUA?:
       ? '<rdf:Description rdf:about="" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">' +
         `<pdfuaid:part>${pdfUA}</pdfuaid:part></rdf:Description>`
       : '') +
-    // PDF/A allows only the schemas it knows or that the file describes, so PDF/UA's is described.
-    (pdfA && pdfUA ? PDFUA_EXTENSION : '') +
+    (invoice
+      ? `<rdf:Description rdf:about="" xmlns:fx="${FACTUR_X}">` +
+        '<fx:DocumentType>INVOICE</fx:DocumentType>' +
+        `<fx:DocumentFileName>${invoiceFileName(invoice)}</fx:DocumentFileName>` +
+        `<fx:Version>1.0</fx:Version><fx:ConformanceLevel>${invoice}</fx:ConformanceLevel></rdf:Description>`
+      : '') +
+    (pdfA
+      ? extensions([...(pdfUA ? [PDFUA_SCHEMA] : []), ...(invoice ? [FACTUR_X_SCHEMA] : [])])
+      : '') +
     '</rdf:RDF></x:xmpmeta>\n<?xpacket end="w"?>';
   // Not compressed: readers that look for XMP in the file do not inflate it.
   return {

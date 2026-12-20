@@ -14,7 +14,14 @@ import {
   writeDocument,
 } from '@pageloom/engine';
 import { type HtmlOptions, htmlToTemplate } from '@pageloom/html';
-import { fontFace, linearizePdf, PdfError, type PdfSignature, signPdf } from '@pageloom/pdf';
+import {
+  fontFace,
+  invoiceAttachment,
+  linearizePdf,
+  PdfError,
+  type PdfSignature,
+  signPdf,
+} from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { PrintError, type PrintWarning } from './errors';
 import { type FontFallbacks, fallbackLoader, withFallbacks } from './fallbacks';
@@ -573,14 +580,21 @@ export function createPrinter(setup: PrinterSetup): Printer {
         ...(creator !== undefined && { creator }),
         ...(language !== undefined && { language }),
       },
-      ...(resolved.attachments.length > 0 && {
-        attachments: resolved.attachments.map(({ name, data, mime, relationship }) => ({
-          name,
-          data,
-          mime,
-          ...(relationship !== undefined && { relationship }),
-        })),
+      ...((resolved.attachments.length > 0 || resolved.output.invoice) && {
+        attachments: [
+          ...resolved.attachments.map(({ name, data, mime, relationship }) => ({
+            name,
+            data,
+            mime,
+            ...(relationship !== undefined && { relationship }),
+          })),
+          // The invoice's XML (adr/0175).
+          ...(resolved.output.invoice
+            ? [invoiceAttachment(resolved.output.invoice.xml, resolved.output.invoice.profile)]
+            : []),
+        ],
       }),
+      ...(resolved.output.invoice && { invoice: resolved.output.invoice.profile }),
       // Their pages are copied as they are: no header, footer, watermark or page number (adr/0103).
       copied: { before: resolved.prepend, after: resolved.append },
       ...(resolved.output.pdfA !== false && { pdfA: resolved.output.pdfA }),

@@ -21,6 +21,7 @@ import {
   BackgroundError,
   createPdfWriter,
   ImageError,
+  type InvoiceLevel,
   type PdfAttachment,
   type PdfEncryption,
   type PdfMetadata,
@@ -1232,6 +1233,8 @@ export interface PdfOptions extends RenderOptions {
   pdfA?: '2b' | '3b';
   /** A PDF/UA-1 file: needs a title and a language, from the metadata or the template (adr/0174). */
   pdfUA?: '1';
+  /** An e-invoice: the profile of the attached XML; needs PDF/A-3b (adr/0175). */
+  invoice?: InvoiceLevel;
   /** `cmyk`: every colour and picture as inks, without colour management (adr/0130). */
   color?: 'rgb' | 'cmyk';
   /**
@@ -1299,6 +1302,7 @@ export async function writeDocument(
       ...(options.encryption && { encryption: options.encryption }),
       ...(options.pdfA && { pdfA: options.pdfA }),
       ...(options.pdfUA && { pdfUA: options.pdfUA }),
+      ...(options.invoice && { invoice: options.invoice }),
       ...(options.color && { color: options.color }),
       ...(document.outline.length > 0 && {
         outline: document.outline.map(({ title, level, blockId }) => ({

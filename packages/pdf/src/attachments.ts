@@ -1,7 +1,7 @@
 // Files carried inside a PDF (adr/0052). The writer holds them as the caller gave them: what an
 // attachment means, such as the XML of an invoice, is for the caller to say.
 import { PdfError } from './error';
-import { checkedDate, pdfDate, textString } from './metadata';
+import { checkedDate, type InvoiceLevel, invoiceFileName, pdfDate, textString } from './metadata';
 import type { ObjectBody } from './object';
 import { formatName, formatNumber, hexByte } from './syntax';
 
@@ -149,5 +149,18 @@ export function attachmentObjects(
         ...(description !== undefined ? [`/Desc ${textString(description)}`] : []),
       ].join(' '),
     },
+  };
+}
+
+/**
+ * The attachment that carries an e-invoice's XML: named as readers look for it, data for the
+ * smallest profiles and the same invoice (Alternative) for the rest (adr/0175).
+ */
+export function invoiceAttachment(xml: Uint8Array, level: InvoiceLevel): PdfAttachment {
+  return {
+    name: invoiceFileName(level),
+    data: xml,
+    mime: 'text/xml',
+    relationship: level === 'MINIMUM' || level === 'BASIC WL' ? 'Data' : 'Alternative',
   };
 }

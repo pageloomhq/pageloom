@@ -21,7 +21,10 @@ import { imageInfo, MOST_PIXELS } from './image/info';
 import {
   type CheckedMetadata,
   checkMetadata,
+  INVOICE_LEVELS,
+  type InvoiceLevel,
   infoDictionary,
+  invoiceFileName,
   type PdfMetadata,
   textString,
   xmpPacket,
@@ -68,6 +71,12 @@ export interface PdfResources {
    * language, which are checked before anything is written (adr/0174).
    */
   pdfUA?: '1';
+  /**
+   * An e-invoice (Factur-X, ZUGFeRD 2, XRechnung): the XMP names the profile of the invoice's XML,
+   * which must be attached as `factur-x.xml` (`xrechnung.xml` for XRECHNUNG), `text/xml`, to a
+   * PDF/A-3b file (adr/0175).
+   */
+  invoice?: InvoiceLevel;
   /**
    * `cmyk` writes every colour and picture as inks (DeviceCMYK), converted without colour management.
    * Refused with `pdfA`, whose output intent is sRGB, as are CMYK colours on their own (adr/0130).
@@ -211,6 +220,20 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
     if (!tagged) throw new PdfError('a PDF/UA file must be tagged');
     if (metadata.title === undefined) throw new PdfError('a PDF/UA file needs a title');
     if (metadata.language === undefined) throw new PdfError('a PDF/UA file needs a language');
+  }
+  const invoice = resources.invoice;
+  if (invoice !== undefined) {
+    if (!(INVOICE_LEVELS as readonly string[]).includes(invoice)) {
+      throw new PdfError(`unknown e-invoice profile: ${invoice}`);
+    }
+    if (pdfA !== '3b') throw new PdfError('an e-invoice is a PDF/A-3b file');
+    const name = invoiceFileName(invoice);
+    const xml = attachments.find((file) => file.name === name);
+    if (!xml) throw new PdfError(`an e-invoice carries its XML as ${name}`);
+    if (xml.mime !== 'text/xml') throw new PdfError(`${name} is attached as text/xml`);
+    if (!['Alternative', 'Data', 'Source'].includes(xml.relationship ?? '')) {
+      throw new PdfError(`${name} stands to the document as Alternative, Data or Source`);
+    }
   }
   // Made on the first write: the keys come from the platform's random source, or the seed.
   const given = resources.encryption;
@@ -531,7 +554,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const info = nextId++;
         await writeObject(info, infoDictionary(metadata));
         const xmp = nextId++;
-        await writeObject(xmp, xmpPacket(metadata, pdfA, pdfUA));
+        await writeObject(xmp, xmpPacket(metadata, { pdfA, pdfUA, invoice }));
         let intent = '';
         if (pdfA !== undefined) {
           const profile = nextId++;

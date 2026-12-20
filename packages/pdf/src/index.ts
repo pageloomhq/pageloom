@@ -1,5 +1,6 @@
 export {
   type AttachmentRelationship,
+  invoiceAttachment,
   LARGEST_ATTACHMENT,
   MOST_ATTACHED,
   MOST_ATTACHMENTS,
@@ -16,7 +17,14 @@ export { type ImageInfo, imageInfo, LONGEST_SIDE, MOST_PIXELS } from './image/in
 export { decodePng, type Samples as PngSamples } from './image/png';
 export { forPreview } from './image/preview';
 export { linearizePdf } from './linearize';
-export { type PdfMetadata, PRODUCER } from './metadata';
+export {
+  INVOICE_LEVELS,
+  type InvoiceLevel,
+  invoiceFileName,
+  invoiceLevelOf,
+  type PdfMetadata,
+  PRODUCER,
+} from './metadata';
 export { MOST_OUTLINE_ITEMS, type PdfOutlineItem } from './outline';
 export * from './parse';
 export type { PdfSignerFn } from './sign/cms';

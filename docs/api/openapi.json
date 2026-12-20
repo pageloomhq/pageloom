@@ -7565,6 +7565,30 @@
                         "const": "1",
                         "type": "string"
                       },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -7711,6 +7735,30 @@
                         "const": "1",
                         "type": "string"
                       },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -7856,6 +7904,30 @@
                       "pdfUA": {
                         "const": "1",
                         "type": "string"
+                      },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
                       },
                       "watermark": {
                         "type": "object",
@@ -8368,6 +8440,30 @@
                         "const": "1",
                         "type": "string"
                       },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -8535,6 +8631,30 @@
                         "const": "1",
                         "type": "string"
                       },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -8701,6 +8821,30 @@
                       "pdfUA": {
                         "const": "1",
                         "type": "string"
+                      },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
                       },
                       "watermark": {
                         "type": "object",
@@ -37450,6 +37594,30 @@
                         "const": "1",
                         "type": "string"
                       },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -37574,6 +37742,30 @@
                         "const": "1",
                         "type": "string"
                       },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
+                      },
                       "watermark": {
                         "type": "object",
                         "required": [
@@ -37697,6 +37889,30 @@
                       "pdfUA": {
                         "const": "1",
                         "type": "string"
+                      },
+                      "invoice": {
+                        "type": "object",
+                        "required": [
+                          "xml"
+                        ],
+                        "properties": {
+                          "xml": {
+                            "minLength": 1,
+                            "maxLength": 2000000,
+                            "type": "string"
+                          },
+                          "profile": {
+                            "type": "string",
+                            "enum": [
+                              "MINIMUM",
+                              "BASIC WL",
+                              "BASIC",
+                              "EN 16931",
+                              "EXTENDED",
+                              "XRECHNUNG"
+                            ]
+                          }
+                        }
                       },
                       "watermark": {
                         "type": "object",
