@@ -24,6 +24,7 @@ import {
 } from '@pageloom/core';
 import { newId } from './catalog';
 import { insertPicture } from './images';
+import { askLinkPaste, pastedLink, pasteLinkText, pictureSourcesOf } from './link-paste';
 import { LINK_LOOK } from './popups';
 import { type Pos, useEditor } from './store';
 import { cellAt, cellRange, cellTextBlocks, insertBlockAtCaret, tableOf } from './tables';
@@ -583,6 +584,13 @@ export async function readClipboard(data: DataTransfer): Promise<void> {
     await insertPicture(workspace, file);
     return;
   }
+  const html = data.getData('text/html');
+  const link = pastedLink(textData, pictureSourcesOf(html));
+  if (link?.kind === 'picture' && workspace) {
+    askLinkPaste(link.url);
+    return;
+  }
+  if (link?.kind === 'page' && !html && pasteLinkText(link.url)) return;
   const grid = tsvGrid(textData);
   const { template, text } = useEditor.getState();
   const inTable = template && text && cellAt(template, text.focus.block);
@@ -590,7 +598,6 @@ export async function readClipboard(data: DataTransfer): Promise<void> {
     pasteGrid(grid);
     return;
   }
-  const html = data.getData('text/html');
   if (html) {
     const { htmlToTemplate } = await import('./html-paste');
     try {

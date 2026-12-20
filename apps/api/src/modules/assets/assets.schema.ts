@@ -30,6 +30,11 @@ export const Import = t.Object({
   name: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
 });
 
+export const LinkedQuery = t.Object({
+  /** An https image link that a template keeps linked. */
+  url: t.String({ minLength: 8, maxLength: 2000 }),
+});
+
 export const AssetQuery = t.Object({
   /** Part of the name. */
   q: t.Optional(t.String({ maxLength: 200 })),

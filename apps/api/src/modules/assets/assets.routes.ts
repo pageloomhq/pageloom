@@ -8,6 +8,7 @@ import {
   AssetQuery,
   ContentQuery,
   Import,
+  LinkedQuery,
   Upload,
 } from './assets.schema';
 import { assetsService } from './assets.service';
@@ -47,6 +48,15 @@ export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
     query: AssetQuery,
     guard: read,
     response: AssetPage,
+  })
+  .get('/linked', ({ query }) => assetsService.linked(query.url), {
+    params,
+    query: LinkedQuery,
+    guard: read,
+    detail: {
+      description:
+        'A "keep it linked" picture as a PDF would get it now, for previews: fetched through the SSRF-safe fetcher (cached 24 hours per workspace, revalidated) and cleaned, not stored as an asset. Failures are `IMAGE_REJECTED` with the code.',
+    },
   })
   .get('/:assetId', ({ params }) => assetsService.get(params.assetId), {
     params: AssetParams,

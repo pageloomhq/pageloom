@@ -55,11 +55,18 @@ export function createLazyImages(fetchBytes: (url: string) => Promise<Uint8Array
       source.kind === 'asset' ? source.assetId : `${source.kind}:${JSON.stringify(source)}`;
     const known = files.get(key);
     if (known) return known;
+    // A kept-linked picture comes through the api, which fetches it safely (and as PDFs get it).
+    const url =
+      source.kind === 'asset'
+        ? `${assets}/${encodeURIComponent(source.assetId)}/content`
+        : source.kind === 'url'
+          ? `${assets}/linked?url=${encodeURIComponent(source.url)}`
+          : null;
     const loading =
-      source.kind === 'asset' && assets
-        ? fetchBytes(`${assets}/${encodeURIComponent(source.assetId)}/content`)
-            .then((data) => prepared(source.assetId, data))
-            .catch(() => standIn(source.assetId))
+      url && assets
+        ? fetchBytes(url)
+            .then((data) => prepared(key, data))
+            .catch(() => standIn(key))
         : standIn(key);
     files.set(key, loading);
     return loading;
