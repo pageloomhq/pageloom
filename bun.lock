@@ -25,6 +25,7 @@
         "@pageloom/print": "workspace:*",
         "@pageloom/print-fonts-noto": "workspace:*",
         "@pageloom/print-images": "workspace:*",
+        "@pageloom/templates": "workspace:*",
         "@pageloom/worker": "workspace:*",
         "@sinclair/typebox": "0.34.52",
         "@temenosjs/api-keys": "1.1.0",
@@ -232,6 +233,12 @@
       "name": "@pageloom/sdk",
       "bin": {
         "pageloom": "./dist/bin.js",
+      },
+    },
+    "packages/templates": {
+      "name": "@pageloom/templates",
+      "dependencies": {
+        "@pageloom/core": "workspace:*",
       },
     },
     "packages/testing": {
@@ -556,6 +563,8 @@
     "@pageloom/print-preview": ["@pageloom/print-preview@workspace:packages/print-preview"],
 
     "@pageloom/sdk": ["@pageloom/sdk@workspace:packages/sdk"],
+
+    "@pageloom/templates": ["@pageloom/templates@workspace:packages/templates"],
 
     "@pageloom/testing": ["@pageloom/testing@workspace:packages/testing"],
 

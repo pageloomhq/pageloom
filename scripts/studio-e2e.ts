@@ -3039,6 +3039,14 @@ try {
         .catch(() => {
           throw new Error('the name did not follow the starter');
         });
+      // Every layout comes in every style; the chosen document follows the style.
+      await dialog.getByLabel('Style').selectOption('Swiss');
+      await dialog.locator('[data-testid="starter-page-invoice-swiss"][data-ready]').waitFor({
+        timeout: 20_000,
+      });
+      if (!(await starter.isChecked())) throw new Error('the invoice is not chosen in Swiss');
+      await dialog.getByLabel('Style').selectOption('Classic');
+      await dialog.locator('[data-testid="starter-page-invoice"][data-ready]').waitFor();
       await axeOn(page, '[role="dialog"]', 'new template dialog');
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'starters.png') });

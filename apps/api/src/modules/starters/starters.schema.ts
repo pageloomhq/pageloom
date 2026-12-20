@@ -6,6 +6,10 @@ export const StarterSummary = t.Object({
   description: t.String(),
   category: t.String(),
   tags: t.Array(t.String()),
+  /** The document kind, the same in every style (adr/0165). */
+  layout: t.String(),
+  /** The style's name, such as `Swiss`. */
+  style: t.String(),
   /** Page size of the first section, for the gallery's thumbnail frame. */
   page: t.Object({ width: t.Number(), height: t.Number() }),
 });

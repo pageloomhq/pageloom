@@ -6,6 +6,7 @@
     ".": "./src/app.ts"
   },
   "scripts": {
+    "build:templates": "bun scripts/build-templates.ts",
     "dev": "tmn dev",
     "start": "tmn start",
     "worker": "bun src/worker.ts",
@@ -26,6 +27,7 @@
     "@pageloom/print": "workspace:*",
     "@pageloom/print-fonts-noto": "workspace:*",
     "@pageloom/print-images": "workspace:*",
+    "@pageloom/templates": "workspace:*",
     "@pageloom/worker": "workspace:*",
     "@sinclair/typebox": "0.34.52",
     "@temenosjs/api-keys": "1.1.0",
