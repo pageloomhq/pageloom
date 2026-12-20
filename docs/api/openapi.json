@@ -24347,7 +24347,8 @@
                         "delivery.failed",
                         "api_key.created",
                         "api_key.renewed",
-                        "api_key.revoked"
+                        "api_key.revoked",
+                        "audit.recorded"
                       ]
                     }
                   }
@@ -24391,7 +24392,8 @@
                         "delivery.failed",
                         "api_key.created",
                         "api_key.renewed",
-                        "api_key.revoked"
+                        "api_key.revoked",
+                        "audit.recorded"
                       ]
                     }
                   }
@@ -24435,7 +24437,8 @@
                         "delivery.failed",
                         "api_key.created",
                         "api_key.renewed",
-                        "api_key.revoked"
+                        "api_key.revoked",
+                        "audit.recorded"
                       ]
                     }
                   }
@@ -25560,7 +25563,8 @@
                         "delivery.failed",
                         "api_key.created",
                         "api_key.renewed",
-                        "api_key.revoked"
+                        "api_key.revoked",
+                        "audit.recorded"
                       ]
                     }
                   },
@@ -25611,7 +25615,8 @@
                         "delivery.failed",
                         "api_key.created",
                         "api_key.renewed",
-                        "api_key.revoked"
+                        "api_key.revoked",
+                        "audit.recorded"
                       ]
                     }
                   },
@@ -25662,7 +25667,8 @@
                         "delivery.failed",
                         "api_key.created",
                         "api_key.renewed",
-                        "api_key.revoked"
+                        "api_key.revoked",
+                        "audit.recorded"
                       ]
                     }
                   },

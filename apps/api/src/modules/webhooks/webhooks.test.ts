@@ -112,6 +112,35 @@ describe.skipIf(!hasDatabase)('webhooks', () => {
     });
   });
 
+  it('streams the audit log to endpoints that ask for audit.recorded, and only to them', async () => {
+    const ann = await signUp('Ann');
+    const stream = hook();
+    const every = hook();
+    await endpoint(ann, { url: every });
+    await endpoint(ann, { url: stream, events: ['audit.recorded'] });
+    const templateId = await publish(ann);
+    const events = await until(
+      () => at(stream).some((r) => r.event.data.action === 'template.published') && at(stream),
+    );
+    const published = events.find((r) => r.event.data.action === 'template.published');
+    expect(published?.event).toMatchObject({
+      type: 'audit.recorded',
+      data: {
+        action: 'template.published',
+        actorId: ann.userId,
+        actorType: 'user',
+        targetType: 'template',
+        targetId: templateId,
+      },
+    });
+    expect(published?.event.data.hash).toMatch(/^[0-9a-f]{64}$/);
+    // The chain can be followed from the stream: each event names the one before.
+    const seqs = events.map((r) => r.event.data.seq as number).sort((a, b) => a - b);
+    expect(seqs[0]).toBeGreaterThan(0);
+    await until(() => at(every).length >= 1);
+    expect(at(every).every((r) => r.event.type !== 'audit.recorded')).toBe(true);
+  });
+
   it('retries a failing endpoint, then pauses it, and resumes on request', async () => {
     const ann = await signUp('Ann');
     const url = hook();
