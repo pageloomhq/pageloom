@@ -36,6 +36,8 @@ export const AssetQuery = t.Object({
   /** Assets made before this one (the `next` of the previous page). */
   before: t.Optional(t.String({ maxLength: 100 })),
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
+  /** Only images, or only PDFs; both when left out. */
+  kind: t.Optional(t.Union([t.Literal('image'), t.Literal('pdf')])),
 });
 
 export const AssetPage = t.Object({

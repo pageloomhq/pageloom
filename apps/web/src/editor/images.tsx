@@ -201,6 +201,21 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
   const caption = block.caption;
   return (
     <div className="grid gap-3">
+      <div className="grid gap-1">
+        <p className="text-sm text-fg-muted">
+          {block.source.kind === 'url'
+            ? 'Linked: fetched from its link each time a PDF is made.'
+            : 'From the asset library.'}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => useEditor.getState().setLeftTab('assets')}
+        >
+          Replace from the library…
+        </Button>
+      </div>
       {inFlow && (
         <div className="grid gap-1">
           <UnitField

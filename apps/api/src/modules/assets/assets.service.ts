@@ -321,7 +321,10 @@ export const assetsService = {
   list(query: Static<typeof AssetQuery>): Promise<Static<typeof AssetPage>> {
     const limit = query.limit ?? 50;
     return transaction(async () => {
-      const filters = [inArray(asset.kind, ['image', 'pdf']), isNull(asset.deletedAt)];
+      const filters = [
+        inArray(asset.kind, query.kind ? [query.kind] : ['image', 'pdf']),
+        isNull(asset.deletedAt),
+      ];
       if (query.q) filters.push(ilike(asset.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
       if (query.before) filters.push(lt(asset.id, query.before));
       // Ids are UUIDv7, so they sort by creation time.

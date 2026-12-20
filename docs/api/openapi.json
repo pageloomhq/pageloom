@@ -18051,6 +18051,18 @@
                 }
               ]
             }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "image",
+                "pdf"
+              ]
+            }
           }
         ],
         "responses": {

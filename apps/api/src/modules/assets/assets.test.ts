@@ -63,6 +63,10 @@ describe.skipIf(!hasDatabase)('assets', () => {
     expect(thumb.headers.get('content-type')).toBe('image/webp');
     const list = await json(await ann.call(`${ws(ann)}/assets?q=rotated`));
     expect(list).toMatchObject({ assets: [{ id: created.id }], next: null });
+    // The studio's library lists pictures only.
+    const images = await json(await ann.call(`${ws(ann)}/assets?kind=image`));
+    expect(images.assets.map((a: { id: string }) => a.id)).toEqual([created.id]);
+    expect((await json(await ann.call(`${ws(ann)}/assets?kind=pdf`))).assets).toEqual([]);
   });
 
   it('refuses what is not a usable image with its code, and keeps viewers out', async () => {

@@ -8,7 +8,7 @@ import { immer } from 'zustand/middleware/immer';
 import type { Unit } from './units';
 
 export type Mode = 'document' | 'design';
-export type LeftTab = 'add' | 'outline' | 'data';
+export type LeftTab = 'add' | 'outline' | 'data' | 'assets';
 export type RightTab = 'properties' | 'page';
 
 export const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;

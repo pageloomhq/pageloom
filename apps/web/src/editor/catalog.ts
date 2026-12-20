@@ -9,6 +9,8 @@ export interface BlockKind {
   create?: (id: string) => Block;
   /** Why it can't be added yet. */
   later?: string;
+  /** Added from another panel instead: pictures come from the asset library. */
+  picker?: 'assets';
   /** Size on a design canvas, in points. */
   size: { w: number; h: number };
 }
@@ -126,7 +128,7 @@ export const BLOCK_KINDS: BlockKind[] = [
   {
     id: 'image',
     label: 'Image',
-    later: 'Images come with the asset library.',
+    picker: 'assets',
     size: { w: 0, h: 0 },
   },
   { id: 'chart', label: 'Chart', later: 'Charts need the data panel.', size: { w: 0, h: 0 } },
