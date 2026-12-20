@@ -55,6 +55,61 @@ export interface VersionSummary {
   createdAt: string;
 }
 
+/** A note from a layout: an engine warning, a design check issue or an error. */
+export interface RegressionNote {
+  code: string;
+  message: string;
+  path?: string;
+}
+
+/** One layout of one sample data set in a regression check. */
+export interface RegressionSide {
+  pages: number;
+  /** SHA-256 of each page's display list: equal hashes draw equal pages. */
+  pageHashes: string[];
+  warnings: RegressionNote[];
+  errors: (RegressionNote & { stage: string })[];
+}
+
+/** A data schema change from the published version to the draft (adr/0162). */
+export interface SchemaChange {
+  code: string;
+  /** The data path, such as `items[].qty`; `''` for the data itself. */
+  path: string;
+  message: string;
+  /** Data the old schema accepted may be refused by the new one. */
+  breaking: boolean;
+}
+
+/** The draft against a published version, set by set (adr/0162). */
+export interface Regression {
+  draftRevision: number;
+  against?: { number: number; engineVersion: string; profile: string };
+  schema: { changes: SchemaChange[]; breaking: boolean };
+  engine: {
+    from?: { version: string; profile: string };
+    to: { version: string; profile: string };
+    notes: string[];
+    sets: {
+      id: string;
+      name: string;
+      changedPages: number[];
+      pagesBefore: number;
+      pagesAfter: number;
+    }[];
+  };
+  sets: {
+    id: string;
+    name: string;
+    before?: RegressionSide;
+    after: RegressionSide;
+    /** Page numbers, from 1, that draw differently or are on one side only. */
+    changedPages: number[];
+    newWarnings: RegressionNote[];
+    goneWarnings: RegressionNote[];
+  }[];
+}
+
 export interface VersionDetail extends VersionSummary {
   template: TemplateJson;
 }

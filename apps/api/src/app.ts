@@ -17,6 +17,7 @@ import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
+import { regressionRoutes } from './modules/regression/regression.routes';
 import { rumRoutes } from './modules/rum/rum.routes';
 import { templatesRoutes } from './modules/templates/templates.routes';
 import { webhooksRoutes } from './modules/webhooks/webhooks.routes';
@@ -51,6 +52,7 @@ export const app = createApp({
   .use(assetsRoutes)
   .use(fontsRoutes)
   .use(designCheckRoutes)
+  .use(regressionRoutes)
   .use(htmlRoutes)
   .use(importsRoutes)
   .use(rumRoutes);

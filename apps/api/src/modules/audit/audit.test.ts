@@ -31,6 +31,8 @@ const AUDITED: Record<string, string> = {
   'PUT /v1/workspaces/:workspaceId/design-check': 'workspace.design_check_changed',
   // A dry run: lints and lays the draft out, changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/check': 'none: design check',
+  // A dry run: lays out the sample data sets with the published version and the draft.
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/regression': 'none: regression check',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

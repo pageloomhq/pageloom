@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { LATEST_PROFILE, PROFILES, resolveProfile } from './profile';
+import { LATEST_PROFILE, PROFILES, profileNotes, resolveProfile } from './profile';
 import { RenderError } from './render/error';
 
 test('the latest profile is the last one, and names are unique', () => {
@@ -25,4 +25,13 @@ test('an unknown profile is refused with its code, naming the ones there are', (
       expect(first?.message).toContain('1');
     }
   }
+});
+
+test('every profile after the first says what it changes; notes run from a profile to the latest', () => {
+  for (const profile of PROFILES.slice(1)) expect(profile.notes?.length).toBeGreaterThan(0);
+  expect(profileNotes(LATEST_PROFILE.name)).toEqual([]);
+  expect(profileNotes('1')).toEqual([...(PROFILES[1]?.notes ?? [])]);
+  const three = [...PROFILES, { name: '3', switches: {}, notes: ['c'] }];
+  expect(profileNotes('1', three)).toEqual([...(PROFILES[1]?.notes ?? []), 'c']);
+  expect(profileNotes('2', three)).toEqual(['c']);
 });

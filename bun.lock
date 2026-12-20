@@ -17,6 +17,7 @@
       "dependencies": {
         "@pageloom/core": "workspace:*",
         "@pageloom/db": "workspace:*",
+        "@pageloom/display-list": "workspace:*",
         "@pageloom/engine": "workspace:*",
         "@pageloom/net": "workspace:*",
         "@pageloom/pdf": "workspace:*",

@@ -55,6 +55,7 @@ export {
   PROFILES,
   type Profile,
   type ProfileSwitches,
+  profileNotes,
   resolveProfile,
 } from './profile';
 export {
