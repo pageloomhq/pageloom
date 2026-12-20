@@ -1,5 +1,6 @@
 // The template as the Outline panel shows it, and where blocks stand: in which section, on which canvas.
 import { type Block, type TemplateDocument, walkTemplate } from '@pageloom/core';
+import { t } from '../i18n';
 
 export interface OutlineNode {
   id: string;
@@ -33,32 +34,32 @@ export interface Tree {
 }
 
 const TYPE_LABELS: Record<string, string> = {
-  paragraph: 'Text',
-  heading: 'Heading',
-  list: 'List',
-  table: 'Table',
-  stack: 'Stack',
-  row: 'Row',
-  grid: 'Grid',
-  columns: 'Columns',
-  canvas: 'Design canvas',
-  image: 'Image',
-  formula: 'Formula',
-  qr: 'QR code',
-  barcode: 'Barcode',
-  shape: 'Shape',
-  signature: 'Signature',
-  formField: 'Form field',
-  chart: 'Chart',
-  keyValue: 'Key-value list',
-  address: 'Address',
-  repeat: 'Repeat',
-  if: 'Condition',
-  component: 'Component',
-  toc: 'Contents',
-  pageBreak: 'Page break',
-  horizontalRule: 'Line',
-  sectionBreak: 'Section break',
+  paragraph: t('ed.tree.text', 'Text'),
+  heading: t('ed.tree.heading', 'Heading'),
+  list: t('ed.tree.list', 'List'),
+  table: t('ed.tree.table', 'Table'),
+  stack: t('ed.tree.stack', 'Stack'),
+  row: t('ed.tree.row', 'Row'),
+  grid: t('ed.tree.grid', 'Grid'),
+  columns: t('ed.tree.columns', 'Columns'),
+  canvas: t('ed.tree.designCanvas', 'Design canvas'),
+  image: t('ed.tree.image', 'Image'),
+  formula: t('ed.tree.formula', 'Formula'),
+  qr: t('ed.tree.qrCode', 'QR code'),
+  barcode: t('ed.tree.barcode', 'Barcode'),
+  shape: t('ed.tree.shape', 'Shape'),
+  signature: t('ed.tree.signature', 'Signature'),
+  formField: t('ed.tree.formField', 'Form field'),
+  chart: t('ed.tree.chart', 'Chart'),
+  keyValue: t('ed.tree.keyValueList', 'Key-value list'),
+  address: t('ed.tree.address', 'Address'),
+  repeat: t('ed.tree.repeat', 'Repeat'),
+  if: t('ed.tree.condition', 'Condition'),
+  component: t('ed.tree.component', 'Component'),
+  toc: t('ed.tree.contents', 'Contents'),
+  pageBreak: t('ed.tree.pageBreak', 'Page break'),
+  horizontalRule: t('ed.tree.line', 'Line'),
+  sectionBreak: t('ed.tree.sectionBreak', 'Section break'),
 };
 
 export const typeLabel = (type: string) => TYPE_LABELS[type] ?? type;
@@ -84,7 +85,7 @@ export function buildTree(template: TemplateDocument): Tree {
   const nodes = new Map<string, OutlineNode>();
   const sections: Tree['sections'] = template.sections.map((section, index) => ({
     id: section.id,
-    label: `Section ${index + 1}`,
+    label: t('ed.tree.section', 'Section {n}', { n: index + 1 }),
     blocks: [],
   }));
   // The node of the nearest block around each trail position.
@@ -99,7 +100,9 @@ export function buildTree(template: TemplateDocument): Tree {
     const outline: OutlineNode = {
       id: block.id,
       type: block.t,
-      label: text ? `${typeLabel(block.t)}: ${text}` : typeLabel(block.t),
+      label: text
+        ? t('ed.tree.text2', '{typeLabel}: {text}', { typeLabel: typeLabel(block.t), text })
+        : typeLabel(block.t),
       children: [],
     };
     if (!nodes.has(block.id)) nodes.set(block.id, outline);

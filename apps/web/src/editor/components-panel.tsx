@@ -12,6 +12,7 @@ import {
 } from '@pageloom/ui';
 import { MoreHorizontal } from 'lucide-react';
 import { type FormEvent, useId, useMemo, useState } from 'react';
+import { t } from '../i18n';
 import {
   componentList,
   deleteOne,
@@ -83,12 +84,15 @@ export function ComponentsPanel() {
   return (
     <div className="grid gap-3 p-3">
       <p className="text-sm text-fg-muted">
-        A component is kept once and shown wherever you add it. Change it, and every place follows.
+        {t(
+          'ed.componentsPanel.aComponentIsKept',
+          'A component is kept once and shown wherever you add it. Change it, and every place follows.',
+        )}
       </p>
       {making ? (
         <NameForm
           initial={freeName(template)}
-          label="Name of the new component"
+          label={t('ed.componentsPanel.nameOfTheNew', 'Name of the new component')}
           submit="Make"
           onDone={(name) => {
             if (name === null || makeComponent(name)) setMaking(false);
@@ -99,10 +103,14 @@ export function ComponentsPanel() {
         <Button
           variant="secondary"
           disabled={selected.length === 0}
-          title={selected.length === 0 ? 'Select a block in the flow first.' : undefined}
+          title={
+            selected.length === 0
+              ? t('ed.componentsPanel.selectABlockIn', 'Select a block in the flow first.')
+              : undefined
+          }
           onClick={() => setMaking(true)}
         >
-          Make component
+          {t('ed.componentsPanel.makeComponent', 'Make component')}
         </Button>
       )}
       {problem && (making || renaming) ? (
@@ -111,15 +119,17 @@ export function ComponentsPanel() {
         </p>
       ) : null}
       {list.length === 0 ? (
-        <p className="text-sm text-fg-muted">No components yet.</p>
+        <p className="text-sm text-fg-muted">
+          {t('ed.componentsPanel.noComponentsYet', 'No components yet.')}
+        </p>
       ) : (
-        <ul className="grid gap-1" aria-label="Components">
+        <ul className="grid gap-1" aria-label={t('ed.componentsPanel.components', 'Components')}>
           {list.map(({ name, uses }) => (
             <li key={name} className="grid gap-1 rounded-md border p-2" data-component={name}>
               {renaming === name ? (
                 <NameForm
                   initial={name}
-                  label={`New name for ${name}`}
+                  label={t('ed.componentsPanel.newNameFor', 'New name for {name}', { name })}
                   submit="Rename"
                   onDone={(next) => {
                     if (next === null || renameOne(name, next)) setRenaming(null);
@@ -131,32 +141,47 @@ export function ComponentsPanel() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{name}</p>
                     <p className="text-xs text-fg-muted">
-                      {uses === 0 ? 'Not used' : uses === 1 ? 'Used once' : `Used ${uses} times`}
-                      {editing === name ? ' · editing' : ''}
+                      {uses === 0
+                        ? t('ed.componentsPanel.notUsed', 'Not used')
+                        : uses === 1
+                          ? t('ed.componentsPanel.usedOnce', 'Used once')
+                          : t('ed.componentsPanel.usedTimes', 'Used {uses} times', { uses })}
+                      {editing === name ? t('ed.componentsPanel.editingSuffix', ' · editing') : ''}
                     </p>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
-                    aria-label={`Add ${name}`}
+                    aria-label={t('ed.componentsPanel.add2', 'Add {name}', { name })}
                     disabled={editing === name}
                     onClick={() => insertInstance(name)}
                   >
-                    Add
+                    {t('ed.componentsPanel.add', 'Add')}
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="ghost" aria-label={`More for ${name}`}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={t('ed.componentsPanel.moreFor', 'More for {name}', { name })}
+                      >
                         <MoreHorizontal />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onSelect={() => enterComponent(name)}>
-                        Edit
+                        {t('ed.componentsPanel.edit', 'Edit')}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => setRenaming(name)}>Rename</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setRenaming(name)}>
+                        {t('ed.componentsPanel.rename', 'Rename')}
+                      </DropdownMenuItem>
                       <DropdownMenuItem disabled={uses > 0} onSelect={() => deleteOne(name)}>
-                        {uses > 0 ? 'Delete (detach or remove its uses first)' : 'Delete'}
+                        {uses > 0
+                          ? t(
+                              'ed.componentsPanel.deleteDetachOrRemove',
+                              'Delete (detach or remove its uses first)',
+                            )
+                          : t('ed.componentsPanel.delete', 'Delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -176,15 +201,17 @@ export function ComponentBar() {
   if (!editing) return null;
   return (
     <section
-      aria-label="Component editing"
+      aria-label={t('ed.componentsPanel.componentEditing', 'Component editing')}
       data-testid="component-bar"
       className="sticky top-0 z-20 flex items-center gap-3 border-b bg-surface px-4 py-2 text-sm shadow-sm"
     >
       <p className="min-w-0 flex-1">
-        Editing the component <strong>{editing}</strong>. Every place that shows it changes too.
+        {t('ed.componentsPanel.editingTheComponent', 'Editing the component')}{' '}
+        <strong>{editing}</strong>
+        {t('ed.componentsPanel.everyPlaceThatShows', '. Every place that shows it changes too.')}
       </p>
       <Button size="sm" onClick={leaveComponent}>
-        Done
+        {t('ed.componentsPanel.done', 'Done')}
       </Button>
     </section>
   );

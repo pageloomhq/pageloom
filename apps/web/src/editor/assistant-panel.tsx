@@ -6,6 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Send, Sparkles } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { create } from 'zustand';
+import { t } from '../i18n';
 import { ApiError, type AssistantMessage, templates } from '../lib/api';
 import { useEditor } from './store';
 
@@ -48,14 +49,29 @@ export function AssistantPanel({
       });
     },
     onSuccess: (reply) => {
-      add({ role: 'assistant', content: reply.reply || 'Done.', choices: reply.choices });
+      add({
+        role: 'assistant',
+        content: reply.reply || t('ed.assistantPanel.done', 'Done.'),
+        choices: reply.choices,
+      });
       if (reply.commands.length === 0) return;
       const applied = useEditor.getState().run((template) => runCommands(template, reply.commands));
       if (!applied) {
         add({
           role: 'assistant',
           note: true,
-          content: `The change could not be applied: ${useEditor.getState().problem ?? 'the template changed meanwhile'}`,
+          content: t(
+            'ed.assistantPanel.theChangeCouldNot',
+            'The change could not be applied: {meanwhile}',
+            {
+              meanwhile:
+                useEditor.getState().problem ??
+                t(
+                  'ed.assistantPanel.theTemplateChangedMeanwhile',
+                  'the template changed meanwhile',
+                ),
+            },
+          ),
         });
       }
     },
@@ -65,8 +81,15 @@ export function AssistantPanel({
         note: true,
         content:
           error instanceof ApiError && error.code === 'ASSISTANT_LIMIT'
-            ? 'This workspace has used today’s assistant turns. Try again tomorrow.'
-            : `The assistant could not answer: ${(error as Error).message}`,
+            ? t(
+                'ed.assistantPanel.thisWorkspaceHasUsed',
+                'This workspace has used today’s assistant turns. Try again tomorrow.',
+              )
+            : t(
+                'ed.assistantPanel.theAssistantCouldNot',
+                'The assistant could not answer: {message}',
+                { message: (error as Error).message },
+              ),
       });
     },
   });
@@ -90,10 +113,13 @@ export function AssistantPanel({
   const last = lines.at(-1);
 
   return (
-    <section aria-label="Assistant" className="grid gap-2 p-3">
+    <section aria-label={t('ed.assistantPanel.assistant', 'Assistant')} className="grid gap-2 p-3">
       <p className="flex items-center gap-1.5 text-sm text-fg-muted">
         <Sparkles className="size-4" aria-hidden />
-        Ask for a change to this template. Each answer is one undo step.
+        {t(
+          'ed.assistantPanel.askForAChange',
+          'Ask for a change to this template. Each answer is one undo step.',
+        )}
       </p>
       <ol className="grid gap-2" aria-live="polite" data-testid="assistant-log">
         {lines.map((line, index) => (
@@ -102,18 +128,29 @@ export function AssistantPanel({
             key={index}
             className={
               line.role === 'user'
-                ? 'ml-6 rounded-md bg-surface-muted px-2 py-1.5 text-sm'
-                : `mr-6 rounded-md border px-2 py-1.5 text-sm ${line.note ? 'text-danger' : ''}`
+                ? 'ms-6 rounded-md bg-surface-muted px-2 py-1.5 text-sm'
+                : `me-6 rounded-md border px-2 py-1.5 text-sm ${line.note ? 'text-danger' : ''}`
             }
           >
-            <span className="sr-only">{line.role === 'user' ? 'You: ' : 'Assistant: '}</span>
+            <span className="sr-only">
+              {line.role === 'user'
+                ? t('ed.assistantPanel.you', 'You: ')
+                : t('ed.assistantPanel.assistant2', 'Assistant: ')}
+            </span>
             {line.content}
           </li>
         ))}
-        {turn.isPending && <li className="mr-6 px-2 text-sm text-fg-muted">Thinking…</li>}
+        {turn.isPending && (
+          <li className="me-6 px-2 text-sm text-fg-muted">
+            {t('ed.assistantPanel.thinking', 'Thinking…')}
+          </li>
+        )}
       </ol>
       {last?.choices && last.choices.length > 0 && !turn.isPending && (
-        <fieldset className="flex flex-wrap gap-1.5" aria-label="Suggested answers">
+        <fieldset
+          className="flex flex-wrap gap-1.5"
+          aria-label={t('ed.assistantPanel.suggestedAnswers', 'Suggested answers')}
+        >
           {last.choices.map((choice) => (
             <Button key={choice} variant="outline" size="sm" onClick={() => send(choice)}>
               {choice}
@@ -123,7 +160,7 @@ export function AssistantPanel({
       )}
       <form onSubmit={submit} className="grid gap-1.5">
         <textarea
-          aria-label="Message to the assistant"
+          aria-label={t('ed.assistantPanel.messageToTheAssistant', 'Message to the assistant')}
           className="h-20 w-full resize-y rounded-md border bg-surface p-2 text-sm"
           maxLength={MOST_TEXT}
           value={text}
@@ -143,10 +180,10 @@ export function AssistantPanel({
             disabled={lines.length === 0 || turn.isPending}
             onClick={clear}
           >
-            New conversation
+            {t('ed.assistantPanel.newConversation', 'New conversation')}
           </Button>
           <Button type="submit" size="sm" disabled={!text.trim() || turn.isPending}>
-            <Send aria-hidden /> Send
+            <Send aria-hidden /> {t('ed.assistantPanel.send', 'Send')}
           </Button>
         </div>
       </form>

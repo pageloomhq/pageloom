@@ -15,6 +15,7 @@ import {
 } from '@pageloom/core';
 import { create } from 'zustand';
 import type { PageInfo } from '../engine/protocol';
+import { t } from '../i18n';
 import { announce, focusText } from './a11y';
 import { newId } from './catalog';
 import { renumber } from './clipboard';
@@ -96,14 +97,15 @@ export function variantOfPage(
 
 const NAMES: Record<RunningVariant, string> = {
   default: '',
-  first: 'first page',
-  even: 'even pages',
-  last: 'last page',
+  first: t('ed.running.firstPage', 'first page'),
+  even: t('ed.running.evenPages', 'even pages'),
+  last: t('ed.running.lastPage', 'last page'),
 };
 
 /** "Header · first page", "Footer · even pages", or "Header". */
 export function runningLabel(running: Pick<Running, 'area' | 'variant'>): string {
-  const area = running.area === 'header' ? 'Header' : 'Footer';
+  const area =
+    running.area === 'header' ? t('ed.running.header', 'Header') : t('ed.running.footer', 'Footer');
   return running.variant === 'default' ? area : `${area} · ${NAMES[running.variant]}`;
 }
 
@@ -161,7 +163,7 @@ export function enterRunning(pages: readonly PageInfo[], page: number, area: Run
   setText(
     first ? { anchor: { block: first, offset: 0 }, focus: { block: first, offset: 0 } } : null,
   );
-  announce(`Editing the ${runningLabel(running).toLowerCase()}`);
+  announce(t('ed.running.editing', 'Editing: {area}', { area: runningLabel(running) }));
 }
 
 function firstText(blocks: readonly Block[]): string | null {
@@ -189,7 +191,7 @@ export function leaveRunning() {
   useRunning.setState({ running: null });
   useEditor.getState().setText(null);
   useEditor.getState().select(null);
-  announce('Editing the body');
+  announce(t('ed.running.editingTheBody', 'Editing the body'));
 }
 
 /** Gives the edited area a different first, even or last page, or takes it away again. */

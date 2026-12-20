@@ -18,6 +18,7 @@ import {
 import { Button, Checkbox, Input, Label, NativeSelect } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import { t } from '../i18n';
 import { announce } from './a11y';
 import { useEditor } from './store';
 import { tableOf } from './tables';
@@ -106,7 +107,7 @@ export function bindTable(template: TemplateDocument, id: string, list: ListPath
     if (path) used.add(path);
     return {
       ...column,
-      header: text(header || path || `Column ${c + 1}`),
+      header: text(header || path || t('ed.tableData.column2', 'Column {n}', { n: c + 1 })),
       ...(path && { path }),
     };
   });
@@ -120,17 +121,18 @@ export function bindTable(template: TemplateDocument, id: string, list: ListPath
 const DEFAULT_CURRENCY = 'EUR';
 
 const FORMATS = [
-  { value: '', label: 'As it is' },
-  { value: 'number', label: 'Number' },
-  { value: 'integer', label: 'Whole number' },
-  { value: 'currency', label: 'Currency' },
-  { value: 'percent', label: 'Percent' },
-  { value: 'date', label: 'Date' },
+  { value: '', label: t('ed.tableData.asItIs', 'As it is') },
+  { value: 'number', label: t('ed.tableData.number', 'Number') },
+  { value: 'integer', label: t('ed.tableData.wholeNumber', 'Whole number') },
+  { value: 'currency', label: t('ed.tableData.currency', 'Currency') },
+  { value: 'percent', label: t('ed.tableData.percent', 'Percent') },
+  { value: 'date', label: t('ed.tableData.date', 'Date') },
 ] as const;
 
 /** Whether a condition parses; the reason it does not, if not. */
 export function conditionProblem(source: string): string | null {
-  if (!source.trim()) return 'Write a condition, such as qty > 10.';
+  if (!source.trim())
+    return t('ed.tableData.writeAConditionSuch', 'Write a condition, such as qty > 10.');
   try {
     parseExpression(source);
     return null;
@@ -150,12 +152,16 @@ export function RowsFromData({ table }: { table: string }) {
   const list = lists.find((l) => l.path === picked) ?? lists[0];
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm font-semibold">Rows from data</legend>
+      <legend className="mb-1 text-sm font-semibold">
+        {t('ed.tableData.rowsFromData', 'Rows from data')}
+      </legend>
       {lists.length === 0 ? (
-        <p className="text-sm text-fg-muted">The sample data has no list to take rows from.</p>
+        <p className="text-sm text-fg-muted">
+          {t('ed.tableData.theSampleDataHas', 'The sample data has no list to take rows from.')}
+        </p>
       ) : (
         <>
-          <Label htmlFor={selectId}>List</Label>
+          <Label htmlFor={selectId}>{t('ed.tableData.list', 'List')}</Label>
           <NativeSelect
             id={selectId}
             value={list?.path ?? ''}
@@ -175,7 +181,11 @@ export function RowsFromData({ table }: { table: string }) {
               if (list && run((t) => bindTable(t, table, list))) {
                 // The cells (and the caret in them) are gone: the table itself stays selected.
                 useEditor.getState().select(table);
-                announce(`The table's rows now come from ${list.path}`);
+                announce(
+                  t('ed.tableData.theTableSRows', "The table's rows now come from {path}", {
+                    path: list.path,
+                  }),
+                );
               }
             }}
           >
@@ -209,7 +219,7 @@ function ColumnEditor({
     <li className="grid gap-1.5 rounded-md border p-2" aria-label={`Column ${index + 1}`}>
       <div className="flex items-center gap-1">
         <Input
-          aria-label={`Column ${index + 1} header`}
+          aria-label={t('ed.tableData.columnHeader', 'Column {n} header', { n: index + 1 })}
           className="h-8"
           defaultValue={shownText(column.header ?? [])}
           key={shownText(column.header ?? [])}
@@ -219,7 +229,7 @@ function ColumnEditor({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Remove column ${index + 1}`}
+            aria-label={t('ed.tableData.removeColumn', 'Remove column {n}', { n: index + 1 })}
             onClick={onRemove}
           >
             <Trash2 aria-hidden />
@@ -228,7 +238,7 @@ function ColumnEditor({
       </div>
       <div className="grid grid-cols-2 gap-1">
         <NativeSelect
-          aria-label={`Column ${index + 1} value`}
+          aria-label={t('ed.tableData.columnValue', 'Column {n} value', { n: index + 1 })}
           id={id}
           value={column.path ?? ''}
           onChange={(event) => {
@@ -236,7 +246,7 @@ function ColumnEditor({
             onChange(event.target.value ? { ...rest, path: event.target.value } : rest);
           }}
         >
-          <option value="">(empty)</option>
+          <option value="">{t('ed.tableData.empty', '(empty)')}</option>
           {paths.map((key) => (
             <option key={key} value={key}>
               {key}
@@ -244,7 +254,7 @@ function ColumnEditor({
           ))}
         </NativeSelect>
         <NativeSelect
-          aria-label={`Column ${index + 1} format`}
+          aria-label={t('ed.tableData.columnFormat', 'Column {n} format', { n: index + 1 })}
           value={format}
           onChange={(event) => {
             const { format: _, ...rest } = column;
@@ -261,7 +271,7 @@ function ColumnEditor({
           ))}
         </NativeSelect>
         <NativeSelect
-          aria-label={`Column ${index + 1} alignment`}
+          aria-label={t('ed.tableData.columnAlignment', 'Column {n} alignment', { n: index + 1 })}
           value={column.align ?? 'start'}
           onChange={(event) => {
             const { align: _, ...rest } = column;
@@ -269,13 +279,15 @@ function ColumnEditor({
             onChange(value === 'start' ? rest : { ...rest, align: value });
           }}
         >
-          <option value="start">Left</option>
-          <option value="center">Centre</option>
-          <option value="end">Right</option>
+          <option value="start">{t('ed.tableData.left', 'Left')}</option>
+          <option value="center">{t('ed.tableData.centre', 'Centre')}</option>
+          <option value="end">{t('ed.tableData.right', 'Right')}</option>
         </NativeSelect>
         {format === 'currency' && (
           <Input
-            aria-label={`Column ${index + 1} currency code`}
+            aria-label={t('ed.tableData.columnCurrencyCode', 'Column {n} currency code', {
+              n: index + 1,
+            })}
             className="h-8 uppercase"
             maxLength={3}
             defaultValue={currency}
@@ -292,8 +304,8 @@ function ColumnEditor({
           />
         )}
         <Input
-          aria-label={`Column ${index + 1} footer`}
-          placeholder="Footer"
+          aria-label={t('ed.tableData.columnFooter', 'Column {n} footer', { n: index + 1 })}
+          placeholder={t('ed.tableData.footer', 'Footer')}
           className="h-8"
           defaultValue={shownText(column.footer ?? [])}
           key={`f-${shownText(column.footer ?? [])}`}
@@ -332,11 +344,11 @@ function RuleEditor({
     <li className="grid gap-1.5 rounded-md border p-2" aria-label={`Rule ${index + 1}`}>
       <div className="flex items-center gap-1">
         <Input
-          aria-label={`Rule ${index + 1} condition`}
+          aria-label={t('ed.tableData.ruleCondition', 'Rule {n} condition', { n: index + 1 })}
           aria-invalid={problem !== null}
           className="h-8 font-mono text-xs"
           value={draft}
-          placeholder="qty > 10"
+          placeholder={t('ed.tableData.qty10', 'qty > 10')}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={() => {
             if (!conditionProblem(draft)) onChange({ ...rule, when: draft.trim() });
@@ -345,7 +357,7 @@ function RuleEditor({
         <Button
           variant="ghost"
           size="icon"
-          aria-label={`Remove rule ${index + 1}`}
+          aria-label={t('ed.tableData.removeRule', 'Remove rule {n}', { n: index + 1 })}
           onClick={onRemove}
         >
           <Trash2 aria-hidden />
@@ -359,23 +371,23 @@ function RuleEditor({
             checked={style.bold === true}
             onCheckedChange={(on) => restyle({ bold: on === true ? true : undefined })}
           />
-          <label htmlFor={boldId}>Bold</label>
+          <label htmlFor={boldId}>{t('ed.tableData.bold', 'Bold')}</label>
         </span>
         <label className="flex items-center gap-1.5">
-          Text
+          {t('ed.tableData.text', 'Text')}
           <input
             type="color"
-            aria-label={`Rule ${index + 1} text colour`}
+            aria-label={t('ed.tableData.ruleTextColour', 'Rule {n} text colour', { n: index + 1 })}
             className="h-7 w-10 rounded-sm border"
             value={style.color ?? '#000000'}
             onChange={(event) => restyle({ color: event.target.value })}
           />
         </label>
         <label className="flex items-center gap-1.5">
-          Shade
+          {t('ed.tableData.shade', 'Shade')}
           <input
             type="color"
-            aria-label={`Rule ${index + 1} shade`}
+            aria-label={t('ed.tableData.ruleShade', 'Rule {n} shade', { n: index + 1 })}
             className="h-7 w-10 rounded-sm border"
             value={style.highlight ?? '#ffffff'}
             onChange={(event) => restyle({ highlight: event.target.value })}
@@ -409,10 +421,13 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
   const arrayKeys = lists.find((l) => l.path === block.binding)?.arrays ?? [];
   const hasFooter = block.columns.some((c) => c.footer?.length);
   return (
-    <section className="grid gap-4 border-t pt-3" aria-label="Table data">
-      <h3 className="font-medium">Rows from data</h3>
+    <section
+      className="grid gap-4 border-t pt-3"
+      aria-label={t('ed.tableData.tableData', 'Table data')}
+    >
+      <h3 className="font-medium">{t('ed.tableData.rowsFromData', 'Rows from data')}</h3>
       <div className="grid gap-1">
-        <Label htmlFor={listId}>List</Label>
+        <Label htmlFor={listId}>{t('ed.tableData.list', 'List')}</Label>
         <NativeSelect
           id={listId}
           value={block.binding ?? ''}
@@ -428,7 +443,9 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
         </NativeSelect>
       </div>
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-semibold">Columns</legend>
+        <legend className="mb-1 text-sm font-semibold">
+          {t('ed.tableData.columns', 'Columns')}
+        </legend>
         <ul className="grid gap-2">
           {block.columns.map((column, i) => (
             <ColumnEditor
@@ -452,15 +469,18 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
             const unused = keys.find((key) => !block.columns.some((c) => c.path === key));
             setColumns([
               ...block.columns,
-              { header: text(unused ?? 'Column'), ...(unused && { path: unused }) },
+              {
+                header: text(unused ?? t('ed.tableData.column', 'Column')),
+                ...(unused && { path: unused }),
+              },
             ]);
           }}
         >
-          <Plus aria-hidden /> Add column
+          <Plus aria-hidden /> {t('ed.tableData.addColumn', 'Add column')}
         </Button>
       </fieldset>
       <div className="grid gap-1">
-        <Label htmlFor={footerId}>Footer row</Label>
+        <Label htmlFor={footerId}>{t('ed.tableData.footerRow', 'Footer row')}</Label>
         <NativeSelect
           id={footerId}
           value={block.footer ?? 'lastPage'}
@@ -471,13 +491,15 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
               : set({ footer: event.target.value })
           }
         >
-          <option value="lastPage">On the last page</option>
-          <option value="everyPage">On every page</option>
-          <option value="none">Hidden</option>
+          <option value="lastPage">{t('ed.tableData.onTheLastPage', 'On the last page')}</option>
+          <option value="everyPage">{t('ed.tableData.onEveryPage', 'On every page')}</option>
+          <option value="none">{t('ed.tableData.hidden', 'Hidden')}</option>
         </NativeSelect>
       </div>
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-semibold">Columns from data</legend>
+        <legend className="mb-1 text-sm font-semibold">
+          {t('ed.tableData.columnsFromData', 'Columns from data')}
+        </legend>
         <div className="flex items-center gap-2">
           <Checkbox
             id={dynamicId}
@@ -499,12 +521,14 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
               });
             }}
           />
-          <Label htmlFor={dynamicId}>A column for each item of a list</Label>
+          <Label htmlFor={dynamicId}>
+            {t('ed.tableData.aColumnForEach', 'A column for each item of a list')}
+          </Label>
         </div>
         {from && (
           <div className="grid grid-cols-2 gap-1">
             <NativeSelect
-              aria-label="Columns list"
+              aria-label={t('ed.tableData.columnsList', 'Columns list')}
               value={from.binding}
               onChange={(event) => set({ columnsFrom: { ...from, binding: event.target.value } })}
             >
@@ -515,7 +539,7 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
               ))}
             </NativeSelect>
             <NativeSelect
-              aria-label="Column header field"
+              aria-label={t('ed.tableData.columnHeaderField', 'Column header field')}
               value={firstField(from.header)}
               onChange={(event) =>
                 set({
@@ -530,7 +554,7 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
               ))}
             </NativeSelect>
             <NativeSelect
-              aria-label="Row values list"
+              aria-label={t('ed.tableData.rowValuesList', 'Row values list')}
               value={firstField(from.cell).replace(/\.\$column$/, '')}
               onChange={(event) =>
                 set({
@@ -555,7 +579,7 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
                 ))}
             </NativeSelect>
             <NativeSelect
-              aria-label="Columns go after"
+              aria-label={t('ed.tableData.columnsGoAfter', 'Columns go after')}
               value={from.insertAfter ?? ''}
               onChange={(event) => {
                 const { insertAfter: _, ...rest } = from;
@@ -566,12 +590,12 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
                 });
               }}
             >
-              <option value="">At the end</option>
+              <option value="">{t('ed.tableData.atTheEnd', 'At the end')}</option>
               {block.columns
                 .filter((c) => c.path)
                 .map((c) => (
                   <option key={c.path} value={c.path}>
-                    After {c.path}
+                    {t('ed.tableData.after', 'After {path}', { path: c.path ?? '' })}
                   </option>
                 ))}
             </NativeSelect>
@@ -579,9 +603,14 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
         )}
       </fieldset>
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-semibold">Row styles</legend>
+        <legend className="mb-1 text-sm font-semibold">
+          {t('ed.tableData.rowStyles', 'Row styles')}
+        </legend>
         <p className="text-xs text-fg-muted">
-          When a row's condition holds, it takes the style. Conditions read the row's fields.
+          {t(
+            'ed.tableData.whenARowS',
+            "When a row's condition holds, it takes the style. Conditions read the row's fields.",
+          )}
         </p>
         <ul className="grid gap-2">
           {rules.map((rule, i) => (
@@ -603,7 +632,7 @@ export function BoundTableProperties({ block }: { block: TableBlock }) {
             setRules([...rules, { when: `${keys[0] ?? 'value'} != null`, style: { bold: true } }])
           }
         >
-          <Plus aria-hidden /> Add row style
+          <Plus aria-hidden /> {t('ed.tableData.addRowStyle', 'Add row style')}
         </Button>
       </fieldset>
     </section>

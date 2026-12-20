@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { t } from '../i18n';
 import { BLOCK_KINDS, newId } from './catalog';
 import type { FormulaValue } from './formula-editor';
 import { CSS_PX_PER_PT } from './geometry';
@@ -196,54 +197,54 @@ const addBefore = (kind: string) => (block: string, from: number, to: number) =>
 
 const COMMANDS: Command[] = [
   {
-    label: 'Text',
+    label: t('ed.popups.text', 'Text'),
     keywords: 'normal paragraph',
     run: onBlock((t, id) => setTextStyle(t, { ids: [id], style: 'Normal' })),
   },
   {
-    label: 'Heading 1',
+    label: t('ed.popups.heading1', 'Heading 1'),
     hint: '#',
     keywords: 'h1 title',
     run: onBlock((t, id) => setTextStyle(t, { ids: [id], style: 'Heading 1' })),
   },
   {
-    label: 'Heading 2',
+    label: t('ed.popups.heading2', 'Heading 2'),
     hint: '##',
     keywords: 'h2 subtitle',
     run: onBlock((t, id) => setTextStyle(t, { ids: [id], style: 'Heading 2' })),
   },
   {
-    label: 'Heading 3',
+    label: t('ed.popups.heading3', 'Heading 3'),
     hint: '###',
     keywords: 'h3',
     run: onBlock((t, id) => setTextStyle(t, { ids: [id], style: 'Heading 3' })),
   },
   {
-    label: 'Bulleted list',
+    label: t('ed.popups.bulletedList', 'Bulleted list'),
     hint: '-',
     keywords: 'bullet unordered ul',
     run: onBlock((t, id) => toggleList(t, { ids: [id], kind: 'bullet' })),
   },
   {
-    label: 'Numbered list',
+    label: t('ed.popups.numberedList', 'Numbered list'),
     hint: '1.',
     keywords: 'number ordered ol',
     run: onBlock((t, id) => toggleList(t, { ids: [id], kind: 'number' })),
   },
   {
-    label: 'Checklist',
+    label: t('ed.popups.checklist', 'Checklist'),
     hint: '[]',
     keywords: 'check todo task',
     run: onBlock((t, id) => toggleList(t, { ids: [id], kind: 'check' })),
   },
   {
-    label: 'Quote',
+    label: t('ed.popups.quote', 'Quote'),
     hint: '>',
     keywords: 'blockquote citation',
     run: onBlock((t, id) => setTextStyle(t, { ids: [id], style: 'Quote' })),
   },
   {
-    label: 'Formula',
+    label: t('ed.popups.formula', 'Formula'),
     keywords: 'math equation latex chemistry',
     run: (block, from, to) => {
       apply((t) => deleteText(t, { target: { block }, from, to }), { block, offset: from });
@@ -253,7 +254,7 @@ const COMMANDS: Command[] = [
     },
   },
   {
-    label: 'Data field',
+    label: t('ed.popups.dataField', 'Data field'),
     hint: '{{',
     keywords: 'field data variable placeholder',
     run: (block, from, to) => {
@@ -262,7 +263,7 @@ const COMMANDS: Command[] = [
     },
   },
   {
-    label: 'Table',
+    label: t('ed.popups.table', 'Table'),
     keywords: 'grid',
     // A 3 by 3 table before the paragraph, with the caret in its first cell.
     run: (block, from, to) => {
@@ -271,14 +272,22 @@ const COMMANDS: Command[] = [
     },
   },
   {
-    label: 'Line',
+    label: t('ed.popups.line', 'Line'),
     keywords: 'divider rule horizontal separator',
     run: addBefore('horizontalRule'),
   },
-  { label: 'Page break', keywords: 'new page', run: addBefore('pageBreak') },
-  { label: 'Contents', keywords: 'toc table of contents index', run: addBefore('toc') },
   {
-    label: 'Header',
+    label: t('ed.popups.pageBreak', 'Page break'),
+    keywords: 'new page',
+    run: addBefore('pageBreak'),
+  },
+  {
+    label: t('ed.popups.contents', 'Contents'),
+    keywords: 'toc table of contents index',
+    run: addBefore('toc'),
+  },
+  {
+    label: t('ed.popups.header', 'Header'),
     keywords: 'top running page',
     run: (block, from, to) => {
       apply((t) => deleteText(t, { target: { block }, from, to }), { block, offset: from });
@@ -286,7 +295,7 @@ const COMMANDS: Command[] = [
     },
   },
   {
-    label: 'Footer',
+    label: t('ed.popups.footer', 'Footer'),
     keywords: 'bottom running page number',
     run: (block, from, to) => {
       apply((t) => deleteText(t, { target: { block }, from, to }), { block, offset: from });
@@ -314,8 +323,11 @@ function SlashMenu({ popup }: { popup: Extract<Popup, { kind: 'slash' }> }) {
   }, [query]);
   if (query === null || items.length === 0) return null;
   return (
-    <Floating at={{ block: popup.block, offset: popup.from }} label="Insert">
-      <ul aria-label="Commands" className="max-h-72 overflow-auto">
+    <Floating
+      at={{ block: popup.block, offset: popup.from }}
+      label={t('ed.popups.insert', 'Insert')}
+    >
+      <ul aria-label={t('ed.popups.commands', 'Commands')} className="max-h-72 overflow-auto">
         {items.map((item, i) => (
           <li key={item.label}>
             <button
@@ -416,12 +428,15 @@ function FieldPicker({ popup }: { popup: Extract<Popup, { kind: 'field' }> }) {
   }, [typed, popup.replace]);
   if (!popup.replace && typed === null) return null;
   return (
-    <Floating at={{ block: popup.block, offset: popup.from }} label="Insert a data field">
+    <Floating
+      at={{ block: popup.block, offset: popup.from }}
+      label={t('ed.popups.insertADataField', 'Insert a data field')}
+    >
       {popup.replace && (
         <Input
           autoFocus
-          aria-label="Field path"
-          placeholder="Search fields"
+          aria-label={t('ed.popups.fieldPath', 'Field path')}
+          placeholder={t('ed.popups.searchFields', 'Search fields')}
           className="mb-1"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
@@ -430,7 +445,7 @@ function FieldPicker({ popup }: { popup: Extract<Popup, { kind: 'field' }> }) {
           }}
         />
       )}
-      <ul aria-label="Fields" className="max-h-60 overflow-auto">
+      <ul aria-label={t('ed.popups.fields', 'Fields')} className="max-h-60 overflow-auto">
         {items.map((path, i) => (
           <li key={path}>
             <button
@@ -449,7 +464,7 @@ function FieldPicker({ popup }: { popup: Extract<Popup, { kind: 'field' }> }) {
         ))}
         {items.length === 0 && (
           <li className="px-2 py-1 text-sm text-fg-muted">
-            Type a field name, such as customer.name
+            {t('ed.popups.typeAFieldName', 'Type a field name, such as customer.name')}
           </li>
         )}
       </ul>
@@ -527,7 +542,12 @@ function LinkEditor({ popup }: { popup: Extract<Popup, { kind: 'link' }> }) {
   const save = () => {
     const link = normalizeLink(url);
     if (!link) {
-      setProblem('Enter a web address, an email address, or # and a block ID.');
+      setProblem(
+        t(
+          'ed.popups.enterAWebAddress',
+          'Enter a web address, an email address, or # and a block ID.',
+        ),
+      );
       return;
     }
     const { block, from, to } = popup;
@@ -555,7 +575,7 @@ function LinkEditor({ popup }: { popup: Extract<Popup, { kind: 'link' }> }) {
     backToText();
   };
   return (
-    <Floating at={{ block: popup.block, offset: popup.from }} label="Link">
+    <Floating at={{ block: popup.block, offset: popup.from }} label={t('ed.popups.link', 'Link')}>
       <form
         className="flex w-72 flex-col gap-2 p-2"
         onSubmit={(event) => {
@@ -571,16 +591,16 @@ function LinkEditor({ popup }: { popup: Extract<Popup, { kind: 'link' }> }) {
       >
         {empty && (
           <Input
-            aria-label="Text"
-            placeholder="Text"
+            aria-label={t('ed.popups.text', 'Text')}
+            placeholder={t('ed.popups.text', 'Text')}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
         )}
         <Input
           autoFocus
-          aria-label="Link"
-          placeholder="Paste or type a link"
+          aria-label={t('ed.popups.link', 'Link')}
+          placeholder={t('ed.popups.pasteOrTypeA', 'Paste or type a link')}
           value={url}
           aria-invalid={problem ? true : undefined}
           onChange={(e) => {
@@ -595,10 +615,10 @@ function LinkEditor({ popup }: { popup: Extract<Popup, { kind: 'link' }> }) {
         )}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={cancel}>
-            Cancel
+            {t('ed.popups.cancel', 'Cancel')}
           </Button>
           <Button type="submit" size="sm">
-            Apply
+            {t('ed.popups.apply', 'Apply')}
           </Button>
         </div>
       </form>
@@ -618,7 +638,7 @@ function LinkCard() {
   const block = text.focus.block;
   const external = !link.startsWith('#');
   return (
-    <Floating at={{ block, offset: from }} label="Link">
+    <Floating at={{ block, offset: from }} label={t('ed.popups.link', 'Link')}>
       <div className="flex items-center gap-1 px-1">
         {external ? (
           <a
@@ -636,7 +656,7 @@ function LinkCard() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Edit link"
+          aria-label={t('ed.popups.editLink', 'Edit link')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
             useEditor.getState().setPopup({ kind: 'link', block, from, to, url: link })
@@ -647,7 +667,7 @@ function LinkCard() {
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Remove link"
+          aria-label={t('ed.popups.removeLink', 'Remove link')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => removeLink(block, from, to)}
         >
@@ -685,8 +705,18 @@ function FormulaPopup({ popup }: { popup: Extract<Popup, { kind: 'formula' }> })
     backToText();
   };
   return (
-    <Floating at={{ block: popup.block, offset: popup.at }} label="Formula" width={480}>
-      <Suspense fallback={<p className="p-2 text-sm text-fg-muted">Opening the formula editor…</p>}>
+    <Floating
+      at={{ block: popup.block, offset: popup.at }}
+      label={t('ed.popups.formula', 'Formula')}
+      width={480}
+    >
+      <Suspense
+        fallback={
+          <p className="p-2 text-sm text-fg-muted">
+            {t('ed.popups.openingTheFormulaEditor', 'Opening the formula editor…')}
+          </p>
+        }
+      >
         <FormulaEditor value={{ mode, latex: popup.latex }} onSave={save} onCancel={cancel} />
       </Suspense>
     </Floating>

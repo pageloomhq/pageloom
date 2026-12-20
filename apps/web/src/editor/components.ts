@@ -15,6 +15,7 @@ import {
 } from '@pageloom/core';
 import { create } from 'zustand';
 import type { PageBox } from '../engine/protocol';
+import { t } from '../i18n';
 import { announce } from './a11y';
 import { newId } from './catalog';
 import { useEditor } from './store';
@@ -84,7 +85,10 @@ export function withInstances(boxes: readonly PageBox[]): PageBox[] {
 }
 
 /** A free component name: `base`, else `base 2`, `base 3`… */
-export function freeName(template: TemplateDocument, base = 'Component'): string {
+export function freeName(
+  template: TemplateDocument,
+  base = t('ed.components.component', 'Component'),
+): string {
   const taken = new Set(Object.keys(template.components ?? {}));
   if (!taken.has(base)) return base;
   for (let n = 2; ; n++) if (!taken.has(`${base} ${n}`)) return `${base} ${n}`;
@@ -108,7 +112,7 @@ export function makeComponent(name: string): boolean {
   const ok = run((t) => createComponent(t, { name, ids, instanceId }));
   if (ok) {
     select(instanceId);
-    announce(`Made the component ${name}.`);
+    announce(t('ed.components.madeTheComponent', 'Made the component {name}.', { name }));
   }
   return ok;
 }
@@ -161,7 +165,9 @@ export function detachOne(id: string): boolean {
   const ok = run((t) => detachComponent(t, { id, newId: () => `${base}-${n++}` }));
   if (ok) {
     select(`${base}-0`);
-    announce('Detached: the copy no longer follows the component.');
+    announce(
+      t('ed.components.detachedTheCopyNo', 'Detached: the copy no longer follows the component.'),
+    );
   }
   return ok;
 }
@@ -172,7 +178,13 @@ export function enterComponent(name: string): void {
   setText(null);
   select(null);
   useComponentEdit.setState({ editing: name });
-  announce(`Editing the component ${name}. Every instance changes with it.`);
+  announce(
+    t(
+      'ed.components.editingTheComponentEvery',
+      'Editing the component {name}. Every instance changes with it.',
+      { name },
+    ),
+  );
 }
 
 export function leaveComponent(): void {
@@ -181,7 +193,7 @@ export function leaveComponent(): void {
   setText(null);
   select(null);
   useComponentEdit.setState({ editing: null });
-  announce('Back to the document.');
+  announce(t('ed.components.backToTheDocument', 'Back to the document.'));
 }
 
 /** Components by name with how many instances show them. */

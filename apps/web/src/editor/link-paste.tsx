@@ -13,6 +13,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { create } from 'zustand';
+import { t } from '../i18n';
 import { ApiError, assets } from '../lib/api';
 import { insertAsset, insertPictureSource, START_BOX } from './assets';
 import { pasteBlocks } from './clipboard';
@@ -113,8 +114,10 @@ export function LinkPasteDialog({ workspaceId }: { workspaceId: string }) {
       setBusy(false);
       setProblem(
         error instanceof ApiError
-          ? `The picture could not be copied: ${error.message}`
-          : 'The picture could not be copied.',
+          ? t('ed.linkPaste.thePictureCouldNot2', 'The picture could not be copied: {message}', {
+              message: error.message,
+            })
+          : t('ed.linkPaste.thePictureCouldNot', 'The picture could not be copied.'),
       );
     }
   };
@@ -132,20 +135,30 @@ export function LinkPasteDialog({ workspaceId }: { workspaceId: string }) {
     <Dialog open={url !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent onCloseAutoFocus={(event) => event.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Paste a picture link</DialogTitle>
+          <DialogTitle>{t('ed.linkPaste.pasteAPictureLink', 'Paste a picture link')}</DialogTitle>
           <DialogDescription className="break-all">{url}</DialogDescription>
         </DialogHeader>
         <ul className="grid gap-2 text-sm">
           <li>
-            <strong>Save a copy</strong>: the picture is copied into the asset library once. The
-            template no longer depends on the website.
+            <strong>{t('ed.linkPaste.saveACopy', 'Save a copy')}</strong>
+            {t(
+              'ed.linkPaste.thePictureIsCopied',
+              ': the picture is copied into the asset library once. The template no longer depends on the website.',
+            )}
           </li>
           <li>
-            <strong>Keep it linked</strong>: each PDF fetches the picture when it is made, so it
-            shows the latest version. A PDF never changes after it is made.
+            <strong>{t('ed.linkPaste.keepItLinked', 'Keep it linked')}</strong>
+            {t(
+              'ed.linkPaste.eachPdfFetchesThe',
+              ': each PDF fetches the picture when it is made, so it shows the latest version. A PDF never changes after it is made.',
+            )}
           </li>
         </ul>
-        {!secure && <p className="text-sm text-fg-muted">Only https links can be kept linked.</p>}
+        {!secure && (
+          <p className="text-sm text-fg-muted">
+            {t('ed.linkPaste.onlyHttpsLinksCan', 'Only https links can be kept linked.')}
+          </p>
+        )}
         {problem && (
           <p role="alert" className="text-sm text-danger">
             {problem}
@@ -153,13 +166,15 @@ export function LinkPasteDialog({ workspaceId }: { workspaceId: string }) {
         )}
         <DialogFooter>
           <Button variant="ghost" disabled={busy} onClick={asText}>
-            Paste as a link
+            {t('ed.linkPaste.pasteAsALink', 'Paste as a link')}
           </Button>
           <Button variant="outline" disabled={busy || !secure} onClick={keepLinked}>
-            Keep it linked
+            {t('ed.linkPaste.keepItLinked', 'Keep it linked')}
           </Button>
           <Button autoFocus disabled={busy} onClick={() => void saveCopy()}>
-            {busy ? 'Copying…' : 'Save a copy'}
+            {busy
+              ? t('ed.linkPaste.copying', 'Copying…')
+              : t('ed.linkPaste.saveACopy', 'Save a copy')}
           </Button>
         </DialogFooter>
       </DialogContent>
