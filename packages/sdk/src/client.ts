@@ -17,6 +17,8 @@ import type {
   Pin,
   Problem,
   Regression,
+  StarterDetail,
+  StarterSummary,
   TemplateDetail,
   TemplateJson,
   TemplateSummary,
@@ -298,8 +300,25 @@ class Templates extends Part {
     return this.client.call('GET', this.path(`/templates/${enc(templateId)}`), options);
   }
 
+  /** The starter templates a new template can begin from (adr/0163). */
+  starters(options: CallOptions = {}): Promise<StarterSummary[]> {
+    return this.client.call('GET', '/v1/starters', options);
+  }
+
+  /** One starter with its template, data schema and sample data. */
+  starter(starterId: string, options: CallOptions = {}): Promise<StarterDetail> {
+    return this.client.call('GET', `/v1/starters/${enc(starterId)}`, options);
+  }
+
+  /** A blank template, the one given, or a copy of a starter (`starter`, from `starters()`). */
   create(
-    input: { name: string; template?: TemplateJson; folder?: string; tags?: string[] },
+    input: {
+      name: string;
+      template?: TemplateJson;
+      starter?: string;
+      folder?: string;
+      tags?: string[];
+    },
     options: CallOptions = {},
   ): Promise<TemplateDetail> {
     return this.client.call('POST', this.path('/templates'), { ...options, json: input });

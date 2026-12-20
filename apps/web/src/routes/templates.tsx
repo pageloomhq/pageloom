@@ -20,9 +20,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { FileUp, Folder, FolderOpen, Pencil, Plus, Search } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ApiError, type TemplateSummary, templates } from '../lib/api';
 import { folderTree, parseTags, timeAgo } from '../lib/format';
+
+const StarterGallery = lazy(() => import('./starter-gallery'));
 
 /** Name, folder and tags of a new template or one being changed. */
 function TemplateForm({
@@ -31,14 +33,23 @@ function TemplateForm({
   pending,
   error,
   onSubmit,
+  nameHint,
 }: {
   initial: { name: string; folder: string; tags: string[] };
   submitLabel: string;
   pending: boolean;
   error: unknown;
   onSubmit(value: { name: string; folder: string; tags: string[] }): void;
+  /** A name to fill in while the user has not typed one of their own (a starter's). */
+  nameHint?: string;
 }) {
   const [name, setName] = useState(initial.name);
+  const lastHint = useRef(nameHint ?? '');
+  useEffect(() => {
+    if (nameHint === undefined) return;
+    setName((current) => (current === '' || current === lastHint.current ? nameHint : current));
+    lastHint.current = nameHint;
+  }, [nameHint]);
   const [folder, setFolder] = useState(initial.folder);
   const [tags, setTags] = useState(initial.tags.join(', '));
   const submit = (event: FormEvent) => {
@@ -107,14 +118,25 @@ function TemplateForm({
 
 function NewTemplateDialog({ workspaceId, folder }: { workspaceId: string; folder: string }) {
   const [open, setOpen] = useState(false);
+  /** `''` for a blank page. */
+  const [starter, setStarter] = useState('');
+  const [nameHint, setNameHint] = useState('');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const create = useMutation({
     mutationFn: (input: { name: string; folder: string; tags: string[] }) =>
-      templates.create(workspaceId, input),
+      templates.create(workspaceId, { ...input, ...(starter && { starter }) }),
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: ['templates', workspaceId] });
       setOpen(false);
+      // A starter is ready to change, so it opens in the designer.
+      if (starter) {
+        await navigate({
+          to: '/w/$workspaceId/templates/$templateId/edit',
+          params: { workspaceId, templateId: created.id },
+        });
+        return;
+      }
       await navigate({
         to: '/w/$workspaceId/templates/$templateId',
         params: { workspaceId, templateId: created.id },
@@ -122,18 +144,39 @@ function NewTemplateDialog({ workspaceId, folder }: { workspaceId: string; folde
     },
   });
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
+          setStarter('');
+          setNameHint('');
+        }
+      }}
+    >
       <Button onClick={() => setOpen(true)}>
         <Plus /> New template
       </Button>
-      <DialogContent>
+      <DialogContent className="max-h-[92dvh] max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New template</DialogTitle>
-          <DialogDescription>It starts as a blank A4 page.</DialogDescription>
+          <DialogDescription>
+            Start from a blank A4 page or from a starter with sample data you can change.
+          </DialogDescription>
         </DialogHeader>
+        <Suspense fallback={<p className="text-sm text-fg-muted">Loading starters…</p>}>
+          <StarterGallery
+            value={starter}
+            onChange={(id, name) => {
+              setStarter(id);
+              setNameHint(name);
+            }}
+          />
+        </Suspense>
         <TemplateForm
           initial={{ name: '', folder, tags: [] }}
-          submitLabel="Create"
+          nameHint={nameHint}
+          submitLabel={starter ? 'Create and open' : 'Create'}
           pending={create.isPending}
           error={create.error}
           onSubmit={(value) => create.mutate(value)}

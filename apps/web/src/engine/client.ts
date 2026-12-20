@@ -57,6 +57,13 @@ export interface EngineClient {
     pages: number[],
     scale: number,
   ): Promise<{ pages: ComparedPage[]; ms: number }>;
+  /** One page (from 1) of a template as it prints, with its page count; the latest layout stays. */
+  thumbnail(
+    template: unknown,
+    data: JsonValue,
+    page: number,
+    scale: number,
+  ): Promise<{ bitmap: ImageBitmap | null; pages: number; ms: number }>;
   /** The formula editor's drawing of a math tree, with its caret marks (adr/0159). */
   formula(
     tree: MathRow,
@@ -206,6 +213,16 @@ export function createEngineClient(
         scale,
       } as never);
       return { pages: reply.pages, ms: reply.ms };
+    },
+    async thumbnail(template, data, page, scale) {
+      const reply = await send<'thumbnail'>({
+        kind: 'thumbnail',
+        template,
+        data,
+        page,
+        scale,
+      } as never);
+      return { bitmap: reply.bitmap, pages: reply.pages, ms: reply.ms };
     },
     async formula(tree, size, display, scale) {
       const {

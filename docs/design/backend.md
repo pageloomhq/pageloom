@@ -17,6 +17,7 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/templates/:id/generate` | One PDF now, streamed (adr/0135); signed link with jobs |
 | `POST /v1/workspaces/:w/html/render` | Raw HTML with the native renderer; `/html/validate` dry run; HTML templates (`kind: 'html'`) generate like any template (adr/0145) |
 | `POST /v1/workspaces/:w/templates/import` | HTML, pdfme or PDF form (adr/0146); bundles later |
+| `GET /v1/starters`, `GET /v1/starters/:id` | Starter templates, public; `starter` on create copies one (adr/0163) |
 | `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/workspaces/:w/assets` | Upload an image (`/import` copies one from a link); list, content by variant, soft delete (adr/0142); payload images and `maxDpi` prepared before each render (adr/0143); PDFs for section backgrounds (adr/0146) |
 | `POST /v1/workspaces/:w/webhooks` | Endpoints for job, template and credit events (key events with keys); signed, retried 3 days, replay (adr/0140) |

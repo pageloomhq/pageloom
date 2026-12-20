@@ -1578,8 +1578,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -1830,6 +1833,11 @@
                       "^(.*)$": {}
                     }
                   },
+                  "starter": {
+                    "maxLength": 60,
+                    "description": "Starts from this starter (`GET /v1/starters`).",
+                    "type": "string"
+                  },
                   "folder": {
                     "maxLength": 300,
                     "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
@@ -1869,6 +1877,11 @@
                       "^(.*)$": {}
                     }
                   },
+                  "starter": {
+                    "maxLength": 60,
+                    "description": "Starts from this starter (`GET /v1/starters`).",
+                    "type": "string"
+                  },
                   "folder": {
                     "maxLength": 300,
                     "pattern": "^$|^[^/\\x00-\\x1f]{1,60}(/[^/\\x00-\\x1f]{1,60}){0,4}$",
@@ -1907,6 +1920,11 @@
                     "patternProperties": {
                       "^(.*)$": {}
                     }
+                  },
+                  "starter": {
+                    "maxLength": 60,
+                    "description": "Starts from this starter (`GET /v1/starters`).",
+                    "type": "string"
                   },
                   "folder": {
                     "maxLength": 300,
@@ -2128,8 +2146,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -2565,8 +2586,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -3059,8 +3083,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -3479,8 +3506,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -3868,8 +3898,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -4221,8 +4254,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -4598,8 +4634,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -4921,8 +4960,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -5330,8 +5372,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -5662,8 +5707,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -6051,8 +6099,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -6629,8 +6680,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -7120,8 +7174,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -7842,8 +7899,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -8818,8 +8878,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -9357,8 +9420,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -9903,8 +9969,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -27267,8 +27336,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "PIN_ONE",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -27479,6 +27551,363 @@
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdTemplatesImport"
+      }
+    },
+    "/v1/starters": {
+      "get": {
+        "tags": [
+          "Starters"
+        ],
+        "security": [],
+        "description": "Starter templates to begin a new template from (adr/0163).",
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name",
+                      "description",
+                      "category",
+                      "tags",
+                      "page"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": "string"
+                      },
+                      "category": {
+                        "type": "string"
+                      },
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "page": {
+                        "type": "object",
+                        "required": [
+                          "width",
+                          "height"
+                        ],
+                        "properties": {
+                          "width": {
+                            "type": "number"
+                          },
+                          "height": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "STARTER_NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1Starters"
+      }
+    },
+    "/v1/starters/{starterId}": {
+      "get": {
+        "tags": [
+          "Starters"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "starterId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "description",
+                    "category",
+                    "tags",
+                    "page",
+                    "template"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "page": {
+                      "type": "object",
+                      "required": [
+                        "width",
+                        "height"
+                      ],
+                      "properties": {
+                        "width": {
+                          "type": "number"
+                        },
+                        "height": {
+                          "type": "number"
+                        }
+                      }
+                    },
+                    "template": {
+                      "description": "The starter as model v2 JSON, with its data schema and sample data.",
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "STARTER_NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1StartersByStarterId"
       }
     },
     "/api/auth/sign-in/social": {

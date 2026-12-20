@@ -56,6 +56,10 @@ export const TemplateDetail = t.Composite([
 export const NewTemplate = t.Object({
   name: t.String({ minLength: 1, maxLength: 200 }),
   template: t.Optional(TemplateJson),
+  /** A starter's ID (`GET /v1/starters`) to copy, in place of `template` (adr/0163). */
+  starter: t.Optional(
+    t.String({ maxLength: 60, description: 'Starts from this starter (`GET /v1/starters`).' }),
+  ),
   folder: t.Optional(Folder),
   tags: t.Optional(Tags),
 });
@@ -145,4 +149,5 @@ export const TemplateError = errors({
   NOTHING_TO_ROLL_BACK: [409, 'This environment has no earlier version to go back to.'],
   TEMPLATE_CANNOT_RENDER: [409, 'This engine cannot render this version.'],
   PIN_ONE: [400, 'Give either environment or version.'],
+  ONE_SOURCE: [400, 'Give either template or starter, not both.'],
 });
