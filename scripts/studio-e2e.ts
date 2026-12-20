@@ -3738,6 +3738,44 @@ try {
     },
   );
 
+  await journey(
+    'asks the assistant for a heading, taps a suggestion, and undoes it in one step',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Assisted memo' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.getByRole('tab', { name: 'Assistant' }).click();
+      const message = page.getByRole('textbox', { name: 'Message to the assistant' });
+      await message.fill('make it nicer');
+      await message.press('Enter');
+      // The mock model does not understand, so it asks with choices to tap.
+      await page.getByRole('button', { name: 'Add a heading "Overview"' }).click();
+      await expectVisible(page, 'Added the heading "Overview".');
+      await page.getByRole('tab', { name: 'Outline' }).click();
+      await page.getByRole('button', { name: 'Heading: Overview' }).waitFor();
+      await axeOn(page, 'section[aria-label="Assistant"]', 'assistant panel');
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.getByRole('button', { name: 'Heading: Overview' }).waitFor({ state: 'detached' });
+      await page.getByRole('tab', { name: 'Assistant' }).click();
+      await message.fill('remove block nowhere');
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expectVisible(page, /I could not make that change/);
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

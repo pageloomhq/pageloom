@@ -43,6 +43,24 @@ export class ApiError extends Error {
 
 type Query = Record<string, string | number | undefined>;
 
+export interface AssistantMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AssistantRequest {
+  draft: unknown;
+  messages: AssistantMessage[];
+  selection?: string[];
+}
+
+export interface AssistantReply {
+  reply: string;
+  commands: { command: string; args: unknown }[];
+  choices: string[];
+  steps: number;
+}
+
 export async function api<T>(
   path: string,
   init: { method?: string; body?: unknown; query?: Query } = {},
@@ -181,6 +199,9 @@ export const templates = {
       method: 'POST',
       ...(acceptBreaking && { body: { acceptBreaking } }),
     }),
+  /** One turn of the template assistant (adr/0171): commands come back for the studio to apply. */
+  assistant: (workspaceId: string, templateId: string, body: AssistantRequest) =>
+    api<AssistantReply>(`${tpl(workspaceId, templateId)}/assistant`, { method: 'POST', body }),
   /** The draft against the latest published version, set by set (adr/0162). */
   regression: (workspaceId: string, templateId: string) =>
     api<Regression>(`${tpl(workspaceId, templateId)}/regression`, { method: 'POST', body: {} }),
