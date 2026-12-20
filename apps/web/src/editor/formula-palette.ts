@@ -130,3 +130,85 @@ export const MATRIX_STYLES: { kind: MatrixKind; label: string; name: string }[] 
   { kind: 'matrix', label: 'None', name: 'No brackets' },
   { kind: 'cases', label: 'Cases', name: 'Cases' },
 ];
+
+/** Chemistry keys insert mhchem source at the caret (section 7.3; spec 14.4). */
+export interface ChemKey {
+  label: string;
+  title: string;
+  insert: string;
+}
+
+export interface ChemTab {
+  name: string;
+  keys: ChemKey[];
+  /** The Elements tab shows the periodic table instead of keys. */
+  periodic?: boolean;
+}
+
+export const CHEM_PALETTE: ChemTab[] = [
+  {
+    name: 'Reactions',
+    keys: [
+      { label: '→', title: 'Reaction arrow (->)', insert: ' -> ' },
+      { label: '⇌', title: 'Equilibrium (<=>)', insert: ' <=> ' },
+      { label: '←', title: 'Reverse arrow (<-)', insert: ' <- ' },
+      { label: '+', title: 'Plus', insert: ' + ' },
+      {
+        label: 'Δ→Pt',
+        title: 'Arrow with conditions above and below (->[above][below])',
+        insert: ' ->[\\Delta][Pt] ',
+      },
+      {
+        label: 'Fe⇌',
+        title: 'Equilibrium with conditions (<=>[above][below])',
+        insert: ' <=>[Fe][450 °C] ',
+      },
+      { label: '↑', title: 'Gas given off ( ^ )', insert: ' ^ ' },
+      { label: '↓', title: 'Precipitate ( v )', insert: ' v ' },
+      { label: '·', title: 'Hydrate dot (*)', insert: '*' },
+    ],
+  },
+  {
+    name: 'Charges',
+    keys: [
+      { label: 'X⁺', title: 'Charge + (^+)', insert: '^+' },
+      { label: 'X⁻', title: 'Charge − (^-)', insert: '^-' },
+      { label: 'X²⁺', title: 'Charge 2+ (^{2+})', insert: '^{2+}' },
+      { label: 'X²⁻', title: 'Charge 2− (^{2-})', insert: '^{2-}' },
+      { label: 'X³⁺', title: 'Charge 3+ (^{3+})', insert: '^{3+}' },
+      { label: 'Feᴵᴵᴵ', title: 'Oxidation state in Roman numerals (^{III})', insert: '^{III}' },
+      { label: '¹⁴C', title: 'Isotope (^{14}_{6}C)', insert: '^{14}_{6}' },
+    ],
+  },
+  {
+    name: 'States',
+    keys: [
+      { label: '(s)', title: 'Solid', insert: '(s)' },
+      { label: '(l)', title: 'Liquid', insert: '(l)' },
+      { label: '(g)', title: 'Gas', insert: '(g)' },
+      { label: '(aq)', title: 'Aqueous', insert: '(aq)' },
+    ],
+  },
+  {
+    name: 'Electrons',
+    keys: [
+      { label: '1s²', title: 'Orbital 1s² (1s^2)', insert: '1s^2 ' },
+      { label: '2s²', title: 'Orbital 2s² (2s^2)', insert: '2s^2 ' },
+      { label: '2p⁶', title: 'Orbital 2p⁶ (2p^6)', insert: '2p^6 ' },
+      { label: '3s²', title: 'Orbital 3s² (3s^2)', insert: '3s^2 ' },
+      { label: '3p⁶', title: 'Orbital 3p⁶ (3p^6)', insert: '3p^6 ' },
+      { label: '3d¹⁰', title: 'Orbital 3d¹⁰ (3d^{10})', insert: '3d^{10} ' },
+      { label: '4s²', title: 'Orbital 4s² (4s^2)', insert: '4s^2 ' },
+      { label: 'e⁻', title: 'Electron (e-)', insert: 'e-' },
+    ],
+  },
+  { name: 'Elements', keys: [], periodic: true },
+  {
+    name: 'Common',
+    keys: ['H2O', 'CO2', 'O2', 'H2', 'NaCl', 'H2SO4', 'NH3', 'CH4', 'HCl', 'NaOH'].map((f) => ({
+      label: [...f].map((c) => (c >= '0' && c <= '9' ? '₀₁₂₃₄₅₆₇₈₉'[Number(c)] : c)).join(''),
+      title: f,
+      insert: f,
+    })),
+  },
+];

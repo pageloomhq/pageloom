@@ -3,6 +3,7 @@
 // to core's pure commands (each one undo step), and draws the caret, selection and empty slots over the
 // drawing. A live region speaks the current slot and a hidden MathML mirror reads the whole formula.
 import {
+  chemTokens,
   type MathEdit,
   type MathRow,
   type MatrixKind,
@@ -11,6 +12,7 @@ import {
   serializeLatex,
   speakMath,
   updateBlock,
+  walkTemplate,
 } from '@pageloom/core';
 import { mathToMathml } from '@pageloom/engine';
 import {
@@ -38,13 +40,17 @@ import { getEngine } from '../engine/shared';
 import {
   blockById,
   caretMark,
+  chemStep,
+  ELEMENTS,
+  elementCell,
+  elementNear,
   type FormulaMark,
   hitFormula,
   keyPath,
   pathKey,
   rowBox,
 } from './formula-model';
-import { MATH_PALETTE, MATRIX_STYLES, type PaletteAction } from './formula-palette';
+import { CHEM_PALETTE, MATH_PALETTE, MATRIX_STYLES, type PaletteAction } from './formula-palette';
 import { CSS_PX_PER_PT } from './geometry';
 import { useEditor } from './store';
 
@@ -68,6 +74,42 @@ const MOST_UNDO = 200;
 function treeOf(latex: string): MathRow | undefined {
   const parsed = parseLatex(latex);
   return parsed.ok ? parsed.tree : undefined;
+}
+
+/** The `<math>` element in pasted text (Word may write it as `<mml:math>`), or undefined. */
+function mathmlIn(text: string): string | undefined {
+  const plain = text
+    .replaceAll('<mml:', '<')
+    .replaceAll('</mml:', '</')
+    .replaceAll('<m:', '<')
+    .replaceAll('</m:', '</');
+  const start = plain.indexOf('<math');
+  const end = plain.lastIndexOf('</math>');
+  return start >= 0 && end > start ? plain.slice(start, end + 7) : undefined;
+}
+
+/** MathML read by the HTML importer (loaded on first use), as LaTeX; undefined when it can't be read. */
+async function latexOfMathml(text: string): Promise<string | undefined> {
+  const math = mathmlIn(text);
+  if (!math) return undefined;
+  const { htmlToTemplate } = await import('./html-paste');
+  const { template, unsupported } = htmlToTemplate(
+    `<!DOCTYPE html><html><body><p>${math}</p></body></html>`,
+  );
+  if (unsupported.some((item) => item.startsWith('MathML'))) return undefined;
+  let latex: string | undefined;
+  walkTemplate(template, (node) => {
+    if (latex !== undefined) return;
+    if (node.kind === 'Block' && node.value.t === 'formula')
+      latex = (node.value as { latex: string }).latex;
+    if (node.kind === 'Block' && 'runs' in node.value) {
+      const run = (node.value as { runs: { r: string; latex?: string }[] }).runs.find(
+        (r) => r.r === 'formula',
+      );
+      if (run?.latex !== undefined) latex = run.latex;
+    }
+  });
+  return latex;
 }
 
 /** The size picker remembers its last choice while the studio is open. */
@@ -290,6 +332,19 @@ export function FormulaEditor({
   const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const text = event.clipboardData.getData('text/plain').trim();
+    // MathML, from another editor or from Word ("Copy MathML to the clipboard as plain text").
+    const mathml =
+      event.clipboardData.getData('application/mathml+xml') ||
+      [event.clipboardData.getData('text/html'), text].find((t) => mathmlIn(t) !== undefined) ||
+      '';
+    if (mathmlIn(mathml) !== undefined) {
+      void latexOfMathml(mathml).then((latex) => {
+        const pasted = latex === undefined ? undefined : m.insertLatex(edit, latex);
+        if (!pasted || pasted.error) setNotice('Could not read that MathML formula.');
+        else apply(() => pasted.edit);
+      });
+      return;
+    }
     if (!text) return;
     // Text copied from a document often keeps its $…$ or $$…$$.
     let from = 0;
@@ -344,24 +399,7 @@ export function FormulaEditor({
         ))}
       </div>
       {mode === 'chem' ? (
-        <Input
-          // biome-ignore lint/a11y/noAutofocus: the editor opens to be typed in.
-          autoFocus
-          aria-label="Chemistry"
-          className="font-mono"
-          placeholder="2H2 + O2 -> 2H2O"
-          value={chem}
-          onChange={(event) => setChem(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              save();
-            } else if (event.key === 'Escape') {
-              event.preventDefault();
-              onCancel();
-            }
-          }}
-        />
+        <ChemEditor value={chem} onChange={setChem} onSave={save} onCancel={onCancel} />
       ) : (
         <>
           <Palette onAction={runAction} />
@@ -756,5 +794,268 @@ export function FormulaBlockDialog() {
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Chemistry mode (4.9d; spec 7.2): the mhchem source in a line, the caret stepping over formatted tokens
+ * (an arrow with its conditions is one step), the formula drawn by the engine below, and the chemistry
+ * palette with the periodic table.
+ */
+function ChemEditor({
+  value,
+  onChange,
+  onSave,
+  onCancel,
+}: {
+  value: string;
+  onChange(value: string): void;
+  onSave(): void;
+  onCancel(): void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const statusId = useId();
+  const caret = useRef<number | null>(null);
+  const history = useRef<{ past: string[]; future: string[] }>({ past: [], future: [] });
+  const [drawing, setDrawing] = useState<{ url: string; width: number; height: number } | null>(
+    null,
+  );
+  const parsed = useMemo(() => chemTokens(value), [value]);
+  const spoken = useMemo(
+    () => (parsed.ok && value.trim() ? speakMath({ items: [{ t: 'ce', text: value }] }) : ''),
+    [parsed, value],
+  );
+
+  const change = (next: string, at: number) => {
+    if (next === value) return;
+    history.current = { past: [...history.current.past.slice(-MOST_UNDO + 1), value], future: [] };
+    caret.current = at;
+    onChange(next);
+  };
+  useEffect(() => {
+    const at = caret.current;
+    if (at === null || !input.current) return;
+    caret.current = null;
+    input.current.setSelectionRange(at, at);
+  });
+
+  // The engine's drawing of the formula, when it reads.
+  const requested = useRef(0);
+  useEffect(() => {
+    if (!parsed.ok || !value.trim()) {
+      setDrawing(null);
+      return;
+    }
+    const ask = ++requested.current;
+    const scale = Math.max(1, window.devicePixelRatio || 1) * CSS_PX_PER_PT;
+    getEngine()
+      .formula({ items: [{ t: 'ce', text: value }] }, SIZE, true, scale)
+      .then(async (drawn) => {
+        const canvas = new OffscreenCanvas(drawn.bitmap.width, drawn.bitmap.height);
+        canvas.getContext('2d')?.drawImage(drawn.bitmap, 0, 0);
+        drawn.bitmap.close();
+        const blob = await canvas.convertToBlob();
+        if (ask !== requested.current) return;
+        setDrawing((old) => {
+          if (old) URL.revokeObjectURL(old.url);
+          return { url: URL.createObjectURL(blob), width: drawn.width, height: drawn.height };
+        });
+      })
+      .catch(() => {});
+  }, [parsed, value]);
+
+  const insert = (text: string) => {
+    const el = input.current;
+    const from = el?.selectionStart ?? value.length;
+    const to = el?.selectionEnd ?? value.length;
+    change(value.slice(0, from) + text + value.slice(to), from + text.length);
+    el?.focus();
+  };
+
+  const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    const el = event.currentTarget;
+    const from = el.selectionStart ?? 0;
+    const to = el.selectionEnd ?? 0;
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key;
+    if (key === 'Enter') {
+      event.preventDefault();
+      onSave();
+    } else if (key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    } else if (mod && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
+      event.preventDefault();
+      const h = history.current;
+      if (key.toLowerCase() === 'z' && !event.shiftKey) {
+        const before = h.past.at(-1);
+        if (before === undefined) return;
+        history.current = { past: h.past.slice(0, -1), future: [value, ...h.future] };
+        caret.current = before.length;
+        onChange(before);
+      } else {
+        const [after, ...rest] = h.future;
+        if (after === undefined) return;
+        history.current = { past: [...h.past, value], future: rest };
+        caret.current = after.length;
+        onChange(after);
+      }
+    } else if (!mod && !event.shiftKey && from === to) {
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        event.preventDefault();
+        const at = chemStep(value, from, key === 'ArrowLeft' ? -1 : 1);
+        el.setSelectionRange(at, at);
+      } else if (key === 'Backspace' && from > 0) {
+        event.preventDefault();
+        const start = chemStep(value, from, -1);
+        change(value.slice(0, start) + value.slice(from), start);
+      } else if (key === 'Delete' && from < value.length) {
+        event.preventDefault();
+        const end = chemStep(value, from, 1);
+        change(value.slice(0, from) + value.slice(end), from);
+      }
+    }
+  };
+
+  return (
+    <div className="grid gap-2">
+      <ChemPalette onInsert={insert} />
+      <Input
+        ref={input}
+        // biome-ignore lint/a11y/noAutofocus: the editor opens to be typed in.
+        autoFocus
+        aria-label="Chemistry"
+        aria-describedby={statusId}
+        className="font-mono"
+        placeholder="2H2 + O2 -> 2H2O"
+        value={value}
+        spellCheck={false}
+        onChange={(event) => {
+          const el = event.target;
+          change(el.value, el.selectionStart ?? el.value.length);
+        }}
+        onKeyDown={onKey}
+      />
+      <div
+        className="flex min-h-16 items-center justify-center rounded-md border bg-white p-1"
+        data-chem-preview
+      >
+        {drawing && (
+          <img
+            src={drawing.url}
+            alt={spoken}
+            style={{ width: drawing.width * CSS_PX_PER_PT, height: drawing.height * CSS_PX_PER_PT }}
+          />
+        )}
+      </div>
+      <p id={statusId} className="text-sm text-fg-muted" data-formula-status>
+        {parsed.ok
+          ? 'Chemistry formula'
+          : `At ${parsed.error.position + 1}: ${parsed.error.message}`}
+      </p>
+      <p className="sr-only" aria-live="polite">
+        {spoken}
+      </p>
+    </div>
+  );
+}
+
+function ChemPalette({ onInsert }: { onInsert(text: string): void }) {
+  const [tab, setTab] = useState(0);
+  const current = CHEM_PALETTE[tab];
+  return (
+    <div className="grid gap-1" data-formula-palette>
+      <div role="tablist" aria-label="Chemistry palette" className="flex flex-wrap gap-1">
+        {CHEM_PALETTE.map((t, i) => (
+          <button
+            key={t.name}
+            type="button"
+            role="tab"
+            aria-selected={i === tab}
+            className={cn(
+              'rounded px-2 py-0.5 text-xs',
+              i === tab ? 'bg-secondary font-medium' : 'text-fg-muted hover:bg-muted',
+            )}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setTab(i)}
+          >
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={current?.name} className="flex flex-wrap gap-1">
+        {current?.periodic ? (
+          <PeriodicTable onPick={onInsert} />
+        ) : (
+          current?.keys.map((key) => (
+            <button
+              key={key.title}
+              type="button"
+              title={key.title}
+              aria-label={`${key.label}, ${key.title}`}
+              className="h-8 min-w-8 rounded border bg-surface px-1.5 text-sm hover:bg-muted"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => onInsert(key.insert)}
+            >
+              {key.label}
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The periodic table picker (spec 14.4): one Tab stop, arrow keys move by cell, Enter inserts. */
+function PeriodicTable({ onPick }: { onPick(symbol: string): void }) {
+  const [active, setActive] = useState(1);
+  const cells = useRef(new Map<number, HTMLButtonElement>());
+  const move = (z: number) => {
+    setActive(z);
+    cells.current.get(z)?.focus();
+  };
+  return (
+    <fieldset
+      aria-label="Periodic table"
+      className="grid gap-px text-[10px] leading-none"
+      style={{ gridTemplateColumns: 'repeat(18, 1.45rem)' }}
+      data-periodic-table
+    >
+      {ELEMENTS.map((symbol, i) => {
+        const z = i + 1;
+        const [row, col] = elementCell(z);
+        return (
+          <button
+            key={symbol}
+            ref={(node) => {
+              if (node) cells.current.set(z, node);
+              else cells.current.delete(z);
+            }}
+            type="button"
+            tabIndex={z === active ? 0 : -1}
+            title={`${symbol}, atomic number ${z}`}
+            aria-label={`${symbol}, ${z}`}
+            className="flex h-6 flex-col items-center justify-center rounded-sm border bg-surface hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ gridRow: row, gridColumn: col }}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onPick(symbol)}
+            onKeyDown={(event) => {
+              const step = {
+                ArrowLeft: [0, -1],
+                ArrowRight: [0, 1],
+                ArrowUp: [-1, 0],
+                ArrowDown: [1, 0],
+              }[event.key];
+              if (!step) return;
+              event.preventDefault();
+              move(elementNear(z, step[0] as number, step[1] as number));
+            }}
+          >
+            {symbol}
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
