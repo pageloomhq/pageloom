@@ -5,6 +5,7 @@ import { creditLedger, organization, usageEvent, workspaceSettings } from '@page
 import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction, withTenant } from 'temenos';
 import { audit } from '../../common/audit';
+import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import type { Credits, UsageEntry } from './credits.schema';
@@ -53,6 +54,9 @@ export interface Held {
   charged: boolean;
 }
 
+/** Credits are spent only in the cloud; self-hosted, usage is counted but nothing is debited (adr/0190). */
+const metered = () => env.DEPLOYMENT_MODE === 'cloud';
+
 export const creditsService = {
   /** Credits left in the current workspace. */
   balance(): Promise<number> {
@@ -61,6 +65,7 @@ export const creditsService = {
 
   /** Refuses with 402 when the workspace has fewer than `credits` (at least 1) left. */
   async require(credits: number): Promise<void> {
+    if (!metered()) return;
     const balance = await this.balance();
     if (balance < Math.max(credits, 1)) {
       throw CreditsError.CREDITS_EXHAUSTED(undefined, {
@@ -75,6 +80,7 @@ export const creditsService = {
    * cannot overdraw it (adr/0150). The lock holds until that transaction ends.
    */
   async reserve(credits: number, unfinished: () => Promise<number>): Promise<void> {
+    if (!metered()) return;
     await lockCredits();
     const needed = Math.max(credits, 1) + (await unfinished());
     const balance = await sumBalance();
@@ -90,6 +96,8 @@ export const creditsService = {
    */
   hold(charge: Charge, options: { keyPrefix?: string | undefined } = {}): Promise<Held> {
     const credits = charge.pages * (charge.weight ?? 1);
+    // Self-hosted deployments pay by licence: nothing is held, so a refund finds nothing.
+    if (!metered()) return Promise.resolve({ source: charge.source, charged: false });
     return transaction(async () => {
       await lockCredits();
       // The key was used before for another request: refused, never a free replay (adr/0150).
@@ -183,7 +191,7 @@ export const creditsService = {
         })
         .onConflictDoNothing()
         .returning({ id: usageEvent.id });
-      if (!usage || !options.debit || credits === 0) return;
+      if (!usage || !options.debit || credits === 0 || !metered()) return;
       const balance = await sumBalance();
       const debited = await db
         .insert(creditLedger)

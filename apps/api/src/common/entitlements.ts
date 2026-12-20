@@ -1,8 +1,10 @@
 // What each plan may do (adr/0138; docs/design/backend.md, "Business model"). In the cloud a
-// workspace's plan is in `workspace_settings.plan`; self-hosted licences come later.
+// workspace's plan is in `workspace_settings.plan`; self-hosted, every workspace has the licence's
+// plan (adr/0190).
 import { workspaceSettings } from '@pageloom/db';
 import { transaction, withTenant } from 'temenos';
 import { db } from '../database/db';
+import { licencePlan } from './licence';
 
 export const PLANS = ['free', 'starter', 'pro', 'business', 'enterprise'] as const;
 export type Plan = (typeof PLANS)[number];
@@ -37,7 +39,9 @@ const RULES: Readonly<Record<Plan, PlanRules>> = {
 };
 
 /** The workspace's plan; `free` when it has none yet. */
-export function planOf(workspaceId: string): Promise<Plan> {
+export async function planOf(workspaceId: string): Promise<Plan> {
+  const licensed = await licencePlan();
+  if (licensed) return licensed;
   return withTenant(workspaceId, () =>
     transaction(async () => {
       const [row] = await db.select({ plan: workspaceSettings.plan }).from(workspaceSettings);

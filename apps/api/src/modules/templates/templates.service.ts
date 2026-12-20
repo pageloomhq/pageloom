@@ -16,6 +16,7 @@ import { NotFoundException, type Static, transaction } from 'temenos';
 import { approvedRequest, markPublished } from '../../common/approval-gate';
 import { audit } from '../../common/audit';
 import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
+import { assertEditable } from '../../common/licence';
 import { db } from '../../database/db';
 import { checkDesign, designCheckService } from '../design-check/design-check.service';
 import { schemaChanges } from '../regression/regression.service';
@@ -213,6 +214,7 @@ export const templatesService = {
     userId: string,
     input: Static<typeof NewTemplate>,
   ): Promise<Static<typeof TemplateDetail>> {
+    await assertEditable();
     if (input.template !== undefined && input.starter !== undefined)
       throw TemplateError.ONE_SOURCE();
     const doc =
@@ -251,6 +253,7 @@ export const templatesService = {
     templateId: string,
     input: Static<typeof TemplateUpdate>,
   ): Promise<Static<typeof TemplateSummary>> {
+    await assertEditable();
     return transaction(async () => {
       const before = await row(templateId);
       const next = {
@@ -297,6 +300,7 @@ export const templatesService = {
     templateId: string,
     input: { template: Record<string, unknown>; revision: number },
   ): Promise<Static<typeof DraftSaved>> {
+    await assertEditable();
     const doc = checked(input.template);
     return transaction(async () => {
       const [saved] = await db
@@ -331,6 +335,7 @@ export const templatesService = {
     userId: string,
     { acceptBreaking = false }: { acceptBreaking?: boolean } = {},
   ): Promise<Static<typeof VersionSummary>> {
+    await assertEditable();
     // The design check lays the draft out with its sample data, outside the transaction (adr/0161). Its
     // errors stop publishing; a draft that cannot be laid out with its sample data is not judged.
     const [checkedDraft, settings] = await Promise.all([

@@ -259,6 +259,7 @@ export const billingService = {
     workspaceId: string,
     body: Static<typeof CheckoutBody>,
   ): Promise<Static<typeof CheckoutEntry>> {
+    if (env.DEPLOYMENT_MODE === 'self-hosted') throw BillingError.PLAN_BY_LICENCE();
     const prepared = await transaction(async () => {
       const [account] = await db.select().from(billingAccount);
       if (!account) throw BillingError.BILLING_ACCOUNT_NEEDED();

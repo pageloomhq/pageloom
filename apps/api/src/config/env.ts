@@ -72,4 +72,14 @@ export const env = defineEnv({
    * `@temenosjs/anthropic` replaces it then.
    */
   AI: t.Union([t.Literal('mock')], { default: 'mock' }),
+  /**
+   * `cloud`: plans come from billing. `self-hosted`: every workspace has the plan of the signed
+   * licence in `LICENCE`, checked offline at start (adr/0190); without one, Free.
+   */
+  DEPLOYMENT_MODE: t.Union([t.Literal('cloud'), t.Literal('self-hosted')], { default: 'cloud' }),
+  /**
+   * The licence text (`pageloom-licence-1....`), or a mounted file through `LICENCE_FILE` with
+   * `LICENCE` unset. Restart after replacing it.
+   */
+  LICENCE: t.Optional(t.String()),
 });

@@ -20746,6 +20746,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
@@ -21125,6 +21126,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
@@ -21614,6 +21616,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
@@ -21929,6 +21932,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
@@ -22236,6 +22240,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
@@ -22732,6 +22737,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
@@ -23228,6 +23234,7 @@
                         "BILLING_ACCOUNT_NEEDED",
                         "ALREADY_ON_PLAN",
                         "PLAN_BY_CONTRACT",
+                        "PLAN_BY_LICENCE",
                         "CURRENCY_LOCKED",
                         "NOTHING_TO_RENEW"
                       ]
