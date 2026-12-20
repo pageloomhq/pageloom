@@ -1,5 +1,6 @@
-// The left panel (docs/design/editor.md, "Panels and tools"): Add, Outline and Data.
+// The left panel (docs/design/editor.md, "Panels and tools"): Add, Outline, Data and Assets.
 import {
+  type Block,
   deleteText,
   insertBlock,
   insertField,
@@ -10,6 +11,7 @@ import {
 import { Button, cn, Tabs, TabsContent, TabsList, TabsTrigger } from '@pageloom/ui';
 import { useMemo } from 'react';
 import { focusText } from './a11y';
+import { AssetsPanel } from './assets-panel';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
 import { CalculationsEditor, SampleEditor, SchemaEditor } from './data-panel';
 import { modelText } from './find';
@@ -33,21 +35,31 @@ function flowPosition(
 }
 
 function addBlock(kind: BlockKind) {
-  const { template, mode, selection, section, run, select } = useEditor.getState();
+  const { template } = useEditor.getState();
   if (!template || !kind.create) return;
+  placeBlock(kind.create(newId(template)), kind.size, FLOW_ONLY.has(kind.id));
+}
+
+/**
+ * Puts a new block where the editor is: in design mode on the selected (or the section's) canvas at
+ * `size`, else after the selected block or at the end of the section. Selects it; false if it could
+ * not be placed.
+ */
+export function placeBlock(block: Block, size: { w: number; h: number }, flowOnly = false) {
+  const { template, mode, selection, section, run, select } = useEditor.getState();
+  if (!template) return false;
   const tree = buildTree(template);
   const sectionIndex = Math.max(
     0,
     template.sections.findIndex((s) => s.id === section),
   );
-  const id = newId(template);
-  const block = kind.create(id);
-  if (mode === 'design' && !FLOW_ONLY.has(kind.id)) {
+  const id = block.id;
+  if (mode === 'design' && !flowOnly) {
     const place = selection ? tree.places.get(selection) : undefined;
     const canvas = place?.canvas ?? sectionCanvas(template, place?.section ?? sectionIndex);
     if (!canvas) {
       useEditor.setState({ problem: 'This section has no design canvas yet. Add one first.' });
-      return;
+      return false;
     }
     const items =
       (
@@ -64,18 +76,20 @@ function addBlock(kind: BlockKind) {
         frame: {
           x: margins.left + step,
           y: margins.top + step,
-          w: kind.size.w,
-          h: kind.size.h,
+          w: size.w,
+          h: size.h,
           rotation: 0,
         },
       }),
     );
     if (ok) select(id);
-    return;
+    return ok;
   }
-  if (run((t) => insertBlock(t, { block, at: flowPosition(t, tree, selection, sectionIndex) }))) {
-    select(id);
-  }
+  const ok = run((t) =>
+    insertBlock(t, { block, at: flowPosition(t, tree, selection, sectionIndex) }),
+  );
+  if (ok) select(id);
+  return ok;
 }
 
 function addCanvas() {
@@ -136,10 +150,12 @@ function AddPanel() {
               <Button
                 variant="outline"
                 className="w-full justify-start"
-                disabled={!kind.create}
+                disabled={!kind.create && !kind.picker}
                 title={kind.later}
                 aria-label={kind.later ? `${kind.label}: ${kind.later}` : `Add ${kind.label}`}
-                onClick={() => addBlock(kind)}
+                onClick={() =>
+                  kind.picker ? useEditor.getState().setLeftTab(kind.picker) : addBlock(kind)
+                }
               >
                 {kind.label}
               </Button>
@@ -344,6 +360,7 @@ export function LeftPanel() {
         <TabsTrigger value="add">Add</TabsTrigger>
         <TabsTrigger value="outline">Outline</TabsTrigger>
         <TabsTrigger value="data">Data</TabsTrigger>
+        <TabsTrigger value="assets">Assets</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="add">
@@ -354,6 +371,9 @@ export function LeftPanel() {
         </TabsContent>
         <TabsContent value="data">
           <DataPanel />
+        </TabsContent>
+        <TabsContent value="assets">
+          <AssetsPanel />
         </TabsContent>
       </div>
     </Tabs>

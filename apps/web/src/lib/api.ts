@@ -259,6 +259,15 @@ export interface AssetInfo {
   /** In pixels. */
   width: number;
   height: number;
+  bytes: number;
+  source: 'upload' | 'url-import';
+  createdAt: string;
+}
+
+export interface AssetPage {
+  assets: AssetInfo[];
+  /** Pass as `before` for the next page; null on the last. */
+  next: string | null;
 }
 
 export const assets = {
@@ -268,5 +277,15 @@ export const assets = {
     form.set('name', file.name.slice(0, 200) || 'Picture');
     return upload<AssetInfo>(`${ws(workspaceId)}/assets`, form);
   },
+  /** "Save a copy" of an https image link: the api fetches it once, safely. */
+  importUrl: (workspaceId: string, url: string) =>
+    api<AssetInfo>(`${ws(workspaceId)}/assets/import`, { body: { url } }),
+  list: (workspaceId: string, query: { q?: string; before?: string; limit?: number } = {}) =>
+    api<AssetPage>(`${ws(workspaceId)}/assets`, { query: { kind: 'image', ...query } }),
+  remove: (workspaceId: string, assetId: string) =>
+    api<void>(`${ws(workspaceId)}/assets/${encodeURIComponent(assetId)}`, { method: 'DELETE' }),
+  /** The file: `thumb` (256 px), `normalized` (what PDFs embed) or `original` (a download). */
+  content: (workspaceId: string, assetId: string, variant: 'thumb' | 'normalized' | 'original') =>
+    `${ws(workspaceId)}/assets/${encodeURIComponent(assetId)}/content?variant=${variant}`,
   base: (workspaceId: string) => `${ws(workspaceId)}/assets`,
 };

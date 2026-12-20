@@ -2446,6 +2446,133 @@ try {
     },
   );
 
+  await journey(
+    'keeps pictures in the asset library: uploads, searches, inserts, replaces and deletes',
+    page,
+    async () => {
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      const templateId = await page.evaluate(async (w) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Pictures' }),
+        });
+        return ((await made.json()) as { id: string }).id;
+      }, workspaceId);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      const saved = async () => {
+        await page.waitForTimeout(300);
+        await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+      };
+      type Picture = { t: string; block?: Picture; source?: { kind: string; assetId: string } };
+      const draftPictures = () =>
+        page.evaluate(
+          async ([w, t]) => {
+            const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+            const body = (await response.json()) as {
+              draft: { sections: { body: (Picture & { children?: Picture[] })[] }[] };
+            };
+            return (body.draft.sections[0]?.body ?? []).flatMap((block) =>
+              block.t === 'image'
+                ? [block.source?.assetId]
+                : (block.children ?? [])
+                    .filter((item) => item.block?.t === 'image')
+                    .map((item) => `canvas:${item.block?.source?.assetId}`),
+            );
+          },
+          [workspaceId, templateId] as const,
+        );
+      const assetId = (name: string) =>
+        page.evaluate(
+          async ([w, n]) => {
+            const response = await fetch(`/v1/workspaces/${w}/assets?q=${encodeURIComponent(n)}`);
+            return ((await response.json()) as { assets: { id: string }[] }).assets[0]?.id;
+          },
+          [workspaceId, name] as const,
+        );
+      await page.getByRole('button', { name: 'Add Text' }).click();
+      await saved();
+      // The Add panel's Image opens the library.
+      await page.getByRole('button', { name: 'Add Image' }).click();
+      const library = page.getByRole('region', { name: 'Asset library' });
+      await library.waitFor();
+      await page.getByTestId('asset-files').setInputFiles([
+        {
+          name: 'logo.png',
+          mimeType: 'image/png',
+          buffer: readFileSync(join(root, 'tests/golden/image-blocks/assets/logo.png')),
+        },
+        {
+          name: 'photo.jpg',
+          mimeType: 'image/jpeg',
+          buffer: readFileSync(join(root, 'tests/golden/image-blocks/assets/photo.jpg')),
+        },
+      ]);
+      await library.getByRole('button', { name: 'Insert logo.png' }).waitFor();
+      await library.getByRole('button', { name: 'Insert photo.jpg' }).waitFor();
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll<HTMLImageElement>('[aria-label="Pictures"] img')].every(
+          (img) => img.complete && img.naturalWidth > 0,
+        ),
+      );
+      await axeOn(page, '[aria-label="Asset library"]', 'asset library');
+      // Search narrows the list.
+      await library.getByLabel('Search assets').fill('logo');
+      await library
+        .getByRole('button', { name: 'Insert photo.jpg' })
+        .waitFor({ state: 'detached' });
+      await library.getByLabel('Search assets').fill('');
+      await library.getByRole('button', { name: 'Insert photo.jpg' }).waitFor();
+      // A click puts the picture at the caret.
+      const guide = await page
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide');
+      await page.mouse.click(guide.x + 8, guide.y + 10);
+      await page.getByTestId('caret').waitFor();
+      await page.getByTestId('text-input').press('End');
+      await library.getByRole('button', { name: 'Insert logo.png' }).click();
+      await page.getByTestId('picture-frame').waitFor();
+      await saved();
+      const logo = await assetId('logo');
+      const photo = await assetId('photo');
+      let found = await draftPictures();
+      if (JSON.stringify(found) !== JSON.stringify([logo]))
+        throw new Error(`inserted: ${JSON.stringify(found)} (logo ${logo})`);
+      await library.locator(`[data-asset="${logo}"]`).getByText('Used').waitFor();
+      // The selected picture is replaced from another picture's menu.
+      await library.getByRole('button', { name: 'More for photo.jpg' }).click();
+      await page.getByRole('menuitem', { name: 'Replace the selected picture' }).click();
+      await saved();
+      found = await draftPictures();
+      if (JSON.stringify(found) !== JSON.stringify([photo]))
+        throw new Error(`replaced: ${JSON.stringify(found)}`);
+      // Delete asks first, then the picture leaves the library.
+      await library.getByRole('button', { name: 'More for logo.png' }).click();
+      await page.getByRole('menuitem', { name: 'Delete…' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Delete logo.png?' });
+      await dialog.getByRole('button', { name: 'Delete' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await library.getByRole('button', { name: 'Insert logo.png' }).waitFor({ state: 'detached' });
+      // In design mode a picture goes on the canvas at its own proportions.
+      await page.getByRole('radio', { name: 'Design' }).click();
+      await page.getByRole('tab', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add a design canvas' }).click();
+      await saved();
+      await page.getByRole('tab', { name: 'Assets' }).click();
+      await library.getByRole('button', { name: 'Insert photo.jpg' }).click();
+      await saved();
+      found = await draftPictures();
+      if (!found.includes(`canvas:${photo}`))
+        throw new Error(`on canvas: ${JSON.stringify(found)}`);
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'asset-library.png') });
+      }
+      await page.getByRole('link', { name: 'Back to the template' }).click();
+    },
+  );
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
