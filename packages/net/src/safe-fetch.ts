@@ -29,7 +29,7 @@ export class SafeFetchError extends Error {
 }
 
 export interface SafeFetchOptions {
-  method?: 'GET' | 'POST' | 'HEAD';
+  method?: 'GET' | 'POST' | 'HEAD' | 'PUT';
   headers?: Record<string, string>;
   body?: string | Uint8Array;
   /** Default 10 s, for each request when redirects are followed. */

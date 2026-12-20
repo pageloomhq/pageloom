@@ -26,6 +26,8 @@ export const NewJob = t.Object({
    * encrypted with the records until the job has run.
    */
   pdf: t.Optional(PdfPost),
+  /** Delivery targets the finished file is sent to (adr/0169), at most 5. */
+  deliverTo: t.Optional(t.Array(t.String(), { maxItems: 5, uniqueItems: true })),
 });
 
 export const JobStatus = t.Union([
@@ -49,6 +51,8 @@ export const Job = t.Object({
   error: t.Union([t.Record(t.String(), t.Unknown()), t.Null()]),
   /** Started with a test key: free, every page marked TEST. */
   test: t.Boolean(),
+  /** Delivery targets the file is sent to when it succeeds; see `.../deliveries`. */
+  deliverTo: t.Array(t.String()),
   createdAt: t.Date(),
   finishedAt: t.Union([t.Date(), t.Null()]),
   expiresAt: t.Union([t.Date(), t.Null()]),

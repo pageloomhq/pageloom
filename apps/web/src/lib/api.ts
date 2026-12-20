@@ -665,6 +665,7 @@ export interface JobInfo {
   pages: number | null;
   error: { code?: string; message?: string } | null;
   test: boolean;
+  deliverTo: string[];
   url?: string;
 }
 
@@ -701,10 +702,93 @@ export const jobs = {
       records: unknown[];
       nameField?: string | undefined;
       fileName?: string | undefined;
+      deliverTo?: string[] | undefined;
     },
   ) => api<JobInfo>(`${ws(workspaceId)}/jobs`, { body }),
   get: (workspaceId: string, jobId: string) =>
     api<JobInfo>(`${ws(workspaceId)}/jobs/${encodeURIComponent(jobId)}`),
+  deliveries: (workspaceId: string, jobId: string) =>
+    api<DeliveryInfo[]>(`${ws(workspaceId)}/jobs/${encodeURIComponent(jobId)}/deliveries`),
+};
+
+// Delivery (build item 5.3, adr/0169).
+export interface EmailSettings {
+  kind: 'email';
+  to: string[];
+  subject?: string;
+  message?: string;
+  replyTo?: string | null;
+}
+
+export interface S3Settings {
+  kind: 's3';
+  endpoint: string;
+  region: string;
+  bucket: string;
+  prefix?: string;
+  accessKeyId: string;
+  secretAccessKey?: string;
+  pathStyle?: boolean;
+}
+
+export interface DeliveryTargetInfo {
+  id: string;
+  name: string;
+  kind: 'email' | 's3';
+  settings: Record<string, unknown>;
+  enabled: boolean;
+  lastError: { code: string; message: string } | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface DeliveryInfo {
+  id: string;
+  jobId: string;
+  targetId: string | null;
+  targetName: string;
+  kind: string;
+  status: 'queued' | 'sent' | 'failed';
+  attempts: number;
+  detail: Record<string, unknown> | null;
+  error: { code: string; message: string } | null;
+  sentAt: string | null;
+}
+
+export const deliveryTargets = {
+  list: (workspaceId: string) => api<DeliveryTargetInfo[]>(`${ws(workspaceId)}/delivery-targets`),
+  create: (workspaceId: string, body: { name: string; settings: EmailSettings | S3Settings }) =>
+    api<DeliveryTargetInfo>(`${ws(workspaceId)}/delivery-targets`, { body }),
+  update: (workspaceId: string, id: string, body: { enabled?: boolean; name?: string }) =>
+    api<DeliveryTargetInfo>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body,
+    }),
+  remove: (workspaceId: string, id: string) =>
+    api<void>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  test: (workspaceId: string, id: string) =>
+    api<{
+      ok: boolean;
+      detail: Record<string, unknown> | null;
+      error: { code: string; message: string } | null;
+    }>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}/test`, { method: 'POST' }),
+};
+
+/** A mail recipient's unsubscribe link (no session). */
+export const unsubscribe = {
+  get: (token: string) =>
+    api<{ workspace: string; email: string }>(
+      `/v1/public/unsubscribe/${encodeURIComponent(token)}`,
+    ),
+  confirm: (token: string) =>
+    api<{ workspace: string; email: string }>(
+      `/v1/public/unsubscribe/${encodeURIComponent(token)}`,
+      {
+        method: 'POST',
+      },
+    ),
 };
 
 // Scheduled generation (build item 5.2, adr/0168).
@@ -724,6 +808,7 @@ export interface ScheduleInfo {
   lastRunAt: string | null;
   lastJobId: string | null;
   lastError: { code: string; message: string } | null;
+  deliverTo: string[];
   createdAt: string;
 }
 
@@ -737,6 +822,7 @@ export interface NewScheduleInput {
   url?: string;
   records?: unknown[];
   groupBy?: number;
+  deliverTo?: string[];
 }
 
 export const schedules = {

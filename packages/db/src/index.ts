@@ -3,6 +3,7 @@ export * from './assets';
 export * from './audit';
 export * from './auth';
 export * from './billing';
+export * from './deliveries';
 export * from './jobs';
 export * from './public-links';
 export * from './rum';
