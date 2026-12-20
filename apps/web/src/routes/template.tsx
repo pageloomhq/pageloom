@@ -44,8 +44,8 @@ function PublishProblems({ error }: { error: unknown }) {
   return (
     <>
       <ul className="mt-1 list-disc pl-5" data-testid="publish-problems">
-        {problems.map((problem, i) => (
-          <li key={`${problem.code}-${i}`}>{problem.message}</li>
+        {[...new Set(problems.map((problem) => problem.message))].map((message) => (
+          <li key={message}>{message}</li>
         ))}
       </ul>
       {design && <p className="mt-1">The Check panel in the editor shows where each one is.</p>}

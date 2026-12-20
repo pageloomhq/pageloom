@@ -37,10 +37,7 @@ export function CheckCount() {
   if (!issues || issues.length === 0) return null;
   const errors = issues.some((issue) => issue.severity === 'error');
   return (
-    <Badge
-      variant={errors ? 'danger' : 'warning'}
-      className="ml-1 px-1.5 py-0 text-xs"
-    >
+    <Badge variant={errors ? 'danger' : 'warning'} className="ml-1 px-1.5 py-0 text-xs">
       {issues.length}
       <span className="sr-only"> problems</span>
     </Badge>
