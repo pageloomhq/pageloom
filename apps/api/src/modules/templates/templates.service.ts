@@ -13,6 +13,7 @@ import { checkRequires, computeRequires, engineVersion, LATEST_PROFILE } from '@
 import { builtinPlugins } from '@pageloom/plugins';
 import { and, arrayContains, asc, desc, eq, ilike, max, or, type SQL } from 'drizzle-orm';
 import { NotFoundException, type Static, transaction } from 'temenos';
+import { approvedRequest, markPublished } from '../../common/approval-gate';
 import { audit } from '../../common/audit';
 import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
 import { db } from '../../database/db';
@@ -380,6 +381,9 @@ export const templatesService = {
         });
       }
       const breaking = schema.changes.filter((change) => change.breaking).map((c) => c.path);
+      // A template with an approval rule needs an approved request for this draft (adr/0185).
+      const approval = await approvedRequest(templateId, found.draftRevision);
+      if (approval === false) throw TemplateError.APPROVAL_REQUIRED();
       const [created] = await db
         .insert(templateVersion)
         .values({
@@ -395,6 +399,7 @@ export const templatesService = {
         })
         .returning();
       const version = created as typeof templateVersion.$inferSelect;
+      if (approval) await markPublished(approval, version.number);
       await audit({
         action: 'template.published',
         target: { type: 'template', id: templateId },
@@ -402,6 +407,7 @@ export const templatesService = {
           version: { after: version.number },
           hash: { after: version.hash },
           ...(breaking.length > 0 && { breakingSchemaChanges: { after: breaking } }),
+          ...(approval && { publishRequest: { after: approval } }),
         },
       });
       await emitWebhook('template.published', { templateId, version: version.number });

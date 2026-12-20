@@ -22,6 +22,7 @@ import { lazy, Suspense, useState } from 'react';
 import { t } from '../i18n';
 import { ApiError, type Environment, templates, type VersionSummary } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
+import { Approvals } from './approvals';
 import { FormLinks } from './form-links';
 import { EditTemplateDialog } from './templates';
 
@@ -262,6 +263,8 @@ function TemplatePage() {
           ))}
         </div>
       </section>
+
+      <Approvals workspaceId={workspaceId} templateId={templateId} />
 
       <FormLinks workspaceId={workspaceId} templateId={templateId} />
 
