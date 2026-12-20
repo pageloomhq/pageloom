@@ -112,10 +112,13 @@ export function recordTags(
       }
       if (nodes.length >= room.elements) throw tooMany('tagged elements', MOST_ELEMENTS);
       const parent = open.at(-1) ?? -1;
-      const own = Object.fromEntries(
-        Object.entries(info).filter(([, value]) => value !== undefined),
-      ) as ElementInfo;
-      nodes.push({ role, ...own, parent, kids: [] });
+      const node: PageNode = { role, parent, kids: [] };
+      if (info.alt !== undefined) node.alt = info.alt;
+      if (info.lang !== undefined) node.lang = info.lang;
+      if (info.scope !== undefined) node.scope = info.scope;
+      if (info.colSpan !== undefined) node.colSpan = info.colSpan;
+      if (info.rowSpan !== undefined) node.rowSpan = info.rowSpan;
+      nodes.push(node);
       const index = nodes.length - 1;
       if (parent >= 0) (nodes[parent] as PageNode).kids.push({ node: index });
       open.push(index);

@@ -319,8 +319,7 @@ export function pageContent(
 
   for (const command of list.commands) {
     if (command.op === 'beginTag') {
-      const { role, alt, lang, scope, colSpan, rowSpan } = command;
-      tags?.open(role, { alt, lang, scope, colSpan, rowSpan });
+      tags?.open(command.role, command);
     } else if (command.op === 'endTag') tags?.close();
     else if (command.op === 'save') {
       saved.push(alpha);

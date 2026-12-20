@@ -694,5 +694,6 @@ describe('streaming', () => {
     await reader.read();
     await reader.cancel();
     await expect(summary).rejects.toMatchObject({ code: 'print.cancelled' });
-  });
+    // 3,000 rows take about 5 s on a CI runner before the first chunk: past bun's default timeout.
+  }, 20_000);
 });
