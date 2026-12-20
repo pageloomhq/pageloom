@@ -27,6 +27,8 @@ export const ERROR_CODES = {
   'lint.unknown_target': 'No block has the referenced ID.',
   'lint.unsafe_link': 'A link must be #blockId, https, http, mailto or tel.',
   'lint.image_alt': 'An image has no alternative text, so screen readers skip it.',
+  'lint.language': 'A language must be a BCP 47 tag, such as en or pt-BR.',
+  'lint.unknown_translation': 'A translation names no paragraph or heading of the template.',
   'lint.footnote_place':
     'A footnote stands in the body of a section only, and never inside another.',
   'lint.expression': 'An expression cannot be read.',
@@ -139,6 +141,8 @@ export const ERROR_CODES = {
   'render.draw_limit': 'The document draws more lines and shapes than it may.',
   'render.link': 'A link does not have an address that can be written.',
   'render.block_too_tall': 'Part of a block is taller than a page.',
+  'render.language_unavailable':
+    'The template has no text in the language asked for, so its own text is used.',
   'render.no_sections': 'Every section is left out by its condition, so no page is made.',
   'render.running_height': 'A header or footer changes its height between pages.',
   'html.unsupported': 'Part of the HTML is not supported and is left out.',

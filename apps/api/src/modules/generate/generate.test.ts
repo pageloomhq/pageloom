@@ -175,6 +175,23 @@ describe.skipIf(!hasDatabase)('validation and dry run', () => {
     expect(result).toMatchObject({ ok: true, pages: 1, errors: [] });
   });
 
+  it('says when the template has no text in the language asked for (adr/0173)', async () => {
+    const ann = await signUp('Ann');
+    const id = await publishedChecked(ann);
+    const result = await json(
+      await ann.call(at(ann, id, 'validate'), {
+        body: { version: 1, data: good, layout: true, language: 'fr' },
+      }),
+    );
+    expect(result.warnings.map((w: { code: string }) => w.code)).toContain(
+      'render.language_unavailable',
+    );
+    const bad = await ann.call(at(ann, id, 'validate'), {
+      body: { version: 1, data: good, language: 'not a tag' },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it('lets a viewer run the dry run', async () => {
     const ann = await signUp('Ann');
     const id = await publishedChecked(ann);

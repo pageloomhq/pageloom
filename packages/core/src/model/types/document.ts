@@ -1,7 +1,7 @@
 import type { DataSchemaNode } from '../../data/schema';
 import type { Block, CanvasItem } from './block';
 import type { Box, ImageSource, JsonObject, PdfPageRef } from './common';
-import type { FootnoteSettings, NumberScope, Style } from './text';
+import type { FootnoteSettings, NumberScope, Run, Style } from './text';
 
 export type PagePreset =
   | `A${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10}`
@@ -104,6 +104,15 @@ export type TemplateDocument = {
   sampleData?: JsonObject;
   /** More named sample data, also the template's test cases (adr/0157). `sampleData` is the default. */
   sampleSets?: SampleSet[];
+  /** The language of the template's own text, a BCP 47 tag such as `en` (adr/0173). */
+  language?: string;
+  /**
+   * Text in other languages (adr/0173): language tag, then the ID of a paragraph or heading, then
+   * the runs it shows in that language. A block without a translation keeps its own text.
+   */
+  translations?: Record<string, Record<string, Run[]>>;
+  /** The data path whose value picks the language when the request names none, such as `customer.language`. */
+  languageFrom?: string;
   meta?: JsonObject;
 };
 

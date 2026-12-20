@@ -120,6 +120,8 @@ export interface RenderRequest {
   pdfs?: readonly MemoryPdf[] | undefined;
   /** Post-processing of the file (adr/0148): a password, and PDFs whose pages go before or after. */
   output?: RenderOutput | undefined;
+  /** The language to show the template in (adr/0173); else the data's, else its own. */
+  language?: string | undefined;
 }
 
 export interface RenderOutput {
@@ -133,7 +135,19 @@ export type PdfChunkSink = (chunk: Uint8Array) => void | Promise<void>;
 /** Writes the PDF to `sink` as it goes. Fails with a `RenderError` before the first byte if it can. */
 export async function renderVersion(
   sink: PdfChunkSink,
-  { template, data, profile, now, maxPages, onLaidOut, images, fonts, pdfs, output }: RenderRequest,
+  {
+    template,
+    data,
+    profile,
+    now,
+    maxPages,
+    onLaidOut,
+    images,
+    fonts,
+    pdfs,
+    output,
+    language,
+  }: RenderRequest,
 ): Promise<WrittenDocument> {
   const options = await renderResources();
   return writeDocument(sink, template, data, {
@@ -146,6 +160,7 @@ export async function renderVersion(
     resources: await withOwn(options.resources, images, fonts, pdfs),
     profile,
     now,
+    ...(language !== undefined && { language }),
     beforeWrite(document, copied) {
       const pages = document.pages.length + copied;
       if (pages > maxPages) {
@@ -166,6 +181,7 @@ export async function layoutVersion({
   fonts,
   pdfs,
   designCheck,
+  language,
 }: Omit<RenderRequest, 'maxPages' | 'onLaidOut'> & {
   /** Runs the design check too (adr/0161): its results are in `report.design`. */
   designCheck?: DesignCheckOptions;
@@ -177,5 +193,6 @@ export async function layoutVersion({
     profile,
     now,
     ...(designCheck && { designCheck }),
+    ...(language !== undefined && { language }),
   });
 }

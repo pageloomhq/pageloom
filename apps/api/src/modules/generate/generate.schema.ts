@@ -39,6 +39,14 @@ export const PdfPost = t.Object({
   ),
 });
 
+/** A BCP 47 tag, such as `de` or `pt-BR`: the language to show the template in (adr/0173). */
+export const Language = t.String({
+  minLength: 1,
+  maxLength: 35,
+  pattern: '^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$',
+  description: 'The language to show the template in, such as de or pt-BR (BCP 47).',
+});
+
 export const GenerateBody = t.Object({
   environment: t.Optional(Environment),
   version: t.Optional(t.Integer({ minimum: 1 })),
@@ -47,6 +55,8 @@ export const GenerateBody = t.Object({
   /** The name the file is offered under; characters other than letters, digits, `.`, `_` and `-` become `-`. */
   fileName: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
   pdf: t.Optional(PdfPost),
+  /** The template's text in this language; else the language its `languageFrom` data field names. */
+  language: t.Optional(Language),
 });
 
 export const ValidateBody = t.Object({
@@ -55,6 +65,7 @@ export const ValidateBody = t.Object({
   data: t.Unknown({ description: 'Data JSON for the template' }),
   /** Also lay the document out and paginate it, without making a PDF. */
   layout: t.Optional(t.Boolean()),
+  language: t.Optional(Language),
 });
 
 export const Problem = t.Object({

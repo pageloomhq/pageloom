@@ -800,6 +800,27 @@
       },
       "default": []
     },
+    "language": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "translations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Run"
+          }
+        }
+      },
+      "default": {}
+    },
+    "languageFrom": {
+      "minLength": 1,
+      "type": "string"
+    },
     "meta": {
       "type": "object",
       "default": {}

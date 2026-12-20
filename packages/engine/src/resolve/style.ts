@@ -1,6 +1,6 @@
 // Turns named styles and marks into the values text is set with. Only what the slice draws is
 // accepted: anything else is reported rather than left out.
-import type { Style, TemplateDocument } from '@pageloom/core';
+import { isLanguageTag, type Style, type TemplateDocument } from '@pageloom/core';
 import { type Color, parseColor } from '@pageloom/display-list';
 import type { ResolvedStyle } from '../contracts/text';
 import { renderError } from '../render/error';
@@ -38,21 +38,6 @@ function colorOf(value: string, path: string): Color {
 // As many as word processors take. Every tab on a line looks through them.
 const MAX_TAB_STOPS = 64;
 
-// The longest tag BCP 47 asks implementations to accept.
-const MAX_TAG = 35;
-
-// Letters, digits and hyphens. Checked by code, as the tag comes from the template.
-function isLanguageTag(tag: string): boolean {
-  if (tag.length === 0 || tag.length > MAX_TAG) return false;
-  return Array.from(tag).every(
-    (char) =>
-      char === '-' ||
-      (char >= '0' && char <= '9') ||
-      (char >= 'a' && char <= 'z') ||
-      (char >= 'A' && char <= 'Z'),
-  );
-}
-
 export function defaultStyle(template: TemplateDocument): ResolvedStyle {
   const font = template.fonts?.[0];
   if (!font) throw renderError('resource.font_missing', 'fonts', 'The template lists no font.');
@@ -66,6 +51,8 @@ export function defaultStyle(template: TemplateDocument): ResolvedStyle {
     letterSpacing: 0,
     align: 'start',
     direction: 'ltr',
+    // The template's language is its text's, for shaping and hyphenation (adr/0173).
+    ...(template.language !== undefined && { lang: template.language }),
   };
 }
 

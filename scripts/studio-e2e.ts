@@ -3776,6 +3776,62 @@ try {
     },
   );
 
+  await journey('translates the invoice into German and previews a page', page, async () => {
+    await page.getByRole('link', { name: 'Invoice', exact: true }).first().click();
+    await page.getByRole('link', { name: 'Open editor' }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+    const [, workspaceId, templateId] =
+      new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
+    await page.getByRole('tab', { name: 'Languages' }).click();
+    const panel = page.getByTestId('languages-panel');
+    await panel.getByLabel('Language of the template’s text').fill('en');
+    await panel.getByLabel('Data field that picks the language').fill('customer.language');
+    await panel.getByLabel('Add a language').fill('de');
+    await panel.getByRole('button', { name: 'Add', exact: true }).click();
+    await panel.getByLabel('Translate into').waitFor();
+    const first = panel.locator('textarea').first();
+    await first.fill('Angebot');
+    await first.press('Tab');
+    await panel
+      .getByTestId('translated-count')
+      .getByText(/^1 of \d+ texts translated$/)
+      .waitFor();
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="language-preview"]');
+      return (canvas?.width ?? 0) > 1;
+    });
+    // The draft keeps the language settings and the translation once saved.
+    let saved = '';
+    for (let tries = 0; tries < 40; tries++) {
+      const draft = await page.evaluate(
+        async ([w, t]) =>
+          (
+            (await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()) as {
+              draft: {
+                language?: string;
+                languageFrom?: string;
+                translations?: Record<string, Record<string, { text?: string }[]>>;
+              };
+            }
+          ).draft,
+        [workspaceId, templateId],
+      );
+      const texts = Object.values(draft.translations?.de ?? {});
+      saved = JSON.stringify(draft.translations ?? null);
+      if (
+        draft.language === 'en' &&
+        draft.languageFrom === 'customer.language' &&
+        texts.length === 1 &&
+        texts[0]?.[0]?.text === 'Angebot'
+      )
+        break;
+      if (tries === 39) throw new Error(`draft languages not saved: ${saved}`);
+      await page.waitForTimeout(250);
+    }
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('switches the studio to Arabic, right to left, and back', page, async () => {
     await page.getByRole('button', { name: 'Language: English' }).click();
     await page.getByRole('menuitemradio', { name: 'العربية' }).click();

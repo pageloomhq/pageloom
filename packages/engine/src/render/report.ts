@@ -57,6 +57,8 @@ export interface RenderReport {
   };
   /** The font files the document uses. */
   fonts: { id: string; bytes: number; sha256?: string }[];
+  /** The language the template was shown in (adr/0173), when it names or was given one. */
+  language?: string;
   /** Fonts used in place of those asked for, conditions fonts set, and the linter's warnings. */
   warnings: PageloomError[];
   adjustments: ReportAdjustment[];
@@ -73,6 +75,7 @@ interface ReportInput {
   engine: RenderReport['engine'];
   counts: RenderReport['counts'];
   fonts: { id: string; data: Uint8Array; sha256?: string }[];
+  language?: string;
   warnings: PageloomError[];
   shrunk: ReadonlyMap<string, number>;
   overflowed: ReadonlyMap<string, number>;

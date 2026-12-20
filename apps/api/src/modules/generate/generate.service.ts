@@ -129,6 +129,8 @@ export interface StreamInput {
   /** What the key is bound to: the route and its body. */
   request: unknown;
   pdf?: Static<typeof PdfPost> | undefined;
+  /** The language to show the template in (adr/0173). */
+  language?: string | undefined;
 }
 
 async function streamPdf({
@@ -142,6 +144,7 @@ async function streamPdf({
   idempotencyKey,
   request,
   pdf,
+  language,
 }: StreamInput): Promise<Response> {
   const post = await postProcessing(pdf);
   const stamped = post.stamp ? withStamp(prepared.template, post.stamp) : prepared.template;
@@ -175,6 +178,7 @@ async function streamPdf({
       fonts: prepared.fonts,
       pdfs: prepared.pdfs,
       onLaidOut: (document) => laidOut.resolve(document.pages.length),
+      language,
     },
   );
   written.catch((error) => {
@@ -258,6 +262,7 @@ export const generateService = {
       idempotencyKey: options.idempotencyKey,
       request: { route: 'generate', templateId, version: version.number, body },
       pdf: body.pdf,
+      language: body.language,
     });
   },
 
@@ -296,6 +301,7 @@ export const generateService = {
         data: prepared.data as JsonValue,
         profile: version.profile,
         now: new Date(),
+        language: body.language,
       });
       return {
         ok: true,
