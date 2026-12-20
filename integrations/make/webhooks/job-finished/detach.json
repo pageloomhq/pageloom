@@ -1,0 +1,4 @@
+{
+  "url": "/v1/workspaces/{{connection.workspaceId}}/webhooks/{{webhook.externalHookId}}",
+  "method": "DELETE"
+}

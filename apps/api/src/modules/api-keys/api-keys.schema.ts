@@ -44,7 +44,18 @@ export const RenewApiKey = t.Object({
 
 export const ApiKeyParams = t.Object({ workspaceId: t.String(), keyId: t.String() });
 
+export const CurrentKey = t.Object({
+  keyId: t.String(),
+  name: t.String(),
+  workspaceId: t.String(),
+  workspaceName: t.String(),
+  scopes: t.Array(t.String()),
+  /** `sk_test_`: free, every page marked TEST. */
+  test: t.Boolean(),
+});
+
 export const ApiKeyError = errors({
+  NOT_A_KEY: [404, 'This request carries no API key; send one as Authorization: Bearer <key>.'],
   KEY_INACTIVE: [409, 'The key is revoked or expired.'],
   TOO_MANY_KEYS: [409, 'The workspace has as many active keys as it may have.'],
 });

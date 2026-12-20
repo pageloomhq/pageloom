@@ -1,0 +1,5 @@
+{
+  "type": "dedicated",
+  "connection": "api-key",
+  "label": "Bulk job finished"
+}

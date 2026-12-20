@@ -6,6 +6,7 @@ import {
   ApiKeyError,
   ApiKeyParams,
   ApiKeyWithSecret,
+  CurrentKey,
   NewApiKey,
   RenewApiKey,
 } from './api-keys.schema';
@@ -55,3 +56,16 @@ export const apiKeysRoutes = routes('/v1/workspaces/:workspaceId/api-keys', {
     response: ApiKey,
     detail: { description: 'Revokes the key at once; it stays listed as revoked.' },
   });
+
+/** Who a key is: for integrations that need to test a connection and find the workspace. */
+export const currentKeyRoutes = routes('/v1/key', { tag: 'API keys', errors: ApiKeyError }).get(
+  '/',
+  () => apiKeysService.current(),
+  {
+    response: CurrentKey,
+    detail: {
+      description:
+        'The API key this request carries: its workspace, scopes and whether it is a test key. Integrations call it to test a connection.',
+    },
+  },
+);

@@ -103,6 +103,9 @@
         "jpeg-js": "0.4.4",
       },
     },
+    "integrations": {
+      "name": "@pageloom/integrations",
+    },
     "packages/app-kit": {
       "name": "@pageloom/app-kit",
     },
@@ -545,6 +548,8 @@
     "@pageloom/engine": ["@pageloom/engine@workspace:packages/engine"],
 
     "@pageloom/html": ["@pageloom/html@workspace:packages/html"],
+
+    "@pageloom/integrations": ["@pageloom/integrations@workspace:integrations"],
 
     "@pageloom/net": ["@pageloom/net@workspace:packages/net"],
 

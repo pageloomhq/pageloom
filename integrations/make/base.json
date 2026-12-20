@@ -1,0 +1,14 @@
+{
+  "baseUrl": "{{connection.apiUrl}}",
+  "headers": {
+    "authorization": "Bearer {{connection.apiKey}}"
+  },
+  "response": {
+    "error": {
+      "message": "[{{statusCode}}] {{body.message}} ({{body.code}})"
+    }
+  },
+  "log": {
+    "sanitize": ["request.headers.authorization"]
+  }
+}
