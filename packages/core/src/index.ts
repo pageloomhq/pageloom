@@ -138,6 +138,13 @@ export {
   type SchemaChangeCode,
 } from './data/compare';
 export {
+  concretePath,
+  emptyRecord,
+  type FormField,
+  formFromSchema,
+  labelOf,
+} from './data/form';
+export {
   checkDataSchema,
   type DataFormat,
   type DataSchemaNode,
