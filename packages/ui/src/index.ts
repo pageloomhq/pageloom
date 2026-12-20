@@ -54,6 +54,7 @@ export {
   TooltipTrigger,
 } from './components/tooltip';
 export { cn } from './lib/cn';
+export { useScrollStop } from './lib/use-scroll-stop';
 export {
   parseThemeChoice,
   resolveTheme,

@@ -197,7 +197,8 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   const mode = useEditor((state) => state.mode);
   const unit = useEditor((state) => state.unit);
   const select = useEditor((state) => state.select);
-  const scroller = useRef<HTMLDivElement>(null);
+  const hasCaret = useEditor((state) => state.text !== null);
+  const scroller = useRef<HTMLElement>(null);
   const canvases = useRef(new Map<number, HTMLCanvasElement>());
   const drawn = useRef(new Map<number, string>());
   const [visible, setVisible] = useState<number[]>([0]);
@@ -552,10 +553,14 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       <div className="overflow-hidden border-r">
         <Ruler vertical frame={rulers?.y ?? null} unit={unit} scale={scale} />
       </div>
-      <div
+      <section
         ref={scroller}
         className="relative min-h-0 overflow-auto"
         data-testid="page-area"
+        // With no caret the text input takes no Tab stop: the pages themselves take it, so they can
+        // be scrolled by keyboard (axe scrollable-region-focusable).
+        tabIndex={hasCaret ? -1 : 0}
+        aria-label="Pages"
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             useEditor.getState().setText(null);
@@ -632,7 +637,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
             ))}
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }

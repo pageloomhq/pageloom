@@ -183,7 +183,7 @@ export function TextInput({
   scale,
   area,
 }: {
-  scroller: RefObject<HTMLDivElement | null>;
+  scroller: RefObject<HTMLElement | null>;
   scale: number;
   area: RefObject<HTMLTextAreaElement | null>;
 }) {
