@@ -4,6 +4,7 @@ export * from './audit';
 export * from './auth';
 export * from './billing';
 export * from './jobs';
+export * from './public-links';
 export * from './rum';
 export * from './templates';
 export * from './webhooks';

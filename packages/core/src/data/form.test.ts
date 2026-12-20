@@ -73,9 +73,24 @@ describe('form from a data schema', () => {
     });
   });
 
+  test('fields follow the required list, then the optional ones', () => {
+    const form = formFromSchema({
+      type: 'object',
+      required: ['number', 'date'],
+      properties: {
+        address: { type: 'string' },
+        date: { type: 'string' },
+        number: { type: 'string' },
+      },
+    });
+    expect(form.fields.map((f) => f.name)).toEqual(['number', 'date', 'address']);
+    expect(form.fields[2]).toMatchObject({ multiline: true });
+    expect(form.fields[0]).toMatchObject({ multiline: false });
+  });
+
   test('a new record has what is required to start, and the check names what is missing', () => {
     const record = emptyRecord(formFromSchema(invoice));
-    expect(record).toEqual({ paid: false, customer: {}, items: [{}] });
+    expect(record).toEqual({ paid: false, customer: { vatId: '' }, items: [{}], notes: '' });
     const paths = validateData(invoice, record).errors.map((e) => e.path);
     expect(paths.sort()).toEqual(['customer.name', 'items[0].qty', 'number']);
   });
