@@ -27,15 +27,17 @@ type Permission = { [K in keyof typeof statements]?: (typeof statements)[K][numb
  * An API key (adr/0141) acts for the member who made it, so their role still applies, and it also
  * needs the route's `key` scope: `read` by default for a route with no `permission`. A route with a
  * `permission` and no `key` scope is closed to keys (403 MISSING_SCOPE). temenos has already refused
- * a key of another workspace (403 TENANT_MISMATCH).
+ * a key of another workspace (403 TENANT_MISMATCH). `key: false` closes a route with no `permission`
+ * to keys too: what only people do, such as commenting.
  *
  * Use it on a route:  .get('/', handler, { guard: workspaceAccess({ workspace: ['update'] }) })
  */
 export function workspaceAccess(
   permission?: Permission,
-  options: { key?: Scope } = {},
+  options: { key?: Scope | false } = {},
 ): RouteGuard {
-  const scope = options.key ?? (permission ? undefined : 'read');
+  const scope =
+    options.key === false ? undefined : (options.key ?? (permission ? undefined : 'read'));
   return async function workspaceAccessGuard({ user, tenant: workspaceId }: GuardContext) {
     if (!user) throw new UnauthorizedException();
     if (!workspaceId) throw new NotFoundException('Workspace not found');

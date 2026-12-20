@@ -105,6 +105,35 @@ async function upload<T>(path: string, form: FormData): Promise<T> {
   return answer<T>(await fetch(path, { method: 'POST', credentials: 'same-origin', body: form }));
 }
 
+export interface TemplateComment {
+  id: string;
+  templateId: string;
+  /** The thread's first comment; null for that comment. */
+  threadId: string | null;
+  blockId: string | null;
+  start: number | null;
+  end: number | null;
+  quote: string | null;
+  /** Empty once deleted. */
+  body: string;
+  authorId: string | null;
+  authorName: string | null;
+  resolvedAt: string | null;
+  resolvedBy: string | null;
+  editedAt: string | null;
+  deletedAt: string | null;
+  createdAt: string;
+}
+
+export interface NewComment {
+  body: string;
+  threadId?: string;
+  blockId?: string;
+  start?: number;
+  end?: number;
+  quote?: string;
+}
+
 export interface SessionInfo {
   /** `role` is the platform role: `admin` for Pageloom staff. */
   user: { id: string; name: string; email: string; role?: string };
@@ -198,6 +227,25 @@ export const templates = {
     api<VersionSummary>(`${tpl(workspaceId, templateId)}/publish`, {
       method: 'POST',
       ...(acceptBreaking && { body: { acceptBreaking } }),
+    }),
+  /** Comments on the template (adr/0183), oldest first. */
+  comments: (workspaceId: string, templateId: string) =>
+    api<TemplateComment[]>(`${tpl(workspaceId, templateId)}/comments`),
+  comment: (workspaceId: string, templateId: string, body: NewComment) =>
+    api<TemplateComment>(`${tpl(workspaceId, templateId)}/comments`, { method: 'POST', body }),
+  editComment: (workspaceId: string, commentId: string, body: string) =>
+    api<TemplateComment>(`/v1/workspaces/${workspaceId}/comments/${commentId}`, {
+      method: 'PATCH',
+      body: { body },
+    }),
+  deleteComment: (workspaceId: string, commentId: string) =>
+    api<TemplateComment>(`/v1/workspaces/${workspaceId}/comments/${commentId}`, {
+      method: 'DELETE',
+    }),
+  resolveComment: (workspaceId: string, commentId: string, resolved: boolean) =>
+    api<TemplateComment>(`/v1/workspaces/${workspaceId}/comments/${commentId}/resolve`, {
+      method: 'POST',
+      body: { resolved },
     }),
   /** One turn of the template assistant (adr/0171): commands come back for the studio to apply. */
   assistant: (workspaceId: string, templateId: string, body: AssistantRequest) =>

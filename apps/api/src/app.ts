@@ -16,6 +16,7 @@ import { assetsRoutes } from './modules/assets/assets.routes';
 import { assistantRoutes } from './modules/assistant/assistant.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
+import { commentsRoutes } from './modules/comments/comments.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import {
   deliveriesRoutes,
@@ -88,7 +89,8 @@ export const app = createApp({
   .use(publicLinksRoutes)
   .use(publicFormsRoutes)
   .use(adminRoutes)
-  .use(assistantRoutes);
+  .use(assistantRoutes)
+  .use(commentsRoutes);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

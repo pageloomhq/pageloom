@@ -4,6 +4,7 @@ export * from './assistant';
 export * from './audit';
 export * from './auth';
 export * from './billing';
+export * from './comments';
 export * from './deliveries';
 export * from './jobs';
 export * from './public-links';
