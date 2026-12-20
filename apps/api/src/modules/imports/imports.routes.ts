@@ -14,9 +14,10 @@ export const importsRoutes = routes('/v1/workspaces/:workspaceId/templates/impor
   // A new template, like creating one.
   guard: workspaceAccess({ content: ['write'] }, { key: 'templates' }),
   response: ImportResult,
-  bodyLimit: '30mb',
+  bodyLimit: '50mb',
+  timeout: '2m',
   detail: {
     description:
-      'Imports a pdfme template, an HTML document or a fillable PDF (uploaded first as an asset) as a new draft template, with a report of what was lost or approximated. Pictures and PDFs become assets.',
+      'Imports a pdfme template, an HTML document, a fillable PDF (uploaded first as an asset) or a Pageloom template bundle (base64) as a new draft template, with a report of what was lost or approximated. Pictures, PDFs and bundled fonts become assets of this workspace.',
   },
 });

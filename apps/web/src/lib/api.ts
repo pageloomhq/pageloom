@@ -295,11 +295,14 @@ export const templates = {
     workspaceId: string,
     input: {
       name: string;
-      format: 'html' | 'pdfme' | 'pdf-form';
+      format: 'html' | 'pdfme' | 'pdf-form' | 'bundle';
       source?: unknown;
       assetId?: string;
     },
   ) => api<ImportResult>(`${ws(workspaceId)}/templates/import`, { body: input }),
+  /** The draft (or a published version) as a bundle with its files: a link the browser downloads. */
+  exportUrl: (workspaceId: string, templateId: string, version?: number) =>
+    `${tpl(workspaceId, templateId)}/export${version === undefined ? '' : `?version=${version}`}`,
   list: (workspaceId: string, query: { q?: string; folder?: string; tag?: string } = {}) =>
     api<TemplateSummary[]>(`${ws(workspaceId)}/templates`, { query }),
   get: (workspaceId: string, templateId: string) =>

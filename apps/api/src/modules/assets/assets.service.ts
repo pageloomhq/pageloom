@@ -286,6 +286,14 @@ export const assetsService = {
     };
   },
 
+  /** The file as it was uploaded, with its name (template bundles, adr/0192). */
+  async originalOf(assetId: string): Promise<{ name: string; data: Uint8Array }> {
+    const row = await transaction(() => activeRow(assetId));
+    const file = await storage.get(row.originalKey);
+    if (!file) throw new NotFoundException('The file is gone');
+    return { name: row.name, data: new Uint8Array(await file.arrayBuffer()) };
+  },
+
   async upload(userId: string, file: File, name?: string): Promise<Static<typeof Asset>> {
     const bytes = new Uint8Array(await file.arrayBuffer());
     return store(userId, bytes, { name: name ?? (file.name || 'image'), source: 'upload' });

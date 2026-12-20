@@ -1608,5 +1608,8 @@
   "publicForm.moreDetails": "अधिक विवरण (वैकल्पिक)",
   "publicForm.cancel": "रद्द करें",
   "publicForm.sendReport": "रिपोर्ट भेजें",
-  "publicForm.reportFailed": "रिपोर्ट नहीं भेजी जा सकी। बाद में फिर कोशिश करें।"
+  "publicForm.reportFailed": "रिपोर्ट नहीं भेजी जा सकी। बाद में फिर कोशिश करें।",
+  "import.bundle": "Pageloom बंडल",
+  "import.bundleHint": "किसी टेम्पलेट से निर्यात की गई .pageloom.zip फ़ाइल, उसकी तस्वीरों और फ़ॉन्ट के साथ।",
+  "template.exportBundle": "निर्यात करें"
 }

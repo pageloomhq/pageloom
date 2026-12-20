@@ -6,6 +6,7 @@ describe('import screen', () => {
   test('a file names the template, without its extension', () => {
     expect(nameOfFile('invoice.html')).toBe('invoice');
     expect(nameOfFile('my.form.pdf')).toBe('my.form');
+    expect(nameOfFile('Invoice-draft.pageloom.zip')).toBe('Invoice-draft');
     expect(nameOfFile('.html')).toBe('Imported');
   });
 

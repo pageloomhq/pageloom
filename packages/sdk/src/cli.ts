@@ -19,7 +19,8 @@ Documents:
 
 Workspace:
   templates list | templates get <id>
-  import <file> --format pdfme|html|pdf-form [--name <name>]
+  templates export <id> --out <file> [--version <n>]   The template and its files as a bundle
+  import <file> --format pdfme|html|pdf-form|bundle [--name <name>]
   assets upload <file> [--name <name>] | assets list
   credits
 
@@ -209,17 +210,43 @@ export async function main(argv: string[], io: Io): Promise<number> {
       case 'templates': {
         if (sub === 'list') show(await client.templates.list());
         else if (sub === 'get') show(await client.templates.get(need(third, 'a template id')));
-        else throw new Usage('templates: list or get');
+        else if (sub === 'export') {
+          const id = need(third, 'a template id');
+          const out = need(flags.out, '--out <file>');
+          const version = flags.version === undefined ? undefined : Number(flags.version);
+          if (version !== undefined && !(Number.isInteger(version) && version > 0)) {
+            throw new Usage('--version is a published version number');
+          }
+          await writeFile(
+            out,
+            await client.templates.export(id, version === undefined ? {} : { version }),
+          );
+          io.err(`Saved ${out}\n`);
+        } else throw new Usage('templates: list, get or export');
         return 0;
       }
       case 'import': {
         const file = need(sub, 'a file');
         const format = flags.format;
-        if (format !== 'pdfme' && format !== 'html' && format !== 'pdf-form') {
-          throw new Usage('--format is pdfme, html or pdf-form');
+        if (
+          format !== 'pdfme' &&
+          format !== 'html' &&
+          format !== 'pdf-form' &&
+          format !== 'bundle'
+        ) {
+          throw new Usage('--format is pdfme, html, pdf-form or bundle');
         }
         const name = flags.name ?? basename(file, extname(file));
         let input: Parameters<typeof client.templates.import>[0];
+        if (format === 'bundle') {
+          const result = await client.templates.importBundle(
+            flags.name ?? basename(file).replace(/\.pageloom\.zip$|\.zip$/i, ''),
+            new Uint8Array(await readFile(file)),
+          );
+          problems(result.report.warnings, io.err, 'warning');
+          show({ id: result.id, name: result.name, kind: result.kind, report: result.report });
+          return 0;
+        }
         if (format === 'pdf-form') {
           const asset = await client.assets.upload(await readFile(file), { name: basename(file) });
           input = { name, format, assetId: asset.id };

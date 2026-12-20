@@ -18,6 +18,7 @@ import { assetsRoutes } from './modules/assets/assets.routes';
 import { assistantRoutes } from './modules/assistant/assistant.routes';
 import { auditRoutes } from './modules/audit/audit.routes';
 import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
+import { bundlesRoutes } from './modules/bundles/bundles.routes';
 import { commentsRoutes } from './modules/comments/comments.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import {
@@ -87,6 +88,7 @@ export const app = createApp({
   .use(regressionRoutes)
   .use(htmlRoutes)
   .use(importsRoutes)
+  .use(bundlesRoutes)
   .use(rumRoutes)
   .use(startersRoutes)
   .use(publicLinksRoutes)

@@ -20,7 +20,7 @@ import { type FormEvent, useId, useState } from 'react';
 import { t } from '../i18n';
 import { ApiError, assets, type ImportResult, templates } from '../lib/api';
 
-type Format = 'html' | 'pdfme' | 'pdf-form';
+type Format = 'html' | 'pdfme' | 'pdf-form' | 'bundle';
 
 const FORMATS: { value: Format; label: string; hint: string; accept: string }[] = [
   {
@@ -47,7 +47,26 @@ const FORMATS: { value: Format; label: string; hint: string; accept: string }[] 
     ),
     accept: '.pdf,application/pdf',
   },
+  {
+    value: 'bundle',
+    label: t('import.bundle', 'Pageloom bundle'),
+    hint: t(
+      'import.bundleHint',
+      'A .pageloom.zip exported from a template, with its pictures and fonts.',
+    ),
+    accept: '.zip,application/zip',
+  },
 ];
+
+/** Base64 of a file's bytes, for the bundle import. */
+async function base64Of(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(text);
+}
 
 interface Problem {
   code: string;
@@ -57,7 +76,7 @@ interface Problem {
 
 /** The name a file gives: its name without the extension. */
 export const nameOfFile = (file: string) =>
-  file.replace(/\.[^.]+$/, '').slice(0, 200) || t('import.imported', 'Imported');
+  file.replace(/(\.pageloom)?\.[^.]+$/, '').slice(0, 200) || t('import.imported', 'Imported');
 
 /** The problems of a failed import: every one the api listed, else its message. */
 export function importProblems(error: unknown): Problem[] {
@@ -165,6 +184,13 @@ function ImportPage() {
           throw new ApiError(0, 'not_json', t('import.notJson', 'The file is not JSON.'));
         }
         return templates.import(workspaceId, { name: title, format, source });
+      }
+      if (format === 'bundle') {
+        return templates.import(workspaceId, {
+          name: title,
+          format,
+          source: await base64Of(file),
+        });
       }
       const pdf = await assets.upload(workspaceId, file);
       return templates.import(workspaceId, { name: title, format, assetId: pdf.id });

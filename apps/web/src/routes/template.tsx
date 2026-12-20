@@ -17,7 +17,15 @@ import {
 } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
-import { ChevronLeft, ClipboardList, FileSpreadsheet, PenLine, Rocket, Undo2 } from 'lucide-react';
+import {
+  ChevronLeft,
+  ClipboardList,
+  Download,
+  FileSpreadsheet,
+  PenLine,
+  Rocket,
+  Undo2,
+} from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '../i18n';
 import { ApiError, type Environment, templates, type VersionSummary } from '../lib/api';
@@ -204,6 +212,12 @@ function TemplatePage() {
           >
             <FileSpreadsheet aria-hidden /> {t('template.fromASpreadsheet', 'From a spreadsheet')}
           </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          {/* The draft with its pictures and fonts, to import in another workspace or install. */}
+          <a href={templates.exportUrl(workspaceId, template.id)} download>
+            <Download aria-hidden /> {t('template.exportBundle', 'Export')}
+          </a>
         </Button>
         <Button
           onClick={() => {
