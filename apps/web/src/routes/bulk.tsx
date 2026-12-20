@@ -24,6 +24,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Download, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
+import { Deliveries, SendTo } from '../delivery/send-to';
 import { ApiError, jobs, type SpreadsheetRead, spreadsheets, templates } from '../lib/api';
 import { number } from '../lib/format';
 import { firstVersion } from './fill';
@@ -78,6 +79,7 @@ function BulkPage() {
       },
     });
   };
+  const [deliverTo, setDeliverTo] = useState<string[]>([]);
   const start = useMutation({
     mutationFn: () =>
       jobs.create(workspaceId, {
@@ -86,6 +88,7 @@ function BulkPage() {
         output,
         records: read?.records ?? [],
         ...(output === 'zip' && nameField ? { nameField } : {}),
+        ...(deliverTo.length > 0 && { deliverTo }),
         fileName: file
           ? file.name.slice(
               0,
@@ -336,6 +339,9 @@ function BulkPage() {
                   </NativeSelect>
                 </div>
               )}
+              <div className="md:col-span-3">
+                <SendTo workspaceId={workspaceId} value={deliverTo} onChange={setDeliverTo} />
+              </div>
               <div className="flex items-end">
                 <Button
                   onClick={() => start.mutate()}
@@ -378,6 +384,11 @@ function BulkPage() {
                     </Button>
                   )}
                 </Alert>
+              )}
+              {job.data?.status === 'succeeded' && job.data.deliverTo.length > 0 && (
+                <div className="md:col-span-3">
+                  <Deliveries workspaceId={workspaceId} jobId={job.data.id} />
+                </div>
               )}
             </CardContent>
           </Card>

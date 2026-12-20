@@ -128,6 +128,17 @@ const schedulesRoute = createRoute({
   path: '/schedules',
 }).lazy(() => import('./routes/schedules').then((module) => module.Route));
 
+const deliveryRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/delivery',
+}).lazy(() => import('./routes/delivery').then((module) => module.Route));
+
+/** A delivery mail's unsubscribe link: no session, no workspace frame (adr/0169). */
+const unsubscribeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/unsubscribe/$token',
+}).lazy(() => import('./routes/unsubscribe').then((module) => module.Route));
+
 const billingRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/billing',
@@ -193,6 +204,7 @@ const routeTree = rootRoute.addChildren([
     keysRoute,
     usageRoute,
     schedulesRoute,
+    deliveryRoute,
     billingRoute,
     auditRoute,
     playgroundRoute,
@@ -201,6 +213,7 @@ const routeTree = rootRoute.addChildren([
   adminRoute,
   publicFormRoute,
   mockCheckoutRoute,
+  unsubscribeRoute,
   previewRoute,
 ]);
 

@@ -26,6 +26,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { CalendarClock, Play, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { SendTo } from '../delivery/send-to';
 import { ApiError, jobs, type ScheduleInfo, schedules, templates } from '../lib/api';
 import { dateTime } from '../lib/format';
 
@@ -158,6 +159,8 @@ function Row({
         <div className="text-sm text-fg-muted">
           {template} ·{' '}
           {schedule.source === 'url' ? 'data link' : `${schedule.records ?? 0} kept records`}
+          {schedule.deliverTo.length > 0 &&
+            ` · sent to ${schedule.deliverTo.length} ${schedule.deliverTo.length === 1 ? 'target' : 'targets'}`}
         </div>
         {error && <div className="text-sm text-danger">{failure(error)}</div>}
       </TableCell>
@@ -246,6 +249,7 @@ function NewScheduleDialog({
   const [records, setRecords] = useState('[\n  {}\n]');
   const [groupBy, setGroupBy] = useState('');
   const [output, setOutput] = useState<'zip' | 'merged'>('zip');
+  const [deliverTo, setDeliverTo] = useState<string[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const create = useMutation({
     mutationFn: () => {
@@ -263,6 +267,7 @@ function NewScheduleDialog({
         output,
         ...(source === 'url' ? { url } : { records: parsed as unknown[] }),
         ...(source === 'url' && groupBy !== '' ? { groupBy: Number(groupBy) - 1 } : {}),
+        ...(deliverTo.length > 0 && { deliverTo }),
       });
     },
     onSuccess: onCreated,
@@ -407,6 +412,7 @@ function NewScheduleDialog({
               <option value="merged">One PDF with every document</option>
             </NativeSelect>
           </div>
+          <SendTo workspaceId={workspaceId} value={deliverTo} onChange={setDeliverTo} />
           {problem && <Alert variant="danger">{problem}</Alert>}
         </form>
         <DialogFooter>

@@ -3459,6 +3459,65 @@ try {
     },
   );
 
+  await journey(
+    'delivers the orders: an email list gets a link to the file, and can unsubscribe',
+    page,
+    async () => {
+      const address = `accounts-${Date.now()}@example.com`;
+      await page.getByRole('link', { name: 'Delivery' }).click();
+      await page.getByRole('heading', { name: 'Delivery', level: 1 }).waitFor();
+      await expectVisible(page, 'No delivery targets yet.');
+      await page.getByRole('button', { name: 'New target' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New delivery target' });
+      await dialog.getByLabel('Name').fill('Accounts team');
+      await dialog.getByLabel('Addresses').fill(address);
+      await dialog.getByLabel('Message').fill('This week’s orders.');
+      await dialog.getByRole('button', { name: 'Create target' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await expectVisible(page, address);
+      await page.getByRole('button', { name: 'Send a test' }).click();
+      await expectVisible(page, 'Test sent');
+      // A schedule that sends each run's file to the list.
+      await page.getByRole('link', { name: 'Schedules' }).click();
+      await page.getByRole('button', { name: 'New schedule' }).click();
+      const form = page.getByRole('dialog', { name: 'New schedule' });
+      await form.getByLabel('Name').fill('Orders to accounts');
+      await form.getByLabel('Template').selectOption({ label: 'Spreadsheet orders' });
+      await form.getByLabel('Data', { exact: true }).selectOption('records');
+      await form.getByLabel('Records').fill('[{"number":"D-1"}]');
+      await form.getByLabel('Accounts team (email)').check();
+      await form.getByRole('button', { name: 'Create schedule' }).click();
+      await form.waitFor({ state: 'detached' });
+      await expectVisible(page, /sent to 1 target/);
+      await page.getByRole('button', { name: 'Run now' }).click();
+      await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 30_000 });
+      // The mock mail provider shows what it sent (mail is mocked until launch).
+      let text = '';
+      for (let i = 0; i < 60 && !text.includes('Download '); i += 1) {
+        const sent = (await (
+          await page.request.get(`${origin}/v1/dev/mail?to=${encodeURIComponent(address)}`)
+        ).json()) as { text: string }[];
+        text = sent[0]?.text ?? '';
+        if (!text.includes('Download ')) await page.waitForTimeout(500);
+      }
+      if (!text.includes('This week’s orders.')) throw new Error(`delivery mail: ${text}`);
+      const link = /Download \S+ \([^)]+\): (\S+)/.exec(text)?.[1] as string;
+      const file = await page.request.get(link);
+      if (file.status() !== 200 || (await file.body()).byteLength < 100) {
+        throw new Error(`download link answered ${file.status()}`);
+      }
+      const stop = /To stop these emails: (\S+)/.exec(text)?.[1] as string;
+      await page.goto(stop);
+      await page.getByRole('button', { name: `Stop emails to ${address}` }).click();
+      await expectVisible(page, /will get no more documents/);
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      await page.getByRole('link', { name: 'Schedules' }).click();
+      await page.getByRole('button', { name: 'Delete Orders to accounts' }).click();
+      await expectVisible(page, 'No schedules yet.');
+    },
+  );
+
   await journey('buys a plan and credits with the mock payment page', page, async () => {
     await page.getByRole('link', { name: 'Billing' }).click();
     await page.getByRole('heading', { name: 'Billing', level: 1 }).waitFor();
@@ -3631,6 +3690,7 @@ try {
         ['usage', `${w}/usage`, heading('Usage')],
         ['billing', `${w}/billing`, heading('Billing')],
         ['schedules', `${w}/schedules`, heading('Schedules')],
+        ['delivery', `${w}/delivery`, heading('Delivery')],
         ['audit log', `${w}/audit`, heading('Audit log')],
         ['API playground', `${w}/playground`, heading('API playground')],
         [
