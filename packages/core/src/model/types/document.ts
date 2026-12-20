@@ -78,7 +78,18 @@ export type Section = {
   /** The number of the section's first page, for `section` and `record` numbering. Default 1. */
   firstNumber?: number;
   footnotes?: FootnoteSettings;
+  /** Numbers in the margin beside the lines of the body (adr/0181). */
+  lineNumbers?: LineNumbers;
   meta?: JsonObject;
+};
+
+export type LineNumbers = {
+  /** Show every n-th number. Default 1. */
+  every?: number;
+  /** Where counting starts again at 1. Default `page`. */
+  restart?: 'page' | 'section' | 'document';
+  /** From the text to the numbers' right edge, in points. Default 18. */
+  distance?: number;
 };
 
 export type FontRef = {

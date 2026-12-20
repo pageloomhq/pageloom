@@ -1450,5 +1450,9 @@
   "ed.rightPanel.show": "दिखाएँ",
   "ed.rightPanel.showAlways": "हमेशा",
   "ed.rightPanel.showPrint": "केवल प्रिंट करने पर",
-  "ed.rightPanel.showScreen": "केवल स्क्रीन पर"
+  "ed.rightPanel.showScreen": "केवल स्क्रीन पर",
+  "ed.pageSetup.lineNumbers": "पंक्ति संख्याएँ",
+  "ed.pageSetup.linesOff": "कोई नहीं",
+  "ed.pageSetup.linesEvery": "हर पंक्ति",
+  "ed.pageSetup.linesFifth": "हर पाँचवीं पंक्ति"
 }

@@ -9,6 +9,7 @@ import {
   enableHeaderVariant,
   removeHeaderVariant,
   setHeaderDistance,
+  setLineNumbers,
   setLinkToPrevious,
   setPageNumbering,
   updatePageSetup,
@@ -207,5 +208,17 @@ describe('setPageNumbering', () => {
     expect(code(() => setPageNumbering(base, { section: sectionId, firstNumber: 1.5 }))).toBe(
       'command.invalid_value',
     );
+  });
+});
+
+describe('setLineNumbers', () => {
+  test('numbers the lines of a section, and takes the numbers off', () => {
+    let next = setLineNumbers(base, { section: sectionId, lineNumbers: { every: 5 } });
+    expect(next.sections[0]?.lineNumbers).toEqual({ every: 5 });
+    next = setLineNumbers(next, { section: sectionId });
+    expect(next.sections[0]).not.toHaveProperty('lineNumbers');
+    expect(
+      code(() => setLineNumbers(base, { section: sectionId, lineNumbers: { every: 0 } })),
+    ).toBe('command.invalid_value');
   });
 });

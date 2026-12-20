@@ -676,6 +676,33 @@
               }
             }
           },
+          "lineNumbers": {
+            "patternProperties": {
+              "^x-": {}
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "properties": {
+              "every": {
+                "minimum": 1,
+                "maximum": 100,
+                "type": "integer"
+              },
+              "restart": {
+                "type": "string",
+                "enum": [
+                  "page",
+                  "section",
+                  "document"
+                ]
+              },
+              "distance": {
+                "minimum": 0,
+                "x-unit": "pt",
+                "type": "number"
+              }
+            }
+          },
           "meta": {
             "type": "object",
             "default": {}

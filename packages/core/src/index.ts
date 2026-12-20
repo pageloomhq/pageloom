@@ -106,6 +106,7 @@ export {
   type RunningVariant,
   removeHeaderVariant,
   setHeaderDistance,
+  setLineNumbers,
   setLinkToPrevious,
   setPageNumbering,
   type UpdatePageSetupArgs,
