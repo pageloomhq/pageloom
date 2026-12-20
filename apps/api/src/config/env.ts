@@ -67,4 +67,9 @@ export const env = defineEnv({
   MAIL_FROM: t.String({ default: 'documents@pageloom.localhost' }),
   /** Allows `http:` and private addresses for S3 delivery targets. Tests and local stores only. */
   DELIVERY_ALLOW_PRIVATE: t.Boolean({ default: false }),
+  /**
+   * The model behind the template assistant (adr/0171). Only `mock` until the product is complete;
+   * `@temenosjs/anthropic` replaces it then.
+   */
+  AI: t.Union([t.Literal('mock')], { default: 'mock' }),
 });
