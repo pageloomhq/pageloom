@@ -3,12 +3,13 @@
 import type {
   Credits,
   Deployment,
+  ImportResult,
   TemplateDetail,
   TemplateSummary,
   VersionSummary,
 } from '@pageloom/sdk';
 
-export type { Credits, Deployment, TemplateDetail, TemplateSummary, VersionSummary };
+export type { Credits, Deployment, ImportResult, TemplateDetail, TemplateSummary, VersionSummary };
 
 export class ApiError extends Error {
   override name = 'ApiError';
@@ -16,6 +17,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** The api's `details`, such as every problem of a failed import. */
+    readonly details?: Record<string, unknown>,
   ) {
     super(message);
   }
@@ -46,7 +49,8 @@ async function answer<T>(response: Response): Promise<T> {
     const body = (await response.json().catch(() => ({}))) as {
       code?: string;
       message?: string;
-      error?: string | { code?: string; message?: string };
+      details?: Record<string, unknown>;
+      error?: string | { code?: string; message?: string; details?: Record<string, unknown> };
     };
     // The API's errors carry `code` and `message` at the top, `error` being the status text.
     const error = typeof body.error === 'object' && body.error !== null ? body.error : body;
@@ -54,6 +58,7 @@ async function answer<T>(response: Response): Promise<T> {
       response.status,
       error.code ?? 'HTTP_ERROR',
       error.message ?? response.statusText,
+      error.details,
     );
   }
   if (response.status === 204) return undefined as T;
@@ -123,6 +128,16 @@ export const workspaces = {
 };
 
 export const templates = {
+  /** A pdfme template, an HTML document or a fillable PDF (an uploaded asset) as a new draft. */
+  import: (
+    workspaceId: string,
+    input: {
+      name: string;
+      format: 'html' | 'pdfme' | 'pdf-form';
+      source?: unknown;
+      assetId?: string;
+    },
+  ) => api<ImportResult>(`${ws(workspaceId)}/templates/import`, { body: input }),
   list: (workspaceId: string, query: { q?: string; folder?: string; tag?: string } = {}) =>
     api<TemplateSummary[]>(`${ws(workspaceId)}/templates`, { query }),
   get: (workspaceId: string, templateId: string) =>

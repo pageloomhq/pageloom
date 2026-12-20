@@ -19,7 +19,7 @@ import {
 } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { Folder, FolderOpen, Pencil, Plus, Search } from 'lucide-react';
+import { FileUp, Folder, FolderOpen, Pencil, Plus, Search } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError, type TemplateSummary, templates } from '../lib/api';
 import { folderTree, parseTags, timeAgo } from '../lib/format';
@@ -317,6 +317,11 @@ export function TemplatesPage() {
               onChange={(event) => setText(event.target.value)}
             />
           </div>
+          <Button asChild variant="outline">
+            <Link to="/w/$workspaceId/templates/import" params={{ workspaceId }}>
+              <FileUp /> Import
+            </Link>
+          </Button>
           <NewTemplateDialog workspaceId={workspaceId} folder={search.folder ?? ''} />
         </div>
         {filtered.isError ? (

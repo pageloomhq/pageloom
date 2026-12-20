@@ -2666,6 +2666,56 @@ try {
     },
   );
 
+  await journey('imports HTML as a template, reads the report, and edits it', page, async () => {
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+    await page.goto(`${origin}/w/${workspaceId}/templates`);
+    await page.getByRole('link', { name: 'Import' }).click();
+    await page.getByRole('heading', { name: 'Import a template' }).waitFor();
+    await page.getByLabel('Template name').fill('Imported notice');
+    const logo = readFileSync(join(root, 'tests/golden/image-blocks/assets/logo.png')).toString(
+      'base64',
+    );
+    await page
+      .getByRole('textbox', { name: 'HTML', exact: true })
+      .fill(
+        `<h1>Invoice {{number}}</h1><img src="data:image/png;base64,${logo}" alt="Logo"><p>Dear {{customer.name}}, thanks for your order.</p><table><tr><th>Item</th><th>Price</th></tr><tr><td>Pens</td><td>4</td></tr></table>`,
+      );
+    await page.getByLabel('CSS (optional)').fill('h1 { color: #1155cc; animation: spin 1s; }');
+    await axeOn(page, 'main', 'import screen');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('heading', { name: '“Imported notice” is ready to edit' }).waitFor();
+    await page.getByText(/1 picture was added to the asset library/).waitFor();
+    await axeOn(page, 'main', 'import report');
+    await page.getByRole('link', { name: 'Open in the editor' }).click();
+    await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+    const templateId = new URL(page.url()).pathname.match(/templates\/([^/]+)\/edit$/)?.[1];
+    const draftText = () =>
+      page.evaluate(
+        async ([w, t]) =>
+          JSON.stringify(await (await fetch(`/v1/workspaces/${w}/templates/${t}`)).json()),
+        [workspaceId, templateId] as const,
+      );
+    const imported = await draftText();
+    if (!imported.includes('"path":"customer.name"'))
+      throw new Error('the placeholder is not a field');
+    // Every block is editable: type at the end of the document.
+    const guide = await page.locator('[data-page="0"] [data-testid="margin-guide"]').boundingBox();
+    if (!guide) throw new Error('no margin guide');
+    await page.mouse.click(guide.x + 8, guide.y + 10);
+    await page.getByTestId('caret').waitFor();
+    const input = page.getByTestId('text-input');
+    await input.press('Home');
+    await page.keyboard.type('Draft: ');
+    await page.waitForTimeout(300);
+    await page.getByText('Saved', { exact: true }).waitFor({ timeout: 10_000 });
+    if (!(await draftText()).includes('Draft: '))
+      throw new Error('the imported text could not be edited');
+    if (process.env.STUDIO_SHOTS) {
+      await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'imported.png') });
+    }
+    await page.getByRole('link', { name: 'Back to the template' }).click();
+  });
+
   await journey('finds templates by folder, tag and name, and renames one', page, async () => {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
