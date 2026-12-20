@@ -35,6 +35,12 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/templates/:templateId/regression': 'none: regression check',
   'POST /v1/workspaces/:workspaceId/templates/:templateId/assistant':
     'none: assistant (the studio applies its commands)',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/comments':
+    'comment.created or comment.replied',
+  'PATCH /v1/workspaces/:workspaceId/comments/:commentId': 'comment.edited',
+  'DELETE /v1/workspaces/:workspaceId/comments/:commentId': 'comment.deleted',
+  'POST /v1/workspaces/:workspaceId/comments/:commentId/resolve':
+    'comment.resolved or comment.reopened',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

@@ -36,6 +36,7 @@ import { buildTree, typeLabel } from './tree';
 
 // Loaded when the tab first opens (adr/0171).
 const AssistantPanel = lazy(() => import('./assistant-panel'));
+const CommentsPanel = lazy(() => import('./comments-panel'));
 
 type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
 
@@ -252,6 +253,7 @@ export function RightPanel({
           <CheckCount />
         </TabsTrigger>
         <TabsTrigger value="assistant">{t('ed.rightPanel.assistant', 'Assistant')}</TabsTrigger>
+        <TabsTrigger value="comments">{t('ed.rightPanel.comments', 'Comments')}</TabsTrigger>
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">
@@ -272,6 +274,17 @@ export function RightPanel({
             }
           >
             <AssistantPanel workspaceId={workspaceId} templateId={templateId} />
+          </Suspense>
+        </TabsContent>
+        <TabsContent value="comments">
+          <Suspense
+            fallback={
+              <p className="p-3 text-sm text-fg-muted">
+                {t('ed.comments.loading', 'Loading comments…')}
+              </p>
+            }
+          >
+            <CommentsPanel workspaceId={workspaceId} templateId={templateId} />
           </Suspense>
         </TabsContent>
       </div>
