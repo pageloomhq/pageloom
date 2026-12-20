@@ -64,7 +64,7 @@ describe.skipIf(!hasDatabase)('spreadsheets', () => {
       version: '1',
       groupBy: '0',
     });
-    expect(r.status).toBe(201);
+    expect(r.status).toBe(200);
     const body = await json(r);
     expect(body).toMatchObject({
       sheets: [],
@@ -117,7 +117,7 @@ describe.skipIf(!hasDatabase)('spreadsheets', () => {
       mapping: JSON.stringify(['number', 'items[].description']),
     });
     const body = await json(r);
-    expect(r.status).toBe(201);
+    expect(r.status).toBe(200);
     expect(body.sheets).toEqual(['Notes', 'Orders']);
     expect(body.records).toEqual([{ number: '1042', items: [{ description: 'Desk' }] }]);
     expect(body.problems).toEqual([]);

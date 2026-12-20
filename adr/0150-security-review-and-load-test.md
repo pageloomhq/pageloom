@@ -38,6 +38,10 @@ they are the workspace's own uploads. Job error rows keep the engine's messages.
 (reported upstream), a cron (`fail-stuck-jobs`, every 15 minutes) fails a job still `running` two
 hours after it started, with `JOB_ABANDONED`, deletes its records and sends `job.failed`.
 
+Update (temenos 1.9): the render job's `onFailure` now fails the job with `JOB_FAILED` as soon as
+its last try throws (records deleted, `job.failed` sent, nothing charged). The cron stays for a
+worker that died mid-try.
+
 ## Load test
 
 `apps/api/scripts/load-test.ts` (`bun run load-test`) drives a running api over HTTP and fails on any

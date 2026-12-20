@@ -12,8 +12,12 @@ export const spreadsheetsRoutes = routes('/v1/workspaces/:workspaceId/spreadshee
   errors: { ...SpreadsheetError, ...TemplateError },
 }).post(
   '/read',
-  // temenos answers 201 to every POST that succeeds, dry runs too.
-  ({ body }) => spreadsheetsService.read(body),
+  // Reading a file makes nothing: 200, which temenos 1.9 lets a POST choose.
+  async ({ body, set }) => {
+    const read = await spreadsheetsService.read(body);
+    set.status = 200;
+    return read;
+  },
   {
     params: t.Object({ workspaceId: t.String() }),
     body: ReadSpreadsheet,
