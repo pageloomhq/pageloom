@@ -23,6 +23,10 @@ const dist = join(import.meta.dirname, '../dist');
 const assets = join(dist, 'assets');
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
 const entry = html.match(/src="\/assets\/([^"]+\.js)"/)?.[1];
+/** Chunks the page preloads with the entry: a first visit downloads them too. */
+const preloaded = [...html.matchAll(/rel="modulepreload"[^>]*href="\/assets\/([^"]+\.js)"/g)].map(
+  (match) => match[1] as string,
+);
 
 function kindOf(file: string): Kind | null {
   if (file.endsWith('.css')) return 'css';
@@ -47,6 +51,19 @@ for (const file of readdirSync(assets).sort()) {
   failed ||= over;
   rows.push(
     `${over ? 'OVER' : 'ok  '} ${kind.padEnd(6)} ${size.toFixed(1).padStart(7)} KB / ${budget} KB  ${file}`,
+  );
+}
+// The entry budget covers the entry script and every chunk preloaded with it, however the bundler
+// splits them.
+if (entry) {
+  const first = [entry, ...preloaded].reduce(
+    (total, file) => total + brotli(readFileSync(join(assets, file))),
+    0,
+  );
+  const over = first > SIZE_BUDGETS.entry;
+  failed ||= over;
+  rows.push(
+    `${over ? 'OVER' : 'ok  '} first  ${first.toFixed(1).padStart(7)} KB / ${SIZE_BUDGETS.entry} KB  entry and ${preloaded.length} preloaded chunks`,
   );
 }
 console.log(rows.join('\n'));

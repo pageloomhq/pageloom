@@ -2,6 +2,7 @@
 // its rules are written in a form most tools read. Checked when a template is validated; anything this
 // engine does not know is refused rather than ignored, so a rule is never silently skipped.
 import { type PageloomError, templateError } from '../errors/catalog';
+import { NORMALIZE, type Normalize, patternProblem, presetById } from './patterns';
 
 export type DataType = 'string' | 'number' | 'integer' | 'boolean' | 'object' | 'array' | 'null';
 /** `latex` and `latex-chem` are formulas, checked by the LaTeX reader (adr/0147). */
@@ -25,6 +26,15 @@ export interface DataSchemaNode {
   minLength?: number;
   maxLength?: number;
   format?: DataFormat;
+  /**
+   * An re2 pattern the whole value must match (adr/0166). Unlike JSON Schema's `pattern`, it is never
+   * a search inside the value: `\d{5}` refuses `12345-6789`.
+   */
+  pattern?: string;
+  /** A named pattern with its checks, such as `iban`, `postal.GB` or `tax.AU-ABN` (`PRESETS`). */
+  preset?: string;
+  /** Applied, in order, to the value a pattern or preset sees; lengths count the value as sent. */
+  normalize?: Normalize[];
   // number
   minimum?: number;
   maximum?: number;
@@ -57,6 +67,9 @@ const KEYS = new Set([
   'minLength',
   'maxLength',
   'format',
+  'pattern',
+  'preset',
+  'normalize',
   'minimum',
   'maximum',
   'decimals',
@@ -113,6 +126,24 @@ export function checkDataSchema(schema: unknown, path = 'dataSchema', depth = 0)
   }
   if (schema.format !== undefined && !FORMATS.has(schema.format as DataFormat)) {
     bad(`${path}.format`, `A format is one of ${[...FORMATS].join(', ')}.`);
+  }
+  if (schema.pattern !== undefined) {
+    const problem =
+      typeof schema.pattern === 'string'
+        ? patternProblem(schema.pattern)
+        : '"pattern" must be text.';
+    if (problem) bad(`${path}.pattern`, problem);
+  }
+  if (schema.preset !== undefined) {
+    if (typeof schema.preset !== 'string' || !presetById(schema.preset))
+      bad(`${path}.preset`, `"${String(schema.preset)}" is not a preset this engine knows.`);
+  }
+  if (schema.normalize !== undefined) {
+    if (
+      !Array.isArray(schema.normalize) ||
+      !schema.normalize.every((step) => NORMALIZE.includes(step as Normalize))
+    )
+      bad(`${path}.normalize`, `"normalize" is a list of ${NORMALIZE.join(', ')}.`);
   }
   if (schema.enum !== undefined && (!Array.isArray(schema.enum) || schema.enum.length === 0)) {
     bad(`${path}.enum`, '"enum" must be a list of at least one value.');

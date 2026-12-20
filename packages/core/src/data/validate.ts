@@ -1,7 +1,8 @@
 // Checks data against a template's data schema (adr/0137): every problem at once, with paths such as
-// `items[3].qty`, up to `MOST_DATA_ERRORS`. No user pattern runs here (patterns come with re2js, 2.9).
+// `items[3].qty`, up to `MOST_DATA_ERRORS`. User patterns run only through re2js (`./patterns`, adr/0166).
 import { ERROR_CODES, type ErrorCode, type PageloomError } from '../errors/catalog';
 import { parseLatex } from '../math/parse';
+import { matchesPattern, matchesPreset, normalizeValue, presetById } from './patterns';
 import type { DataSchemaNode, DataType } from './schema';
 
 /** Problems listed at most; past this, one `data.limit` says there are more. */
@@ -132,6 +133,18 @@ export function validateData(schema: DataSchemaNode | undefined, data: unknown):
         });
       if (node.format === 'email' && !validEmail(value))
         fail('data.format', path, node, 'Expected an email address.', { format: 'email' });
+      if (node.pattern !== undefined || node.preset !== undefined) {
+        const seen = normalizeValue(value, node.normalize);
+        const preset = node.preset === undefined ? undefined : presetById(node.preset);
+        if (preset && !matchesPreset(preset, seen))
+          fail('data.pattern', path, node, `Expected ${preset.label}, such as ${preset.example}.`, {
+            preset: preset.id,
+          });
+        else if (node.pattern !== undefined && !matchesPattern(node.pattern, seen))
+          fail('data.pattern', path, node, 'It does not match the pattern.', {
+            pattern: node.pattern,
+          });
+      }
       if (node.format === 'latex' || node.format === 'latex-chem') {
         // Chemistry is the inside of `\ce{…}`; positions count in the value itself.
         const chem = node.format === 'latex-chem';

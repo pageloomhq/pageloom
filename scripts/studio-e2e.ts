@@ -2112,6 +2112,28 @@ try {
       await schema.getByLabel('Name of customer.field').press('Tab');
       await schema.getByLabel('customer.email is required').click();
       await saved();
+      // A pattern (adr/0166): a look-ahead is explained and not saved; a full name is, and Ada fails it.
+      await rules('customer.name').click();
+      await schema.getByLabel('Pattern of customer.name').selectOption('__custom');
+      const pattern = schema.getByLabel('Custom pattern of customer.name');
+      await pattern.fill('(?=A)Ada');
+      await schema.getByText(/Look-ahead and look-behind/).waitFor();
+      await pattern.fill('[A-Z][a-z]+ [A-Z][a-z]+');
+      await pattern.press('Tab');
+      await saved();
+      const trial = schema.getByLabel('Try a value for customer.name');
+      await trial.fill('Ada');
+      await schema.getByText('Does not match the pattern.').waitFor();
+      await trial.fill('Ada Lovelace');
+      await schema.getByText('Matches.', { exact: true }).waitFor();
+      // A preset: the email address preset on the new email field.
+      await rules('customer.email').click();
+      await schema.getByLabel('Pattern of customer.email').selectOption('email');
+      await saved();
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'data-pattern.png') });
+      }
+      await axeOn(page, '[aria-label="Data schema"]', 'data schema with a pattern');
       const studio = (
         await page
           .getByTestId('data-problems')
@@ -2122,7 +2144,8 @@ try {
             ),
           )
       ).sort();
-      if (studio.length !== 3) throw new Error(`studio problems: ${studio.join('; ')}`);
+      if (studio.length !== 4 || !studio.includes('customer.name data.pattern'))
+        throw new Error(`studio problems: ${studio.join('; ')}`);
 
       // The same data checked by the API, on the published draft, finds the same problems.
       const api = await page.evaluate(
@@ -2150,7 +2173,7 @@ try {
         JSON.stringify({
           ...sample,
           qty: 2,
-          customer: { name: 'Ada', email: 'ada@example.com' },
+          customer: { name: 'Ada Lovelace', email: 'ada@example.com' },
           lines: [sample.lines[0], { sku: 'B', price: 3 }],
         }),
       );
@@ -2173,7 +2196,7 @@ try {
       await page.getByLabel('Set name').press('Tab');
       await json.fill(
         JSON.stringify({
-          customer: { name: 'Bo', email: 'bo@example.com' },
+          customer: { name: 'Bo Ek', email: 'bo@example.com' },
           qty: 100,
           lines: [{ sku: 'Z', price: 1 }],
         }),

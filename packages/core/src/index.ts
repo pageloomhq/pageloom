@@ -145,6 +145,21 @@ export {
   labelOf,
 } from './data/form';
 export {
+  COUNTRY_CODES,
+  CURRENCY_CODES,
+  LANGUAGE_CODES,
+  MOST_PATTERN_LENGTH,
+  matchesPattern,
+  matchesPreset,
+  NORMALIZE,
+  type Normalize,
+  normalizeValue,
+  PRESETS,
+  type Preset,
+  patternProblem,
+  presetById,
+} from './data/patterns';
+export {
   checkDataSchema,
   type DataFormat,
   type DataSchemaNode,
