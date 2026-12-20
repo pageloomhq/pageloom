@@ -4,7 +4,15 @@ import { checkedDate, pdfDate, textString } from '../metadata';
 import { parsePdf } from '../parse';
 import { latin1 } from '../parse/document';
 import { serializeValue } from '../parse/serialize';
-import { dictOf, isRef, type PdfRef, type PdfValue } from '../parse/value';
+import {
+  dictOf,
+  isName,
+  isRef,
+  type PdfDict,
+  type PdfRef,
+  type PdfString,
+  type PdfValue,
+} from '../parse/value';
 import { formatName, hexByte } from '../syntax';
 import {
   type CmsSigner,
@@ -29,6 +37,11 @@ export interface PdfSignature {
    * PAdES B-T. The caller does the request, so this package opens no connection.
    */
   timestamp?: (request: Uint8Array) => Promise<Uint8Array>;
+  /**
+   * The name of an empty signature field in the file to sign in (a `signature` block, adr/0177);
+   * without it an invisible field is added on page 1.
+   */
+  field?: string;
 }
 
 /** Room left for the signature, beyond the certificates; a timestamp token needs more. */
@@ -59,25 +72,22 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
   const size = doc.trailerValue('Size');
   if (!isRef(root) || typeof size !== 'number')
     throw new PdfError('the file has no trailer to update');
-  const page = doc.page(1);
   const catalog = doc.catalog();
   const sigNum = Math.max(size, 1);
-  const fieldNum = sigNum + 1;
-  const field: PdfRef = { kind: 'ref', num: fieldNum, gen: 0 };
 
   const form = dictOf(doc.follow(catalog.map.get('AcroForm')));
   const fields = doc.follow(form?.map.get('Fields'));
   const fieldList = Array.isArray(fields) ? fields : [];
+  const named =
+    signature.field === undefined ? undefined : emptyField(doc, fieldList, signature.field);
+  const page = named ? undefined : doc.page(1);
+  const field: PdfRef = named?.ref ?? { kind: 'ref', num: sigNum + 1, gen: 0 };
   const formMap = new Map(form?.map ?? []);
-  formMap.set('Fields', [...fieldList, field]);
+  if (!named) formMap.set('Fields', [...fieldList, field]);
   formMap.set('SigFlags', 3);
   formMap.delete('NeedAppearances');
   const catalogMap = new Map(catalog.map);
   catalogMap.set('AcroForm', { kind: 'dict', map: formMap });
-
-  const annots = doc.follow(page.dict.map.get('Annots'));
-  const pageMap = new Map(page.dict.map);
-  pageMap.set('Annots', [...(Array.isArray(annots) ? annots : []), field]);
 
   const room =
     certificates.reduce((sum, c) => sum + c.der.length, 0) +
@@ -90,9 +100,17 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
     `${reason ? ` /Reason ${textString(reason)}` : ''}` +
     `${location ? ` /Location ${textString(location)}` : ''}` +
     ` /ByteRange ${placeholder} /Contents <`;
-  const widget =
-    `<< /Type /Annot /Subtype /Widget /FT /Sig /T ${textString(`Signature${fieldList.length + 1}`)}` +
-    ` /V ${sigNum} 0 R /F 132 /Rect [0 0 0 0] /P ${page.ref.num} ${page.ref.gen} R >>`;
+  let widget: string;
+  if (named) {
+    const map = new Map(named.dict.map);
+    map.set('V', { kind: 'ref', num: sigNum, gen: 0 });
+    widget = serializeValue({ kind: 'dict', map });
+  } else {
+    const at = (page as NonNullable<typeof page>).ref;
+    widget =
+      `<< /Type /Annot /Subtype /Widget /FT /Sig /T ${textString(`Signature${fieldList.length + 1}`)}` +
+      ` /V ${sigNum} 0 R /F 132 /Rect [0 0 0 0] /P ${at.num} ${at.gen} R >>`;
+  }
 
   // The update, as text: every byte of it is ASCII.
   const head = bytes[bytes.length - 1] === 0x0a ? '' : '\n';
@@ -103,7 +121,12 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
     update += `${ref.num} ${ref.gen} obj\n${body}\nendobj\n`;
   };
   object(root, serializeValue({ kind: 'dict', map: catalogMap }));
-  object(page.ref, serializeValue({ kind: 'dict', map: pageMap }));
+  if (page) {
+    const annots = doc.follow(page.dict.map.get('Annots'));
+    const pageMap = new Map(page.dict.map);
+    pageMap.set('Annots', [...(Array.isArray(annots) ? annots : []), field]);
+    object(page.ref, serializeValue({ kind: 'dict', map: pageMap }));
+  }
   offsets.set(sigNum, { offset: bytes.length + update.length, gen: 0 });
   update += `${sigNum} 0 obj\n`;
   const rangeAt = bytes.length + update.length + sigDict.indexOf(placeholder);
@@ -115,11 +138,12 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
   object(field, widget);
 
   const xrefAt = bytes.length + update.length;
+  const highest = Math.max(sigNum, field.num);
   update += `xref\n${xrefSections(offsets)}`;
   const info = doc.trailerValue('Info');
   const id = doc.trailerValue('ID');
   update +=
-    `trailer\n<< /Size ${Math.max(size, fieldNum + 1)} /Root ${root.num} ${root.gen} R` +
+    `trailer\n<< /Size ${Math.max(size, highest + 1)} /Root ${root.num} ${root.gen} R` +
     `${isRef(info) ? ` /Info ${info.num} ${info.gen} R` : ''}` +
     `${Array.isArray(id) ? ` /ID ${serializeValue(id)}` : ''} /Prev ${lastXref(bytes)} >>\n` +
     `startxref\n${xrefAt}\n%%EOF\n`;
@@ -146,6 +170,43 @@ export async function signPdf(bytes: Uint8Array, signature: PdfSignature): Promi
   for (const byte of der) hex += hexByte(byte);
   for (let i = 0; i < hex.length; i++) out[contentsAt + 1 + i] = hex.charCodeAt(i);
   return out;
+}
+
+/** The empty signature field called `name`, as a field that is its own widget. */
+function emptyField(
+  doc: ReturnType<typeof parsePdf>,
+  fields: readonly PdfValue[],
+  name: string,
+): { ref: PdfRef; dict: PdfDict } {
+  for (const entry of fields) {
+    const dict = dictOf(doc.follow(entry));
+    const title = dict?.map.get('T');
+    if (!dict || !isRef(entry) || !isPdfString(title) || decodeText(title.bytes) !== name) continue;
+    if (!isName(dict.map.get('FT'), 'Sig')) {
+      throw new PdfError(`signature.field: ${name} is not a signature field`);
+    }
+    if (dict.map.has('V')) throw new PdfError(`signature.field: ${name} is signed already`);
+    if (!isName(dict.map.get('Subtype'), 'Widget')) {
+      throw new PdfError(`signature.field: ${name} has no widget of its own`);
+    }
+    return { ref: entry, dict };
+  }
+  throw new PdfError(`signature.field: the file has no field ${name}`);
+}
+
+const isPdfString = (v: PdfValue | undefined): v is PdfString =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) && v.kind === 'string';
+
+/** A text string: UTF-16BE with its mark, else PDFDocEncoding read as Latin-1. */
+function decodeText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    let out = '';
+    for (let i = 2; i + 1 < bytes.length; i += 2) {
+      out += String.fromCharCode(((bytes[i] as number) << 8) | (bytes[i + 1] as number));
+    }
+    return out;
+  }
+  return latin1(bytes);
 }
 
 function text(value: string, what: string): string {
@@ -240,4 +301,17 @@ function readToken(response: Uint8Array, imprint: Uint8Array): Uint8Array {
     throw timestampError('the token is for other data');
   }
   return whole(token);
+}
+
+/**
+ * Checks a certificate and private key before anything is made with them: both are read and a
+ * test digest is signed and verified, so a key for another certificate fails here.
+ */
+export async function checkSigner(certificate: Uint8Array, key: Uint8Array): Promise<void> {
+  const certificates = readCertificates(certificate);
+  const signer = certificates[0] as (typeof certificates)[number];
+  await signedData(new Uint8Array(32), {
+    certificates,
+    key: await importPrivateKey(key, signer),
+  });
 }

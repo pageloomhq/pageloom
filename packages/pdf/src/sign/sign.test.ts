@@ -6,8 +6,28 @@ import { dictOf } from '../parse/value';
 import { concat, latin1 } from '../test-pdf';
 import { createPdfWriter } from '../writer';
 import { children, content, readOid, readTlv, TAG } from './der';
-import { signPdf } from './sign';
+import { checkSigner, signPdf } from './sign';
 import { testSigner } from './test-cert';
+
+/** A page with the empty signature field `sign` and a text field `name` (adr/0176). */
+async function withFields(): Promise<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  const writer = createPdfWriter((chunk) => void chunks.push(new Uint8Array(chunk)), {
+    fonts: [],
+    subsetter: new Uint8Array(0),
+  });
+  const rect = { x: 10, y: 10, width: 60, height: 20 };
+  await writer.addPage({
+    pageSize: { width: 100, height: 100 },
+    commands: [
+      { op: 'field', rect, field: { name: 'sign', kind: 'signature' } },
+      { op: 'field', rect: { ...rect, y: 40 }, field: { name: 'name', kind: 'text' } },
+    ],
+    resources: { fonts: [], images: [] },
+  } as never);
+  await writer.finish();
+  return concat(chunks);
+}
 
 async function document(pages = 1): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
@@ -94,6 +114,37 @@ describe('signPdf', () => {
     const sig = dictOf(doc.follow(field?.map.get('V')));
     expect(sig?.map.get('SubFilter')).toEqual({ kind: 'name', value: 'ETSI.CAdES.detached' });
     expect(doc.pageCount).toBe(1);
+  });
+
+  test('signs in an empty signature field by its name, and refuses any other (adr/0177)', async () => {
+    const signer = await testSigner('ec');
+    const original = await withFields();
+    const pdf = await signPdf(original, { ...signer, field: 'sign' });
+    const doc = parsePdf(pdf);
+    const fields = dictOf(doc.follow(doc.catalog().map.get('AcroForm')))?.map.get('Fields');
+    expect(fields).toHaveLength(2);
+    const field = dictOf(doc.follow((fields as never[])[0]));
+    expect(field?.map.get('Rect')).not.toEqual([0, 0, 0, 0]);
+    const sig = dictOf(doc.follow(field?.map.get('V')));
+    expect(sig?.map.get('Type')).toEqual({ kind: 'name', value: 'Sig' });
+    expect(doc.page(1).dict.map.get('Annots')).toHaveLength(2);
+    const { covered } = signedParts(pdf);
+    expect(covered.length).toBeGreaterThan(original.length);
+    for (const [name, message] of [
+      ['name', 'not a signature field'],
+      ['nobody', 'no field nobody'],
+    ] as const) {
+      await expect(signPdf(original, { ...signer, field: name })).rejects.toThrow(message);
+    }
+    await expect(signPdf(pdf, { ...signer, field: 'sign' })).rejects.toThrow('signed already');
+  });
+
+  test('checkSigner refuses a key for another certificate before anything is signed', async () => {
+    const a = await testSigner('rsa');
+    await checkSigner(a.certificate, a.key);
+    await expect(checkSigner(a.certificate, (await testSigner('rsa')).key)).rejects.toThrow(
+      'does not verify',
+    );
   });
 
   test('RSA keys sign the same bytes twice', async () => {

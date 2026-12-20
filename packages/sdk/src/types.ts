@@ -180,6 +180,18 @@ export interface PdfOptions {
     xml: string;
     profile?: 'MINIMUM' | 'BASIC WL' | 'BASIC' | 'EN 16931' | 'EXTENDED' | 'XRECHNUNG';
   };
+  /**
+   * A PAdES signature (adr/0177), on a direct generate only (jobs refuse it): the key is used for
+   * this request and kept nowhere. `field` names an empty signature block to sign in.
+   */
+  signature?: {
+    certificate: string;
+    privateKey: string;
+    reason?: string;
+    location?: string;
+    field?: string;
+    timestampUrl?: string;
+  };
   watermark?: {
     text: string;
     opacity?: number;

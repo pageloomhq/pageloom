@@ -55,6 +55,24 @@ export const PdfPost = t.Object({
       ),
     }),
   ),
+  /**
+   * A PAdES signature (adr/0177), only on a direct generate: the key is used for this request and
+   * kept nowhere, so jobs refuse it. The signer is checked before anything is rendered or charged.
+   */
+  signature: t.Optional(
+    t.Object({
+      /** The signer's certificate in PEM, optionally followed by its chain. */
+      certificate: t.String({ minLength: 1, maxLength: 65_536 }),
+      /** Its unencrypted private key in PEM (PKCS #8, PKCS #1 or SEC 1). Never logged. */
+      privateKey: t.String({ minLength: 1, maxLength: 16_384, secret: true }),
+      reason: t.Optional(t.String({ maxLength: 1024 })),
+      location: t.Optional(t.String({ maxLength: 1024 })),
+      /** An empty signature field to sign in (a signature block); else an invisible one is added. */
+      field: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+      /** An RFC 3161 timestamp authority (https), asked through the SSRF-safe fetcher: PAdES B-T. */
+      timestampUrl: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
+    }),
+  ),
   /** Text across the middle of the pages. */
   watermark: t.Optional(
     t.Object({
@@ -121,4 +139,5 @@ export const GenerateError = errors({
     422,
     'A post-processing option cannot be used, such as a prepend that is not a PDF.',
   ],
+  TIMESTAMP_FAILED: [502, 'The timestamp authority did not give a timestamp; nothing was charged.'],
 });

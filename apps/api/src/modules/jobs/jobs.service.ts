@@ -406,6 +406,10 @@ export const jobsService = {
         'A merged job takes a watermark only; passwords, prepend and append need zip.',
       );
     }
+    // A job's body is stored until it runs, and a private key is never stored (adr/0177).
+    if (body.pdf?.signature) {
+      throw GenerateError.OUTPUT_INVALID('pdf.signature: only on a direct generate, not in a job.');
+    }
     // Checked now, so a missing PDF is refused before anything is queued.
     await postProcessing(body.pdf);
     const deliverTo = await deliveriesService.checkTargets(body.deliverTo);
