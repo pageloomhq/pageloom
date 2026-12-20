@@ -271,7 +271,12 @@ export const block = union(
     },
   ),
   object<Content<'chart'>>()(
-    { id, t: literal('chart'), kind: oneOfStrings('bar', 'line', 'pie'), binding: nonEmpty },
+    {
+      id,
+      t: literal('chart'),
+      kind: oneOfStrings('bar', 'line', 'pie', 'progress', 'sparkline', 'rating', 'kpi'),
+      binding: nonEmpty,
+    },
     { ...baseOptional, props: jsonObject },
   ),
   object<Content<'keyValue'>>()(

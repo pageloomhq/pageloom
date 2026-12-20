@@ -1440,5 +1440,11 @@
   "ed.chart.labelField": "الحقل الذي يسمّي كل عنصر",
   "ed.chart.valueFields": "الحقول التي فيها الأرقام، واحد في كل سطر",
   "ed.chart.title": "العنوان",
-  "ed.chart.alt": "وصف لقارئات الشاشة"
+  "ed.chart.alt": "وصف لقارئات الشاشة",
+  "ed.chart.progress": "شريط التقدم",
+  "ed.chart.sparkline": "مخطط مصغّر",
+  "ed.chart.rating": "تقييم بالنجوم",
+  "ed.chart.kpi": "رقم رئيسي",
+  "ed.chart.number": "الرقم في البيانات",
+  "ed.chart.compare": "رقم للمقارنة"
 }

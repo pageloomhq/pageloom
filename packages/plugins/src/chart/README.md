@@ -25,3 +25,14 @@ the template's fonts.
 - A missing list draws an empty chart, so a chart just added in the studio shows.
 - Never splits across pages: it is one atomic box as tall as `height`.
 - Values are read exactly (`ValueReader.number`) and shown with at most two decimals on the axis.
+
+## Data graphics (adr/0179)
+
+| Kind | `binding` | Props |
+| --- | --- | --- |
+| `progress` | a number | `min` (0), `max` (100), `showValue`, `colors` |
+| `sparkline` | a list of numbers, or items with `values[0]` | `min`, `max`, `colors` |
+| `rating` | a number of stars, rounded to halves | `max` (5 stars, at most 10), `colors` |
+| `kpi` | a number or text, shown as the data's text | `title`, `compare` (data path) |
+
+Default heights: 12, 24, 14 and 56 points. A missing number draws an empty graphic.

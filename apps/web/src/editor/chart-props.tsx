@@ -13,7 +13,14 @@ const KINDS = () =>
     ['bar', t('ed.chart.bar', 'Bars')],
     ['line', t('ed.chart.line', 'Lines')],
     ['pie', t('ed.chart.pie', 'Pie')],
+    ['progress', t('ed.chart.progress', 'Progress bar')],
+    ['sparkline', t('ed.chart.sparkline', 'Sparkline')],
+    ['rating', t('ed.chart.rating', 'Star rating')],
+    ['kpi', t('ed.chart.kpi', 'Key figure')],
   ] as const;
+
+/** Kinds that show one number rather than a list (adr/0179). */
+const ONE_NUMBER = new Set(['progress', 'rating', 'kpi']);
 
 export function ChartProperties({ block }: { block: ChartBlock }) {
   const run = useEditor((state) => state.run);
@@ -59,7 +66,11 @@ export function ChartProperties({ block }: { block: ChartBlock }) {
         </NativeSelect>
       </div>
       <div className="grid gap-1">
-        <Label htmlFor={`${id}-binding`}>{t('ed.chart.list', 'List in the data')}</Label>
+        <Label htmlFor={`${id}-binding`}>
+          {ONE_NUMBER.has(block.kind)
+            ? t('ed.chart.number', 'Number in the data')
+            : t('ed.chart.list', 'List in the data')}
+        </Label>
         <Input
           id={`${id}-binding`}
           key={`binding-${block.id}`}
@@ -70,8 +81,11 @@ export function ChartProperties({ block }: { block: ChartBlock }) {
           }}
         />
       </div>
-      {textProp('label', t('ed.chart.labelField', 'Field that names each item'), 'label')}
-      <div className="grid gap-1">
+      {!ONE_NUMBER.has(block.kind) &&
+        block.kind !== 'sparkline' &&
+        textProp('label', t('ed.chart.labelField', 'Field that names each item'), 'label')}
+      {block.kind === 'kpi' && textProp('compare', t('ed.chart.compare', 'Number to compare with'))}
+      <div className={ONE_NUMBER.has(block.kind) ? 'hidden' : 'grid gap-1'}>
         <Label htmlFor={`${id}-values`}>
           {t('ed.chart.valueFields', 'Fields with the numbers, one per line')}
         </Label>

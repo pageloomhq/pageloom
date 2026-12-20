@@ -4912,7 +4912,11 @@
               "enum": [
                 "bar",
                 "line",
-                "pie"
+                "pie",
+                "progress",
+                "sparkline",
+                "rating",
+                "kpi"
               ]
             },
             "binding": {
