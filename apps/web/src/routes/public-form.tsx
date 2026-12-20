@@ -6,7 +6,7 @@ import { Alert, Badge, Button } from '@pageloom/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { Download } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { FormFill, type FormProblem, formProblems } from '../fill/form-fill';
 import { t } from '../i18n';
 import { ApiError, download, type PublicFormInfo, publicForms } from '../lib/api';
@@ -84,6 +84,88 @@ function Filling({ token, info }: { token: string; info: PublicFormInfo }) {
   );
 }
 
+const REASONS = () =>
+  [
+    ['spam', t('publicForm.reasonSpam', 'Spam')],
+    ['phishing', t('publicForm.reasonPhishing', 'It asks for passwords or bank details')],
+    ['illegal', t('publicForm.reasonIllegal', 'Illegal or harmful content')],
+    ['other', t('publicForm.reasonOther', 'Something else')],
+  ] as const;
+
+/** Tells Pageloom's staff about a form that is misused (adr/0189). */
+function ReportForm({ token }: { token: string }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('spam');
+  const [details, setDetails] = useState('');
+  const reasonId = useId();
+  const send = useMutation({ mutationFn: () => publicForms.report(token, reason, details.trim()) });
+  if (send.isSuccess) {
+    return (
+      <p role="status" className="text-xs text-fg-muted">
+        {t('publicForm.reported', 'Thank you. Pageloom will look at this form.')}
+      </p>
+    );
+  }
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="justify-self-start text-xs text-fg-muted underline"
+        onClick={() => setOpen(true)}
+      >
+        {t('publicForm.report', 'Report this form')}
+      </button>
+    );
+  }
+  return (
+    <form
+      className="grid gap-2 rounded-md border p-3 text-sm"
+      aria-label={t('publicForm.report', 'Report this form')}
+      onSubmit={(event) => {
+        event.preventDefault();
+        send.mutate();
+      }}
+    >
+      <label htmlFor={reasonId} className="font-medium">
+        {t('publicForm.whatIsWrong', 'What is wrong with this form?')}
+      </label>
+      <select
+        id={reasonId}
+        className="h-9 rounded-md border bg-surface px-2"
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      >
+        {REASONS().map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <textarea
+        aria-label={t('publicForm.moreDetails', 'More details (optional)')}
+        placeholder={t('publicForm.moreDetails', 'More details (optional)')}
+        className="h-20 rounded-md border bg-surface p-2"
+        maxLength={1000}
+        value={details}
+        onChange={(event) => setDetails(event.target.value)}
+      />
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
+          {t('publicForm.cancel', 'Cancel')}
+        </Button>
+        <Button type="submit" size="sm" disabled={send.isPending}>
+          {t('publicForm.sendReport', 'Send report')}
+        </Button>
+      </div>
+      {send.isError && (
+        <p className="text-danger">
+          {t('publicForm.reportFailed', 'The report could not be sent. Try again later.')}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function PublicFormPage() {
   const { token } = useParams({ from: '/f/$token' });
   const info = useQuery({
@@ -119,6 +201,7 @@ function PublicFormPage() {
         <p className="text-xs text-fg-muted">
           {t('publicForm.madeWithPageloom', 'Made with Pageloom.')}
         </p>
+        {info.data && <ReportForm token={token} />}
       </div>
     </main>
   );

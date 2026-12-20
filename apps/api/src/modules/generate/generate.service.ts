@@ -13,6 +13,7 @@ import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark'
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
+import { assertActive } from '../../common/suspension';
 import { env } from '../../config/env';
 import { archiveDays, archiveService } from '../archive/archive.service';
 import { assetsService } from '../assets/assets.service';
@@ -273,6 +274,7 @@ async function streamPdf({
   language,
   source = 'generate',
 }: StreamInput): Promise<Response> {
+  await assertActive(workspaceId);
   const post = await postProcessing(pdf, fileName);
   // A workspace with an archive keeps every live PDF: it is held whole and archived before it is
   // sent, so a PDF that was sent is always in the archive (adr/0187). Test PDFs are not kept.

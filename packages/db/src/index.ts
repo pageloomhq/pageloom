@@ -11,6 +11,7 @@ export * from './deliveries';
 export * from './jobs';
 export * from './public-links';
 export * from './rum';
+export * from './safety';
 export * from './schedules';
 export * from './suggestions';
 export * from './templates';

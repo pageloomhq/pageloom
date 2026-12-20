@@ -176,6 +176,13 @@
       "when": 1797794831570,
       "tag": "0024_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797795298415,
+      "tag": "0025_safety",
+      "breakpoints": true
     }
   ]
 }

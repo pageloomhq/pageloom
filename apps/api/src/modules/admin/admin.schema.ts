@@ -62,7 +62,32 @@ export const AdminWorkspace = t.Object({
   usage: t.Array(UsageEntry),
   jobs: t.Array(AdminJob),
   webhooks: t.Array(Endpoint),
+  /** Set when staff suspended the workspace (adr/0189). */
+  suspension: t.Union([t.Object({ reason: t.String(), suspendedAt: t.Date() }), t.Null()]),
 });
+
+export const AbuseReport = t.Object({
+  id: t.String(),
+  workspaceId: t.String(),
+  workspaceName: t.String(),
+  linkId: t.String(),
+  reason: t.String(),
+  details: t.String(),
+  status: t.Union([t.Literal('open'), t.Literal('dismissed'), t.Literal('actioned')]),
+  note: t.String(),
+  decidedAt: t.Union([t.Date(), t.Null()]),
+  createdAt: t.Date(),
+});
+
+export const ReportQuery = t.Object({
+  status: t.Optional(t.Union([t.Literal('open'), t.Literal('dismissed'), t.Literal('actioned')])),
+});
+export const ReportParams = t.Object({ reportId: t.String({ maxLength: 100 }) });
+export const ReportDecision = t.Object({
+  status: t.Union([t.Literal('dismissed'), t.Literal('actioned')]),
+  note: t.Optional(t.String({ maxLength: 1000 })),
+});
+export const SuspensionBody = t.Object({ reason: t.String({ minLength: 1, maxLength: 500 }) });
 
 export const AdminWorkspaceParams = t.Object({ workspaceId: t.String({ maxLength: 100 }) });
 export const AdminJobParams = t.Object({

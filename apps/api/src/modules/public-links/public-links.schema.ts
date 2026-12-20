@@ -61,6 +61,16 @@ export const PublicPdfBody = t.Object({
   data: t.Unknown({ description: 'Data JSON for the form' }),
 });
 
+export const ReportBody = t.Object({
+  reason: t.Union([
+    t.Literal('spam'),
+    t.Literal('phishing'),
+    t.Literal('illegal'),
+    t.Literal('other'),
+  ]),
+  details: t.Optional(t.String({ maxLength: 1000 })),
+});
+
 export const PublicLinkError = errors({
   FORM_NOT_FOUND: [404, 'This form link does not exist, has expired or has been turned off.'],
   TOO_MANY_LINKS: [409, 'The workspace has as many active form links as it may have.'],

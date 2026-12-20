@@ -53,6 +53,11 @@ const AUDITED: Record<string, string> = {
     'publish_request.reviewed',
   'DELETE /v1/workspaces/:workspaceId/publish-requests/:requestId': 'publish_request.withdrawn',
   'DELETE /v1/workspaces/:workspaceId/archive/:documentId': 'archive.deleted',
+  // Platform tables: kept for staff, not in the workspace's log.
+  'POST /v1/public/forms/:token/report': 'none: abuse report for staff',
+  'PUT /v1/admin/workspaces/:workspaceId/suspension': 'workspace.suspended',
+  'DELETE /v1/admin/workspaces/:workspaceId/suspension': 'workspace.unsuspended',
+  'POST /v1/admin/reports/:reportId': 'abuse_report.decided',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

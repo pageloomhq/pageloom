@@ -3624,7 +3624,7 @@ try {
           (await desk.getByText(/balance \d+/).textContent())?.match(/balance (\d+)/)?.[1],
         );
         await desk.getByLabel('Add credits').fill('50');
-        await desk.getByLabel('Reason').fill('Support goodwill');
+        await desk.getByLabel('Reason', { exact: true }).fill('Support goodwill');
         await desk.getByRole('button', { name: 'Add', exact: true }).click();
         await desk.getByText(`balance ${before + 50}`).waitFor();
         await desk.getByLabel('Plan', { exact: true }).selectOption('pro');

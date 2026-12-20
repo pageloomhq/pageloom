@@ -29,6 +29,7 @@ import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
 import { HtmlProblems, isHtmlDocument, prepareOne } from '../../common/html';
 import { prepareRender } from '../../common/prepare';
+import { assertActive, suspensionOf } from '../../common/suspension';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { archiveService } from '../archive/archive.service';
@@ -141,6 +142,13 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           });
         }
       });
+    if (await suspensionOf(workspaceId)) {
+      await finish({
+        status: 'failed',
+        error: { code: 'WORKSPACE_SUSPENDED', message: 'The workspace is suspended.' },
+      });
+      return;
+    }
     const input = row.inputKey ? await storage.get(row.inputKey) : null;
     if (!input) {
       await finish({
@@ -394,6 +402,7 @@ export const failStuckJobsCron = cron(
 // "Privacy"). They are never logged.
 export const jobsService = {
   async create(workspaceId: string, userId: string | null, body: Static<typeof NewJob>) {
+    await assertActive(workspaceId);
     if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
       throw JobError.MERGED_TOO_MANY();
     }
