@@ -558,7 +558,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -570,7 +569,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -795,7 +793,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -811,7 +808,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -837,7 +833,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -853,7 +848,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -879,7 +873,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -895,7 +888,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -930,7 +922,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -942,7 +933,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -1458,7 +1448,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -1472,7 +1461,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -1498,7 +1486,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -1517,7 +1504,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -1995,7 +1981,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -2009,7 +1994,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -2035,7 +2019,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -2054,7 +2037,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -2435,7 +2417,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -2449,7 +2430,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -2475,7 +2455,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -2494,7 +2473,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -2964,7 +2942,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -2978,7 +2955,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -3004,7 +2980,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -3023,7 +2998,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -3349,7 +3323,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -3381,7 +3354,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -3413,7 +3385,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -3443,7 +3414,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -3807,7 +3777,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -3841,7 +3810,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -4162,7 +4130,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -4196,7 +4163,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -4504,7 +4470,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -4536,7 +4501,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -4570,7 +4534,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -4903,7 +4866,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -5229,7 +5191,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -5253,7 +5214,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -5277,7 +5237,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -5316,7 +5275,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -5651,7 +5609,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -5969,7 +5926,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -6001,7 +5957,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -6035,7 +5990,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -6423,7 +6377,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -6499,7 +6452,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -6609,7 +6561,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -6625,7 +6576,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -6947,7 +6897,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -6984,7 +6933,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -7021,7 +6969,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -7062,7 +7009,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -7136,7 +7082,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -7518,7 +7463,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -7642,7 +7586,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -7766,7 +7709,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -8240,7 +8182,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -8392,7 +8333,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -8544,7 +8484,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -8710,7 +8649,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -8738,7 +8676,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -8750,7 +8687,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -8767,7 +8703,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -8786,7 +8721,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -9258,7 +9192,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -9286,7 +9219,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -9298,7 +9230,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -9315,7 +9246,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -9334,7 +9264,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -9815,7 +9744,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -9843,7 +9771,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -9855,7 +9782,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -9872,7 +9798,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -9891,7 +9816,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -10362,7 +10286,6 @@
                     "anyOf": [
                       {
                         "format": "numeric",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -10394,7 +10317,6 @@
                     "anyOf": [
                       {
                         "format": "numeric",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -10436,7 +10358,6 @@
                     "anyOf": [
                       {
                         "format": "numeric",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -10468,7 +10389,6 @@
                     "anyOf": [
                       {
                         "format": "numeric",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -10510,7 +10430,6 @@
                     "anyOf": [
                       {
                         "format": "numeric",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -10542,7 +10461,6 @@
                     "anyOf": [
                       {
                         "format": "numeric",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -10599,7 +10517,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -10643,7 +10560,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -10674,7 +10590,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -11037,7 +10952,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -11076,7 +10990,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -11613,7 +11526,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -11727,7 +11639,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -11841,7 +11752,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -11959,7 +11869,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -11998,7 +11907,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -12541,7 +12449,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -12580,7 +12487,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -13157,7 +13063,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -13275,7 +13180,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -13393,7 +13297,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -13482,7 +13385,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -13521,7 +13423,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -14413,7 +14314,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -14452,7 +14352,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -17429,7 +17328,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -18319,7 +18217,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -18350,7 +18247,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -18739,7 +18635,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -18756,7 +18651,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -18768,7 +18662,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -19159,7 +19052,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -19178,7 +19070,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -19190,7 +19081,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -19226,7 +19116,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -19238,7 +19127,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -19469,7 +19357,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -19583,7 +19470,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -19598,7 +19484,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -20467,7 +20352,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -20783,7 +20667,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -21091,7 +20974,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -21461,7 +21343,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -21575,7 +21456,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -21590,7 +21470,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -21960,7 +21839,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -22074,7 +21952,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -22089,7 +21966,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -22447,7 +22323,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -22467,7 +22342,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -22518,7 +22392,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -22598,7 +22471,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -22895,7 +22767,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -22915,7 +22786,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -23144,7 +23014,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -23158,7 +23027,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -26080,7 +25948,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -26094,7 +25961,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -29011,7 +28877,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -29034,7 +28899,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -29057,7 +28921,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -29906,7 +29769,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -29918,7 +29780,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -29933,7 +29794,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -30267,7 +30127,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -30345,7 +30204,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -30357,7 +30215,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -30372,7 +30229,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -30801,7 +30657,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -30813,7 +30668,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -30828,7 +30682,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -31470,7 +31323,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -31482,7 +31334,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -31497,7 +31348,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -32431,7 +32281,6 @@
                                   "anyOf": [
                                     {
                                       "format": "integer",
-                                      "default": 0,
                                       "type": "string"
                                     },
                                     {
@@ -32453,7 +32302,6 @@
                                   "anyOf": [
                                     {
                                       "format": "integer",
-                                      "default": 0,
                                       "type": "string"
                                     },
                                     {
@@ -32905,7 +32753,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -32927,7 +32774,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -33318,7 +33164,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -33338,7 +33183,6 @@
               "anyOf": [
                 {
                   "format": "numeric",
-                  "default": 0,
                   "type": "string"
                 },
                 {
@@ -33402,7 +33246,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -33842,7 +33685,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -33864,7 +33706,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -35657,7 +35498,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -35673,7 +35513,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -36000,7 +35839,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -36016,7 +35854,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -36145,7 +35982,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -36161,7 +35997,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -36290,7 +36125,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -36306,7 +36140,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -36441,7 +36274,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -36457,7 +36289,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -36701,7 +36532,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -36724,7 +36554,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -36747,7 +36576,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -36781,7 +36609,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -36803,7 +36630,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -36929,7 +36755,6 @@
                                   "anyOf": [
                                     {
                                       "format": "integer",
-                                      "default": 0,
                                       "type": "string"
                                     },
                                     {
@@ -36942,7 +36767,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -36954,7 +36778,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -36999,7 +36822,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -37077,7 +36899,6 @@
                                 "anyOf": [
                                   {
                                     "format": "integer",
-                                    "default": 0,
                                     "type": "string"
                                   },
                                   {
@@ -37149,7 +36970,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -38197,7 +38017,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -38662,7 +38481,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -38676,7 +38494,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -38702,7 +38519,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -38721,7 +38537,6 @@
                               "anyOf": [
                                 {
                                   "format": "integer",
-                                  "default": 0,
                                   "type": "string"
                                 },
                                 {
@@ -39529,7 +39344,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -39590,7 +39404,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -39651,7 +39464,6 @@
                     "anyOf": [
                       {
                         "format": "integer",
-                        "default": 0,
                         "type": "string"
                       },
                       {
@@ -39766,7 +39578,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -39783,7 +39594,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -40240,7 +40050,6 @@
                             "anyOf": [
                               {
                                 "format": "integer",
-                                "default": 0,
                                 "type": "string"
                               },
                               {
@@ -40257,7 +40066,6 @@
                         "anyOf": [
                           {
                             "format": "integer",
-                            "default": 0,
                             "type": "string"
                           },
                           {
@@ -40710,7 +40518,6 @@
                           "anyOf": [
                             {
                               "format": "integer",
-                              "default": 0,
                               "type": "string"
                             },
                             {
@@ -40727,7 +40534,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {
@@ -42014,7 +41820,6 @@
                       "anyOf": [
                         {
                           "format": "integer",
-                          "default": 0,
                           "type": "string"
                         },
                         {

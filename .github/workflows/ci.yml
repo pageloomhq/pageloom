@@ -181,7 +181,7 @@ jobs:
           S3_ACCESS_KEY_ID: pageloom
           S3_SECRET_ACCESS_KEY: pageloom-local-secret
       # docs/api/openapi.json is the committed API reference: it must match the routes (adr/0149).
-      - run: bun run openapi --check
+      - run: bun run openapi && git diff --exit-code -- ../../docs/api/openapi.json
         working-directory: apps/api
         env:
           DATABASE_URL: postgres://pageloom_app:pageloom_app@localhost:5432/pageloom
