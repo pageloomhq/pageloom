@@ -120,6 +120,13 @@
       "when": 1797737852089,
       "tag": "0016_public-links",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797772919217,
+      "tag": "0017_payments",
+      "breakpoints": true
     }
   ]
 }

@@ -48,5 +48,14 @@ export const env = defineEnv({
   /** Hosts font files may be copied from, comma-separated. */
   GOOGLE_FONTS_FILE_HOSTS: t.String({ default: 'fonts.gstatic.com' }),
   /** Pages one direct generation may have; longer documents go through a job (adr/0135). */
+  /**
+   * The payments provider (adr/0167). Only `mock` until payments go live (Akhil's rule: mocked until
+   * the product is complete); `@temenosjs/stripe` and `@temenosjs/razorpay` replace it then.
+   */
+  PAYMENTS: t.Union([t.Literal('mock')], { default: 'mock' }),
+  /** The studio's address, for the pages a payment returns to. */
+  STUDIO_URL: t.String({ default: 'http://localhost:5173' }),
+  /** Days a plan whose period ended unpaid is kept before the workspace moves to Free. */
+  BILLING_GRACE_DAYS: t.Numeric({ default: 7, minimum: 0 }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
 });
