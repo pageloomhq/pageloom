@@ -1440,5 +1440,11 @@
   "ed.chart.labelField": "Campo que nomeia cada item",
   "ed.chart.valueFields": "Campos com os números, um por linha",
   "ed.chart.title": "Título",
-  "ed.chart.alt": "Descrição para leitores de tela"
+  "ed.chart.alt": "Descrição para leitores de tela",
+  "ed.chart.progress": "Barra de progresso",
+  "ed.chart.sparkline": "Minigráfico",
+  "ed.chart.rating": "Avaliação em estrelas",
+  "ed.chart.kpi": "Número-chave",
+  "ed.chart.number": "Número nos dados",
+  "ed.chart.compare": "Número para comparar"
 }

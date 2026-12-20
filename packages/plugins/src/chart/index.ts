@@ -1,13 +1,7 @@
 // Charts from a list in the data (adr/0178): bar, line and pie, drawn as vectors with their labels
 // set in the template's fonts. Layout works out every shape and label; draw only emits them.
 import type { BuiltInBlock, JsonValue } from '@pageloom/core';
-import {
-  type Color,
-  type GlyphRun,
-  type Paint,
-  type PathData,
-  parseColor,
-} from '@pageloom/display-list';
+import { type GlyphRun, type PathData, parseColor } from '@pageloom/display-list';
 import {
   type BlockPlugin,
   type MeasureContext,
@@ -17,7 +11,31 @@ import {
 } from '@pageloom/engine';
 import { Type } from '@sinclair/typebox';
 import { issue } from '../shared/issues';
-import { textContent } from '../shared/runs';
+import {
+  drawGraphic,
+  GRAPHIC_HEIGHT,
+  GRAPHIC_KINDS,
+  type GraphicKind,
+  graphicTexts,
+  graphicWidth,
+  isGraphic,
+} from './graphics';
+import {
+  axisText,
+  type ChartContent,
+  colorAt,
+  GRID,
+  INK,
+  labeller,
+  line,
+  niceAxis,
+  rect,
+  type Shape,
+  seriesNames,
+  textAt,
+} from './parts';
+
+export { axisText, type ChartContent, niceAxis } from './parts';
 
 export type ChartBlock = Extract<BuiltInBlock, { t: 'chart' }>;
 
@@ -41,35 +59,15 @@ export interface ChartProps {
   /** The value axis's ends; by default from the data and zero. */
   min?: number;
   max?: number;
+  /** A KPI's earlier number, by data path: the change is shown beside the value. */
+  compare?: string;
+  /** A progress bar's percentage beside it. */
+  showValue?: boolean;
 }
 
-interface Shape {
-  path: PathData;
-  fill?: Paint;
-  stroke?: { paint: Paint; width: number };
-}
-
-/** What a chart box is drawn from, from its top-left corner. */
-export interface ChartContent {
-  shapes: Shape[];
-  runs: GlyphRun[];
-}
-
-const KINDS = ['bar', 'line', 'pie'] as const;
+const KINDS = ['bar', 'line', 'pie', ...GRAPHIC_KINDS] as const;
 const MOST_ITEMS = 1000;
 const MOST_SERIES = 8;
-const PALETTE = [
-  '#2563eb',
-  '#f59e0b',
-  '#10b981',
-  '#ef4444',
-  '#8b5cf6',
-  '#06b6d4',
-  '#ec4899',
-  '#84cc16',
-];
-const INK: Paint = { kind: 'solid', color: [0.25, 0.25, 0.25] };
-const GRID: Paint = { kind: 'solid', color: [0.85, 0.85, 0.85] };
 const PROP_NAMES = new Set([
   'label',
   'values',
@@ -81,6 +79,8 @@ const PROP_NAMES = new Set([
   'legend',
   'min',
   'max',
+  'compare',
+  'showValue',
 ]);
 
 export const chartSchema = Type.Object({}, { additionalProperties: true });
@@ -106,7 +106,7 @@ export function propsOf(block: ChartBlock): ChartProps {
   return {
     label: text('label') ?? 'label',
     values: strings('values') ?? ['value'],
-    height: num('height') ?? 200,
+    height: num('height') ?? (isGraphic(block.kind) ? GRAPHIC_HEIGHT[block.kind] : 200),
     ...(names && { names }),
     ...(colors && { colors }),
     ...(title !== undefined && { title }),
@@ -114,6 +114,8 @@ export function propsOf(block: ChartBlock): ChartProps {
     ...(typeof raw.legend === 'boolean' && { legend: raw.legend }),
     ...(min !== undefined && { min }),
     ...(max !== undefined && { max }),
+    ...(text('compare') !== undefined && { compare: text('compare') as string }),
+    ...(raw.showValue === true && { showValue: true }),
   };
 }
 
@@ -123,11 +125,20 @@ function propIssues(block: ChartBlock, path: string) {
   const bad = (key: string, detail: string) =>
     found.push(issue('render.chart', `${at}.${key}`, detail));
   if (!(KINDS as readonly string[]).includes(block.kind)) {
-    found.push(issue('render.chart', `${path}.kind`, 'Use bar, line or pie.'));
+    found.push(
+      issue(
+        'render.chart',
+        `${path}.kind`,
+        'Use bar, line, pie, progress, sparkline, rating or kpi.',
+      ),
+    );
   }
   const raw = block.props ?? {};
   for (const key of Object.keys(raw)) if (!PROP_NAMES.has(key)) bad(key, 'Not a chart setting.');
-  for (const key of ['label', 'title', 'alt']) {
+  if (raw.showValue !== undefined && typeof raw.showValue !== 'boolean') {
+    bad('showValue', 'true or false.');
+  }
+  for (const key of ['label', 'title', 'alt', 'compare']) {
     if (raw[key] !== undefined && typeof raw[key] !== 'string') bad(key, 'A text.');
   }
   if (
@@ -145,8 +156,8 @@ function propIssues(block: ChartBlock, path: string) {
     }
   }
   const { height, min, max, legend } = raw;
-  if (height !== undefined && !(typeof height === 'number' && height >= 40 && height <= 2000)) {
-    bad('height', '40 to 2,000 points.');
+  if (height !== undefined && !(typeof height === 'number' && height >= 6 && height <= 2000)) {
+    bad('height', '6 to 2,000 points.');
   }
   for (const [key, value] of [
     ['min', min],
@@ -166,16 +177,6 @@ function propIssues(block: ChartBlock, path: string) {
 interface Item {
   label: string;
   values: (number | null)[];
-}
-
-/** The text at a field of an item, or nothing when the item has none. */
-function textAt(reader: ValueReader, path: string): string {
-  try {
-    return reader.text(path);
-  } catch (error) {
-    if (error instanceof RenderError && error.errors[0]?.code === 'data.required') return '';
-    throw error;
-  }
 }
 
 function itemsOf(block: ChartBlock, values: ValueReader, props: ChartProps): Item[] {
@@ -198,40 +199,6 @@ function itemsOf(block: ChartBlock, values: ValueReader, props: ChartProps): Ite
     }),
   }));
 }
-
-/** A number for an axis label: whole, or to two places without trailing zeros. */
-export function axisText(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  if (Math.abs(rounded) >= 1e15) return rounded.toExponential(2);
-  return String(Object.is(rounded, -0) ? 0 : rounded);
-}
-
-/** Ends and step of a value axis with round numbers, about `count` steps. */
-export function niceAxis(low: number, high: number, count = 4) {
-  if (low === high) {
-    high = low === 0 ? 1 : low + Math.abs(low);
-  }
-  const raw = (high - low) / count;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  const step = ([1, 2, 2.5, 5, 10].find((f) => f * power >= raw) ?? 10) * power;
-  return { low: Math.floor(low / step) * step, high: Math.ceil(high / step) * step, step };
-}
-
-const paintOf = (hex: string): Paint => ({
-  kind: 'solid',
-  color: (parseColor(hex) ?? [0, 0, 0]) as Color,
-});
-
-const rect = (x: number, y: number, w: number, h: number): PathData => ({
-  segments: [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']],
-});
-
-const line = (x1: number, y1: number, x2: number, y2: number): PathData => ({
-  segments: [
-    ['M', x1, y1],
-    ['L', x2, y2],
-  ],
-});
 
 /** A pie slice from angle a to b (radians, clockwise from the top), as Bézier arcs. */
 function slice(cx: number, cy: number, r: number, a: number, b: number): PathData {
@@ -261,45 +228,6 @@ function slice(cx: number, cy: number, r: number, a: number, b: number): PathDat
   segments.push(['Z']);
   return { segments };
 }
-
-/** Sets texts in the block's font and places them. */
-function labeller(block: ChartBlock, ctx: MeasureContext, runs: GlyphRun[]) {
-  const content = (text: string, size: number) =>
-    textContent([{ r: 'text', text }], { ...ctx.style, size }, ctx, block.id);
-  return {
-    width: (text: string, size: number) => (text ? ctx.text.measure(content(text, size)).max : 0),
-    /** Puts the text with its top-left corner, or its top-centre or top-right, at (x, y). */
-    put(
-      text: string,
-      size: number,
-      x: number,
-      y: number,
-      align: 'start' | 'centre' | 'end' = 'start',
-    ) {
-      if (!text) return;
-      const set = content(text, size);
-      const width = ctx.text.measure(set).max;
-      const left = align === 'start' ? x : align === 'centre' ? x - width / 2 : x - width;
-      const first = ctx.text.layout(set, Number.MAX_SAFE_INTEGER).lines[0];
-      if (!first) return;
-      for (const run of first.runs) {
-        runs.push({
-          ...run,
-          color: INK,
-          x: run.x.map((v) => v + left),
-          y: run.y.map((v) => v + y + first.y),
-        });
-      }
-    },
-  };
-}
-
-function seriesNames(props: ChartProps): string[] {
-  return props.values.map((field, i) => props.names?.[i] ?? field);
-}
-
-const colorAt = (props: ChartProps, i: number) =>
-  paintOf(props.colors?.[i % props.colors.length] ?? (PALETTE[i % PALETTE.length] as string));
 
 function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): ChartContent {
   const props = propsOf(block);
@@ -445,6 +373,7 @@ function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): Chart
 /** Every text the chart sets, so its fonts are loaded for them. */
 function textsOf(block: ChartBlock, values: ValueReader): string[] {
   const props = propsOf(block);
+  if (isGraphic(block.kind)) return graphicTexts(block, values, props).filter((t) => t !== '');
   const items = itemsOf(block, values, props);
   return [
     props.title ?? '',
@@ -461,13 +390,27 @@ export const chart: BlockPlugin<ChartBlock, ChartContent> = {
   schema: chartSchema,
   defaults: { kind: 'bar', binding: 'items' },
   validate: (block, { path }) => propIssues(block, path),
-  dataPaths: (block) => [block.binding],
+  dataPaths: (block) => {
+    const compare = propsOf(block).compare;
+    return compare === undefined ? [block.binding] : [block.binding, compare];
+  },
   resources: (block, _data, values) =>
     textsOf(block, values).map((text) => ({ kind: 'text' as const, text })),
-  measure: () => ({ min: 60, max: 400 }),
-  layout(block, ctx, width) {
+  measure(block) {
+    if (block.kind === 'rating') {
+      const props = propsOf(block);
+      const wide = graphicWidth(block, props, props.height, Number.MAX_SAFE_INTEGER);
+      return { min: wide, max: wide };
+    }
+    return isGraphic(block.kind) ? { min: 40, max: 200 } : { min: 60, max: 400 };
+  },
+  layout(block, ctx, room) {
     const props = propsOf(block);
-    const content = drawChart(block, ctx, width);
+    const graphic = isGraphic(block.kind);
+    const width = graphic ? graphicWidth(block, props, props.height, room) : room;
+    const content = graphic
+      ? drawGraphic(block as ChartBlock & { kind: GraphicKind }, ctx, props, width, props.height)
+      : drawChart(block, ctx, width);
     return {
       id: block.id,
       type: block.t,
@@ -512,6 +455,7 @@ export const chart: BlockPlugin<ChartBlock, ChartContent> = {
   tags: () => 'Figure',
   alt(block) {
     const props = propsOf(block);
-    return props.alt?.trim() || `${block.kind} chart${props.title ? `: ${props.title}` : ''}`;
+    const kind = isGraphic(block.kind) ? block.kind : `${block.kind} chart`;
+    return props.alt?.trim() || `${kind}${props.title ? `: ${props.title}` : ''}`;
   },
 };

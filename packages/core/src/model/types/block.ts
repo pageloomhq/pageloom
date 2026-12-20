@@ -199,7 +199,13 @@ export type BlockContent =
       /** The size of the text in points; else the template's text size. */
       fontSize?: number;
     }
-  | { t: 'chart'; kind: 'bar' | 'line' | 'pie'; binding: string; props?: JsonObject }
+  | {
+      t: 'chart';
+      /** Charts of a list, and small data graphics of one number or a list (adr/0178, adr/0179). */
+      kind: 'bar' | 'line' | 'pie' | 'progress' | 'sparkline' | 'rating' | 'kpi';
+      binding: string;
+      props?: JsonObject;
+    }
   | {
       t: 'keyValue';
       layout: 'columns' | 'inline';

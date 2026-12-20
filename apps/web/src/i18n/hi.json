@@ -1440,5 +1440,11 @@
   "ed.chart.labelField": "हर आइटम का नाम बताने वाला फ़ील्ड",
   "ed.chart.valueFields": "संख्याओं वाले फ़ील्ड, हर पंक्ति में एक",
   "ed.chart.title": "शीर्षक",
-  "ed.chart.alt": "स्क्रीन रीडर के लिए विवरण"
+  "ed.chart.alt": "स्क्रीन रीडर के लिए विवरण",
+  "ed.chart.progress": "प्रगति पट्टी",
+  "ed.chart.sparkline": "स्पार्कलाइन",
+  "ed.chart.rating": "स्टार रेटिंग",
+  "ed.chart.kpi": "मुख्य आंकड़ा",
+  "ed.chart.number": "डेटा में संख्या",
+  "ed.chart.compare": "तुलना के लिए संख्या"
 }
