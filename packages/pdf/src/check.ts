@@ -248,6 +248,15 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
           const known = command.scope === 'Column' || command.scope === 'Row';
           if (!known || command.role !== 'TH') throw new PdfError('only a header cell has a scope');
         }
+        for (const span of [command.colSpan, command.rowSpan]) {
+          if (span === undefined) continue;
+          if (command.role !== 'TD' && command.role !== 'TH') {
+            throw new PdfError('only a table cell spans columns or rows');
+          }
+          if (!Number.isInteger(span) || span < 1 || span > MOST_SPAN) {
+            throw new PdfError(`a cell spans 1 to ${MOST_SPAN} columns or rows`);
+          }
+        }
         break;
       case 'endTag':
         if (open === 0) throw new PdfError('the end of a tag without its start');
@@ -276,6 +285,8 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
 
 // The deepest nesting of tags, and the longest text of one.
 const MOST_NESTED = 256;
+/** The most columns or rows one table cell may span. */
+const MOST_SPAN = 1000;
 const LONGEST_TEXT = 4096;
 
 /** Text that a tag holds is whole characters and not very long. */

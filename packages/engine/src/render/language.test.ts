@@ -4,7 +4,7 @@ import { build, type JsonObject, type TemplateDocument } from '@pageloom/core';
 import type { GlyphRun } from '@pageloom/display-list';
 import { createMemoryResources } from '../resources/memory';
 import { testPlugins } from '../testing/plugins';
-import { layoutDocument } from './document';
+import { layoutDocument, writeDocument } from './document';
 
 const assets = join(import.meta.dir, '../../../../assets/fonts');
 const resources = await createMemoryResources([
@@ -66,5 +66,24 @@ describe('languages (adr/0173)', () => {
     expect(text).toBe('Thank youTotal: 9');
     expect(report.language).toBe('en');
     expect(report.warnings.map((warning) => warning.code)).toContain('render.language_unavailable');
+  });
+
+  test('an accessible PDF takes its language from the template, and needs a title (adr/0174)', async () => {
+    const subsetter = await Bun.file(
+      Bun.resolveSync('harfbuzzjs/dist/harfbuzz-subset.wasm', import.meta.dir),
+    ).bytes();
+    const chunks: Uint8Array[] = [];
+    const sink = (chunk: Uint8Array) => void chunks.push(chunk.slice());
+    const pdf = { ...options, subsetter, pdfUA: '1' as const };
+    const data = { total: '5' };
+    await writeDocument(sink, template(), data, { ...pdf, metadata: { title: 'Invoice' } });
+    const text = new TextDecoder('latin1').decode(Buffer.concat(chunks));
+    expect(text).toContain('<pdfuaid:part>1</pdfuaid:part>');
+    expect(text).toContain('/Lang <FEFF0065006E>');
+    await expect(writeDocument(sink, template(), data, pdf)).rejects.toThrow('Missing: title.');
+    const { language: _, ...unnamed } = template();
+    await expect(
+      writeDocument(sink, unnamed, data, { ...pdf, metadata: { title: 'Invoice' } }),
+    ).rejects.toThrow('Missing: language.');
   });
 });

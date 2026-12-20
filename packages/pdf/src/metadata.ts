@@ -134,8 +134,22 @@ export function infoDictionary(metadata: CheckedMetadata): ObjectBody {
   return { dict: entries.join(' ') };
 }
 
+/** The description of PDF/UA's identification schema, for a file that is PDF/A as well. */
+const PDFUA_EXTENSION =
+  '<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" ' +
+  'xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">' +
+  '<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource">' +
+  '<pdfaSchema:schema>PDF/UA Universal Accessibility Schema</pdfaSchema:schema>' +
+  '<pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>' +
+  '<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>' +
+  '<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType="Resource">' +
+  '<pdfaProperty:name>part</pdfaProperty:name><pdfaProperty:valueType>Integer</pdfaProperty:valueType>' +
+  '<pdfaProperty:category>internal</pdfaProperty:category>' +
+  '<pdfaProperty:description>Indicates, which part of ISO 14289 standard is followed</pdfaProperty:description>' +
+  '</rdf:li></rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>';
+
 /** The XMP packet, which says what the Info dictionary says. */
-export function xmpPacket(metadata: CheckedMetadata, pdfA?: '2b' | '3b'): ObjectBody {
+export function xmpPacket(metadata: CheckedMetadata, pdfA?: '2b' | '3b', pdfUA?: '1'): ObjectBody {
   const own: string[] = [];
   const language = metadata.language ?? 'x-default';
   if (metadata.title !== undefined) {
@@ -176,6 +190,12 @@ export function xmpPacket(metadata: CheckedMetadata, pdfA?: '2b' | '3b'): Object
       ? '<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">' +
         `<pdfaid:part>${pdfA[0]}</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance></rdf:Description>`
       : '') +
+    (pdfUA
+      ? '<rdf:Description rdf:about="" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">' +
+        `<pdfuaid:part>${pdfUA}</pdfuaid:part></rdf:Description>`
+      : '') +
+    // PDF/A allows only the schemas it knows or that the file describes, so PDF/UA's is described.
+    (pdfA && pdfUA ? PDFUA_EXTENSION : '') +
     '</rdf:RDF></x:xmpmeta>\n<?xpacket end="w"?>';
   // Not compressed: readers that look for XMP in the file do not inflate it.
   return {

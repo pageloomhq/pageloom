@@ -126,6 +126,10 @@ export interface RenderRequest {
 
 export interface RenderOutput {
   encryption?: { userPassword?: string; ownerPassword: string; permissions?: PdfPermission[] };
+  /** Archival and accessible output (adr/0123, adr/0174), and the title readers show. */
+  pdfA?: '2b' | '3b';
+  pdfUA?: '1';
+  title?: string;
   before?: Uint8Array[];
   after?: Uint8Array[];
 }
@@ -154,6 +158,9 @@ export async function renderVersion(
     ...options,
     // Random keys for each file, so an encrypted file is never byte-identical (adr/0122).
     ...(output?.encryption && { encryption: output.encryption }),
+    ...(output?.pdfA && { pdfA: output.pdfA }),
+    ...(output?.pdfUA && { pdfUA: output.pdfUA }),
+    ...(output?.title !== undefined && { metadata: { title: output.title } }),
     ...((output?.before?.length || output?.after?.length) && {
       copied: { before: output.before ?? [], after: output.after ?? [] },
     }),

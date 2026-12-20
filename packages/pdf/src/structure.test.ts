@@ -328,4 +328,55 @@ describe('the structure tree', () => {
     const keys = [...names.matchAll(/<([0-9A-F]+)> \[/g)].map(([, hex]) => hex);
     expect(keys).toEqual(['42', '61', '6162']);
   });
+
+  test('writes the columns and rows a cell spans, and refuses a span elsewhere or out of range', async () => {
+    const spanned = { op: 'beginTag', role: 'TD', colSpan: 3, rowSpan: 2 } as DisplayCommand;
+    const { objects } = await write([
+      sheet(open('Table'), open('TR'), spanned, box(), close, close, close),
+    ]);
+    const cell = [...objects.values()].find((o) => o.dict.includes('/S /TD'))?.dict;
+    expect(cell).toContain('/A << /O /Table /ColSpan 3 /RowSpan 2 >>');
+    for (const [role, span] of [
+      ['P', 2],
+      ['TD', 0],
+      ['TD', 1.5],
+      ['TD', 1001],
+    ] as const) {
+      const bad = { op: 'beginTag', role, colSpan: span } as never as DisplayCommand;
+      await expect(write([sheet(bad, box(), close)])).rejects.toThrow(/spans/);
+    }
+  });
+
+  test('tags a link as a Link element that holds its annotation, which says where it leads', async () => {
+    const link: DisplayCommand = {
+      op: 'link',
+      rect: { x: 1, y: 1, width: 5, height: 5 },
+      target: { url: 'https://a.test/' },
+    };
+    const pages = [
+      sheet(open('P'), box(), link, close),
+      sheet(open('P'), box(), link, close, link),
+    ];
+    const { objects } = await write(pages);
+    const dicts = [...objects.entries()];
+    const annotations = dicts.filter(([, o]) => o.dict.includes('/Subtype /Link'));
+    expect(annotations).toHaveLength(3);
+    for (const [, { dict }] of annotations)
+      expect(dict).toContain(`/Contents <FEFF${hex('https://a.test/')}>`);
+    // Tagged links have keys after their page's: 0 and 1 on the first page, 2 and 3 on the second.
+    const parents = annotations.map(([, { dict }]) => /\/StructParent (\d+)/.exec(dict)?.[1]);
+    expect(parents).toEqual(['1', '3', undefined]);
+    const pageKeys = dicts
+      .filter(([, o]) => o.dict.includes('/Type /Page '))
+      .map(([, o]) => /\/StructParents (\d+)/.exec(o.dict)?.[1]);
+    expect(pageKeys).toEqual(['0', '2']);
+    const links = dicts.filter(([, o]) => o.dict.includes('/S /Link'));
+    expect(links).toHaveLength(2);
+    const [first] = annotations[0] as [number, PdfObject];
+    expect(links[0]?.[1].dict).toContain(`<< /Type /OBJR /Obj ${first} 0 R /Pg `);
+    const root = dicts.find(([, o]) => o.dict.includes('/Type /StructTreeRoot'))?.[1].dict;
+    expect(root).toContain('/ParentTreeNextKey 4');
+    const tree = dicts.find(([, o]) => o.dict.includes('/Nums ['))?.[1].dict ?? '';
+    expect(tree).toMatch(new RegExp(`1 ${links[0]?.[0]} 0 R`));
+  });
 });

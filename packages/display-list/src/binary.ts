@@ -37,7 +37,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 5;
+export const FORMAT_VERSION = 6;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -250,6 +250,9 @@ const displayCommand = union<DisplayCommand, Op>(
       alt: optional(string),
       lang: optional(string),
       scope: optional(oneOf(['Column', 'Row'] as const)),
+      // Version 6: the columns and rows a table cell spans (adr/0174).
+      colSpan: optional(number(1)),
+      rowSpan: optional(number(1)),
     }),
     command('endTag', {}),
     command('anchor', { blockId: string, x: coordinate, y: coordinate }),

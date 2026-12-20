@@ -64,6 +64,11 @@ export interface PdfResources {
    */
   pdfA?: '2b' | '3b';
   /**
+   * Writes a PDF/UA-1 file: the identification in the XMP. Needs a tagged file with a title and a
+   * language, which are checked before anything is written (adr/0174).
+   */
+  pdfUA?: '1';
+  /**
    * `cmyk` writes every colour and picture as inks (DeviceCMYK), converted without colour management.
    * Refused with `pdfA`, whose output intent is sRGB, as are CMYK colours on their own (adr/0130).
    */
@@ -200,6 +205,13 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
       throw new PdfError('PDF/A-2b carries no attachments: use 3b');
     }
   }
+  const pdfUA = resources.pdfUA;
+  if (pdfUA !== undefined) {
+    if (pdfUA !== '1') throw new PdfError(`unknown PDF/UA part: ${pdfUA}`);
+    if (!tagged) throw new PdfError('a PDF/UA file must be tagged');
+    if (metadata.title === undefined) throw new PdfError('a PDF/UA file needs a title');
+    if (metadata.language === undefined) throw new PdfError('a PDF/UA file needs a language');
+  }
   // Made on the first write: the keys come from the platform's random source, or the seed.
   const given = resources.encryption;
   let encryptor: Promise<Encryptor> | undefined;
@@ -278,8 +290,6 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         throw new PdfError('two places have the same destination name');
       }
       const { width, height } = page.pageSize;
-      // Where the page's marked content leads, and that its links are read in that order.
-      const structured = tagged ? ` /StructParents ${pages.length} /Tabs /S` : '';
       // Without bleed, what is cut, what is shown and what is printed are all the page. Bleed and marks lie
       // outside it, at negative coordinates too, so the page keeps its own (adr/0129).
       const box = (out: number) =>
@@ -404,16 +414,23 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           dict: '',
           stream: new TextEncoder().encode(content + marks),
         });
-        const links: number[] = [];
-        for (const dict of annotations) {
-          links.push(nextId);
-          await writeObject(nextId++, { dict });
+        const links = annotations.map((_, i) => nextId + i);
+        nextId += links.length;
+        // Pages and their tagged links take keys of the parent tree (adr/0174).
+        const keys = drawn.tagged
+          ? structure.add(drawn.tagged, { id: pageId, annotations: links })
+          : undefined;
+        for (const [i, dict] of annotations.entries()) {
+          const key = keys?.annotations.get(i);
+          const parent = key !== undefined ? ` /StructParent ${key}` : '';
+          await writeObject(links[i] as number, { dict: `${dict}${parent}` });
         }
         const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
+        // Where the page's marked content leads, and that its links are read in that order.
+        const structured = keys ? ` /StructParents ${keys.key} /Tabs /S` : '';
         await writeObject(pageId, {
           dict: `/Type /Page /Parent ${reference(PAGES)} ${boxes} /Resources ${reference(RESOURCES)} /Contents ${reference(contentId)}${annots}${structured}`,
         });
-        if (drawn.tagged) structure.add(drawn.tagged, { index: pages.length, id: pageId });
         pages.push(pageId);
         for (const { name, x, y } of drawn.anchors) {
           // The zoom stays as the reader has it.
@@ -514,7 +531,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const info = nextId++;
         await writeObject(info, infoDictionary(metadata));
         const xmp = nextId++;
-        await writeObject(xmp, xmpPacket(metadata, pdfA));
+        await writeObject(xmp, xmpPacket(metadata, pdfA, pdfUA));
         let intent = '';
         if (pdfA !== undefined) {
           const profile = nextId++;
@@ -525,8 +542,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         // The tree, written from here on, which the catalog names.
         const treeAt = nextId;
         if (tagged) {
-          nextId += structure.count(pages.length);
-          await structure.write(treeAt, pages.length, (id, dict) => writeObject(id, { dict }));
+          nextId += structure.count();
+          await structure.write(treeAt, (id, dict) => writeObject(id, { dict }));
         }
         // The outline, which the catalog names, and the places its items lead to.
         let outlineAt: number | undefined;

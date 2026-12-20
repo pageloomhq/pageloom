@@ -268,11 +268,16 @@ export function staticLayout(
           type: 'table',
           kind: 'cell',
           // A cell of a header row heads its column; one of the header column heads its row.
-          tag: header
-            ? { role: 'TH', scope: 'Column' }
-            : heads
-              ? { role: 'TH', scope: 'Row' }
-              : { role: 'TD' },
+          tag: {
+            ...(header
+              ? { role: 'TH' as const, scope: 'Column' as const }
+              : heads
+                ? { role: 'TH' as const, scope: 'Row' as const }
+                : { role: 'TD' as const }),
+            // A cell that spans says so, so the rows of the table have the same columns (adr/0174).
+            ...(placed.colspan > 1 && { colSpan: placed.colspan }),
+            ...(placed.rowspan > 1 && { rowSpan: placed.rowspan }),
+          },
           x: lefts[column] as number,
           y: 0,
           width: spanWidth(placed),

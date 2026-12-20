@@ -167,7 +167,16 @@ export type DisplayCommand =
    */
   | { op: 'pdfPage'; id: string; x: number; y: number; width: number; height: number }
   | { op: 'link'; rect: Rect; target: LinkTarget }
-  | { op: 'beginTag'; role: StructureRole; alt?: string; lang?: string; scope?: TableScope }
+  | {
+      op: 'beginTag';
+      role: StructureRole;
+      alt?: string;
+      lang?: string;
+      scope?: TableScope;
+      /** Columns and rows a table cell spans, when more than one (adr/0174). */
+      colSpan?: number;
+      rowSpan?: number;
+    }
   | { op: 'endTag' }
   /** A destination for links and bookmarks, at a point in the current user space. */
   | { op: 'anchor'; blockId: string; x: number; y: number };

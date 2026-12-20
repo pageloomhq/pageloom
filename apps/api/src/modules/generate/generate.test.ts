@@ -90,6 +90,39 @@ describe.skipIf(!hasDatabase)('generate', () => {
     expect(body.details.errors[0].code).toBe('render.page_limit');
   });
 
+  it('writes an accessible and archival file, and refuses one it cannot make before any charge (adr/0174)', async () => {
+    const ann = await signUp('Ann');
+    const english = await published(ann, { ...invoice, language: 'en' });
+    const pdf = { pdfUA: '1', pdfA: '2b' };
+    const made = await generate(ann, english, {
+      environment: 'production',
+      data: { number: 'INV-7' },
+      fileName: 'INV-7.pdf',
+      pdf,
+    });
+    expect(made.status).toBe(200);
+    const text = new TextDecoder('latin1').decode(new Uint8Array(await made.arrayBuffer()));
+    expect(text).toContain('<pdfuaid:part>1</pdfuaid:part>');
+    expect(text).toContain('<pdfaid:part>2</pdfaid:part>');
+    expect(text).toContain('INV-7</rdf:li>');
+    // The template names no language, so the file's is unknown.
+    const id = await published(ann, invoice);
+    const unnamed = await generate(ann, id, {
+      environment: 'production',
+      data: { number: 'INV-8' },
+      pdf: { ...pdf, title: 'Invoice' },
+    });
+    expect(unnamed.status).toBe(422);
+    expect((await json(unnamed)).details.errors[0].code).toBe('render.accessible_pdf');
+    const locked = await generate(ann, id, {
+      environment: 'production',
+      data: {},
+      pdf: { pdfA: '2b', password: { owner: 'o' } },
+    });
+    expect(locked.status).toBe(422);
+    expect((await json(locked)).code).toBe('OUTPUT_INVALID');
+  });
+
   it('needs a pin, a deployment and an editor', async () => {
     const ann = await signUp('Ann');
     const id = await published(ann, invoice, false);

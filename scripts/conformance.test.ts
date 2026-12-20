@@ -21,10 +21,16 @@ test('a case prints as recorded, the same bytes twice', async () => {
     const cases = await conformanceCases();
     const item = cases.find((c) => c.name === 'puppeteer-receipt.html #2');
     if (!item) throw new Error('no such case');
-    const { pdfA: _, ...result } = await runCase({ ...item, noPdfA: 'not checked here' }, scratch);
-    const { pdfA: __, ...expected } = recorded.find(
-      (r) => r.name === item.name,
-    ) as ConformanceResult;
+    const {
+      pdfA: _,
+      pdfUA: _u,
+      ...result
+    } = await runCase({ ...item, noPdfA: 'not checked here' }, scratch);
+    const {
+      pdfA: __,
+      pdfUA: __u,
+      ...expected
+    } = recorded.find((r) => r.name === item.name) as ConformanceResult;
     expect(result).toEqual(expected);
   } finally {
     await rm(scratch, { recursive: true, force: true });
