@@ -4,6 +4,7 @@ import type {
   FontRef,
   FootnoteSettings,
   HeaderFooterSet,
+  LineNumbers,
   PagePreset,
   PageSetup,
   SampleSet,
@@ -131,6 +132,14 @@ const section = object<Section>()(
       {
         numbering: oneOfStrings('document', 'section', 'page'),
         format: oneOfStrings('1', 'a', 'i', '*'),
+      },
+    ),
+    lineNumbers: object<LineNumbers>()(
+      {},
+      {
+        every: integer(1, 100),
+        restart: oneOfStrings('page', 'section', 'document'),
+        distance: pt,
       },
     ),
     meta: withDefault(jsonObject, {}),

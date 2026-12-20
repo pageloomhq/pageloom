@@ -1450,5 +1450,9 @@
   "ed.rightPanel.show": "العرض",
   "ed.rightPanel.showAlways": "دائمًا",
   "ed.rightPanel.showPrint": "عند الطباعة فقط",
-  "ed.rightPanel.showScreen": "على الشاشة فقط"
+  "ed.rightPanel.showScreen": "على الشاشة فقط",
+  "ed.pageSetup.lineNumbers": "أرقام الأسطر",
+  "ed.pageSetup.linesOff": "بلا",
+  "ed.pageSetup.linesEvery": "كل سطر",
+  "ed.pageSetup.linesFifth": "كل خامس سطر"
 }

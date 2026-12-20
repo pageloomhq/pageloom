@@ -1450,5 +1450,9 @@
   "ed.rightPanel.show": "Mostrar",
   "ed.rightPanel.showAlways": "Sempre",
   "ed.rightPanel.showPrint": "Só ao imprimir",
-  "ed.rightPanel.showScreen": "Só na tela"
+  "ed.rightPanel.showScreen": "Só na tela",
+  "ed.pageSetup.lineNumbers": "Números de linha",
+  "ed.pageSetup.linesOff": "Nenhum",
+  "ed.pageSetup.linesEvery": "Todas as linhas",
+  "ed.pageSetup.linesFifth": "A cada cinco linhas"
 }

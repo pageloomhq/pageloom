@@ -1,6 +1,12 @@
 // Page setup for a section (docs/design/editor.md, "Pages and sections"): size, orientation and margins,
 // shown in the person's unit and stored in points.
-import { type Box, type PageSetup, type TemplateDocument, updatePageSetup } from '@pageloom/core';
+import {
+  type Box,
+  type PageSetup,
+  setLineNumbers,
+  type TemplateDocument,
+  updatePageSetup,
+} from '@pageloom/core';
 import { Label, NativeSelect } from '@pageloom/ui';
 import { useEffect, useId, useState } from 'react';
 import { t } from '../i18n';
@@ -221,6 +227,26 @@ export function PageSetupPanel({
           <option value="mm">{t('ed.pageSetup.millimetres', 'Millimetres')}</option>
           <option value="in">{t('ed.pageSetup.inches', 'Inches')}</option>
           <option value="pt">{t('ed.pageSetup.points', 'Points')}</option>
+        </NativeSelect>
+      </div>
+      <div className="grid gap-1">
+        <Label htmlFor={`${unitId}-lines`}>{t('ed.pageSetup.lineNumbers', 'Line numbers')}</Label>
+        <NativeSelect
+          id={`${unitId}-lines`}
+          value={section.lineNumbers ? String(section.lineNumbers.every ?? 1) : 'off'}
+          onChange={(event) => {
+            const value = event.target.value;
+            run((t) =>
+              setLineNumbers(t, {
+                section: section.id,
+                ...(value !== 'off' && { lineNumbers: { every: Number(value) } }),
+              }),
+            );
+          }}
+        >
+          <option value="off">{t('ed.pageSetup.linesOff', 'None')}</option>
+          <option value="1">{t('ed.pageSetup.linesEvery', 'Every line')}</option>
+          <option value="5">{t('ed.pageSetup.linesFifth', 'Every fifth line')}</option>
         </NativeSelect>
       </div>
       {problem && (

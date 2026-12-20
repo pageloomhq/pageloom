@@ -714,8 +714,11 @@ export async function layoutDocument(
       TITLE_LEVELS.map((level) => [level, [...new Set(titles.get(level))].join(' ')]),
     ),
   };
-  for (const { body, header, footer, underlay, overlay } of sections) {
+  for (const { section, body, header, footer, underlay, overlay } of sections) {
     for (const block of body) collectAll(filled(block));
+    // Line numbers are set in the document's own style (adr/0181).
+    if (section.lineNumbers)
+      needs.push({ text: '0123456789', style: resolveStyle(template, undefined) });
     // What stands on every page, and may show the number of the page.
     const repeated = [
       ...[...Object.values(header), ...Object.values(footer)].flatMap((blocks) => blocks ?? []),
@@ -882,6 +885,65 @@ export async function layoutDocument(
     }),
   });
 
+  /**
+   * The numbers beside a page's body lines (adr/0181): each line's baseline once, whatever
+   * column or cell it is in; not lines turned, in canvases or in notes. Drawn as an artifact.
+   */
+  const lineNumberBox = (
+    page: Page,
+    settings: NonNullable<SectionSetup['lineNumbers']>,
+    left: number,
+    before: number,
+    sectionId: string,
+  ): { box?: LayoutBox; count: number } => {
+    // Lines side by side (columns, cells) share a number: keyed by their baseline to half a point.
+    const baselines = new Map<number, number>();
+    const walk = (box: LayoutBox, x: number, y: number) => {
+      if (box.rotation || box.type === 'canvas' || box.tag?.role === 'Note') return;
+      for (const line of box.lines ?? []) {
+        const at = y + line.y + line.baseline;
+        const key = Math.round(at * 2) / 2;
+        if (line.runs.length > 0 && !baselines.has(key)) baselines.set(key, at);
+      }
+      for (const child of box.children) walk(child, x + child.x, y + child.y);
+    };
+    for (const { box } of page.content) walk(box, box.x, box.y);
+    const sorted = [...baselines.values()].sort((a, b) => a - b);
+    const width = 36;
+    const children: LayoutBox[] = [];
+    sorted.forEach((baseline, i) => {
+      const number = before + i + 1;
+      if (number % settings.every !== 0) return;
+      const block: Block = {
+        id: `${sectionId}.line-${page.index}-${i}`,
+        t: 'paragraph',
+        paragraph: { align: 'end' },
+        runs: [{ r: 'text', text: String(number), marks: { size: 8, color: '#666666' } }],
+      } as Block;
+      const laid = layoutBlock(block, width);
+      const first = laid.lines?.[0];
+      children.push({ ...laid, x: 0, y: baseline - (first ? first.y + first.baseline : 0) });
+    });
+    const count = before + sorted.length;
+    if (children.length === 0) return { count };
+    return {
+      count,
+      box: {
+        id: `${sectionId}.lines-${page.index}`,
+        kind: 'block',
+        type: GROUP_BOX_TYPE,
+        x: left - settings.distance - width,
+        y: 0,
+        width,
+        height: page.size.height,
+        children,
+        breaks: [],
+        keep: {},
+        source: { blockId: sectionId, path: `${sectionId}.lineNumbers` },
+      },
+    };
+  };
+
   const paginator = createPaginator();
   // The pages are broken, then each header and footer is laid out with its page's numbers. Where one
   // is taller than with the placeholders, the pages are broken again with that height (adr/0066).
@@ -948,6 +1010,13 @@ export async function layoutDocument(
         overlay: overlay.map(framedBox),
         numbering: section.numbering ?? 'document',
         firstNumber: section.firstNumber ?? 1,
+        ...(section.lineNumbers && {
+          lineNumbers: {
+            every: section.lineNumbers.every ?? 1,
+            restart: section.lineNumbers.restart ?? 'page',
+            distance: section.lineNumbers.distance ?? 18,
+          },
+        }),
       };
       // The first, even, last and other pages may differ in their headers and footers.
       pageRoom = Math.min(
@@ -1014,7 +1083,10 @@ export async function layoutDocument(
       if (title) current[title.level] = title.text;
       for (const child of box.children) startHeadings(child);
     };
+    // Lines counted so far, for line numbers that run on across pages (adr/0181).
+    let lineCount = 0;
     for (const { setup, pages, layers } of results) {
+      if (setup.lineNumbers?.restart !== 'document') lineCount = 0;
       for (const [index, page] of pages.entries()) {
         for (const { box } of page.content) startHeadings(box);
         const inSection = { number: index + setup.firstNumber, count: pages.length };
@@ -1072,6 +1144,13 @@ export async function layoutDocument(
           items.flatMap((item, i) => (shows[kinds[i] ?? 'all'] ? [placed(item)] : []));
         page.underlay = on(setup.underlay, layers.underlay);
         page.overlay = on(setup.overlay, layers.overlay);
+        if (setup.lineNumbers) {
+          if (setup.lineNumbers.restart === 'page') lineCount = 0;
+          const { left } = pageMargins(setup, index, pages[0]?.index);
+          const numbered = lineNumberBox(page, setup.lineNumbers, left, lineCount, setup.id);
+          lineCount = numbered.count;
+          if (numbered.box) page.underlay = [...page.underlay, numbered.box];
+        }
         if (header) countRepeated(header);
         if (footer) countRepeated(footer);
       }

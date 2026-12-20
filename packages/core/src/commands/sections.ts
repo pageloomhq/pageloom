@@ -2,6 +2,7 @@
 import type {
   Block,
   HeaderFooterSet,
+  LineNumbers,
   NumberScope,
   PageSetup,
   Section,
@@ -160,6 +161,20 @@ export function setPageNumbering(
         ...(args.numbering !== undefined && { numbering: args.numbering }),
         ...(args.firstNumber !== undefined && { firstNumber: args.firstNumber }),
       };
+    }),
+  );
+}
+
+/** Numbers beside the section's body lines, or none with `undefined` (adr/0181). */
+export function setLineNumbers(
+  template: TemplateDocument,
+  args: { section: string; lineNumbers?: LineNumbers },
+): TemplateDocument {
+  const index = sectionIndex(template, args.section);
+  return checked(
+    updateAt(template, ['sections', index], (part) => {
+      const { lineNumbers: _l, ...rest } = part as Section;
+      return { ...rest, ...(args.lineNumbers && { lineNumbers: args.lineNumbers }) };
     }),
   );
 }

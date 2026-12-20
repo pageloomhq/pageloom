@@ -71,6 +71,8 @@ export interface SectionSetup {
   numbering: NumberScope;
   /** The number of the first page in `section` and `record` numbering. */
   firstNumber: number;
+  /** Numbers beside the body's lines (adr/0181). */
+  lineNumbers?: { every: number; restart: 'page' | 'section' | 'document'; distance: number };
   /** Under the pages of the section, as `perPage` says. */
   background?: { pdf: PdfPageRef; perPage: 'all' | 'first' | 'rest' };
 }
