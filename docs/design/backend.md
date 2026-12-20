@@ -18,6 +18,8 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 | `POST /v1/workspaces/:w/html/render` | Raw HTML with the native renderer; `/html/validate` dry run; HTML templates (`kind: 'html'`) generate like any template (adr/0145) |
 | `POST /v1/workspaces/:w/templates/import` | HTML, pdfme or PDF form (adr/0146); bundles later |
 | `GET /v1/starters`, `GET /v1/starters/:id` | Starter templates, public; `starter` on create copies one (adr/0163) |
+| `POST/GET .../templates/:t/public-links`, `DELETE .../public-links/:id` | Public form links: live (owners, admins) or test; token shown once, stored hashed (adr/0163) |
+| `GET /v1/public/forms/:token`, `POST .../:token/pdf` | Public form: name and data schema only; PDF charged to the workspace for live links; 404 alike for unknown, expired, used-up, revoked (adr/0163) |
 | `POST /v1/workspaces/:w/jobs` | Bulk or async: zip or merged, per-row naming (adr/0136); `GET .../jobs/:id` for status and link |
 | `POST /v1/workspaces/:w/assets` | Upload an image (`/import` copies one from a link); list, content by variant, soft delete (adr/0142); payload images and `maxDpi` prepared before each render (adr/0143); PDFs for section backgrounds (adr/0146) |
 | `POST /v1/workspaces/:w/webhooks` | Endpoints for job, template and credit events (key events with keys); signed, retried 3 days, replay (adr/0140) |

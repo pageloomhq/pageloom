@@ -3091,6 +3091,93 @@ try {
   );
 
   await journey(
+    'shares the invoice as a public form link that a stranger fills, and turns it off',
+    page,
+    async () => {
+      await page.getByRole('link', { name: 'Harbour billing' }).first().click();
+      await page.getByRole('heading', { name: 'Form links' }).waitFor();
+      // A link fills what production serves.
+      await page.getByRole('button', { name: 'Deploy to production' }).click();
+      await page.getByText('Deployed production version 1').waitFor();
+      await page.getByRole('button', { name: 'New form link' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New form link' });
+      await dialog.getByLabel('Name', { exact: true }).fill('Harbour web orders');
+      await dialog.getByLabel('Mode').selectOption('live');
+      await dialog.getByLabel('Most PDFs (optional)').fill('5');
+      await dialog.getByRole('button', { name: 'Create link' }).click();
+      const shown = dialog.getByLabel('New form link');
+      await shown.waitFor();
+      const url = await shown.inputValue();
+      if (!/\/f\/pf_[\w-]{43}$/.test(url)) throw new Error(`unexpected form link ${url}`);
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await page.getByRole('cell', { name: /^Harbour web orders/ }).waitFor();
+
+      // A stranger: no session, no cookies.
+      const stranger = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+      try {
+        const visitor = await stranger.newPage();
+        await visitor.goto(url);
+        await visitor.getByRole('heading', { name: 'Harbour billing' }).waitFor();
+        const form = visitor.getByRole('form', { name: 'Harbour billing' });
+        await form.getByRole('button', { name: 'Get the PDF' }).click();
+        await form.getByText(/problems to fix/).waitFor();
+        await form.getByLabel('Number', { exact: true }).fill('W-1001');
+        await form.getByLabel('Date', { exact: true }).fill('2026-12-20');
+        await form.getByLabel('Due date', { exact: true }).fill('2027-01-19');
+        await form.getByLabel('Tax rate', { exact: true }).fill('0.2');
+        const seller = form.getByRole('group', { name: 'Seller' });
+        await seller.getByLabel('Name', { exact: true }).fill('Harbour Supplies');
+        await seller.getByLabel('Address', { exact: true }).fill('1 Quay Street');
+        await seller.getByLabel('Vat id', { exact: true }).fill('GB123456789');
+        await seller.getByLabel('Iban', { exact: true }).fill('GB33BUKB20201555555555');
+        const customer = form.getByRole('group', { name: 'Customer' });
+        await customer.getByLabel('Name', { exact: true }).fill('Ada Lovelace');
+        await customer.getByLabel('Address', { exact: true }).fill('12 St James Square');
+        const rows = form.locator('[data-field="items"] tbody tr');
+        if ((await rows.count()) === 0)
+          await form.getByRole('button', { name: 'Add a row' }).click();
+        await form.getByLabel('Description, row 1', { exact: true }).fill('Rope, 20 m');
+        await form.getByLabel('Qty, row 1', { exact: true }).fill('2');
+        await form.getByLabel('Price, row 1', { exact: true }).fill('15.5');
+        await form.getByLabel('Amount, row 1', { exact: true }).fill('31');
+        await form.getByText(/problems? to fix/).waitFor({ state: 'detached' });
+        await axeOn(visitor, 'main', 'public form page');
+        if (process.env.STUDIO_SHOTS) {
+          await visitor.screenshot({ path: join(process.env.STUDIO_SHOTS, 'public-form.png') });
+        }
+        const [download] = await Promise.all([
+          visitor.waitForEvent('download', { timeout: 30_000 }),
+          form.getByRole('button', { name: 'Get the PDF' }).click(),
+        ]);
+        const head = Buffer.from(await Bun.file(await download.path()).arrayBuffer())
+          .subarray(0, 5)
+          .toString('latin1');
+        if (head !== '%PDF-') throw new Error(`the form gave no PDF (${head})`);
+        await form.getByText('Your PDF is downloaded.').waitFor();
+
+        // The owner sees the use and turns the link off; the stranger's page stops working.
+        await page.reload();
+        const row = page.getByRole('row', { name: /Harbour web orders/ });
+        await row.getByText('1 of 5').waitFor();
+        await row.getByRole('button', { name: 'Turn off Harbour web orders' }).click();
+        await row.getByText('Turned off').waitFor();
+        await visitor.reload();
+        await visitor.getByText(/does not work any more/).waitFor();
+      } catch (error) {
+        const visitor = stranger.pages()[0];
+        await visitor
+          ?.screenshot({ path: join(tmpdir(), 'studio-e2e-public-form.png') })
+          .catch(() => {});
+        throw error;
+      } finally {
+        await stranger.close();
+      }
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
+  await journey(
     'makes a component, uses it twice, edits it once, and detaches a copy',
     page,
     async () => {

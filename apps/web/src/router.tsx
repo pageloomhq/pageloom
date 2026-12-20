@@ -132,6 +132,11 @@ const editorRoute = createRoute({
   },
 }).lazy(() => import('./routes/editor').then((module) => module.Route));
 
+/** A public form link: no session, no workspace frame (adr/0163). */
+const publicFormRoute = createRoute({ getParentRoute: () => rootRoute, path: '/f/$token' }).lazy(
+  () => import('./routes/public-form').then((module) => module.Route),
+);
+
 const previewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/preview' }).lazy(() =>
   import('./routes/preview').then((module) => module.Route),
 );
@@ -150,6 +155,7 @@ const routeTree = rootRoute.addChildren([
     auditRoute,
   ]),
   editorRoute,
+  publicFormRoute,
   previewRoute,
 ]);
 

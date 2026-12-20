@@ -216,6 +216,80 @@ export const templates = {
     }),
 };
 
+export interface PublicLink {
+  id: string;
+  templateId: string;
+  name: string;
+  environment: Environment;
+  mode: 'live' | 'test';
+  preview: string;
+  createdBy: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  maxUses: number | null;
+  uses: number;
+  revokedAt: string | null;
+  status: 'active' | 'expired' | 'used' | 'revoked';
+}
+
+/** Public form links of a template (adr/0163); the token comes once, when the link is made. */
+export const publicLinks = {
+  list: (workspaceId: string, templateId: string) =>
+    api<PublicLink[]>(`${tpl(workspaceId, templateId)}/public-links`),
+  create: (
+    workspaceId: string,
+    templateId: string,
+    input: {
+      name: string;
+      mode: 'live' | 'test';
+      environment?: Environment;
+      expiresAt?: string;
+      maxUses?: number;
+    },
+  ) =>
+    api<PublicLink & { token: string; path: string }>(
+      `${tpl(workspaceId, templateId)}/public-links`,
+      {
+        body: input,
+      },
+    ),
+  revoke: (workspaceId: string, linkId: string) =>
+    api<PublicLink>(`${ws(workspaceId)}/public-links/${encodeURIComponent(linkId)}`, {
+      method: 'DELETE',
+    }),
+};
+
+export interface PublicFormInfo {
+  name: string;
+  dataSchema: Record<string, unknown> | null;
+  test: boolean;
+}
+
+/** A public form, for anyone with its link: no session. */
+export const publicForms = {
+  get: (token: string) => api<PublicFormInfo>(`/v1/public/forms/${encodeURIComponent(token)}`),
+  pdf: async (token: string, data: unknown): Promise<Blob> => {
+    const response = await fetch(`/v1/public/forms/${encodeURIComponent(token)}/pdf`, {
+      method: 'POST',
+      credentials: 'omit',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ data }),
+    });
+    if (!response.ok) return answer<never>(response);
+    return response.blob();
+  },
+};
+
+/** Saves a PDF the browser was given as a download. */
+export function download(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${fileName.replace(/[^\w.-]+/g, '-')}.pdf`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 /** Starter templates for a new template (adr/0163); the same for everyone. */
 export const starters = {
   list: () => api<StarterSummary[]>('/v1/starters'),

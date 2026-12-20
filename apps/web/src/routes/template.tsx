@@ -21,6 +21,7 @@ import { ChevronLeft, ClipboardList, PenLine, Rocket, Undo2 } from 'lucide-react
 import { lazy, Suspense, useState } from 'react';
 import { ApiError, type Environment, templates, type VersionSummary } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
+import { FormLinks } from './form-links';
 import { EditTemplateDialog } from './templates';
 
 const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
@@ -221,6 +222,8 @@ function TemplatePage() {
           ))}
         </div>
       </section>
+
+      <FormLinks workspaceId={workspaceId} templateId={templateId} />
 
       <section aria-labelledby="versions" className="grid gap-3">
         <h2 id="versions" className="text-lg font-semibold">
