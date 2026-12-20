@@ -1,5 +1,8 @@
 // Formulas: the math tree, its LaTeX parser and canonical serializer (adr/0114).
 export { type ChemError, type ChemParse, type ChemToken, chemTokens, isRoman } from './chem';
+export type { MathCursor, MathEdit, MathPath, MathTemplate, MatrixAt } from './commands';
+/** Structural editing commands (section 7 of the math design): `mathEdit.insertChar(edit, 'x')` … */
+export * as mathEdit from './commands';
 export { type LatexError, type LatexParse, parseLatex } from './parse';
 export { serializeLatex, serializeRow } from './serialize';
 export { speakMath } from './speech';
