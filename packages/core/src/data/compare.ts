@@ -14,7 +14,8 @@ export type SchemaChangeCode =
   | 'field.limit'
   | 'field.format'
   | 'field.values'
-  | 'field.unique';
+  | 'field.unique'
+  | 'field.pattern';
 
 export interface SchemaChange {
   code: SchemaChangeCode;
@@ -143,6 +144,23 @@ function compareNode(
     if (after.uniqueBy === undefined)
       push('field.unique', `${named(path)}'s items no longer need to differ.`, false);
     else push('field.unique', `${named(path)}'s items must now differ by ${after.uniqueBy}.`, true);
+  }
+
+  // Patterns and presets: any new or changed one may refuse data; only removing one relaxes.
+  const shape = (node: DataSchemaNode) =>
+    JSON.stringify([node.pattern ?? null, node.preset ?? null, node.normalize ?? []]);
+  if (shape(before) !== shape(after)) {
+    const loosened =
+      (after.pattern === undefined || after.pattern === before.pattern) &&
+      (after.preset === undefined || after.preset === before.preset) &&
+      same(before.normalize, after.normalize);
+    push(
+      'field.pattern',
+      loosened
+        ? `${named(path)} no longer needs to match a pattern.`
+        : `${named(path)} must now match ${after.preset ? `the ${after.preset} preset` : 'a new pattern'}.`,
+      !loosened,
+    );
   }
 
   // Objects: properties and which of them are required.

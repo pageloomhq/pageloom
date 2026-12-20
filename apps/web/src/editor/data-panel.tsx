@@ -11,7 +11,7 @@ import {
 } from '@pageloom/core';
 import { Button, Checkbox, Input, NativeSelect } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { getEngine } from '../engine/shared';
 import { announce } from './a11y';
 import {
@@ -44,6 +44,11 @@ const KINDS: { kind: FieldKind; label: string }[] = [
   { kind: 'array', label: 'List of groups' },
   { kind: 'list', label: 'List of values' },
 ];
+
+// The pattern rule (presets, custom patterns, a box to try values) loads with the first text field shown.
+const PatternRule = lazy(() =>
+  import('./pattern-rule').then((module) => ({ default: module.PatternRule })),
+);
 
 const EMPTY: DataSchemaNode = { type: 'object', properties: {} };
 
@@ -249,6 +254,11 @@ function Rules({
             <option value="latex-chem">Chemistry (LaTeX)</option>
           </NativeSelect>
         </div>
+      )}
+      {kind === 'string' && (
+        <Suspense fallback={null}>
+          <PatternRule node={node} label={label} onChange={onChange} />
+        </Suspense>
       )}
       {(kind === 'number' || kind === 'integer') && [
         number('minimum', 'Smallest', false),
