@@ -27,19 +27,22 @@ import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { CalendarClock, Play, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { SendTo } from '../delivery/send-to';
+import { t } from '../i18n';
 import { ApiError, jobs, type ScheduleInfo, schedules, templates } from '../lib/api';
 import { dateTime } from '../lib/format';
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError
+    ? error.message
+    : t('schedules.somethingWentWrong', 'Something went wrong.');
 
 /** Common choices; anything else is a cron expression. */
 const PRESETS = [
-  { label: 'Every day at 08:00', cron: '0 8 * * *' },
-  { label: 'Every weekday at 08:00', cron: '0 8 * * 1-5' },
-  { label: 'Every Monday at 08:00', cron: '0 8 * * 1' },
-  { label: 'The first of each month at 08:00', cron: '0 8 1 * *' },
-  { label: 'Every hour', cron: '0 * * * *' },
+  { label: t('schedules.everyDayAt08', 'Every day at 08:00'), cron: '0 8 * * *' },
+  { label: t('schedules.everyWeekdayAt08', 'Every weekday at 08:00'), cron: '0 8 * * 1-5' },
+  { label: t('schedules.everyMondayAt08', 'Every Monday at 08:00'), cron: '0 8 * * 1' },
+  { label: t('schedules.theFirstOfEach', 'The first of each month at 08:00'), cron: '0 8 1 * *' },
+  { label: t('schedules.everyHour', 'Every hour'), cron: '0 * * * *' },
 ] as const;
 
 const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -61,34 +64,36 @@ function SchedulesPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-4 p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Schedules</h1>
-        <span className="ml-auto" />
+        <h1 className="text-2xl font-semibold">{t('schedules.schedules', 'Schedules')}</h1>
+        <span className="ms-auto" />
         <Button onClick={() => setCreating(true)}>
-          <Plus aria-hidden /> New schedule
+          <Plus aria-hidden /> {t('schedules.newSchedule', 'New schedule')}
         </Button>
       </div>
       <p className="text-sm text-fg-muted">
-        A schedule generates a template's documents as a bulk job, at most once an hour. Each run is
-        charged like a job.
+        {t(
+          'schedules.aScheduleGeneratesA',
+          "A schedule generates a template's documents as a bulk job, at most once an hour. Each run is charged like a job.",
+        )}
       </p>
       {list.isError && <Alert variant="danger">{failure(list.error)}</Alert>}
       {list.data?.length === 0 && (
         <Alert>
-          <CalendarClock aria-hidden className="mr-2 inline size-4" />
-          No schedules yet.
+          <CalendarClock aria-hidden className="me-2 inline size-4" />
+          {t('schedules.noSchedulesYet', 'No schedules yet.')}
         </Alert>
       )}
       {list.data && list.data.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>When</TableHead>
-              <TableHead>Next run</TableHead>
-              <TableHead>Last run</TableHead>
-              <TableHead>On</TableHead>
+              <TableHead>{t('schedules.name', 'Name')}</TableHead>
+              <TableHead>{t('schedules.when', 'When')}</TableHead>
+              <TableHead>{t('schedules.nextRun', 'Next run')}</TableHead>
+              <TableHead>{t('schedules.lastRun', 'Last run')}</TableHead>
+              <TableHead>{t('schedules.on', 'On')}</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('schedules.actions', 'Actions')}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -158,9 +163,15 @@ function Row({
         <div className="font-medium">{schedule.name}</div>
         <div className="text-sm text-fg-muted">
           {template} ·{' '}
-          {schedule.source === 'url' ? 'data link' : `${schedule.records ?? 0} kept records`}
+          {schedule.source === 'url'
+            ? t('schedules.dataLinkSource', 'data link')
+            : t(
+                'schedules.keptRecords',
+                '{count, plural, one {# kept record} other {# kept records}}',
+                { count: schedule.records ?? 0 },
+              )}
           {schedule.deliverTo.length > 0 &&
-            ` · sent to ${schedule.deliverTo.length} ${schedule.deliverTo.length === 1 ? 'target' : 'targets'}`}
+            ` · ${t('schedules.sentTo', '{count, plural, one {sent to # target} other {sent to # targets}}', { count: schedule.deliverTo.length })}`}
         </div>
         {error && <div className="text-sm text-danger">{failure(error)}</div>}
       </TableCell>
@@ -170,11 +181,11 @@ function Row({
       </TableCell>
       <TableCell>{schedule.nextRunAt ? dateTime(schedule.nextRunAt) : '—'}</TableCell>
       <TableCell>
-        {schedule.lastRunAt ? dateTime(schedule.lastRunAt) : 'Not yet'}
+        {schedule.lastRunAt ? dateTime(schedule.lastRunAt) : t('schedules.notYet', 'Not yet')}
         {schedule.lastError ? (
           <div>
             <Badge variant="danger" title={schedule.lastError.message}>
-              Did not run
+              {t('schedules.didNotRun', 'Did not run')}
             </Badge>{' '}
             <span className="text-sm">{schedule.lastError.message}</span>
           </div>
@@ -197,7 +208,7 @@ function Row({
                 href={job.data.url}
                 download={job.data.fileName}
               >
-                Download
+                {t('schedules.download', 'Download')}
               </a>
             )}
           </div>
@@ -210,9 +221,9 @@ function Row({
           aria-label={`${schedule.name} on`}
         />
       </TableCell>
-      <TableCell className="whitespace-nowrap text-right">
+      <TableCell className="whitespace-nowrap text-end">
         <Button variant="ghost" size="sm" onClick={() => run.mutate()} disabled={run.isPending}>
-          <Play aria-hidden /> Run now
+          <Play aria-hidden /> {t('schedules.runNow', 'Run now')}
         </Button>
         <Button
           variant="ghost"
@@ -256,7 +267,8 @@ function NewScheduleDialog({
       let parsed: unknown[] | undefined;
       if (source === 'records') {
         const value = JSON.parse(records) as unknown;
-        if (!Array.isArray(value)) throw new Error('The records must be a JSON list.');
+        if (!Array.isArray(value))
+          throw new Error(t('schedules.recordsList', 'The records must be a JSON list.'));
         parsed = value;
       }
       return schedules.create(workspaceId, {
@@ -274,7 +286,7 @@ function NewScheduleDialog({
     onError: (error) =>
       setProblem(
         error instanceof SyntaxError
-          ? 'The records are not valid JSON.'
+          ? t('schedules.theRecordsAreNot', 'The records are not valid JSON.')
           : error instanceof ApiError
             ? error.message
             : (error as Error).message,
@@ -289,14 +301,17 @@ function NewScheduleDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New schedule</DialogTitle>
+          <DialogTitle>{t('schedules.newSchedule', 'New schedule')}</DialogTitle>
           <DialogDescription>
-            Generates from the template's production version at each run.
+            {t(
+              'schedules.generatesFromTheTemplate',
+              "Generates from the template's production version at each run.",
+            )}
           </DialogDescription>
         </DialogHeader>
         <form id="new-schedule" onSubmit={submit} className="grid gap-3">
           <div className="grid gap-1">
-            <Label htmlFor="schedule-name">Name</Label>
+            <Label htmlFor="schedule-name">{t('schedules.name', 'Name')}</Label>
             <Input
               id="schedule-name"
               value={name}
@@ -306,7 +321,7 @@ function NewScheduleDialog({
             />
           </div>
           <div className="grid gap-1">
-            <Label htmlFor="schedule-template">Template</Label>
+            <Label htmlFor="schedule-template">{t('schedules.template', 'Template')}</Label>
             <NativeSelect
               id="schedule-template"
               value={templateId}
@@ -320,31 +335,36 @@ function NewScheduleDialog({
             </NativeSelect>
           </div>
           <div className="grid gap-1">
-            <Label htmlFor="schedule-when">When</Label>
+            <Label htmlFor="schedule-when">{t('schedules.when', 'When')}</Label>
             <NativeSelect id="schedule-when" value={when} onChange={(e) => setWhen(e.target.value)}>
               {PRESETS.map((p) => (
                 <option key={p.cron} value={p.cron}>
                   {p.label}
                 </option>
               ))}
-              <option value="custom">Cron expression…</option>
+              <option value="custom">{t('schedules.cronExpression', 'Cron expression…')}</option>
             </NativeSelect>
           </div>
           {when === 'custom' && (
             <div className="grid gap-1">
-              <Label htmlFor="schedule-cron">Cron expression</Label>
+              <Label htmlFor="schedule-cron">
+                {t('schedules.cronExpression2', 'Cron expression')}
+              </Label>
               <Input
                 id="schedule-cron"
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
               />
               <p className="text-sm text-fg-muted">
-                Minute hour day month weekday, such as 30 6 * * 1-5.
+                {t(
+                  'schedules.minuteHourDayMonth',
+                  'Minute hour day month weekday, such as 30 6 * * 1-5.',
+                )}
               </p>
             </div>
           )}
           <div className="grid gap-1">
-            <Label htmlFor="schedule-zone">Time zone</Label>
+            <Label htmlFor="schedule-zone">{t('schedules.timeZone', 'Time zone')}</Label>
             <Input
               id="schedule-zone"
               value={timeZone}
@@ -352,20 +372,24 @@ function NewScheduleDialog({
             />
           </div>
           <div className="grid gap-1">
-            <Label htmlFor="schedule-source">Data</Label>
+            <Label htmlFor="schedule-source">{t('schedules.data', 'Data')}</Label>
             <NativeSelect
               id="schedule-source"
               value={source}
               onChange={(e) => setSource(e.target.value as 'url' | 'records')}
             >
-              <option value="url">A link, fetched at each run (JSON, CSV or .xlsx)</option>
-              <option value="records">Records kept with the schedule (JSON)</option>
+              <option value="url">
+                {t('schedules.aLinkFetchedAt', 'A link, fetched at each run (JSON, CSV or .xlsx)')}
+              </option>
+              <option value="records">
+                {t('schedules.recordsKeptWithThe', 'Records kept with the schedule (JSON)')}
+              </option>
             </NativeSelect>
           </div>
           {source === 'url' ? (
             <>
               <div className="grid gap-1">
-                <Label htmlFor="schedule-url">Data link</Label>
+                <Label htmlFor="schedule-url">{t('schedules.dataLink', 'Data link')}</Label>
                 <Input
                   id="schedule-url"
                   type="url"
@@ -377,13 +401,16 @@ function NewScheduleDialog({
               </div>
               <div className="grid gap-1">
                 <Label htmlFor="schedule-group">
-                  For a spreadsheet: one document per value of column
+                  {t(
+                    'schedules.forASpreadsheetOne',
+                    'For a spreadsheet: one document per value of column',
+                  )}
                 </Label>
                 <Input
                   id="schedule-group"
                   inputMode="numeric"
                   value={groupBy}
-                  placeholder="Each row"
+                  placeholder={t('schedules.eachRow', 'Each row')}
                   onChange={(e) =>
                     setGroupBy([...e.target.value].filter((c) => c >= '0' && c <= '9').join(''))
                   }
@@ -392,7 +419,7 @@ function NewScheduleDialog({
             </>
           ) : (
             <div className="grid gap-1">
-              <Label htmlFor="schedule-records">Records</Label>
+              <Label htmlFor="schedule-records">{t('schedules.records', 'Records')}</Label>
               <textarea
                 id="schedule-records"
                 className="min-h-28 rounded-md border bg-surface p-2 font-mono text-sm"
@@ -402,14 +429,18 @@ function NewScheduleDialog({
             </div>
           )}
           <div className="grid gap-1">
-            <Label htmlFor="schedule-output">Output</Label>
+            <Label htmlFor="schedule-output">{t('schedules.output', 'Output')}</Label>
             <NativeSelect
               id="schedule-output"
               value={output}
               onChange={(e) => setOutput(e.target.value as 'zip' | 'merged')}
             >
-              <option value="zip">A zip, one PDF per document</option>
-              <option value="merged">One PDF with every document</option>
+              <option value="zip">
+                {t('schedules.aZipOnePdf', 'A zip, one PDF per document')}
+              </option>
+              <option value="merged">
+                {t('schedules.onePdfWithEvery', 'One PDF with every document')}
+              </option>
             </NativeSelect>
           </div>
           <SendTo workspaceId={workspaceId} value={deliverTo} onChange={setDeliverTo} />
@@ -417,10 +448,10 @@ function NewScheduleDialog({
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t('schedules.cancel', 'Cancel')}
           </Button>
           <Button type="submit" form="new-schedule" disabled={create.isPending || !templateId}>
-            Create schedule
+            {t('schedules.createSchedule', 'Create schedule')}
           </Button>
         </DialogFooter>
       </DialogContent>

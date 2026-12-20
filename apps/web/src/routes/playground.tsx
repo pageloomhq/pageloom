@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { Copy, Send } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
+import { t } from '../i18n';
 import {
   curlOf,
   exampleOf,
@@ -76,7 +77,7 @@ function Request({
       try {
         JSON.parse(body);
       } catch {
-        setProblem('The body is not valid JSON.');
+        setProblem(t('playground.bodyNotJson', 'The body is not valid JSON.'));
         return;
       }
     }
@@ -106,7 +107,9 @@ function Request({
         setAnswer({ status: response.status, ms, type, text: pretty(await response.text()) });
       }
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'The call failed.');
+      setProblem(
+        error instanceof Error ? error.message : t('playground.theCallFailed', 'The call failed.'),
+      );
     } finally {
       setSending(false);
     }
@@ -123,7 +126,9 @@ function Request({
       </div>
       {(pathParams.length > 0 || queryParams.length > 0) && (
         <fieldset className="grid gap-2 sm:grid-cols-2">
-          <legend className="mb-1 text-sm font-medium">Parameters</legend>
+          <legend className="mb-1 text-sm font-medium">
+            {t('playground.parameters', 'Parameters')}
+          </legend>
           {[...pathParams, ...queryParams].map((p) => {
             const inputId = `${id}-${p.in}-${p.name}`;
             const isPath = p.in === 'path';
@@ -150,7 +155,7 @@ function Request({
       )}
       {op.body && (
         <div className="grid gap-1">
-          <Label htmlFor={`${id}-body`}>Body (JSON)</Label>
+          <Label htmlFor={`${id}-body`}>{t('playground.bodyJson', 'Body (JSON)')}</Label>
           <textarea
             id={`${id}-body`}
             spellCheck={false}
@@ -163,25 +168,27 @@ function Request({
       )}
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1">
-          <Label htmlFor={`${id}-auth`}>Send as</Label>
+          <Label htmlFor={`${id}-auth`}>{t('playground.sendAs', 'Send as')}</Label>
           <NativeSelect
             id={`${id}-auth`}
             className="w-44"
             value={auth}
             onChange={(e) => setAuth(e.target.value as 'session' | 'key')}
           >
-            <option value="session">Me (this session)</option>
-            <option value="key">An API key</option>
+            <option value="session">{t('playground.meThisSession', 'Me (this session)')}</option>
+            <option value="key">{t('playground.anApiKey', 'An API key')}</option>
           </NativeSelect>
         </div>
         {auth === 'key' && (
           <div className="grid min-w-64 flex-1 gap-1">
-            <Label htmlFor={`${id}-key`}>API key (kept on this page only)</Label>
+            <Label htmlFor={`${id}-key`}>
+              {t('playground.apiKeyKeptOn', 'API key (kept on this page only)')}
+            </Label>
             <Input
               id={`${id}-key`}
               type="password"
               autoComplete="off"
-              placeholder="sk_test_…"
+              placeholder={t('playground.skTest', 'sk_test_…')}
               className="font-mono text-sm"
               value={key}
               onChange={(e) => setKey(e.target.value)}
@@ -189,7 +196,7 @@ function Request({
           </div>
         )}
         <Button onClick={send} disabled={sending || (auth === 'key' && !key.trim())}>
-          <Send /> {sending ? 'Sending…' : 'Send'}
+          <Send /> {sending ? t('playground.sending', 'Sending…') : t('playground.send', 'Send')}
         </Button>
         <Button
           variant="outline"
@@ -205,12 +212,17 @@ function Request({
             setTimeout(() => setCopied(false), 2000);
           }}
         >
-          <Copy /> {copied ? 'Copied' : 'Copy as curl'}
+          <Copy />{' '}
+          {copied ? t('playground.copied', 'Copied') : t('playground.copyAsCurl', 'Copy as curl')}
         </Button>
       </div>
       {problem && <Alert variant="danger">{problem}</Alert>}
       {answer && (
-        <section aria-label="Response" className="grid gap-2" data-testid="playground-answer">
+        <section
+          aria-label={t('playground.response', 'Response')}
+          className="grid gap-2"
+          data-testid="playground-answer"
+        >
           <p className="flex items-center gap-2 text-sm">
             <Badge
               variant={answer.status < 300 ? 'success' : answer.status < 500 ? 'outline' : 'danger'}
@@ -223,9 +235,11 @@ function Request({
           </p>
           {answer.pdf ? (
             <p className="text-sm">
-              A PDF of {(answer.pdf.size / 1024).toFixed(1)} KB.{' '}
+              {t('playground.pdfSize', 'A PDF of {size} KB.', {
+                size: (answer.pdf.size / 1024).toFixed(1),
+              })}{' '}
               <a href={answer.pdf.url} target="_blank" rel="noreferrer" className="underline">
-                Open the PDF
+                {t('playground.openThePdf', 'Open the PDF')}
               </a>
             </p>
           ) : answer.text ? (
@@ -245,7 +259,12 @@ function PlaygroundPage() {
     queryKey: ['openapi'],
     queryFn: async () => {
       const response = await fetch('/docs/json');
-      if (!response.ok) throw new Error(`The API reference answered ${response.status}.`);
+      if (!response.ok)
+        throw new Error(
+          t('playground.referenceAnswered', 'The API reference answered {status}.', {
+            status: response.status,
+          }),
+        );
       return (await response.json()) as OpenApiDocument;
     },
     staleTime: Number.POSITIVE_INFINITY,
@@ -261,16 +280,21 @@ function PlaygroundPage() {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-[20rem_1fr]">
-      <nav aria-label="Operations" className="flex min-h-0 flex-col gap-2 border-r p-3">
+      <nav
+        aria-label={t('playground.operations', 'Operations')}
+        className="flex min-h-0 flex-col gap-2 border-e p-3"
+      >
         <Input
-          aria-label="Find an operation"
-          placeholder="Find, such as generate"
+          aria-label={t('playground.findAnOperation', 'Find an operation')}
+          placeholder={t('playground.findSuchAsGenerate', 'Find, such as generate')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
         <div className="min-h-0 overflow-auto">
           {doc.isError && <Alert variant="danger">{(doc.error as Error).message}</Alert>}
-          {doc.isPending && <p className="text-sm text-fg-muted">Loading…</p>}
+          {doc.isPending && (
+            <p className="text-sm text-fg-muted">{t('playground.loading', 'Loading…')}</p>
+          )}
           {tags.map((tag) => (
             <section key={tag} aria-label={tag} className="mb-2">
               <h2 className="px-1 py-1 text-xs font-semibold uppercase text-fg-muted">{tag}</h2>
@@ -284,7 +308,7 @@ function PlaygroundPage() {
                         aria-current={o.id === chosen || undefined}
                         onClick={() => setChosen(o.id)}
                         className={cn(
-                          'flex w-full gap-2 rounded-md px-1 py-1 text-left font-mono text-xs hover:bg-surface-muted',
+                          'flex w-full gap-2 rounded-md px-1 py-1 text-start font-mono text-xs hover:bg-surface-muted',
                           o.id === chosen && 'bg-surface-muted',
                         )}
                       >
@@ -305,15 +329,21 @@ function PlaygroundPage() {
         </div>
       </nav>
       <div className="min-h-0 overflow-auto p-6">
-        <h1 className="mb-1 text-2xl font-semibold">API playground</h1>
+        <h1 className="mb-1 text-2xl font-semibold">
+          {t('playground.apiPlayground', 'API playground')}
+        </h1>
         <p className="mb-4 max-w-3xl text-sm text-fg-muted">
-          Calls are real: generating with your session or a live key uses credits. A test key is
-          free and marks every page TEST. Keys stay on this page and are never saved.
+          {t(
+            'playground.callsAreRealGenerating',
+            'Calls are real: generating with your session or a live key uses credits. A test key is free and marks every page TEST. Keys stay on this page and are never saved.',
+          )}
         </p>
         {op && doc.data ? (
           <Request key={op.id} op={op} workspaceId={workspaceId} doc={doc.data} />
         ) : (
-          <p className="text-fg-muted">Choose an operation on the left.</p>
+          <p className="text-fg-muted">
+            {t('playground.chooseAnOperation', 'Choose an operation from the list.')}
+          </p>
         )}
       </div>
     </div>

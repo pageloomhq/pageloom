@@ -23,31 +23,34 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { Copy, KeyRound, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, type ApiKey, apiKeys, type Environment, SCOPES } from '../lib/api';
 import { timeAgo } from '../lib/format';
 
 const SCOPE_HINTS: Record<(typeof SCOPES)[number], string> = {
-  read: 'Read templates, jobs and assets',
-  generate: 'Make documents',
-  templates: 'Create and change templates',
-  release: 'Publish and deploy',
-  webhooks: 'Manage webhooks',
-  audit: 'Read the audit log',
+  read: t('keys.readTemplatesJobsAnd', 'Read templates, jobs and assets'),
+  generate: t('keys.makeDocuments', 'Make documents'),
+  templates: t('keys.createAndChangeTemplates', 'Create and change templates'),
+  release: t('keys.publishAndDeploy', 'Publish and deploy'),
+  webhooks: t('keys.manageWebhooks', 'Manage webhooks'),
+  audit: t('keys.readTheAuditLog', 'Read the audit log'),
 };
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError ? error.message : t('keys.somethingWentWrong', 'Something went wrong.');
 
 /** The secret, shown once, with a copy button. */
 function SecretShown({ secret, onDone }: { secret: string; onDone(): void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="grid gap-3">
-      <Alert variant="warning">Copy the key now. It is not shown again.</Alert>
+      <Alert variant="warning">
+        {t('keys.copyTheKeyNow', 'Copy the key now. It is not shown again.')}
+      </Alert>
       <div className="flex gap-2">
         <Input
           readOnly
-          aria-label="New API key"
+          aria-label={t('keys.newApiKey', 'New API key')}
           value={secret}
           className="font-mono text-sm"
           onFocus={(e) => e.target.select()}
@@ -59,11 +62,11 @@ function SecretShown({ secret, onDone }: { secret: string; onDone(): void }) {
             setCopied(true);
           }}
         >
-          <Copy /> {copied ? 'Copied' : 'Copy'}
+          <Copy /> {copied ? t('keys.copied', 'Copied') : t('keys.copy', 'Copy')}
         </Button>
       </div>
       <DialogFooter>
-        <Button onClick={onDone}>Done</Button>
+        <Button onClick={onDone}>{t('keys.done', 'Done')}</Button>
       </DialogFooter>
     </div>
   );
@@ -100,41 +103,45 @@ function NewKeyDialog({ workspaceId }: { workspaceId: string }) {
   return (
     <Dialog open={open} onOpenChange={close}>
       <Button onClick={() => setOpen(true)}>
-        <Plus /> New key
+        <Plus /> {t('keys.newKey', 'New key')}
       </Button>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New API key</DialogTitle>
-          <DialogDescription>Keys act for you, within the scopes you give them.</DialogDescription>
+          <DialogTitle>{t('keys.newApiKey', 'New API key')}</DialogTitle>
+          <DialogDescription>
+            {t('keys.keysActForYou', 'Keys act for you, within the scopes you give them.')}
+          </DialogDescription>
         </DialogHeader>
         {create.data ? (
           <SecretShown secret={create.data.key} onDone={() => close(false)} />
         ) : (
           <form className="grid gap-3" onSubmit={submit}>
             <div className="grid gap-1.5">
-              <Label htmlFor="key-name">Name</Label>
+              <Label htmlFor="key-name">{t('keys.name', 'Name')}</Label>
               <Input
                 id="key-name"
                 required
                 maxLength={100}
-                placeholder="Billing server"
+                placeholder={t('keys.billingServer', 'Billing server')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="key-mode">Mode</Label>
+              <Label htmlFor="key-mode">{t('keys.mode', 'Mode')}</Label>
               <NativeSelect
                 id="key-mode"
                 value={mode}
                 onChange={(e) => setMode(e.target.value as 'live' | 'test')}
               >
-                <option value="test">Test: free, every page marked TEST</option>
-                <option value="live">Live: uses credits</option>
+                <option value="test">
+                  {t('keys.testFreeEveryPage', 'Test: free, every page marked TEST')}
+                </option>
+                <option value="live">{t('keys.liveUsesCredits', 'Live: uses credits')}</option>
               </NativeSelect>
             </div>
             <fieldset className="grid gap-1.5">
-              <legend className="mb-1 text-sm font-medium">Scopes</legend>
+              <legend className="mb-1 text-sm font-medium">{t('keys.scopes', 'Scopes')}</legend>
               {SCOPES.map((scope) => (
                 <div key={scope} className="flex items-center gap-2">
                   <Checkbox
@@ -154,21 +161,23 @@ function NewKeyDialog({ workspaceId }: { workspaceId: string }) {
               ))}
             </fieldset>
             <div className="grid gap-1.5">
-              <Label htmlFor="key-environment">Environment</Label>
+              <Label htmlFor="key-environment">{t('keys.environment', 'Environment')}</Label>
               <NativeSelect
                 id="key-environment"
                 value={environment}
                 onChange={(e) => setEnvironment(e.target.value as '' | Environment)}
               >
-                <option value="">Any (calls choose)</option>
-                <option value="staging">Always staging</option>
-                <option value="production">Always production</option>
+                <option value="">{t('keys.anyCallsChoose', 'Any (calls choose)')}</option>
+                <option value="staging">{t('keys.alwaysStaging', 'Always staging')}</option>
+                <option value="production">
+                  {t('keys.alwaysProduction', 'Always production')}
+                </option>
               </NativeSelect>
             </div>
             {create.isError && <Alert variant="danger">{failure(create.error)}</Alert>}
             <DialogFooter>
               <Button type="submit" disabled={create.isPending || scopes.length === 0}>
-                Create key
+                {t('keys.createKey', 'Create key')}
               </Button>
             </DialogFooter>
           </form>
@@ -216,8 +225,12 @@ function KeyActions({ workspaceId, apiKey }: { workspaceId: string; apiKey: ApiK
       <Dialog open={secret !== null} onOpenChange={(open) => !open && setSecret(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Renewed “{apiKey.name}”</DialogTitle>
-            <DialogDescription>The old key keeps working for 24 hours.</DialogDescription>
+            <DialogTitle>
+              {t('keys.renewed', 'Renewed “{name}”', { name: apiKey.name })}
+            </DialogTitle>
+            <DialogDescription>
+              {t('keys.theOldKeyKeeps', 'The old key keeps working for 24 hours.')}
+            </DialogDescription>
           </DialogHeader>
           {secret && <SecretShown secret={secret} onDone={() => setSecret(null)} />}
         </DialogContent>
@@ -225,22 +238,27 @@ function KeyActions({ workspaceId, apiKey }: { workspaceId: string; apiKey: ApiK
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Revoke “{apiKey.name}”?</DialogTitle>
+            <DialogTitle>
+              {t('keys.revokeNamed', 'Revoke “{name}”?', { name: apiKey.name })}
+            </DialogTitle>
             <DialogDescription>
-              Calls with this key fail from now on. This cannot be undone.
+              {t(
+                'keys.callsWithThisKey',
+                'Calls with this key fail from now on. This cannot be undone.',
+              )}
             </DialogDescription>
           </DialogHeader>
           {revoke.isError && <Alert variant="danger">{failure(revoke.error)}</Alert>}
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirm(false)}>
-              Cancel
+              {t('keys.cancel', 'Cancel')}
             </Button>
             <Button
               variant="danger"
               disabled={revoke.isPending}
               onClick={() => revoke.mutate(undefined, { onSuccess: () => setConfirm(false) })}
             >
-              Revoke key
+              {t('keys.revokeKey', 'Revoke key')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -260,8 +278,8 @@ function KeysPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-4 p-6">
       <div className="flex items-center">
-        <h1 className="text-2xl font-semibold">API keys</h1>
-        <span className="ml-auto" />
+        <h1 className="text-2xl font-semibold">{t('keys.apiKeys', 'API keys')}</h1>
+        <span className="ms-auto" />
         <NewKeyDialog workspaceId={workspaceId} />
       </div>
       {keys.isError ? (
@@ -269,19 +287,19 @@ function KeysPage() {
       ) : keys.data && keys.data.length === 0 ? (
         <div className="grid justify-items-center gap-2 rounded-lg border border-dashed p-10 text-center text-fg-muted">
           <KeyRound aria-hidden />
-          No keys yet. A test key is free to try the API with.
+          {t('keys.noKeysYetA', 'No keys yet. A test key is free to try the API with.')}
         </div>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Key</TableHead>
-              <TableHead>Scopes</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last used</TableHead>
+              <TableHead>{t('keys.name', 'Name')}</TableHead>
+              <TableHead>{t('keys.key', 'Key')}</TableHead>
+              <TableHead>{t('keys.scopes', 'Scopes')}</TableHead>
+              <TableHead>{t('keys.status', 'Status')}</TableHead>
+              <TableHead>{t('keys.lastUsed', 'Last used')}</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('keys.actions', 'Actions')}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -291,12 +309,12 @@ function KeysPage() {
                 <TableCell className="font-medium">
                   {key.name}
                   {key.mode === 'test' && (
-                    <Badge variant="outline" className="ml-2">
-                      test
+                    <Badge variant="outline" className="ms-2">
+                      {t('keys.test', 'test')}
                     </Badge>
                   )}
                   {key.environment && (
-                    <Badge variant="outline" className="ml-1">
+                    <Badge variant="outline" className="ms-1">
                       {key.environment}
                     </Badge>
                   )}
@@ -307,7 +325,7 @@ function KeysPage() {
                   <Badge variant={STATUS[key.status]}>{key.status}</Badge>
                 </TableCell>
                 <TableCell className="text-fg-muted">
-                  {key.lastUsedAt ? timeAgo(key.lastUsedAt) : 'Never'}
+                  {key.lastUsedAt ? timeAgo(key.lastUsedAt) : t('keys.never', 'Never')}
                 </TableCell>
                 <TableCell>
                   <KeyActions workspaceId={workspaceId} apiKey={key} />

@@ -23,6 +23,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { locale, t } from '../i18n';
 import {
   type BillingOverview,
   billing,
@@ -67,21 +68,21 @@ const COUNTRIES = [
   'PL',
 ];
 const PLAN_NAMES: Record<PaidPlan, string> = {
-  starter: 'Starter',
-  pro: 'Pro',
-  business: 'Business',
+  starter: t('billing.starter', 'Starter'),
+  pro: t('billing.pro', 'Pro'),
+  business: t('billing.business', 'Business'),
 };
 
 /** An integer amount in the currency's minor unit, shown in the reader's locale. */
 export function money(amount: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount / 100);
+  return new Intl.NumberFormat(locale(), { style: 'currency', currency }).format(amount / 100);
 }
 
-const day = (when: string) => new Date(when).toLocaleDateString(undefined, { dateStyle: 'medium' });
+const day = (when: string) => new Date(when).toLocaleDateString(locale(), { dateStyle: 'medium' });
 
 function countryName(code: string): string {
   try {
-    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code) ?? code;
+    return new Intl.DisplayNames(locale(), { type: 'region' }).of(code) ?? code;
   } catch {
     return code;
   }
@@ -107,17 +108,26 @@ function BillingPage() {
   if (data.isError) {
     return (
       <div className="p-6">
-        <Alert variant="danger">Billing could not be loaded: {(data.error as Error).message}</Alert>
+        <Alert variant="danger">
+          {t('billing.loadFailed', 'Billing could not be loaded: {message}', {
+            message: (data.error as Error).message,
+          })}
+        </Alert>
       </div>
     );
   }
   const overview = data.data;
   return (
     <div className="mx-auto grid max-w-5xl gap-6 p-6">
-      <h1 className="text-2xl font-semibold">Billing</h1>
+      <h1 className="text-2xl font-semibold">{t('billing.billing', 'Billing')}</h1>
       {search.checkout && <Returned workspaceId={workspaceId} checkoutId={search.checkout} />}
       {!manage && list.data && (
-        <Alert>Only owners and admins can change the plan or buy credits.</Alert>
+        <Alert>
+          {t(
+            'billing.onlyOwnersAndAdmins',
+            'Only owners and admins can change the plan or buy credits.',
+          )}
+        </Alert>
       )}
       {overview && (
         <>
@@ -151,10 +161,17 @@ function Returned({ workspaceId, checkoutId }: { workspaceId: string; checkoutId
     navigate({ to: '/w/$workspaceId/billing', params: { workspaceId }, search: {} });
   const text =
     status.data.status === 'paid'
-      ? `Paid: ${status.data.description}. Thank you.`
+      ? t('billing.paid', 'Paid: {description}. Thank you.', {
+          description: status.data.description,
+        })
       : status.data.status === 'open'
-        ? `Waiting for the payment of ${status.data.description} to be confirmed…`
-        : `The payment of ${status.data.description} did not go through (${status.data.status}).`;
+        ? t('billing.waiting', 'Waiting for the payment of {description} to be confirmed…', {
+            description: status.data.description,
+          })
+        : t('billing.notThrough', 'The payment of {description} did not go through ({status}).', {
+            description: status.data.description,
+            status: status.data.status,
+          });
   return (
     <Alert
       variant={
@@ -169,7 +186,7 @@ function Returned({ workspaceId, checkoutId }: { workspaceId: string; checkoutId
     >
       <span>{text}</span>
       <Button variant="ghost" size="sm" onClick={dismiss}>
-        Dismiss
+        {t('billing.dismiss', 'Dismiss')}
       </Button>
     </Alert>
   );
@@ -196,12 +213,18 @@ function CurrentPlan({
   return (
     <Card>
       <CardHeader>
-        <CardDescription>Plan</CardDescription>
+        <CardDescription>{t('billing.plan', 'Plan')}</CardDescription>
         <CardTitle className="flex items-center gap-2 text-2xl capitalize">
           {overview.plan}
-          {sub?.status === 'past_due' && <Badge variant="warning">Renewal due</Badge>}
+          {sub?.status === 'past_due' && (
+            <Badge variant="warning">{t('billing.renewalDue', 'Renewal due')}</Badge>
+          )}
           {sub?.cancelAtPeriodEnd && (
-            <Badge variant="outline">Ends {day(sub.currentPeriodEnd)}</Badge>
+            <Badge variant="outline">
+              {t('billing.ends', 'Ends {currentPeriodEnd}', {
+                currentPeriodEnd: day(sub.currentPeriodEnd),
+              })}
+            </Badge>
           )}
         </CardTitle>
       </CardHeader>
@@ -209,28 +232,46 @@ function CurrentPlan({
         {sub ? (
           <>
             <p>
-              {money(sub.amount, sub.currency)} a {sub.interval}. Paid until{' '}
-              {day(sub.currentPeriodEnd)}.
+              {sub.interval === 'year'
+                ? t('billing.paidYearly', '{amount} a year. Paid until {date}.', {
+                    amount: money(sub.amount, sub.currency),
+                    date: day(sub.currentPeriodEnd),
+                  })
+                : t('billing.paidMonthly', '{amount} a month. Paid until {date}.', {
+                    amount: money(sub.amount, sub.currency),
+                    date: day(sub.currentPeriodEnd),
+                  })}
             </p>
             {sub.status === 'past_due' && (
               <Alert variant="warning">
-                This period ended unpaid. Renew before {day(sub.endsAt)} to keep the{' '}
-                {PLAN_NAMES[sub.plan]} plan; after that the workspace moves to Free.
+                {t(
+                  'billing.thisPeriodEndedUnpaid',
+                  'This period ended unpaid. Renew before {endsAt} to keep the {plan} plan; after that the workspace moves to Free.',
+                  { endsAt: day(sub.endsAt), plan: PLAN_NAMES[sub.plan] },
+                )}
               </Alert>
             )}
             {sub.status === 'active' && !sub.cancelAtPeriodEnd && (
               <p className="text-fg-muted">
-                Renewal can be paid from {day(sub.renewableFrom)}. Plans do not renew by themselves
-                yet.
+                {t(
+                  'billing.renewalCanBePaid',
+                  'Renewal can be paid from {renewableFrom}. Plans do not renew by themselves yet.',
+                  { renewableFrom: day(sub.renewableFrom) },
+                )}
               </p>
             )}
           </>
         ) : overview.plan === 'enterprise' ? (
-          <p>Your plan is set by contract.</p>
+          <p>{t('billing.yourPlanIsSet', 'Your plan is set by contract.')}</p>
         ) : overview.plan === 'free' ? (
-          <p>Test keys only, with watermarked pages. Choose a plan below for live keys.</p>
+          <p>
+            {t(
+              'billing.testKeysOnlyWith',
+              'Test keys only, with watermarked pages. Choose a plan below for live keys.',
+            )}
+          </p>
         ) : (
-          <p>Your plan was set by Pageloom.</p>
+          <p>{t('billing.yourPlanWasSet', 'Your plan was set by Pageloom.')}</p>
         )}
         {error && <Alert variant="danger">{(error as Error).message}</Alert>}
       </CardContent>
@@ -238,16 +279,18 @@ function CurrentPlan({
         <CardFooter className="gap-2">
           {renewable && (
             <Button onClick={() => renew.mutate()} disabled={renew.isPending}>
-              Renew now
+              {t('billing.renewNow', 'Renew now')}
             </Button>
           )}
           {sub.cancelAtPeriodEnd ? (
             <Button variant="outline" onClick={() => resume.mutate()} disabled={resume.isPending}>
-              Keep the plan
+              {t('billing.keepThePlan', 'Keep the plan')}
             </Button>
           ) : (
             <Button variant="outline" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-              {sub.status === 'past_due' ? 'End the plan now' : 'Cancel at period end'}
+              {sub.status === 'past_due'
+                ? t('billing.endThePlanNow', 'End the plan now')
+                : t('billing.cancelAtPeriodEnd', 'Cancel at period end')}
             </Button>
           )}
         </CardFooter>
@@ -290,17 +333,23 @@ function Account({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Billing details</CardTitle>
+        <CardTitle>{t('billing.billingDetails', 'Billing details')}</CardTitle>
         <CardDescription>
           {account
-            ? `Prices in ${account.currency}, paid through ${account.provider}.`
-            : 'Choose the billing country to see prices in its currency.'}
+            ? t('billing.pricesIn', 'Prices in {currency}, paid through {provider}.', {
+                currency: account.currency,
+                provider: account.provider,
+              })
+            : t(
+                'billing.chooseTheBillingCountry',
+                'Choose the billing country to see prices in its currency.',
+              )}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={submit} className="grid gap-3 md:grid-cols-3">
           <div className="grid gap-1">
-            <Label htmlFor="billing-country">Country</Label>
+            <Label htmlFor="billing-country">{t('billing.country', 'Country')}</Label>
             <NativeSelect
               id="billing-country"
               value={country}
@@ -315,7 +364,7 @@ function Account({
             </NativeSelect>
           </div>
           <div className="grid gap-1">
-            <Label htmlFor="billing-name">Name on invoices</Label>
+            <Label htmlFor="billing-name">{t('billing.nameOnInvoices', 'Name on invoices')}</Label>
             <Input
               id="billing-name"
               value={name}
@@ -325,7 +374,7 @@ function Account({
             />
           </div>
           <div className="grid gap-1">
-            <Label htmlFor="billing-tax">Tax id</Label>
+            <Label htmlFor="billing-tax">{t('billing.taxId', 'Tax id')}</Label>
             <Input
               id="billing-tax"
               value={taxId}
@@ -337,9 +386,11 @@ function Account({
           {manage && (
             <div className="flex items-center gap-3 md:col-span-3">
               <Button type="submit" disabled={save.isPending}>
-                Save billing details
+                {t('billing.saveBillingDetails', 'Save billing details')}
               </Button>
-              {save.isSuccess && <span className="text-sm text-fg-muted">Saved.</span>}
+              {save.isSuccess && (
+                <span className="text-sm text-fg-muted">{t('billing.saved', 'Saved.')}</span>
+              )}
             </div>
           )}
           {save.error && (
@@ -383,10 +434,10 @@ function Offers({
     <section className="grid gap-4" aria-labelledby="plans-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="plans-title" className="text-lg font-semibold">
-          Plans
+          {t('billing.plans', 'Plans')}
         </h2>
         <fieldset className="flex gap-1 rounded-md border p-0.5">
-          <legend className="sr-only">Billing interval</legend>
+          <legend className="sr-only">{t('billing.billingInterval', 'Billing interval')}</legend>
           {(['month', 'year'] as const).map((value) => (
             <Button
               key={value}
@@ -395,7 +446,9 @@ function Offers({
               aria-pressed={interval === value}
               onClick={() => setPeriod(value)}
             >
-              {value === 'month' ? 'Monthly' : 'Yearly (2 months free)'}
+              {value === 'month'
+                ? t('billing.monthly', 'Monthly')
+                : t('billing.yearly2MonthsFree', 'Yearly (2 months free)')}
             </Button>
           ))}
         </fieldset>
@@ -408,7 +461,9 @@ function Offers({
               <CardHeader>
                 <CardTitle>{PLAN_NAMES[offer.plan]}</CardTitle>
                 <CardDescription>
-                  {number(offer.monthlyCredits)} pages a month, live API keys
+                  {t('billing.pagesAMonthLive', '{monthlyCredits} pages a month, live API keys', {
+                    monthlyCredits: number(offer.monthlyCredits),
+                  })}
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -426,11 +481,15 @@ function Offers({
                     onClick={() => buy.mutate({ kind: 'plan', plan: offer.plan, interval })}
                     aria-label={
                       current
-                        ? `${PLAN_NAMES[offer.plan]}, current plan`
-                        : `Choose ${PLAN_NAMES[offer.plan]}`
+                        ? t('billing.currentPlanNamed', '{plan}, current plan', {
+                            plan: PLAN_NAMES[offer.plan],
+                          })
+                        : t('billing.choosePlan', 'Choose {plan}', { plan: PLAN_NAMES[offer.plan] })
                     }
                   >
-                    {current ? 'Current plan' : 'Choose'}
+                    {current
+                      ? t('billing.currentPlan', 'Current plan')
+                      : t('billing.choose', 'Choose')}
                   </Button>
                 </CardFooter>
               )}
@@ -438,15 +497,20 @@ function Offers({
           );
         })}
       </div>
-      <h2 className="text-lg font-semibold">Credit packs</h2>
+      <h2 className="text-lg font-semibold">{t('billing.creditPacks', 'Credit packs')}</h2>
       <p className="-mt-2 text-sm text-fg-muted">
-        One credit is one page. Credits do not expire and add to the plan's.
+        {t(
+          'billing.oneCreditIsOne',
+          "One credit is one page. Credits do not expire and add to the plan's.",
+        )}
       </p>
       <div className="grid gap-3 md:grid-cols-3">
         {prices.data.packs.map((offer) => (
           <Card key={offer.pack}>
             <CardHeader>
-              <CardTitle>{number(offer.credits)} credits</CardTitle>
+              <CardTitle>
+                {t('billing.credits2', '{credits} credits', { credits: number(offer.credits) })}
+              </CardTitle>
               <CardDescription>{money(offer.price, currency)}</CardDescription>
             </CardHeader>
             {manage && (
@@ -458,7 +522,7 @@ function Offers({
                   onClick={() => buy.mutate({ kind: 'credits', pack: offer.pack })}
                   aria-label={`Buy ${number(offer.credits)} credits`}
                 >
-                  Buy
+                  {t('billing.buy', 'Buy')}
                 </Button>
               </CardFooter>
             )}
@@ -466,7 +530,9 @@ function Offers({
         ))}
       </div>
       {buy.error && <Alert variant="danger">{(buy.error as Error).message}</Alert>}
-      <p className="text-sm text-fg-muted">Prices are before tax.</p>
+      <p className="text-sm text-fg-muted">
+        {t('billing.pricesAreBeforeTax', 'Prices are before tax.')}
+      </p>
     </section>
   );
 }
@@ -478,16 +544,16 @@ function Payments({ overview }: { overview: BillingOverview }) {
   return (
     <section className="grid gap-2" aria-labelledby="payments-title">
       <h2 id="payments-title" className="text-lg font-semibold">
-        Payments
+        {t('billing.payments', 'Payments')}
       </h2>
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>When</TableHead>
-            <TableHead>What</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            <TableHead className="text-right">Credits</TableHead>
+            <TableHead>{t('billing.when', 'When')}</TableHead>
+            <TableHead>{t('billing.what', 'What')}</TableHead>
+            <TableHead>{t('billing.status', 'Status')}</TableHead>
+            <TableHead className="text-end">{t('billing.amount', 'Amount')}</TableHead>
+            <TableHead className="text-end">{t('billing.credits', 'Credits')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -498,10 +564,8 @@ function Payments({ overview }: { overview: BillingOverview }) {
               <TableCell>
                 <Badge variant={STATUS[p.status]}>{p.status}</Badge>
               </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {money(p.amount, p.currency)}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
+              <TableCell className="text-end tabular-nums">{money(p.amount, p.currency)}</TableCell>
+              <TableCell className="text-end tabular-nums">
                 {p.credits ? `${p.status === 'refunded' ? '−' : '+'}${number(p.credits)}` : ''}
               </TableCell>
             </TableRow>

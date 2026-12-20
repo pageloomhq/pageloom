@@ -19,17 +19,25 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, ClipboardList, FileSpreadsheet, PenLine, Rocket, Undo2 } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, type Environment, templates, type VersionSummary } from '../lib/api';
 import { dateTime, timeAgo } from '../lib/format';
 import { FormLinks } from './form-links';
 import { EditTemplateDialog } from './templates';
 
 const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
-  { id: 'staging', label: 'Staging', hint: 'For trying a version before customers see it.' },
+  {
+    id: 'staging',
+    label: t('template.staging', 'Staging'),
+    hint: t('template.forTryingAVersion', 'For trying a version before customers see it.'),
+  },
   {
     id: 'production',
-    label: 'Production',
-    hint: 'What API calls without a pin get. Owners and admins only.',
+    label: t('template.production', 'Production'),
+    hint: t(
+      'template.whatApiCallsWithout',
+      'What API calls without a pin get. Owners and admins only.',
+    ),
   },
 ];
 
@@ -37,7 +45,9 @@ const ENVIRONMENTS: { id: Environment; label: string; hint: string }[] = [
 const PublishDialog = lazy(() => import('./publish-dialog'));
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError
+    ? error.message
+    : t('template.somethingWentWrong', 'Something went wrong.');
 
 function EnvironmentCard({
   workspaceId,
@@ -71,9 +81,11 @@ function EnvironmentCard({
         <div className="flex items-center gap-2">
           <CardTitle>{environment.label}</CardTitle>
           {current === null ? (
-            <Badge>Nothing deployed</Badge>
+            <Badge>{t('template.nothingDeployed', 'Nothing deployed')}</Badge>
           ) : (
-            <Badge variant="success">Version {current}</Badge>
+            <Badge variant="success">
+              {t('template.version2', 'Version {current}', { current })}
+            </Badge>
           )}
         </div>
         <CardDescription>{environment.hint}</CardDescription>
@@ -81,7 +93,7 @@ function EnvironmentCard({
       {versions.length > 0 && (
         <div className="flex items-end gap-2">
           <div className="grid gap-1.5">
-            <Label htmlFor={selectId}>Version</Label>
+            <Label htmlFor={selectId}>{t('template.version', 'Version')}</Label>
             <NativeSelect
               id={selectId}
               className="w-32"
@@ -90,20 +102,23 @@ function EnvironmentCard({
             >
               {versions.map((number) => (
                 <option key={number} value={number}>
-                  Version {number}
+                  {t('template.version3', 'Version {number}', { number })}
                 </option>
               ))}
             </NativeSelect>
           </div>
           <Button onClick={() => deploy.mutate()} disabled={deploy.isPending}>
-            <Rocket /> Deploy to {environment.label.toLowerCase()}
+            <Rocket />{' '}
+            {t('template.deployTo', 'Deploy to {label}', {
+              label: environment.label.toLowerCase(),
+            })}
           </Button>
           <Button
             variant="outline"
             onClick={() => rollback.mutate()}
             disabled={rollback.isPending || current === null}
           >
-            <Undo2 /> Roll back
+            <Undo2 /> {t('template.rollBack', 'Roll back')}
           </Button>
         </div>
       )}
@@ -139,7 +154,7 @@ function TemplatePage() {
     );
   }
   const template = detail.data;
-  if (!template) return <p className="p-6 text-fg-muted">Loading…</p>;
+  if (!template) return <p className="p-6 text-fg-muted">{t('template.loading', 'Loading…')}</p>;
   const numbers = (versions.data ?? []).map((version) => version.number).sort((a, b) => b - a);
   const errors = template.warnings.filter((issue) => issue.severity === 'error').length;
 
@@ -150,7 +165,8 @@ function TemplatePage() {
         params={{ workspaceId }}
         className="flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
       >
-        <ChevronLeft className="size-4" aria-hidden /> Templates
+        <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />{' '}
+        {t('template.templates', 'Templates')}
       </Link>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold">{template.name}</h1>
@@ -161,13 +177,13 @@ function TemplatePage() {
             <Badge key={tag}>{tag}</Badge>
           ))}
         </span>
-        <span className="ml-auto" />
+        <span className="ms-auto" />
         <Button variant="outline" asChild>
           <Link
             to="/w/$workspaceId/templates/$templateId/edit"
             params={{ workspaceId, templateId: template.id }}
           >
-            <PenLine aria-hidden /> Open editor
+            <PenLine aria-hidden /> {t('template.openEditor', 'Open editor')}
           </Link>
         </Button>
         <Button variant="outline" asChild>
@@ -175,7 +191,7 @@ function TemplatePage() {
             to="/w/$workspaceId/templates/$templateId/fill"
             params={{ workspaceId, templateId: template.id }}
           >
-            <ClipboardList aria-hidden /> Fill in
+            <ClipboardList aria-hidden /> {t('template.fillIn', 'Fill in')}
           </Link>
         </Button>
         <Button variant="outline" asChild>
@@ -183,7 +199,7 @@ function TemplatePage() {
             to="/w/$workspaceId/templates/$templateId/bulk"
             params={{ workspaceId, templateId: template.id }}
           >
-            <FileSpreadsheet aria-hidden /> From a spreadsheet
+            <FileSpreadsheet aria-hidden /> {t('template.fromASpreadsheet', 'From a spreadsheet')}
           </Link>
         </Button>
         <Button
@@ -192,13 +208,23 @@ function TemplatePage() {
             setPublishing(true);
           }}
         >
-          Publish draft
+          {t('template.publishDraft', 'Publish draft')}
         </Button>
       </div>
       <p className="text-sm text-fg-muted">
-        Draft revision {template.draftRevision}, changed {timeAgo(template.updatedAt)}.
+        {t('template.draftRevision', 'Draft revision {revision}, changed {when}.', {
+          revision: template.draftRevision,
+          when: timeAgo(template.updatedAt),
+        })}
         {template.warnings.length > 0 &&
-          ` ${template.warnings.length} lint notes${errors ? `, ${errors} of them errors` : ''}.`}{' '}
+          ` ${
+            errors
+              ? t('template.lintNotesErrors', '{count} lint notes, {errors} of them errors.', {
+                  count: template.warnings.length,
+                  errors,
+                })
+              : t('template.lintNotes', '{count} lint notes.', { count: template.warnings.length })
+          }`}{' '}
       </p>
       {publishing && (
         <Suspense fallback={null}>
@@ -211,11 +237,17 @@ function TemplatePage() {
           />
         </Suspense>
       )}
-      {published && <Alert variant="success">Published version {published.number}.</Alert>}
+      {published && (
+        <Alert variant="success">
+          {t('template.publishedVersion', 'Published version {number}.', {
+            number: published.number,
+          })}
+        </Alert>
+      )}
 
       <section aria-labelledby="environments" className="grid gap-3">
         <h2 id="environments" className="text-lg font-semibold">
-          Environments
+          {t('template.environments', 'Environments')}
         </h2>
         <div className="grid gap-3 md:grid-cols-2">
           {ENVIRONMENTS.map((environment) => (
@@ -235,20 +267,23 @@ function TemplatePage() {
 
       <section aria-labelledby="versions" className="grid gap-3">
         <h2 id="versions" className="text-lg font-semibold">
-          Versions
+          {t('template.versions', 'Versions')}
         </h2>
         {numbers.length === 0 ? (
           <p className="text-fg-muted">
-            Nothing published yet. Publishing makes a version that never changes.
+            {t(
+              'template.nothingPublishedYetPublishing',
+              'Nothing published yet. Publishing makes a version that never changes.',
+            )}
           </p>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Version</TableHead>
-                <TableHead>Published</TableHead>
-                <TableHead>Engine</TableHead>
-                <TableHead>Serves</TableHead>
+                <TableHead>{t('template.version', 'Version')}</TableHead>
+                <TableHead>{t('template.published', 'Published')}</TableHead>
+                <TableHead>{t('template.engine', 'Engine')}</TableHead>
+                <TableHead>{t('template.serves', 'Serves')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -284,7 +319,7 @@ function TemplatePage() {
       {(deployments.data ?? []).length > 0 && (
         <section aria-labelledby="history" className="grid gap-3">
           <h2 id="history" className="text-lg font-semibold">
-            Deployment history
+            {t('template.deploymentHistory', 'Deployment history')}
           </h2>
           <ol className="grid gap-1 text-sm">
             {(deployments.data ?? []).toReversed().map((deployment) => (
@@ -293,7 +328,10 @@ function TemplatePage() {
                   {timeAgo(deployment.createdAt)}
                 </span>
                 <span>
-                  {deployment.rollback ? 'Rolled back' : 'Deployed'} {deployment.environment}
+                  {deployment.rollback
+                    ? t('template.rolledBack', 'Rolled back')
+                    : t('template.deployed', 'Deployed')}{' '}
+                  {deployment.environment}
                   {deployment.rollback
                     ? ` to version ${deployment.version}`
                     : ` version ${deployment.version}`}

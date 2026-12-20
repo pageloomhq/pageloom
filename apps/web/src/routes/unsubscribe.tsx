@@ -3,6 +3,7 @@
 import { Alert, Button } from '@pageloom/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
+import { t } from '../i18n';
 import { ApiError, unsubscribe } from '../lib/api';
 
 function UnsubscribePage() {
@@ -16,36 +17,54 @@ function UnsubscribePage() {
   return (
     <main className="min-h-dvh bg-bg">
       <div className="mx-auto grid max-w-xl gap-5 p-6">
-        <h1 className="text-2xl font-semibold">Stop these emails</h1>
+        <h1 className="text-2xl font-semibold">
+          {t('unsubscribe.stopTheseEmails', 'Stop these emails')}
+        </h1>
         {info.isError ? (
           <Alert variant="danger">
             {info.error instanceof ApiError && info.error.status === 404
-              ? 'This link does not work. Copy the whole link from the email.'
-              : 'The page could not be loaded. Try again later.'}
+              ? t(
+                  'unsubscribe.thisLinkDoesNot',
+                  'This link does not work. Copy the whole link from the email.',
+                )
+              : t('unsubscribe.thePageCouldNot', 'The page could not be loaded. Try again later.')}
           </Alert>
         ) : !info.data ? (
-          <p className="text-fg-muted">Loading…</p>
+          <p className="text-fg-muted">{t('unsubscribe.loading', 'Loading…')}</p>
         ) : stop.isSuccess ? (
           <Alert variant="success" role="status">
-            {info.data.email} will get no more documents from {info.data.workspace}.
+            {t(
+              'unsubscribe.willGetNoMore',
+              '{email} will get no more documents from {workspace}.',
+              { email: info.data.email, workspace: info.data.workspace },
+            )}
           </Alert>
         ) : (
           <>
             <p>
-              {info.data.workspace} sends documents to {info.data.email} with Pageloom. Stop sending
-              them to this address?
+              {t(
+                'unsubscribe.question',
+                '{workspace} sends documents to {email} with Pageloom. Stop sending them to this address?',
+                { workspace: info.data.workspace, email: info.data.email },
+              )}
             </p>
             <div>
               <Button onClick={() => stop.mutate()} disabled={stop.isPending}>
-                Stop emails to {info.data.email}
+                {t('unsubscribe.stopEmailsTo', 'Stop emails to {email}', {
+                  email: info.data.email,
+                })}
               </Button>
             </div>
             {stop.isError && (
-              <Alert variant="danger">That did not work. Try again in a moment.</Alert>
+              <Alert variant="danger">
+                {t('unsubscribe.thatDidNotWork', 'That did not work. Try again in a moment.')}
+              </Alert>
             )}
           </>
         )}
-        <p className="text-xs text-fg-muted">Made with Pageloom.</p>
+        <p className="text-xs text-fg-muted">
+          {t('unsubscribe.madeWithPageloom', 'Made with Pageloom.')}
+        </p>
       </div>
     </main>
   );

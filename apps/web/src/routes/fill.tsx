@@ -11,13 +11,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFontFamilies } from '../editor/font-catalog';
 import { getEngine } from '../engine/shared';
 import { FormFill, formProblems } from '../fill/form-fill';
+import { t } from '../i18n';
 import { ApiError, assets, download, templates, type VersionDetail } from '../lib/api';
 
 /** CSS pixels per point of the drawn page (an A4 page is about 357 px wide). */
 const PREVIEW_SCALE = 0.6;
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError ? error.message : t('fill.somethingWentWrong', 'Something went wrong.');
 
 /** Which version the page fills first: production's, else staging's, else the newest. */
 export function firstVersion(
@@ -70,7 +71,10 @@ function Preview({
           if (live)
             setState((old) => ({
               ...old,
-              error: error instanceof Error ? error.message : 'The page could not be drawn.',
+              error:
+                error instanceof Error
+                  ? error.message
+                  : t('fill.thePageCouldNot', 'The page could not be drawn.'),
             }));
         });
     }, 250);
@@ -86,19 +90,19 @@ function Preview({
           ref={ref}
           data-testid="fill-preview"
           data-ready={state.ready || undefined}
-          aria-label="First page of the document"
+          aria-label={t('fill.firstPageOfThe', 'First page of the document')}
           role="img"
           className={state.ready ? 'max-w-full' : 'invisible'}
         />
       </div>
       <p className="text-xs text-fg-muted" aria-live="polite">
         {!valid
-          ? 'The page is drawn once the form has no problems.'
+          ? t('fill.thePageIsDrawn', 'The page is drawn once the form has no problems.')
           : state.error
             ? state.error
             : state.ready
               ? `${state.pages} ${state.pages === 1 ? 'page' : 'pages'}`
-              : 'Drawing…'}
+              : t('fill.drawing', 'Drawing…')}
       </p>
     </div>
   );
@@ -139,7 +143,7 @@ function FillForm({
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
       <form
         className="grid content-start gap-4"
-        aria-label={`Data for ${name}`}
+        aria-label={t('fill.dataFor', 'Data for {name}', { name })}
         onSubmit={(event) => {
           event.preventDefault();
           setTouched(true);
@@ -154,7 +158,7 @@ function FillForm({
               size="sm"
               onClick={() => change(structuredClone(sample))}
             >
-              <Sparkles /> Fill with sample data
+              <Sparkles /> {t('fill.fillWithSampleData', 'Fill with sample data')}
             </Button>
           )}
           <Button
@@ -167,21 +171,32 @@ function FillForm({
               make.reset();
             }}
           >
-            <Eraser /> Clear
+            <Eraser /> {t('fill.clear', 'Clear')}
           </Button>
         </div>
         <FormFill form={form} value={data} onChange={change} problems={touched ? problems : []} />
         {touched && problems.length > 0 && (
           <p className="text-sm text-danger" role="status">
-            {problems.length === 1 ? '1 problem to fix.' : `${problems.length} problems to fix.`}
+            {t(
+              'fill.problems',
+              '{count, plural, one {# problem to fix.} other {# problems to fix.}}',
+              { count: problems.length },
+            )}
           </p>
         )}
         {make.isError && <Alert variant="danger">{failure(make.error)}</Alert>}
-        {make.isSuccess && <Alert variant="success">The PDF is downloaded.</Alert>}
+        {make.isSuccess && (
+          <Alert variant="success">{t('fill.thePdfIsDownloaded', 'The PDF is downloaded.')}</Alert>
+        )}
         <Button type="submit" className="justify-self-start" disabled={make.isPending}>
-          <Download /> {make.isPending ? 'Making the PDF…' : 'Create PDF'}
+          <Download />{' '}
+          {make.isPending
+            ? t('fill.makingThePdf', 'Making the PDF…')
+            : t('fill.createPdf', 'Create PDF')}
         </Button>
-        <p className="text-xs text-fg-muted">Costs one credit per page.</p>
+        <p className="text-xs text-fg-muted">
+          {t('fill.costsOneCreditPer', 'Costs one credit per page.')}
+        </p>
       </form>
       <Preview version={version} data={data} valid={problems.length === 0} />
     </div>
@@ -219,7 +234,8 @@ function FillPage() {
       params={{ workspaceId, templateId }}
       className="flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
     >
-      <ChevronLeft className="size-4" aria-hidden /> {detail.data?.name ?? 'Template'}
+      <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />{' '}
+      {detail.data?.name ?? t('fill.template', 'Template')}
     </Link>
   );
   if (detail.isError || versions.isError) {
@@ -230,7 +246,8 @@ function FillPage() {
       </div>
     );
   }
-  if (!detail.data || !versions.data) return <p className="p-6 text-fg-muted">Loading…</p>;
+  if (!detail.data || !versions.data)
+    return <p className="p-6 text-fg-muted">{t('fill.loading', 'Loading…')}</p>;
   const template = detail.data;
   const label = (n: number) =>
     n === template.environments.production
@@ -242,11 +259,13 @@ function FillPage() {
     <div className="mx-auto grid max-w-6xl gap-5 p-6">
       {back}
       <div className="flex flex-wrap items-end gap-3">
-        <h1 className="text-2xl font-semibold">Fill {template.name}</h1>
-        <span className="ml-auto" />
+        <h1 className="text-2xl font-semibold">
+          {t('fill.fill', 'Fill {name}', { name: template.name })}
+        </h1>
+        <span className="ms-auto" />
         {numbers.length > 0 && number !== null && (
           <div className="grid gap-1.5">
-            <Label htmlFor="fill-version">Version</Label>
+            <Label htmlFor="fill-version">{t('fill.version', 'Version')}</Label>
             <NativeSelect
               id="fill-version"
               className="w-56"
@@ -264,13 +283,15 @@ function FillPage() {
       </div>
       {numbers.length === 0 ? (
         <p className="text-fg-muted">
-          Nothing published yet. Publish the draft to fill it in: forms use a version that never
-          changes.
+          {t(
+            'fill.nothingPublishedYetPublish',
+            'Nothing published yet. Publish the draft to fill it in: forms use a version that never changes.',
+          )}
         </p>
       ) : version.isError ? (
         <Alert variant="danger">{failure(version.error)}</Alert>
       ) : !version.data ? (
-        <p className="text-fg-muted">Loading…</p>
+        <p className="text-fg-muted">{t('fill.loading', 'Loading…')}</p>
       ) : (
         <FillForm
           key={version.data.number}

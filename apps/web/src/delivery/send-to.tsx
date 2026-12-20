@@ -3,6 +3,7 @@
 import { Badge, Checkbox, Label } from '@pageloom/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { t } from '../i18n';
 import { type DeliveryInfo, deliveryTargets, jobs } from '../lib/api';
 
 /** Checkboxes for the workspace's turned-on targets; nothing shows when there are none. */
@@ -22,16 +23,16 @@ export function SendTo({
   const on = (list.data ?? []).filter((t) => t.enabled);
   return (
     <fieldset className="grid gap-2">
-      <legend className="mb-1 text-sm font-medium">Also send to</legend>
+      <legend className="mb-1 text-sm font-medium">{t('sendTo.alsoSendTo', 'Also send to')}</legend>
       {on.length === 0 ? (
         <p className="text-sm text-fg-muted">
-          Only the download link.{' '}
+          {t('sendTo.onlyTheDownloadLink', 'Only the download link.')}{' '}
           <Link
             to="/w/$workspaceId/delivery"
             params={{ workspaceId }}
             className="text-primary underline"
           >
-            Add an email list or a bucket
+            {t('sendTo.addAnEmailList', 'Add an email list or a bucket')}
           </Link>
         </p>
       ) : (
@@ -70,13 +71,17 @@ export function Deliveries({ workspaceId, jobId }: { workspaceId: string; jobId:
   });
   if (!list.data || list.data.length === 0) return null;
   return (
-    <ul className="grid gap-1" aria-label="Deliveries">
+    <ul className="grid gap-1" aria-label={t('sendTo.deliveries', 'Deliveries')}>
       {list.data.map((d) => (
         <li key={d.id} className="flex flex-wrap items-center gap-2 text-sm">
           <Badge
             variant={d.status === 'sent' ? 'success' : d.status === 'failed' ? 'danger' : 'neutral'}
           >
-            {d.status === 'sent' ? 'Sent' : d.status === 'failed' ? 'Failed' : 'Sending'}
+            {d.status === 'sent'
+              ? t('sendTo.sent', 'Sent')
+              : d.status === 'failed'
+                ? t('sendTo.failed', 'Failed')
+                : t('sendTo.sending', 'Sending')}
           </Badge>
           <span>{d.targetName}</span>
           {d.error && <span className="text-fg-muted">{d.error.message}</span>}

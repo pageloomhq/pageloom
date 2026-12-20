@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Layout, StaleLayout } from '../engine/client';
 import { sampleData, sampleTemplate } from '../engine/sample';
 import { getEngine } from '../engine/shared';
+import { t } from '../i18n';
 import { measureStage } from '../rum/rum';
 import { usePreview } from '../stores/preview';
 
@@ -76,52 +77,77 @@ function EnginePreview() {
       <div
         className="flex items-center gap-2 border-b bg-surface px-3 py-1.5"
         role="toolbar"
-        aria-label="Preview"
+        aria-label={t('preview.preview', 'Preview')}
       >
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Previous page"
+          aria-label={t('preview.previousPage', 'Previous page')}
           onClick={() => goTo(page - 1)}
           disabled={page === 0}
         >
-          <ChevronLeft />
+          <ChevronLeft className="rtl:-scale-x-100" />
         </Button>
         <span className="text-sm tabular-nums" aria-live="polite">
-          Page {pageCount ? page + 1 : 0} of {pageCount}
+          {t('preview.pageOf', 'Page {page} of {count}', {
+            page: pageCount ? page + 1 : 0,
+            count: pageCount,
+          })}
         </span>
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Next page"
+          aria-label={t('preview.nextPage', 'Next page')}
           onClick={() => goTo(page + 1)}
           disabled={page >= pageCount - 1}
         >
-          <ChevronRight />
+          <ChevronRight className="rtl:-scale-x-100" />
         </Button>
         <span className="mx-2 h-5 w-px bg-border" />
-        <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={zoomOut}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('preview.zoomOut', 'Zoom out')}
+          onClick={zoomOut}
+        >
           <ZoomOut />
         </Button>
         <span className="w-12 text-center text-sm tabular-nums">{Math.round(zoom * 100)} %</span>
-        <Button variant="ghost" size="icon" aria-label="Zoom in" onClick={zoomIn}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('preview.zoomIn', 'Zoom in')}
+          onClick={zoomIn}
+        >
           <ZoomIn />
         </Button>
-        <span className="ml-auto flex gap-1">
-          {layout && <Badge variant="outline">Layout {Math.round(layout.ms)} ms</Badge>}
-          {drawMs !== null && <Badge variant="outline">Page {Math.round(drawMs)} ms</Badge>}
+        <span className="ms-auto flex gap-1">
+          {layout && (
+            <Badge variant="outline">
+              {t('preview.layoutMs', 'Layout {ms} ms', { ms: Math.round(layout.ms) })}
+            </Badge>
+          )}
+          {drawMs !== null && (
+            <Badge variant="outline">
+              {t('preview.pageMs', 'Page {drawMs} ms', { drawMs: Math.round(drawMs) })}
+            </Badge>
+          )}
         </span>
       </div>
       <div className="flex-1 overflow-auto bg-canvas p-6">
         {error ? (
           <p role="alert" className="text-danger">
-            The engine could not lay out the sample: {error}
+            {t('preview.theEngineCouldNot', 'The engine could not lay out the sample: {error}', {
+              error,
+            })}
           </p>
         ) : (
           <canvas
             ref={canvas}
             role="img"
-            aria-label={`Page ${page + 1} of the sample report`}
+            aria-label={t('preview.pageLabel', 'Page {page} of the sample report', {
+              page: page + 1,
+            })}
             className="mx-auto block bg-white shadow-page"
           />
         )}

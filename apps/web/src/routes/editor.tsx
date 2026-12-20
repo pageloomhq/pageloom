@@ -253,7 +253,7 @@ function Toolbar({
         className="flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
         aria-label="Back to the template"
       >
-        <ChevronLeft className="size-4" aria-hidden />
+        <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
       </Link>
       <h1 className="max-w-64 truncate font-medium">{name}</h1>
       <SaveState />

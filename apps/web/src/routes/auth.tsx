@@ -11,6 +11,8 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { type FormEvent, type ReactNode, useState } from 'react';
+import { t } from '../i18n';
+import { LanguageMenu, StudioThemeMenu } from '../i18n/language-menu';
 import { ApiError, auth } from '../lib/api';
 
 function AuthFrame({
@@ -23,7 +25,11 @@ function AuthFrame({
   children: ReactNode;
 }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-bg p-4">
+    <main className="relative grid min-h-dvh place-items-center bg-bg p-4">
+      <div className="absolute top-3 end-3 flex gap-1">
+        <LanguageMenu />
+        <StudioThemeMenu />
+      </div>
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="text-xl">{title}</CardTitle>
@@ -38,7 +44,7 @@ function AuthFrame({
 const message = (error: unknown) =>
   error instanceof ApiError
     ? error.message
-    : 'The studio could not reach the Pageloom API. Is it running?';
+    : t('auth.unreachable', 'The studio could not reach the Pageloom API. Is it running?');
 
 export function SignInPage() {
   const search = useSearch({ from: '/sign-in' });
@@ -59,12 +65,15 @@ export function SignInPage() {
   };
   return (
     <AuthFrame
-      title="Sign in to Pageloom"
-      description="Templates, versions and keys for your workspaces."
+      title={t('auth.signIn.title', 'Sign in to Pageloom')}
+      description={t(
+        'auth.signIn.description',
+        'Templates, versions and keys for your workspaces.',
+      )}
     >
       <form className="grid gap-3" onSubmit={submit}>
         <div className="grid gap-1.5">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t('auth.email', 'Email')}</Label>
           <Input
             id="email"
             type="email"
@@ -75,7 +84,7 @@ export function SignInPage() {
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t('auth.password', 'Password')}</Label>
           <Input
             id="password"
             type="password"
@@ -87,12 +96,12 @@ export function SignInPage() {
         </div>
         {signIn.isError && <Alert variant="danger">{message(signIn.error)}</Alert>}
         <Button type="submit" disabled={signIn.isPending}>
-          {signIn.isPending ? 'Signing in…' : 'Sign in'}
+          {signIn.isPending ? t('auth.signingIn', 'Signing in…') : t('auth.signIn', 'Sign in')}
         </Button>
         <p className="text-sm text-fg-muted">
-          New here?{' '}
+          {t('auth.newHere', 'New here?')}{' '}
           <Link to="/sign-up" className="text-primary underline underline-offset-4">
-            Create an account
+            {t('auth.createAccountLink', 'Create an account')}
           </Link>
         </p>
       </form>
@@ -118,10 +127,13 @@ export function SignUpPage() {
     signUp.mutate();
   };
   return (
-    <AuthFrame title="Create your account" description="You get a personal workspace to start in.">
+    <AuthFrame
+      title={t('auth.signUp.title', 'Create your account')}
+      description={t('auth.signUp.description', 'You get a personal workspace to start in.')}
+    >
       <form className="grid gap-3" onSubmit={submit}>
         <div className="grid gap-1.5">
-          <Label htmlFor="name">Name</Label>
+          <Label htmlFor="name">{t('auth.name', 'Name')}</Label>
           <Input
             id="name"
             autoComplete="name"
@@ -131,7 +143,7 @@ export function SignUpPage() {
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{t('auth.email', 'Email')}</Label>
           <Input
             id="email"
             type="email"
@@ -142,7 +154,7 @@ export function SignUpPage() {
           />
         </div>
         <div className="grid gap-1.5">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t('auth.password', 'Password')}</Label>
           <Input
             id="password"
             type="password"
@@ -154,17 +166,19 @@ export function SignUpPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
           <p id="password-hint" className="text-xs text-fg-muted">
-            At least 8 characters.
+            {t('auth.passwordHint', 'At least 8 characters.')}
           </p>
         </div>
         {signUp.isError && <Alert variant="danger">{message(signUp.error)}</Alert>}
         <Button type="submit" disabled={signUp.isPending}>
-          {signUp.isPending ? 'Creating…' : 'Create account'}
+          {signUp.isPending
+            ? t('auth.creating', 'Creating…')
+            : t('auth.createAccount', 'Create account')}
         </Button>
         <p className="text-sm text-fg-muted">
-          Have an account?{' '}
+          {t('auth.haveAccount', 'Have an account?')}{' '}
           <Link to="/sign-in" className="text-primary underline underline-offset-4">
-            Sign in
+            {t('auth.signIn', 'Sign in')}
           </Link>
         </p>
       </form>
