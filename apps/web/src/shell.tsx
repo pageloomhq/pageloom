@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useRouteContext } from '@tanstack/react-router';
 import {
   BarChart3,
+  CreditCard,
   FileText,
   KeyRound,
   LogOut,
@@ -28,6 +29,7 @@ const NAV = [
   { to: '/w/$workspaceId/templates', label: 'Templates', icon: FileText },
   { to: '/w/$workspaceId/keys', label: 'API keys', icon: KeyRound },
   { to: '/w/$workspaceId/usage', label: 'Usage', icon: BarChart3 },
+  { to: '/w/$workspaceId/billing', label: 'Billing', icon: CreditCard },
   { to: '/w/$workspaceId/audit', label: 'Audit log', icon: ScrollText },
   { to: '/w/$workspaceId/playground', label: 'API playground', icon: SquareTerminal },
 ] as const;

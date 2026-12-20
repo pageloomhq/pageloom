@@ -534,3 +534,107 @@ export const assets = {
     `${ws(workspaceId)}/assets/${encodeURIComponent(assetId)}/content?variant=${variant}`,
   base: (workspaceId: string) => `${ws(workspaceId)}/assets`,
 };
+
+// Billing (build item 5.1, adr/0167). Amounts are integers in the currency's minor unit.
+export type Interval = 'month' | 'year';
+export type PaidPlan = 'starter' | 'pro' | 'business';
+export type Pack = 'credits-1k' | 'credits-10k' | 'credits-100k';
+
+export interface Catalogue {
+  country: string;
+  currency: string;
+  provider: string;
+  plans: { plan: PaidPlan; monthlyCredits: number; prices: Record<Interval, number> }[];
+  packs: { pack: Pack; credits: number; price: number }[];
+}
+
+export interface BillingAccount {
+  country: string;
+  currency: string;
+  provider: string;
+  name: string | null;
+  taxId: string | null;
+}
+
+export interface BillingSubscription {
+  id: string;
+  plan: PaidPlan;
+  interval: Interval;
+  status: 'active' | 'past_due' | 'canceled';
+  currency: string;
+  amount: number;
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  renewableFrom: string;
+  endsAt: string;
+}
+
+export interface BillingPayment {
+  id: string;
+  checkoutId: string;
+  kind: string;
+  status: 'succeeded' | 'failed' | 'refunded';
+  currency: string;
+  amount: number;
+  description: string;
+  credits: number;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface BillingOverview {
+  plan: string;
+  account: BillingAccount | null;
+  subscription: BillingSubscription | null;
+  payments: BillingPayment[];
+}
+
+export interface CheckoutInfo {
+  id: string;
+  kind: string;
+  status: 'open' | 'paid' | 'failed' | 'expired' | 'cancelled';
+  currency: string;
+  amount: number;
+  description: string;
+  url: string | null;
+  createdAt: string;
+}
+
+export interface MockCheckout {
+  id: string;
+  state: 'pending' | 'paid' | 'expired' | 'cancelled';
+  amount: number;
+  currency: string;
+  description: string;
+  successUrl: string;
+  cancelUrl: string;
+}
+
+export const billing = {
+  catalogue: (country?: string) => api<Catalogue>('/v1/billing/catalogue', { query: { country } }),
+  get: (workspaceId: string) => api<BillingOverview>(`${ws(workspaceId)}/billing`),
+  setAccount: (
+    workspaceId: string,
+    body: { country: string; name?: string | null; taxId?: string | null },
+  ) => api<BillingAccount>(`${ws(workspaceId)}/billing/account`, { method: 'PUT', body }),
+  checkout: (
+    workspaceId: string,
+    body: { kind: 'plan'; plan: PaidPlan; interval: Interval } | { kind: 'credits'; pack: Pack },
+  ) => api<CheckoutInfo>(`${ws(workspaceId)}/billing/checkouts`, { body }),
+  checkoutStatus: (workspaceId: string, checkoutId: string) =>
+    api<CheckoutInfo>(`${ws(workspaceId)}/billing/checkouts/${encodeURIComponent(checkoutId)}`),
+  renew: (workspaceId: string) =>
+    api<CheckoutInfo>(`${ws(workspaceId)}/billing/renew`, { method: 'POST' }),
+  cancel: (workspaceId: string) =>
+    api<BillingOverview>(`${ws(workspaceId)}/billing/cancel`, { method: 'POST' }),
+  resume: (workspaceId: string) =>
+    api<BillingOverview>(`${ws(workspaceId)}/billing/resume`, { method: 'POST' }),
+  /** The mock payment page's checkout (payments are mocked until launch). */
+  mockCheckout: (id: string) =>
+    api<MockCheckout>(`/v1/billing/mock-checkouts/${encodeURIComponent(id)}`),
+  settleMock: (id: string, outcome: 'paid' | 'declined' | 'cancelled') =>
+    api<MockCheckout>(`/v1/billing/mock-checkouts/${encodeURIComponent(id)}`, {
+      body: { outcome },
+    }),
+};

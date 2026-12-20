@@ -118,6 +118,20 @@ const usageRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/u
   import('./routes/usage').then((module) => module.Route),
 );
 
+const billingRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/billing',
+  // Back from a payment page with `?checkout=<id>` (adr/0167).
+  validateSearch: (search: Record<string, unknown>): { checkout?: string | undefined } =>
+    typeof search.checkout === 'string' ? { checkout: search.checkout } : {},
+}).lazy(() => import('./routes/billing').then((module) => module.Route));
+
+/** The mock payments provider's page; no session needed, like a provider's own page. */
+const mockCheckoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/billing/mock-checkout/$checkoutId',
+}).lazy(() => import('./routes/mock-checkout').then((module) => module.Route));
+
 const playgroundRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/playground',
@@ -167,12 +181,14 @@ const routeTree = rootRoute.addChildren([
     fillRoute,
     keysRoute,
     usageRoute,
+    billingRoute,
     auditRoute,
     playgroundRoute,
   ]),
   editorRoute,
   adminRoute,
   publicFormRoute,
+  mockCheckoutRoute,
   previewRoute,
 ]);
 

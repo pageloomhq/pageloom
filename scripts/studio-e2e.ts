@@ -99,6 +99,8 @@ const api = Bun.spawn(['bun', 'src/main.ts'], {
     GOOGLE_FONTS_API_URL: `http://127.0.0.1:${fontPort}/webfonts`,
     GOOGLE_FONTS_FILE_HOSTS: `127.0.0.1:${fontPort}`,
     ASSET_ALLOW_PRIVATE: 'true',
+    // Mock payments return to the studio (adr/0167).
+    STUDIO_URL: origin,
   },
   stdout: 'ignore',
   stderr: 'inherit',
@@ -3351,6 +3353,35 @@ try {
     await expectVisible(page, /events are intact/);
   });
 
+  await journey('buys a plan and credits with the mock payment page', page, async () => {
+    await page.getByRole('link', { name: 'Billing' }).click();
+    await page.getByRole('heading', { name: 'Billing', level: 1 }).waitFor();
+    await page.getByLabel('Country').selectOption('IN');
+    await page.getByLabel('Name on invoices').fill('Harbour Ltd');
+    await page.getByRole('button', { name: 'Save billing details' }).click();
+    await expectVisible(page, 'Prices in INR, paid through razorpay.');
+    // Rupees from the country's price list.
+    await expectVisible(page, /1,499\.00/);
+    // Starter: the support journey later moves this workspace to Pro.
+    await page.getByRole('button', { name: 'Choose Starter' }).click();
+    await page.waitForURL('**/billing/mock-checkout/**');
+    await expectVisible(page, 'Starter plan, monthly');
+    await page.getByRole('button', { name: /^Pay / }).click();
+    await page.waitForURL('**/billing?checkout=*');
+    await expectVisible(page, 'Paid: Starter plan, monthly. Thank you.');
+    await expectVisible(page, /Paid until/);
+    await page.getByRole('button', { name: 'Starter, current plan' }).waitFor();
+    // A declined card changes nothing and says so.
+    await page.getByRole('button', { name: 'Buy 1,000 credits' }).click();
+    await page.waitForURL('**/billing/mock-checkout/**');
+    await page.getByRole('button', { name: 'Decline the card' }).click();
+    await page.waitForURL('**/billing?checkout=*');
+    await expectVisible(page, /did not go through \(failed\)/);
+    await page.locator('tbody td', { hasText: 'succeeded' }).first().waitFor();
+    await page.getByRole('link', { name: 'Usage' }).click();
+    await page.getByText('starter', { exact: true }).waitFor();
+  });
+
   await journey(
     'finds the invoice through the API playground and copies the call',
     page,
@@ -3438,7 +3469,8 @@ try {
         await desk.getByRole('cell', { name: email, exact: true }).first().waitFor();
         await desk.getByRole('tab', { name: 'Audit log' }).click();
         await desk.getByText('admin.workspace_viewed').waitFor();
-        await desk.getByText('workspace.plan_changed').waitFor();
+        // The billing journey's purchase changed the plan too.
+        await desk.getByText('workspace.plan_changed').first().waitFor();
         await axeOn(desk, 'main', 'admin panel');
         if (process.env.STUDIO_SHOTS) {
           await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'admin.png') });
@@ -3491,6 +3523,7 @@ try {
         ['import', `${w}/templates/import`, heading(/Import/)],
         ['API keys', `${w}/keys`, heading('API keys')],
         ['usage', `${w}/usage`, heading('Usage')],
+        ['billing', `${w}/billing`, heading('Billing')],
         ['audit log', `${w}/audit`, heading('Audit log')],
         ['API playground', `${w}/playground`, heading('API playground')],
         [

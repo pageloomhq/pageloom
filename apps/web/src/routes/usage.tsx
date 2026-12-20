@@ -63,8 +63,7 @@ function UsagePage() {
         </Card>
       </div>
       <p className="text-sm text-fg-muted">
-        One credit is one page. Test keys are free. Buying credits arrives with payments; until then
-        credits are granted by an admin.
+        One credit is one page. Test keys are free. Plans and credit packs are on the Billing page.
       </p>
       <Table>
         <TableHeader>
