@@ -12,6 +12,7 @@ import {
 } from '@pageloom/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
+import { t } from '../i18n';
 import { billing } from '../lib/api';
 import { money } from './billing';
 
@@ -32,21 +33,35 @@ function MockCheckoutPage() {
     <main className="grid min-h-dvh place-items-center bg-surface-muted p-6">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardDescription>Test payment</CardDescription>
-          <CardTitle>{c ? c.description : 'Checkout'}</CardTitle>
+          <CardDescription>{t('mockCheckout.testPayment', 'Test payment')}</CardDescription>
+          <CardTitle>{c ? c.description : t('mockCheckout.checkout', 'Checkout')}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3">
           {checkout.isError && (
-            <Alert variant="danger">This checkout was not found. It may have ended.</Alert>
+            <Alert variant="danger">
+              {t(
+                'mockCheckout.thisCheckoutWasNot',
+                'This checkout was not found. It may have ended.',
+              )}
+            </Alert>
           )}
           {c && (
             <>
               <p className="text-3xl font-semibold tabular-nums">{money(c.amount, c.currency)}</p>
               <Alert>
-                Payments are not live yet. No money is taken: choose how this test payment ends.
+                {t(
+                  'mockCheckout.paymentsAreNotLive',
+                  'Payments are not live yet. No money is taken: choose how this test payment ends.',
+                )}
               </Alert>
               {c.state !== 'pending' && (
-                <Alert variant="warning">This checkout already ended ({c.state}).</Alert>
+                <Alert variant="warning">
+                  {t(
+                    'mockCheckout.thisCheckoutAlreadyEnded',
+                    'This checkout already ended ({state}).',
+                    { state: c.state },
+                  )}
+                </Alert>
               )}
             </>
           )}
@@ -55,21 +70,21 @@ function MockCheckoutPage() {
         {c?.state === 'pending' && (
           <CardFooter className="flex-wrap gap-2">
             <Button onClick={() => settle.mutate('paid')} disabled={settle.isPending}>
-              Pay {money(c.amount, c.currency)}
+              {t('mockCheckout.pay', 'Pay {currency}', { currency: money(c.amount, c.currency) })}
             </Button>
             <Button
               variant="outline"
               onClick={() => settle.mutate('declined')}
               disabled={settle.isPending}
             >
-              Decline the card
+              {t('mockCheckout.declineTheCard', 'Decline the card')}
             </Button>
             <Button
               variant="ghost"
               onClick={() => settle.mutate('cancelled')}
               disabled={settle.isPending}
             >
-              Cancel
+              {t('mockCheckout.cancel', 'Cancel')}
             </Button>
           </CardFooter>
         )}

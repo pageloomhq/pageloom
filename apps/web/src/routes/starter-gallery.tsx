@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FilePlus2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getEngine } from '../engine/shared';
+import { t } from '../i18n';
 import { type StarterSummary, starters } from '../lib/api';
 
 /** CSS width of a card's page. */
@@ -82,7 +83,11 @@ export default function StarterGallery({
   // The default style is listed first.
   const shown = style ?? styles[0];
   const options: { id: string; name: string; description: string; starter?: StarterSummary }[] = [
-    { id: '', name: 'Blank', description: 'An empty A4 page.' },
+    {
+      id: '',
+      name: t('starterGallery.blank', 'Blank'),
+      description: t('starterGallery.anEmptyA4Page', 'An empty A4 page.'),
+    },
     ...(list.data ?? [])
       .filter((s) => s.style === shown)
       .map((s) => ({
@@ -97,7 +102,7 @@ export default function StarterGallery({
     <div className="grid gap-2">
       {styles.length > 1 && (
         <div className="flex items-center gap-2">
-          <Label htmlFor="starter-style">Style</Label>
+          <Label htmlFor="starter-style">{t('starterGallery.style', 'Style')}</Label>
           <NativeSelect
             id="starter-style"
             className="w-44"
@@ -121,14 +126,14 @@ export default function StarterGallery({
         </div>
       )}
       <fieldset className="grid max-h-[50dvh] grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-4">
-        <legend className="sr-only">Start from</legend>
+        <legend className="sr-only">{t('starterGallery.startFrom', 'Start from')}</legend>
         {options.map((option) => {
           const key = option.id || 'blank';
           return (
             <label
               key={key}
               className={cn(
-                'grid cursor-pointer content-start gap-1.5 rounded-md border p-2 text-left text-sm',
+                'grid cursor-pointer content-start gap-1.5 rounded-md border p-2 text-start text-sm',
                 'hover:bg-surface-muted has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
                 'has-[:checked]:border-primary has-[:checked]:ring-2 has-[:checked]:ring-primary',
               )}

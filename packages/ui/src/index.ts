@@ -46,7 +46,7 @@ export {
   TableRow,
 } from './components/table';
 export { Tabs, TabsContent, TabsList, TabsTrigger } from './components/tabs';
-export { ThemeMenu } from './components/theme-menu';
+export { ThemeMenu, type ThemeMenuLabels } from './components/theme-menu';
 export {
   Tooltip,
   TooltipContent,

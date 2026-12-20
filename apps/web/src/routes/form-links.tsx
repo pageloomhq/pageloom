@@ -24,17 +24,20 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Link2, Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { t } from '../i18n';
 import { ApiError, type Environment, type PublicLink, publicLinks } from '../lib/api';
 import { timeAgo } from '../lib/format';
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError
+    ? error.message
+    : t('formLinks.somethingWentWrong', 'Something went wrong.');
 
 const STATUS: Record<PublicLink['status'], string> = {
-  active: 'Active',
-  expired: 'Expired',
-  used: 'Used up',
-  revoked: 'Turned off',
+  active: t('formLinks.active', 'Active'),
+  expired: t('formLinks.expired', 'Expired'),
+  used: t('formLinks.usedUp', 'Used up'),
+  revoked: t('formLinks.turnedOff', 'Turned off'),
 };
 
 /** The end of the expiry day in the person's time zone, as an ISO time. */
@@ -47,11 +50,13 @@ function LinkShown({ url, onDone }: { url: string; onDone(): void }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="grid gap-3">
-      <Alert variant="warning">Copy the link now. It is not shown again.</Alert>
+      <Alert variant="warning">
+        {t('formLinks.copyTheLinkNow', 'Copy the link now. It is not shown again.')}
+      </Alert>
       <div className="flex gap-2">
         <Input
           readOnly
-          aria-label="New form link"
+          aria-label={t('formLinks.newFormLink', 'New form link')}
           value={url}
           className="font-mono text-sm"
           onFocus={(e) => e.target.select()}
@@ -63,11 +68,11 @@ function LinkShown({ url, onDone }: { url: string; onDone(): void }) {
             setCopied(true);
           }}
         >
-          <Copy /> {copied ? 'Copied' : 'Copy'}
+          <Copy /> {copied ? t('formLinks.copied', 'Copied') : t('formLinks.copy', 'Copy')}
         </Button>
       </div>
       <DialogFooter>
-        <Button onClick={onDone}>Done</Button>
+        <Button onClick={onDone}>{t('formLinks.done', 'Done')}</Button>
       </DialogFooter>
     </div>
   );
@@ -109,13 +114,16 @@ function NewLinkDialog({ workspaceId, templateId }: { workspaceId: string; templ
   return (
     <Dialog open={open} onOpenChange={close}>
       <Button variant="outline" onClick={() => setOpen(true)}>
-        <Plus /> New form link
+        <Plus /> {t('formLinks.newFormLink', 'New form link')}
       </Button>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New form link</DialogTitle>
+          <DialogTitle>{t('formLinks.newFormLink', 'New form link')}</DialogTitle>
           <DialogDescription>
-            Anyone with the link can fill the form and get the PDF, without signing in.
+            {t(
+              'formLinks.anyoneWithTheLink',
+              'Anyone with the link can fill the form and get the PDF, without signing in.',
+            )}
           </DialogDescription>
         </DialogHeader>
         {create.data ? (
@@ -126,41 +134,51 @@ function NewLinkDialog({ workspaceId, templateId }: { workspaceId: string; templ
         ) : (
           <form className="grid gap-3" onSubmit={submit}>
             <div className="grid gap-1.5">
-              <Label htmlFor="link-name">Name</Label>
+              <Label htmlFor="link-name">{t('formLinks.name', 'Name')}</Label>
               <Input
                 id="link-name"
                 required
                 maxLength={100}
-                placeholder="Website order form"
+                placeholder={t('formLinks.websiteOrderForm', 'Website order form')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="link-mode">Mode</Label>
+              <Label htmlFor="link-mode">{t('formLinks.mode', 'Mode')}</Label>
               <NativeSelect
                 id="link-mode"
                 value={mode}
                 onChange={(e) => setMode(e.target.value as 'live' | 'test')}
               >
-                <option value="test">Test: free, every page marked TEST</option>
-                <option value="live">Live: uses credits (owners and admins)</option>
+                <option value="test">
+                  {t('formLinks.testFreeEveryPage', 'Test: free, every page marked TEST')}
+                </option>
+                <option value="live">
+                  {t('formLinks.liveUsesCreditsOwners', 'Live: uses credits (owners and admins)')}
+                </option>
               </NativeSelect>
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="link-environment">Fills</Label>
+              <Label htmlFor="link-environment">{t('formLinks.fills', 'Fills')}</Label>
               <NativeSelect
                 id="link-environment"
                 value={environment}
                 onChange={(e) => setEnvironment(e.target.value as Environment)}
               >
-                <option value="production">What production serves</option>
-                <option value="staging">What staging serves</option>
+                <option value="production">
+                  {t('formLinks.whatProductionServes', 'What production serves')}
+                </option>
+                <option value="staging">
+                  {t('formLinks.whatStagingServes', 'What staging serves')}
+                </option>
               </NativeSelect>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label htmlFor="link-expires">Expires (optional)</Label>
+                <Label htmlFor="link-expires">
+                  {t('formLinks.expiresOptional', 'Expires (optional)')}
+                </Label>
                 <Input
                   id="link-expires"
                   type="date"
@@ -169,7 +187,9 @@ function NewLinkDialog({ workspaceId, templateId }: { workspaceId: string; templ
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label htmlFor="link-uses">Most PDFs (optional)</Label>
+                <Label htmlFor="link-uses">
+                  {t('formLinks.mostPdfsOptional', 'Most PDFs (optional)')}
+                </Label>
                 <Input
                   id="link-uses"
                   type="number"
@@ -183,7 +203,7 @@ function NewLinkDialog({ workspaceId, templateId }: { workspaceId: string; templ
             {create.isError && <Alert variant="danger">{failure(create.error)}</Alert>}
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
-                Create link
+                {t('formLinks.createLink', 'Create link')}
               </Button>
             </DialogFooter>
           </form>
@@ -207,9 +227,9 @@ function TurnOff({ workspaceId, link }: { workspaceId: string; link: PublicLink 
       size="sm"
       disabled={revoke.isPending}
       onClick={() => revoke.mutate()}
-      aria-label={`Turn off ${link.name}`}
+      aria-label={t('formLinks.turnOffNamed', 'Turn off {name}', { name: link.name })}
     >
-      Turn off
+      {t('formLinks.turnOff', 'Turn off')}
     </Button>
   );
 }
@@ -230,29 +250,31 @@ export function FormLinks({
     <section aria-labelledby="form-links" className="grid gap-3">
       <div className="flex items-center gap-2">
         <h2 id="form-links" className="text-lg font-semibold">
-          Form links
+          {t('formLinks.formLinks', 'Form links')}
         </h2>
-        <span className="ml-auto" />
+        <span className="ms-auto" />
         <NewLinkDialog workspaceId={workspaceId} templateId={templateId} />
       </div>
       {list.isError && <Alert variant="danger">{failure(list.error)}</Alert>}
       {links.length === 0 ? (
         <p className="text-fg-muted">
-          <Link2 className="mr-1 inline size-4" aria-hidden />
-          No links yet. A form link lets people outside the workspace fill this template and get the
-          PDF.
+          <Link2 className="me-1 inline size-4" aria-hidden />
+          {t(
+            'formLinks.noLinksYetA',
+            'No links yet. A form link lets people outside the workspace fill this template and get the PDF.',
+          )}
         </p>
       ) : (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Link</TableHead>
-              <TableHead>Mode</TableHead>
-              <TableHead>PDFs</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t('formLinks.name', 'Name')}</TableHead>
+              <TableHead>{t('formLinks.link', 'Link')}</TableHead>
+              <TableHead>{t('formLinks.mode', 'Mode')}</TableHead>
+              <TableHead>{t('formLinks.pdfs', 'PDFs')}</TableHead>
+              <TableHead>{t('formLinks.status', 'Status')}</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('formLinks.actions', 'Actions')}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -262,7 +284,10 @@ export function FormLinks({
                 <TableCell className="font-medium">
                   {link.name}
                   <span className="block text-xs font-normal text-fg-muted">
-                    {link.environment}, made {timeAgo(link.createdAt)}
+                    {t('formLinks.made', '{environment}, made {createdAt}', {
+                      environment: link.environment,
+                      createdAt: timeAgo(link.createdAt),
+                    })}
                   </span>
                 </TableCell>
                 <TableCell className="font-mono text-sm">/f/{link.preview}</TableCell>
@@ -274,7 +299,7 @@ export function FormLinks({
                   {link.maxUses !== null && ` of ${link.maxUses}`}
                 </TableCell>
                 <TableCell>{STATUS[link.status]}</TableCell>
-                <TableCell className="text-right">
+                <TableCell className="text-end">
                   <TurnOff workspaceId={workspaceId} link={link} />
                 </TableCell>
               </TableRow>

@@ -25,12 +25,13 @@ import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
 import { ChevronLeft, Download, FileSpreadsheet } from 'lucide-react';
 import { useState } from 'react';
 import { Deliveries, SendTo } from '../delivery/send-to';
+import { t } from '../i18n';
 import { ApiError, jobs, type SpreadsheetRead, spreadsheets, templates } from '../lib/api';
 import { number } from '../lib/format';
 import { firstVersion } from './fill';
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError ? error.message : t('bulk.somethingWentWrong', 'Something went wrong.');
 
 interface Choice {
   sheet?: string | undefined;
@@ -121,25 +122,36 @@ function BulkPage() {
         params={{ workspaceId, templateId }}
         className="flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
       >
-        <ChevronLeft className="size-4" aria-hidden /> {detail.data?.name ?? 'Template'}
+        <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />{' '}
+        {detail.data?.name ?? t('bulk.template', 'Template')}
       </Link>
       <h1 className="text-2xl font-semibold">
-        Generate {detail.data ? `${detail.data.name} ` : ''}from a spreadsheet
+        {detail.data
+          ? t('bulk.titleNamed', 'Generate {name} from a spreadsheet', { name: detail.data.name })
+          : t('bulk.title', 'Generate from a spreadsheet')}
       </h1>
       {versions.data && numbers.length === 0 && (
-        <Alert>Publish the template first: bulk generation uses a published version.</Alert>
+        <Alert>
+          {t(
+            'bulk.publishTheTemplateFirst',
+            'Publish the template first: bulk generation uses a published version.',
+          )}
+        </Alert>
       )}
       {numbers.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Spreadsheet</CardTitle>
+            <CardTitle>{t('bulk.spreadsheet', 'Spreadsheet')}</CardTitle>
             <CardDescription>
-              CSV, TSV or Excel (.xlsx), up to 10 MB. The first row names the columns.
+              {t(
+                'bulk.csvTsvOrExcel',
+                'CSV, TSV or Excel (.xlsx), up to 10 MB. The first row names the columns.',
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-3">
             <div className="grid gap-1 md:col-span-2">
-              <Label htmlFor="bulk-file">File</Label>
+              <Label htmlFor="bulk-file">{t('bulk.file', 'File')}</Label>
               <Input
                 id="bulk-file"
                 type="file"
@@ -153,7 +165,7 @@ function BulkPage() {
               />
             </div>
             <div className="grid gap-1">
-              <Label htmlFor="bulk-version">Version</Label>
+              <Label htmlFor="bulk-version">{t('bulk.version', 'Version')}</Label>
               <NativeSelect
                 id="bulk-version"
                 value={version ?? ''}
@@ -172,7 +184,9 @@ function BulkPage() {
                 ))}
               </NativeSelect>
             </div>
-            {reading.isPending && <p className="text-sm text-fg-muted">Reading…</p>}
+            {reading.isPending && (
+              <p className="text-sm text-fg-muted">{t('bulk.reading', 'Reading…')}</p>
+            )}
             {reading.error && (
               <Alert variant="danger" className="md:col-span-3">
                 {failure(reading.error)}
@@ -185,16 +199,19 @@ function BulkPage() {
         <>
           <Card>
             <CardHeader>
-              <CardTitle>Columns</CardTitle>
+              <CardTitle>{t('bulk.columns', 'Columns')}</CardTitle>
               <CardDescription>
-                {number(read.rows)} rows give {number(read.records.length)} documents.
+                {t('bulk.rowsGiveDocuments', '{rows} rows give {count} documents.', {
+                  rows: number(read.rows),
+                  count: number(read.records.length),
+                })}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="flex flex-wrap gap-4">
                 {read.sheets.length > 1 && (
                   <div className="grid gap-1">
-                    <Label htmlFor="bulk-sheet">Sheet</Label>
+                    <Label htmlFor="bulk-sheet">{t('bulk.sheet', 'Sheet')}</Label>
                     <NativeSelect
                       id="bulk-sheet"
                       value={read.sheet ?? ''}
@@ -209,7 +226,7 @@ function BulkPage() {
                   </div>
                 )}
                 <div className="grid gap-1">
-                  <Label htmlFor="bulk-group">One document per</Label>
+                  <Label htmlFor="bulk-group">{t('bulk.oneDocumentPer', 'One document per')}</Label>
                   <NativeSelect
                     id="bulk-group"
                     value={read.groupBy ?? ''}
@@ -219,7 +236,7 @@ function BulkPage() {
                       })
                     }
                   >
-                    <option value="">Row</option>
+                    <option value="">{t('bulk.row', 'Row')}</option>
                     {read.columns.map((c, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: columns may share a name.
                       <option key={i} value={i}>
@@ -233,18 +250,22 @@ function BulkPage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Column</TableHead>
-                      <TableHead>Fills the field</TableHead>
+                      <TableHead>{t('bulk.column', 'Column')}</TableHead>
+                      <TableHead>{t('bulk.fillsTheField', 'Fills the field')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {read.columns.map((column, i) => (
                       // biome-ignore lint/suspicious/noArrayIndexKey: columns may share a name.
                       <TableRow key={i}>
-                        <TableCell>{column || `Column ${i + 1}`}</TableCell>
+                        <TableCell>
+                          {column || t('bulk.columnN', 'Column {n}', { n: i + 1 })}
+                        </TableCell>
                         <TableCell>
                           <NativeSelect
-                            aria-label={`Field for ${column || `column ${i + 1}`}`}
+                            aria-label={t('bulk.fieldFor', 'Field for {column}', {
+                              column: column || t('bulk.columnLower', 'column {n}', { n: i + 1 }),
+                            })}
                             value={read.mapping[i] ?? ''}
                             onChange={(e) => {
                               const mapping = [...read.mapping];
@@ -252,7 +273,7 @@ function BulkPage() {
                               reread({ mapping });
                             }}
                           >
-                            <option value="">Leave out</option>
+                            <option value="">{t('bulk.leaveOut', 'Leave out')}</option>
                             {read.fields.map((f) => (
                               <option key={f.path} value={f.path}>
                                 {f.path}
@@ -272,10 +293,10 @@ function BulkPage() {
               <CardTitle className="flex items-center gap-2">
                 Check
                 {read.problems.length === 0 ? (
-                  <Badge variant="success">No problems</Badge>
+                  <Badge variant="success">{t('bulk.noProblems', 'No problems')}</Badge>
                 ) : (
                   <Badge variant="warning">
-                    {read.more ? 'Over 100' : read.problems.length} problems
+                    {read.more ? t('bulk.over100', 'Over 100') : read.problems.length} problems
                   </Badge>
                 )}
               </CardTitle>
@@ -286,15 +307,25 @@ function BulkPage() {
                   {read.problems.slice(0, 20).map((p, i) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: problems have no id.
                     <li key={i}>
-                      Document {p.record + 1}
-                      {p.path ? `, ${p.path}` : ''}: {p.message}
+                      {p.path
+                        ? t('bulk.problemAt', 'Document {n}, {path}: {message}', {
+                            n: p.record + 1,
+                            path: p.path,
+                            message: p.message,
+                          })
+                        : t('bulk.problem', 'Document {n}: {message}', {
+                            n: p.record + 1,
+                            message: p.message,
+                          })}
                     </li>
                   ))}
                 </ul>
               )}
               {read.records[0] && (
                 <details>
-                  <summary className="cursor-pointer text-sm">The first document's data</summary>
+                  <summary className="cursor-pointer text-sm">
+                    {t('bulk.theFirstDocumentS', "The first document's data")}
+                  </summary>
                   <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-surface-muted p-3 text-sm">
                     {JSON.stringify(read.records[0], null, 2)}
                   </pre>
@@ -304,33 +335,37 @@ function BulkPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Generate</CardTitle>
+              <CardTitle>{t('bulk.generate', 'Generate')}</CardTitle>
               <CardDescription>
-                One credit per page. Documents with problems stop the job before anything is
-                charged.
+                {t(
+                  'bulk.oneCreditPerPage',
+                  'One credit per page. Documents with problems stop the job before anything is charged.',
+                )}
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-3 md:grid-cols-3">
               <div className="grid gap-1">
-                <Label htmlFor="bulk-output">Output</Label>
+                <Label htmlFor="bulk-output">{t('bulk.output', 'Output')}</Label>
                 <NativeSelect
                   id="bulk-output"
                   value={output}
                   onChange={(e) => setOutput(e.target.value as 'zip' | 'merged')}
                 >
-                  <option value="zip">A zip, one PDF per document</option>
-                  <option value="merged">One PDF with every document</option>
+                  <option value="zip">{t('bulk.aZipOnePdf', 'A zip, one PDF per document')}</option>
+                  <option value="merged">
+                    {t('bulk.onePdfWithEvery', 'One PDF with every document')}
+                  </option>
                 </NativeSelect>
               </div>
               {output === 'zip' && (
                 <div className="grid gap-1">
-                  <Label htmlFor="bulk-name">Name each PDF by</Label>
+                  <Label htmlFor="bulk-name">{t('bulk.nameEachPdfBy', 'Name each PDF by')}</Label>
                   <NativeSelect
                     id="bulk-name"
                     value={nameField}
                     onChange={(e) => setNameField(e.target.value)}
                   >
-                    <option value="">Its number in the list</option>
+                    <option value="">{t('bulk.itsNumberInThe', 'Its number in the list')}</option>
                     {topFields.map((f) => (
                       <option key={f.path} value={f.path}>
                         {f.path}
@@ -349,7 +384,10 @@ function BulkPage() {
                     start.isPending || read.records.length === 0 || read.problems.length > 0
                   }
                 >
-                  <FileSpreadsheet aria-hidden /> Generate {number(read.records.length)} documents
+                  <FileSpreadsheet aria-hidden />{' '}
+                  {t('bulk.generateDocuments', 'Generate {count} documents', {
+                    count: number(read.records.length),
+                  })}
                 </Button>
               </div>
               {start.error && (
@@ -371,15 +409,25 @@ function BulkPage() {
                 >
                   <span>
                     {job.data.status === 'succeeded'
-                      ? `Done: ${number(job.data.records)} documents, ${number(job.data.pages ?? 0)} pages.`
+                      ? t('bulk.done', 'Done: {records} documents, {pages} pages.', {
+                          records: number(job.data.records),
+                          pages: number(job.data.pages ?? 0),
+                        })
                       : job.data.status === 'failed'
-                        ? `The job failed: ${job.data.error?.message ?? 'unknown error'}`
-                        : `Generating… ${number(job.data.done)} of ${number(job.data.records)}`}
+                        ? t('bulk.failed', 'The job failed: {message}', {
+                            message:
+                              job.data.error?.message ?? t('bulk.unknownError', 'unknown error'),
+                          })
+                        : t('bulk.generating', 'Generating… {done} of {records}', {
+                            done: number(job.data.done),
+                            records: number(job.data.records),
+                          })}
                   </span>
                   {job.data.url && (
                     <Button asChild size="sm">
                       <a href={job.data.url} download={job.data.fileName}>
-                        <Download aria-hidden /> Download {job.data.fileName}
+                        <Download aria-hidden />{' '}
+                        {t('bulk.download', 'Download {fileName}', { fileName: job.data.fileName })}
                       </a>
                     </Button>
                   )}

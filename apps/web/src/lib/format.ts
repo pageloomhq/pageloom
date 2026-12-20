@@ -1,5 +1,11 @@
-// Dates and numbers as the person's browser writes them.
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+// Dates and numbers in the studio's language (adr/0172).
+import { locale } from '../i18n';
+
+let relativeFormat: Intl.RelativeTimeFormat | null = null;
+const relative = () => {
+  relativeFormat ??= new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' });
+  return relativeFormat;
+};
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
   ['second', 60],
   ['minute', 60],
@@ -14,16 +20,16 @@ const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function timeAgo(when: string | Date, now = Date.now()): string {
   let amount = (new Date(when).getTime() - now) / 1000;
   for (const [unit, size] of STEPS) {
-    if (Math.abs(amount) < size) return relative.format(Math.round(amount), unit);
+    if (Math.abs(amount) < size) return relative().format(Math.round(amount), unit);
     amount /= size;
   }
-  return relative.format(Math.round(amount), 'year');
+  return relative().format(Math.round(amount), 'year');
 }
 
 export const dateTime = (when: string | Date) =>
-  new Date(when).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  new Date(when).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
-export const number = (value: number) => value.toLocaleString();
+export const number = (value: number) => value.toLocaleString(locale());
 
 /** The folders a list of templates uses, with every parent, sorted: `Finance`, `Finance/Invoices`. */
 export function folderTree(folders: readonly string[]): string[] {

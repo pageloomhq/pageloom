@@ -25,6 +25,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { Plus, Send, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { t } from '../i18n';
 import {
   ApiError,
   type DeliveryTargetInfo,
@@ -35,7 +36,9 @@ import {
 import { dateTime } from '../lib/format';
 
 const failure = (error: unknown) =>
-  error instanceof ApiError ? error.message : 'Something went wrong.';
+  error instanceof ApiError
+    ? error.message
+    : t('delivery.somethingWentWrong', 'Something went wrong.');
 
 /** Where a target sends, in a few words. */
 function where(t: DeliveryTargetInfo): string {
@@ -60,34 +63,35 @@ function DeliveryPage() {
   return (
     <div className="mx-auto grid max-w-5xl gap-4 p-6">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">Delivery</h1>
-        <span className="ml-auto" />
+        <h1 className="text-2xl font-semibold">{t('delivery.delivery', 'Delivery')}</h1>
+        <span className="ms-auto" />
         <Button onClick={() => setCreating(true)}>
-          <Plus aria-hidden /> New target
+          <Plus aria-hidden /> {t('delivery.newTarget', 'New target')}
         </Button>
       </div>
       <p className="text-sm text-fg-muted">
-        Send a finished job's file on: email a download link to a list of addresses, or put the file
-        in your own S3-compatible bucket. Pick targets when you generate from a spreadsheet or make
-        a schedule.
+        {t(
+          'delivery.sendAFinishedJob',
+          "Send a finished job's file on: email a download link to a list of addresses, or put the file in your own S3-compatible bucket. Pick targets when you generate from a spreadsheet or make a schedule.",
+        )}
       </p>
       {list.isError && <Alert variant="danger">{failure(list.error)}</Alert>}
       {list.data?.length === 0 && (
         <Alert>
-          <Send aria-hidden className="mr-2 inline size-4" />
-          No delivery targets yet.
+          <Send aria-hidden className="me-2 inline size-4" />
+          {t('delivery.noDeliveryTargetsYet', 'No delivery targets yet.')}
         </Alert>
       )}
       {list.data && list.data.length > 0 && (
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Sends to</TableHead>
-              <TableHead>Last used</TableHead>
-              <TableHead>On</TableHead>
+              <TableHead>{t('delivery.name', 'Name')}</TableHead>
+              <TableHead>{t('delivery.sendsTo', 'Sends to')}</TableHead>
+              <TableHead>{t('delivery.lastUsed', 'Last used')}</TableHead>
+              <TableHead>{t('delivery.on', 'On')}</TableHead>
               <TableHead>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('delivery.actions', 'Actions')}</span>
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -139,7 +143,9 @@ function Row({
       <TableCell>
         <div className="font-medium">{target.name}</div>
         <div className="text-sm text-fg-muted">
-          {target.kind === 'email' ? 'Email' : 'S3 bucket'}
+          {target.kind === 'email'
+            ? t('delivery.email', 'Email')
+            : t('delivery.s3Bucket', 'S3 bucket')}
         </div>
         {error && <div className="text-sm text-danger">{failure(error)}</div>}
       </TableCell>
@@ -148,20 +154,22 @@ function Row({
         {test.data && (
           <div role="status" className="text-sm">
             {test.data.ok ? (
-              <Badge variant="success">Test sent</Badge>
+              <Badge variant="success">{t('delivery.testSent', 'Test sent')}</Badge>
             ) : (
               <>
-                <Badge variant="danger">Test failed</Badge> {test.data.error?.message}
+                <Badge variant="danger">{t('delivery.testFailed', 'Test failed')}</Badge>{' '}
+                {test.data.error?.message}
               </>
             )}
           </div>
         )}
       </TableCell>
       <TableCell>
-        {target.lastUsedAt ? dateTime(target.lastUsedAt) : 'Not yet'}
+        {target.lastUsedAt ? dateTime(target.lastUsedAt) : t('delivery.notYet', 'Not yet')}
         {target.lastError && !test.data && (
           <div className="text-sm">
-            <Badge variant="danger">Failed</Badge> {target.lastError.message}
+            <Badge variant="danger">{t('delivery.failed', 'Failed')}</Badge>{' '}
+            {target.lastError.message}
           </div>
         )}
       </TableCell>
@@ -172,9 +180,9 @@ function Row({
           aria-label={`${target.name} on`}
         />
       </TableCell>
-      <TableCell className="whitespace-nowrap text-right">
+      <TableCell className="whitespace-nowrap text-end">
         <Button variant="ghost" size="sm" onClick={() => test.mutate()} disabled={test.isPending}>
-          <Send aria-hidden /> Send a test
+          <Send aria-hidden /> {t('delivery.sendATest', 'Send a test')}
         </Button>
         <Button
           variant="ghost"
@@ -250,29 +258,38 @@ function NewTargetDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>New delivery target</DialogTitle>
+          <DialogTitle>{t('delivery.newDeliveryTarget', 'New delivery target')}</DialogTitle>
           <DialogDescription>
             {kind === 'email'
-              ? 'Each address gets its own mail with a download link, kept as long as the file.'
-              : 'The file is put under the prefix. The secret key is kept encrypted and never shown again.'}
+              ? t(
+                  'delivery.eachAddressGetsIts',
+                  'Each address gets its own mail with a download link, kept as long as the file.',
+                )
+              : t(
+                  'delivery.theFileIsPut',
+                  t(
+                    'delivery.theFileIsPut2',
+                    'The file is put under the prefix. The secret key is kept encrypted and never shown again.',
+                  ),
+                )}
           </DialogDescription>
         </DialogHeader>
         <form id="new-target" onSubmit={submit} className="grid gap-3">
           {field(
             'target-kind',
-            'Kind',
+            t('delivery.kind', 'Kind'),
             <NativeSelect
               id="target-kind"
               value={kind}
               onChange={(e) => setKind(e.target.value as 'email' | 's3')}
             >
-              <option value="email">Email a link</option>
-              <option value="s3">S3-compatible bucket</option>
+              <option value="email">{t('delivery.emailALink', 'Email a link')}</option>
+              <option value="s3">{t('delivery.s3CompatibleBucket', 'S3-compatible bucket')}</option>
             </NativeSelect>,
           )}
           {field(
             'target-name',
-            'Name',
+            t('delivery.name2', 'Name'),
             <Input
               id="target-name"
               value={name}
@@ -285,7 +302,7 @@ function NewTargetDialog({
             <>
               {field(
                 'target-to',
-                'Addresses',
+                t('delivery.addresses', 'Addresses'),
                 <textarea
                   id="target-to"
                   className="min-h-16 rounded-md border bg-surface p-2 text-sm"
@@ -293,22 +310,25 @@ function NewTargetDialog({
                   required
                   onChange={(e) => setTo(e.target.value)}
                 />,
-                'Up to 10, one per line.',
+                t('delivery.upToOnePer', 'Up to 10, one per line.'),
               )}
               {field(
                 'target-subject',
-                'Subject',
+                t('delivery.subject', 'Subject'),
                 <Input
                   id="target-subject"
                   value={subject}
                   maxLength={200}
                   onChange={(e) => setSubject(e.target.value)}
                 />,
-                'May hold {file}, {template}, {workspace} and {date}.',
-              )}
+                t(
+                  'delivery.mayHoldFileTemplate',
+                  'May hold {file}, {template}, {workspace} and {date}.',
+                ),
+              )}{' '}
               {field(
                 'target-message',
-                'Message',
+                t('delivery.message', 'Message'),
                 <textarea
                   id="target-message"
                   className="min-h-16 rounded-md border bg-surface p-2 text-sm"
@@ -319,7 +339,7 @@ function NewTargetDialog({
               )}
               {field(
                 'target-reply',
-                'Replies go to',
+                t('delivery.repliesGoTo', 'Replies go to'),
                 <Input
                   id="target-reply"
                   type="email"
@@ -332,7 +352,7 @@ function NewTargetDialog({
             <>
               {field(
                 'target-endpoint',
-                'Endpoint',
+                t('delivery.endpoint', 'Endpoint'),
                 <Input
                   id="target-endpoint"
                   type="url"
@@ -344,7 +364,7 @@ function NewTargetDialog({
               <div className="grid grid-cols-2 gap-3">
                 {field(
                   'target-region',
-                  'Region',
+                  t('delivery.region', 'Region'),
                   <Input
                     id="target-region"
                     value={region}
@@ -354,7 +374,7 @@ function NewTargetDialog({
                 )}
                 {field(
                   'target-bucket',
-                  'Bucket',
+                  t('delivery.bucket', 'Bucket'),
                   <Input
                     id="target-bucket"
                     value={bucket}
@@ -365,17 +385,17 @@ function NewTargetDialog({
               </div>
               {field(
                 'target-prefix',
-                'Key prefix',
+                t('delivery.keyPrefix', 'Key prefix'),
                 <Input
                   id="target-prefix"
                   value={prefix}
                   onChange={(e) => setPrefix(e.target.value)}
                 />,
-                'May hold {date} and {template}.',
-              )}
+                t('delivery.mayHoldDateAnd', 'May hold {date} and {template}.'),
+              )}{' '}
               {field(
                 'target-key',
-                'Access key ID',
+                t('delivery.accessKeyId', 'Access key ID'),
                 <Input
                   id="target-key"
                   value={accessKeyId}
@@ -386,7 +406,7 @@ function NewTargetDialog({
               )}
               {field(
                 'target-secret',
-                'Secret access key',
+                t('delivery.secretAccessKey', 'Secret access key'),
                 <Input
                   id="target-secret"
                   type="password"
@@ -398,7 +418,9 @@ function NewTargetDialog({
               )}
               <div className="flex items-center gap-2">
                 <Switch id="target-path" checked={pathStyle} onCheckedChange={setPathStyle} />
-                <Label htmlFor="target-path">Bucket in the path (MinIO and others)</Label>
+                <Label htmlFor="target-path">
+                  {t('delivery.bucketInThePath', 'Bucket in the path (MinIO and others)')}
+                </Label>
               </div>
             </>
           )}
@@ -406,10 +428,10 @@ function NewTargetDialog({
         </form>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t('delivery.cancel', 'Cancel')}
           </Button>
           <Button type="submit" form="new-target" disabled={create.isPending}>
-            Create target
+            {t('delivery.createTarget', 'Create target')}
           </Button>
         </DialogFooter>
       </DialogContent>

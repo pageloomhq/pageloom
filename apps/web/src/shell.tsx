@@ -7,7 +7,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   NativeSelect,
-  ThemeMenu,
 } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useParams, useRouteContext } from '@tanstack/react-router';
@@ -24,19 +23,30 @@ import {
   SquareTerminal,
   UserRound,
 } from 'lucide-react';
+import { t } from './i18n';
+import { LanguageMenu, StudioThemeMenu } from './i18n/language-menu';
 import { auth } from './lib/api';
 import { workspacesQuery } from './lib/queries';
 
-const NAV = [
-  { to: '/w/$workspaceId/templates', label: 'Templates', icon: FileText },
-  { to: '/w/$workspaceId/keys', label: 'API keys', icon: KeyRound },
-  { to: '/w/$workspaceId/schedules', label: 'Schedules', icon: CalendarClock },
-  { to: '/w/$workspaceId/delivery', label: 'Delivery', icon: Send },
-  { to: '/w/$workspaceId/usage', label: 'Usage', icon: BarChart3 },
-  { to: '/w/$workspaceId/billing', label: 'Billing', icon: CreditCard },
-  { to: '/w/$workspaceId/audit', label: 'Audit log', icon: ScrollText },
-  { to: '/w/$workspaceId/playground', label: 'API playground', icon: SquareTerminal },
-] as const;
+const nav = () =>
+  [
+    { to: '/w/$workspaceId/templates', label: t('nav.templates', 'Templates'), icon: FileText },
+    { to: '/w/$workspaceId/keys', label: t('nav.keys', 'API keys'), icon: KeyRound },
+    {
+      to: '/w/$workspaceId/schedules',
+      label: t('nav.schedules', 'Schedules'),
+      icon: CalendarClock,
+    },
+    { to: '/w/$workspaceId/delivery', label: t('nav.delivery', 'Delivery'), icon: Send },
+    { to: '/w/$workspaceId/usage', label: t('nav.usage', 'Usage'), icon: BarChart3 },
+    { to: '/w/$workspaceId/billing', label: t('nav.billing', 'Billing'), icon: CreditCard },
+    { to: '/w/$workspaceId/audit', label: t('nav.audit', 'Audit log'), icon: ScrollText },
+    {
+      to: '/w/$workspaceId/playground',
+      label: t('nav.playground', 'API playground'),
+      icon: SquareTerminal,
+    },
+  ] as const;
 
 /** The frame around a workspace's screens: workspace switcher, navigation, theme and account. */
 export function WorkspaceShell() {
@@ -65,7 +75,7 @@ export function WorkspaceShell() {
           Pageloom
         </Link>
         <label className="sr-only" htmlFor="workspace">
-          Workspace
+          {t('shell.workspace', 'Workspace')}
         </label>
         <NativeSelect
           id="workspace"
@@ -84,11 +94,16 @@ export function WorkspaceShell() {
             </option>
           ))}
         </NativeSelect>
-        <span className="ml-auto" />
-        <ThemeMenu />
+        <span className="ms-auto" />
+        <LanguageMenu />
+        <StudioThemeMenu />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label={`Account: ${session.user.name}`}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t('shell.account', 'Account: {name}', { name: session.user.name })}
+            >
               <UserRound />
             </Button>
           </DropdownMenuTrigger>
@@ -97,18 +112,18 @@ export function WorkspaceShell() {
             <DropdownMenuSeparator />
             {session.user.role === 'admin' && (
               <DropdownMenuItem onSelect={() => navigate({ to: '/admin' })}>
-                <ShieldCheck /> Admin
+                <ShieldCheck /> {t('shell.admin', 'Admin')}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={signOut}>
-              <LogOut /> Sign out
+              <LogOut /> {t('shell.signOut', 'Sign out')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      <nav aria-label="Workspace" className="border-r bg-surface p-2">
+      <nav aria-label={t('shell.workspace', 'Workspace')} className="border-e bg-surface p-2">
         <ul className="grid gap-0.5">
-          {NAV.map(({ to, label, icon: Icon }) => (
+          {nav().map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <Link
                 to={to}
@@ -121,7 +136,9 @@ export function WorkspaceShell() {
             </li>
           ))}
         </ul>
-        <p className="mt-4 px-2 text-xs text-fg-muted">Build {__RELEASE__}</p>
+        <p className="mt-4 px-2 text-xs text-fg-muted">
+          {t('shell.build', 'Build {release}', { release: __RELEASE__ })}
+        </p>
       </nav>
       <main className="min-h-0 overflow-auto">
         <Outlet />

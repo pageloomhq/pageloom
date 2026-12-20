@@ -8,6 +8,7 @@ import { createLazyRoute, useParams } from '@tanstack/react-router';
 import { Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { FormFill, type FormProblem, formProblems } from '../fill/form-fill';
+import { t } from '../i18n';
 import { ApiError, download, type PublicFormInfo, publicForms } from '../lib/api';
 
 /** The problems the api listed for refused data, else none. */
@@ -54,17 +55,30 @@ function Filling({ token, info }: { token: string; info: PublicFormInfo }) {
       />
       {touched && problems.length > 0 && (
         <p className="text-sm text-danger" role="status">
-          {problems.length === 1 ? '1 problem to fix.' : `${problems.length} problems to fix.`}
+          {t(
+            'publicForm.problems',
+            '{count, plural, one {# problem to fix.} other {# problems to fix.}}',
+            { count: problems.length },
+          )}
         </p>
       )}
       {make.isError && (
         <Alert variant="danger">
-          {make.error instanceof ApiError ? make.error.message : 'The PDF could not be made.'}
+          {make.error instanceof ApiError
+            ? make.error.message
+            : t('publicForm.thePdfCouldNot', 'The PDF could not be made.')}
         </Alert>
       )}
-      {make.isSuccess && <Alert variant="success">Your PDF is downloaded.</Alert>}
+      {make.isSuccess && (
+        <Alert variant="success">
+          {t('publicForm.yourPdfIsDownloaded', 'Your PDF is downloaded.')}
+        </Alert>
+      )}
       <Button type="submit" className="justify-self-start" disabled={make.isPending}>
-        <Download /> {make.isPending ? 'Making the PDF…' : 'Get the PDF'}
+        <Download />{' '}
+        {make.isPending
+          ? t('publicForm.makingThePdf', 'Making the PDF…')
+          : t('publicForm.getThePdf', 'Get the PDF')}
       </Button>
     </form>
   );
@@ -83,21 +97,28 @@ function PublicFormPage() {
         {info.isError ? (
           <Alert variant="danger">
             {info.error instanceof ApiError && info.error.status === 404
-              ? 'This form link does not work any more. Ask whoever sent it for a new one.'
-              : 'The form could not be loaded. Try again later.'}
+              ? t(
+                  'publicForm.thisFormLinkDoes',
+                  'This form link does not work any more. Ask whoever sent it for a new one.',
+                )
+              : t('publicForm.theFormCouldNot', 'The form could not be loaded. Try again later.')}
           </Alert>
         ) : !info.data ? (
-          <p className="text-fg-muted">Loading…</p>
+          <p className="text-fg-muted">{t('publicForm.loading', 'Loading…')}</p>
         ) : (
           <>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-semibold">{info.data.name}</h1>
-              {info.data.test && <Badge variant="outline">Test form</Badge>}
+              {info.data.test && (
+                <Badge variant="outline">{t('publicForm.testForm', 'Test form')}</Badge>
+              )}
             </div>
             <Filling token={token} info={info.data} />
           </>
         )}
-        <p className="text-xs text-fg-muted">Made with Pageloom.</p>
+        <p className="text-xs text-fg-muted">
+          {t('publicForm.madeWithPageloom', 'Made with Pageloom.')}
+        </p>
       </div>
     </main>
   );

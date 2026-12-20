@@ -41,8 +41,8 @@ export function DropdownMenuRadioItem({
   ...props
 }: ComponentProps<typeof MenuPrimitive.RadioItem>) {
   return (
-    <MenuPrimitive.RadioItem className={cn(item, 'pl-7', className)} {...props}>
-      <span className="absolute left-2 flex size-3.5 items-center justify-center">
+    <MenuPrimitive.RadioItem className={cn(item, 'ps-7', className)} {...props}>
+      <span className="absolute start-2 flex size-3.5 items-center justify-center">
         <MenuPrimitive.ItemIndicator>
           <span className="block size-2 rounded-full bg-current" />
         </MenuPrimitive.ItemIndicator>

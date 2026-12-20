@@ -11,6 +11,7 @@ import {
 import { Button, Checkbox, cn, Input, Label, NativeSelect, useScrollStop } from '@pageloom/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { createContext, type ReactNode, useContext, useId, useRef } from 'react';
+import { t } from '../i18n';
 import { appendAt, getAt, removeAt, setAt } from './form-data';
 
 export interface FormProblem {
@@ -95,7 +96,9 @@ function ScalarInput({
           set(event.target.value === '' ? undefined : field.options[Number(event.target.value)])
         }
       >
-        <option value="">{field.required ? 'Choose…' : 'None'}</option>
+        <option value="">
+          {field.required ? t('formFill.choose', 'Choose…') : t('formFill.none', 'None')}
+        </option>
         {field.options.map((option, i) => (
           <option key={JSON.stringify(option)} value={i}>
             {String(option)}
@@ -108,7 +111,7 @@ function ScalarInput({
       <Input
         {...common}
         inputMode="decimal"
-        className={cn(cell && 'text-right')}
+        className={cn(cell && 'text-end')}
         value={current === undefined || current === null ? '' : String(current)}
         onChange={(event) => {
           const text = event.target.value.trim();
@@ -167,7 +170,12 @@ function ScalarInput({
         <>
           <Label htmlFor={id}>
             {label}
-            {field.required ? null : <span className="font-normal text-fg-muted"> (optional)</span>}
+            {field.required ? null : (
+              <span className="font-normal text-fg-muted">
+                {' '}
+                {t('formFill.optional', '(optional)')}
+              </span>
+            )}
           </Label>
           {input}
         </>
@@ -201,7 +209,7 @@ function ListInput({ field, path }: { field: List; path: string }) {
       disabled={full}
       onClick={() => onChange(appendAt(value, path, newItem(item)))}
     >
-      <Plus /> Add {columns ? 'a row' : 'an item'}
+      <Plus /> {columns ? t('formFill.addRow', 'Add a row') : t('formFill.addItem', 'Add an item')}
     </Button>
   );
   const remove = (index: number) => (
@@ -226,12 +234,12 @@ function ListInput({ field, path }: { field: List; path: string }) {
             <thead>
               <tr>
                 {columns.map((column) => (
-                  <th key={column.name} scope="col" className="px-1 pb-1 text-left font-medium">
+                  <th key={column.name} scope="col" className="px-1 pb-1 text-start font-medium">
                     {column.label}
                   </th>
                 ))}
                 <th>
-                  <span className="sr-only">Remove</span>
+                  <span className="sr-only">{t('formFill.remove', 'Remove')}</span>
                 </th>
               </tr>
             </thead>
@@ -272,7 +280,9 @@ function ListInput({ field, path }: { field: List; path: string }) {
           ))}
         </ol>
       )}
-      {rows.length === 0 ? <p className="text-xs text-fg-muted">None yet.</p> : null}
+      {rows.length === 0 ? (
+        <p className="text-xs text-fg-muted">{t('formFill.noneYet', 'None yet.')}</p>
+      ) : null}
       {add}
       <Problems id={`${headingId}-problem`} messages={messages} />
     </section>
@@ -338,7 +348,9 @@ export function FormFill({
           <FieldInput key={field.name} field={field} path={field.name} label={field.label} />
         ))}
         {form.fields.length === 0 ? (
-          <p className="text-sm text-fg-muted">This template asks for no data.</p>
+          <p className="text-sm text-fg-muted">
+            {t('formFill.thisTemplateAsksFor', 'This template asks for no data.')}
+          </p>
         ) : null}
       </div>
     </FormContext.Provider>

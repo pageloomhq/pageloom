@@ -3776,6 +3776,20 @@ try {
     },
   );
 
+  await journey('switches the studio to Arabic, right to left, and back', page, async () => {
+    await page.getByRole('button', { name: 'Language: English' }).click();
+    await page.getByRole('menuitemradio', { name: 'العربية' }).click();
+    await page.waitForFunction(() => document.documentElement.dir === 'rtl');
+    if ((await page.evaluate(() => document.documentElement.lang)) !== 'ar')
+      throw new Error('html lang is not ar');
+    await page.getByRole('link', { name: 'القوالب' }).first().waitFor();
+    await axeOn(page, 'body', 'templates in Arabic');
+    await page.getByRole('button', { name: 'اللغة: العربية' }).click();
+    await page.getByRole('menuitemradio', { name: 'English' }).click();
+    await page.waitForFunction(() => document.documentElement.dir === 'ltr');
+    await page.getByRole('link', { name: 'Templates' }).first().waitFor();
+  });
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
