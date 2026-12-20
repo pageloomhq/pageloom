@@ -3001,8 +3001,7 @@ try {
       // Arrow keys move between the starters; the name follows the starter until one is typed.
       await dialog.getByRole('radio', { name: 'Blank' }).focus();
       await page.keyboard.press('ArrowRight');
-      if (!(await starter.isChecked()))
-        throw new Error('ArrowRight did not choose the invoice');
+      if (!(await starter.isChecked())) throw new Error('ArrowRight did not choose the invoice');
       await page
         .waitForFunction(
           () => (document.getElementById('template-name') as HTMLInputElement).value === 'Invoice',
