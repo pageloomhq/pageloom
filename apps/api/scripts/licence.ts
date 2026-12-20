@@ -34,7 +34,7 @@ async function keygen() {
   const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
     'sign',
     'verify',
-  ])) as CryptoKeyPair;
+  ])) as unknown as CryptoKeyPair;
   process.stdout.write(`public  ${b64(await crypto.subtle.exportKey('raw', pair.publicKey))}\n`);
   process.stdout.write(`private ${b64(await crypto.subtle.exportKey('pkcs8', pair.privateKey))}\n`);
 }
