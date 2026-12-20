@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SQL } from 'bun';
+import { build } from '../packages/core/src';
 import type { Page } from '../packages/testing/src/browser';
 import { chromium } from '../packages/testing/src/browser';
 
@@ -3352,6 +3353,70 @@ try {
     await page.getByRole('button', { name: 'Check the chain' }).click();
     await expectVisible(page, /events are intact/);
   });
+
+  await journey(
+    'generates from a spreadsheet: columns, grouped rows, a job and its zip',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      // A published template with a list, made through the API.
+      const template = {
+        ...build.template(
+          [build.section([build.heading(1, [build.text('Order '), build.field('number')])])],
+          { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] },
+        ),
+        dataSchema: {
+          type: 'object',
+          required: ['number'],
+          properties: {
+            number: { type: 'string' },
+            lines: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { item: { type: 'string' }, qty: { type: 'integer' } },
+              },
+            },
+          },
+        },
+      };
+      const templateId = await page.evaluate(
+        async ([w, body]) => {
+          const made = await fetch(`/v1/workspaces/${w}/templates`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name: 'Spreadsheet orders', template: body }),
+          });
+          const { id } = (await made.json()) as { id: string };
+          await fetch(`/v1/workspaces/${w}/templates/${id}/publish`, { method: 'POST' });
+          return id;
+        },
+        [workspaceId, template] as const,
+      );
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+      await page.getByRole('link', { name: 'From a spreadsheet' }).click();
+      await page
+        .getByRole('heading', { name: 'Generate Spreadsheet orders from a spreadsheet' })
+        .waitFor();
+      await page.getByLabel('File').setInputFiles({
+        name: 'orders.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('Number,Item,Qty,Note\nA-1,Desk,2,x\nA-1,Chair,4,y\nA-2,Lamp,1,z\n'),
+      });
+      await expectVisible(page, '3 rows give 3 documents.');
+      await page.getByLabel('Field for Item').selectOption('lines[].item');
+      await page.getByLabel('Field for Qty').selectOption('lines[].qty');
+      await page.getByLabel('One document per').selectOption({ label: 'Value of “Number”' });
+      await expectVisible(page, '3 rows give 2 documents.');
+      await expectVisible(page, 'No problems');
+      await page.getByLabel('Name each PDF by').selectOption('number');
+      await page.getByRole('button', { name: 'Generate 2 documents' }).click();
+      await page.getByRole('link', { name: 'Download orders.zip' }).waitFor({ timeout: 30_000 });
+      await expectVisible(page, /Done: 2 documents/);
+    },
+  );
 
   await journey('buys a plan and credits with the mock payment page', page, async () => {
     await page.getByRole('link', { name: 'Billing' }).click();

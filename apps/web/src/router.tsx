@@ -105,6 +105,11 @@ const fillRoute = createRoute({
   path: '/templates/$templateId/fill',
 }).lazy(() => import('./routes/fill').then((module) => module.Route));
 
+const bulkRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/templates/$templateId/bulk',
+}).lazy(() => import('./routes/bulk').then((module) => module.Route));
+
 const importRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/templates/import',
@@ -179,6 +184,7 @@ const routeTree = rootRoute.addChildren([
     importRoute,
     templateRoute,
     fillRoute,
+    bulkRoute,
     keysRoute,
     usageRoute,
     billingRoute,
