@@ -124,6 +124,25 @@ function Properties({ pages }: { pages: PageInfo[] }) {
           </NativeSelect>
         </div>
       )}
+      <div className="grid gap-1">
+        <Label htmlFor={`${levelId}-layer`}>{t('ed.rightPanel.show', 'Show')}</Label>
+        <NativeSelect
+          id={`${levelId}-layer`}
+          value={(block as { layer?: string }).layer ?? 'always'}
+          onChange={(event) => {
+            const layer = event.target.value;
+            run((t) =>
+              layer === 'always'
+                ? updateBlock(t, { id: selection, unset: ['layer'] })
+                : updateBlock(t, { id: selection, set: { layer } }),
+            );
+          }}
+        >
+          <option value="always">{t('ed.rightPanel.showAlways', 'Always')}</option>
+          <option value="print">{t('ed.rightPanel.showPrint', 'Only when printed')}</option>
+          <option value="screen">{t('ed.rightPanel.showScreen', 'Only on screen')}</option>
+        </NativeSelect>
+      </div>
       {block.t === 'image' && <PictureProperties block={block} inFlow={!frame} />}
       {(block.t === 'formField' || block.t === 'signature') && <FieldProperties block={block} />}
       {block.t === 'chart' && <ChartProperties block={block} />}

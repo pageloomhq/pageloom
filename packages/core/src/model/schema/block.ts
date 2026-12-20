@@ -74,6 +74,7 @@ const baseOptional = {
   styleWhen: withDefault(list(styleRule), []),
   caption,
   bookmark: union(boolean, string),
+  layer: oneOfStrings('print', 'screen'),
   effects: withDefault(list(effect), []),
   meta: withDefault(jsonObject, {}),
   ...flowProps,

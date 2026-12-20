@@ -34,6 +34,8 @@ export type BlockBase = {
   caption?: Caption;
   /** PDF outline entry. */
   bookmark?: boolean | string;
+  /** Printed only, or shown on screen only (adr/0180). */
+  layer?: 'print' | 'screen';
   effects?: Effect[];
   meta?: JsonObject;
 } & FlowOptions;

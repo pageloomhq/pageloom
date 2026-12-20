@@ -1274,6 +1274,14 @@ export async function writeDocument(
       throw renderError('render.accessible_pdf', undefined, 'Missing: language.');
     }
   }
+  // PDF/A and PDF/UA forbid what makes a layer print-only or screen-only (adr/0180): refused before
+  // any byte.
+  if (
+    (options.pdfA !== undefined || options.pdfUA !== undefined) &&
+    document.displayLists.some((list) => list.commands.some((c) => c.op === 'beginLayer'))
+  ) {
+    throw renderError('render.layers_conformance', undefined);
+  }
   await options.beforeWrite?.(document, copied.before.length + copied.after.length);
   const writeStart = options.clock?.() ?? 0;
   const { fonts, images } = document;

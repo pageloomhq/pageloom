@@ -1,7 +1,14 @@
 /// <reference path="./jpeg-js.d.ts" />
-import type { DisplayList } from '@pageloom/display-list';
+import { type DisplayList, LAYERS, type Layer } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
-import { type FontSlot, type FontUse, nameHex, opacityName, pageContent } from './content';
+import {
+  type FontSlot,
+  type FontUse,
+  layerName,
+  nameHex,
+  opacityName,
+  pageContent,
+} from './content';
 import { createEmbedder, type EmbeddedPage } from './embed';
 import {
   checkEncryption,
@@ -256,6 +263,9 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
   let needsAppearances = false;
   // Whether a page has crop marks, which need the registration colour.
   let registration = false;
+  // The layers any page uses, and their optional content groups once written (adr/0180).
+  const layersUsed = new Set<Layer>();
+  const layerGroups = new Map<Layer, number>();
   let length = 0;
   let state: 'ready' | 'busy' | 'finished' | 'failed' = 'ready';
 
@@ -310,6 +320,12 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         pagePatterns,
         space,
       );
+      // PDF/A and PDF/UA forbid the automatic print and view states that make a layer (ISO 19005-2,
+      // 6.9; ISO 14289-1, 7.10).
+      if (drawn.layers.size > 0 && (pdfA !== undefined || resources.pdfUA !== undefined)) {
+        throw new PdfError('PDF/A and PDF/UA cannot hold print-only or screen-only content');
+      }
+      for (const layer of drawn.layers) layersUsed.add(layer);
       if (drawn.cmyk && pdfA !== undefined) {
         throw new PdfError('PDF/A here has an sRGB output intent, so CMYK colours are refused');
       }
@@ -537,6 +553,20 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         if (registration) {
           resourceDict += ` /ColorSpace << /${REGISTRATION} [/Separation /All /DeviceGray << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>] >>`;
         }
+        if (layersUsed.size > 0) {
+          const named: string[] = [];
+          for (const layer of LAYERS) {
+            if (!layersUsed.has(layer)) continue;
+            const id = nextId++;
+            layerGroups.set(layer, id);
+            const print = layer === 'print';
+            await writeObject(id, {
+              dict: `/Type /OCG /Name ${textString(print ? 'Print only' : 'Screen only')} /Usage << /Print << /PrintState /${print ? 'ON' : 'OFF'} >> /View << /ViewState /${print ? 'OFF' : 'ON'} >> >>`,
+            });
+            named.push(`/${layerName(layer)} ${reference(id)}`);
+          }
+          resourceDict += ` /Properties << ${named.join(' ')} >>`;
+        }
         await writeObject(RESOURCES, { dict: resourceDict });
         await writeObject(PAGES, {
           dict: `/Type /Pages /Count ${pages.length} /Kids [${pages.map(reference).join(' ')}]`,
@@ -624,6 +654,7 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
               ]
             : []),
           ...(intent ? [intent] : []),
+          ...(layerGroups.size > 0 ? [optionalContent(layerGroups)] : []),
           ...(tagged ? [`/StructTreeRoot ${reference(treeAt)} /MarkInfo << /Marked true >>`] : []),
           ...(metadata.language !== undefined ? [`/Lang ${textString(metadata.language)}`] : []),
           // Print at the size on the page, and show the title where the reader has a title bar.
@@ -682,4 +713,16 @@ async function jpegDecoder(): Promise<(data: Uint8Array) => Uint8Array> {
     }
     return decoded;
   };
+}
+
+/**
+ * The layers' optional content: print-only content is off on screen and on when printed, and
+ * screen-only content the other way round, by each group's usage (adr/0180).
+ */
+function optionalContent(groups: ReadonlyMap<Layer, number>): string {
+  const all = [...groups.values()].map(reference).join(' ');
+  const print = groups.get('print');
+  const off = print === undefined ? '' : ` /OFF [${reference(print)}]`;
+  const as = `/AS [<< /Event /View /OCGs [${all}] /Category [/View] >> << /Event /Print /OCGs [${all}] /Category [/Print] >>]`;
+  return `/OCProperties << /OCGs [${all}] /D << /Name ${textString('Layers')} /Order [${all}]${off} ${as} >> >>`;
 }

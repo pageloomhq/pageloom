@@ -25,6 +25,7 @@ import {
   FORM_FIELD_KINDS,
   type FormFieldSpec,
   type GlyphRun,
+  LAYERS,
   type LinkTarget,
   MAX_BLEED,
   type Matrix,
@@ -39,7 +40,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 7;
+export const FORMAT_VERSION = 8;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -287,6 +288,8 @@ const displayCommand = union<DisplayCommand, Op>(
     command('endTag', {}),
     command('anchor', { blockId: string, x: coordinate, y: coordinate }),
     command('field', { rect, field: formField }),
+    command('beginLayer', { layer: oneOf(LAYERS) }),
+    command('endLayer', {}),
   ],
 );
 
