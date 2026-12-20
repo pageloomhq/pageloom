@@ -18,6 +18,7 @@ import {
   LogOut,
   ScrollText,
   ShieldCheck,
+  SquareTerminal,
   UserRound,
 } from 'lucide-react';
 import { auth } from './lib/api';
@@ -28,6 +29,7 @@ const NAV = [
   { to: '/w/$workspaceId/keys', label: 'API keys', icon: KeyRound },
   { to: '/w/$workspaceId/usage', label: 'Usage', icon: BarChart3 },
   { to: '/w/$workspaceId/audit', label: 'Audit log', icon: ScrollText },
+  { to: '/w/$workspaceId/playground', label: 'API playground', icon: SquareTerminal },
 ] as const;
 
 /** The frame around a workspace's screens: workspace switcher, navigation, theme and account. */

@@ -110,7 +110,11 @@ const web = Bun.serve({
   hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/v1/') || url.pathname.startsWith('/api/auth/')) {
+    if (
+      url.pathname.startsWith('/v1/') ||
+      url.pathname.startsWith('/api/auth/') ||
+      url.pathname.startsWith('/docs')
+    ) {
       const target = new URL(url.pathname + url.search, `http://127.0.0.1:${apiPort}`);
       const headers = new Headers(request.headers);
       headers.set('x-forwarded-for', '127.0.0.1');
@@ -3338,6 +3342,49 @@ try {
     await page.getByRole('button', { name: 'Check the chain' }).click();
     await expectVisible(page, /events are intact/);
   });
+
+  await journey(
+    'finds the invoice through the API playground and copies the call',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      await page.getByRole('link', { name: 'API playground' }).click();
+      await page.getByRole('heading', { name: 'API playground' }).waitFor();
+      const find = page.getByLabel('Find an operation');
+      const operations = page.getByRole('navigation', { name: 'Operations' });
+      await operations.getByRole('button').first().waitFor();
+      // Staff routes are not offered.
+      await find.fill('/v1/admin');
+      await operations.getByRole('button').first().waitFor({ state: 'detached', timeout: 10_000 });
+      await find.fill('templates');
+      await operations.getByRole('button', { name: 'GET …/templates', exact: true }).click();
+      await page
+        .getByRole('heading', { name: 'GET /v1/workspaces/{workspaceId}/templates' })
+        .waitFor();
+      await page.getByLabel('q (query, optional)').fill('Harbour');
+      await page.getByRole('button', { name: 'Send' }).click();
+      const answer = page.getByTestId('playground-answer');
+      await answer.getByText('200', { exact: true }).waitFor();
+      await answer.getByText(/"name": "Harbour billing"/).waitFor();
+      // A body that is not JSON is caught before it is sent.
+      await operations.getByRole('button', { name: 'POST …/templates', exact: true }).click();
+      const body = page.getByLabel('Body (JSON)');
+      if (!(await body.inputValue()).includes('"name": ""')) throw new Error('no starting body');
+      await body.fill('{ not json');
+      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByText('The body is not valid JSON.').waitFor();
+      await page.getByRole('button', { name: 'Copy as curl' }).click();
+      const curl = await page.evaluate(() => navigator.clipboard.readText());
+      if (!curl.includes('$PAGELOOM_API_KEY') || !curl.startsWith('curl -X POST')) {
+        throw new Error(`unexpected curl: ${curl}`);
+      }
+      await axeOn(page, 'main', 'API playground');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'playground.png') });
+      }
+    },
+  );
 
   await journey(
     'support finds the workspace, adds credits and changes its plan',

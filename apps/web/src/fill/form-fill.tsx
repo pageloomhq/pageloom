@@ -86,7 +86,7 @@ function ScalarInput({
       />
     );
   } else if (field.kind === 'choice') {
-    const index = field.options.findIndex((option) => option === current);
+    const index = field.options.indexOf(current as never);
     input = (
       <NativeSelect
         {...common}

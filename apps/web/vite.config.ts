@@ -51,7 +51,7 @@ export default defineConfig({
   server: {
     port: 5173,
     // Same origin as the studio, so Better Auth's session cookie works as it will in production.
-    proxy: { '/v1': api, '/api/auth': api },
+    proxy: { '/v1': api, '/api/auth': api, '/docs': api },
   },
-  preview: { port: 4173, proxy: { '/v1': api, '/api/auth': api } },
+  preview: { port: 4173, proxy: { '/v1': api, '/api/auth': api, '/docs': api } },
 });

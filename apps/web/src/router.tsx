@@ -118,6 +118,11 @@ const usageRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/u
   import('./routes/usage').then((module) => module.Route),
 );
 
+const playgroundRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/playground',
+}).lazy(() => import('./routes/playground').then((module) => module.Route));
+
 const auditRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/audit' }).lazy(() =>
   import('./routes/audit').then((module) => module.Route),
 );
@@ -163,6 +168,7 @@ const routeTree = rootRoute.addChildren([
     keysRoute,
     usageRoute,
     auditRoute,
+    playgroundRoute,
   ]),
   editorRoute,
   adminRoute,
