@@ -147,6 +147,11 @@ const { pdf } = await printer.print({ html });
 - **PDF/A:** `output.pdfA: '2b'` or `'3b'` adds an sRGB output intent and the PDF/A identification. It
   can't be combined with a password or with `prepend`/`append`. 2b takes no attachments; 3b takes any.
 
+- **E-invoices (Factur-X, ZUGFeRD 2, XRechnung):** `output.invoice: { xml }` attaches your invoice's
+  CII XML as `factur-x.xml` (`xrechnung.xml`) and makes the file PDF/A-3b, with the profile in the
+  XMP. The profile is read from the XML's guideline ID; pass `profile` to state it (they must agree).
+  The XML is yours: check it with your e-invoice validator.
+
 - **PDF/UA (accessible PDF):** `output.pdfUA: '1'` writes the PDF/UA-1 identification. It needs
   `metadata.title` and `metadata.language` and tagged output (the default). Links are tagged with
   their address, table cells say what they span, and every glyph maps to text. It combines with PDF/A.

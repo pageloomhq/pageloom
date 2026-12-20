@@ -36,6 +36,25 @@ export const PdfPost = t.Object({
    * `language`, the data's `languageFrom` field or the template). Missing either is a 422, never billed.
    */
   pdfUA: t.Optional(t.Literal('1')),
+  /**
+   * An e-invoice (Factur-X, ZUGFeRD 2, XRechnung; adr/0175): the invoice's CII XML is attached and the
+   * file is PDF/A-3b. The profile is the one the XML's guideline ID names unless given; both must agree.
+   */
+  invoice: t.Optional(
+    t.Object({
+      xml: t.String({ minLength: 1, maxLength: 2_000_000 }),
+      profile: t.Optional(
+        t.Union([
+          t.Literal('MINIMUM'),
+          t.Literal('BASIC WL'),
+          t.Literal('BASIC'),
+          t.Literal('EN 16931'),
+          t.Literal('EXTENDED'),
+          t.Literal('XRECHNUNG'),
+        ]),
+      ),
+    }),
+  ),
   /** Text across the middle of the pages. */
   watermark: t.Optional(
     t.Object({

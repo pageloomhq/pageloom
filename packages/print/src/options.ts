@@ -1,6 +1,7 @@
 // Print options: their types, checking, lengths and defaults (docs/specs/print-package.md, section 3).
 // Everything is checked before any work starts; a wrong option throws `print.invalid_options` with its path.
 import { PAGE_PRESETS, type PagePreset } from '@pageloom/core';
+import { INVOICE_LEVELS, type InvoiceLevel, invoiceFileName, invoiceLevelOf } from '@pageloom/pdf';
 import { PrintError } from './errors';
 
 /** Numbers are points; 1px is 0.75pt, as in CSS. */
@@ -114,6 +115,12 @@ export interface PrintOptions {
     /** PDF/UA-1 (accessible PDF): needs `metadata.title` and `metadata.language` and tagged output (adr/0174). */
     pdfUA?: false | '1';
     /**
+     * An e-invoice (Factur-X, ZUGFeRD 2, XRechnung): the invoice's CII XML is attached as
+     * `factur-x.xml` (`xrechnung.xml`) and the file is PDF/A-3b. The XML is the caller's; the profile
+     * is the one its guideline ID names unless given, and the two must agree (adr/0175).
+     */
+    invoice?: { xml: string | Uint8Array; profile?: InvoiceLevel };
+    /**
      * `cmyk` writes every colour and picture as printer inks, converted without colour management.
      * Not with `pdfA`. CMYK colours from CSS `device-cmyk()` stay CMYK either way (adr/0130).
      */
@@ -220,6 +227,7 @@ export interface ResolvedOptions {
     tagged: boolean;
     pdfA: false | '2b' | '3b';
     pdfUA: false | '1';
+    invoice?: { xml: Uint8Array; profile: InvoiceLevel };
     color: 'rgb' | 'cmyk';
     compress: boolean;
     linearized: boolean;
@@ -597,6 +605,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     'tagged',
     'pdfA',
     'pdfUA',
+    'invoice',
     'color',
     'compress',
     'linearized',
@@ -666,10 +675,40 @@ export function resolveOptions(input: unknown): ResolvedOptions {
     'fitWindow',
   ]);
   const createdAt = optional(output, 'createdAt', 'output', isoDate);
+  const invoice = optional(output, 'invoice', 'output', (value, path) => {
+    const found = record(value, path, ['xml', 'profile']);
+    const xml =
+      typeof found.xml === 'string'
+        ? new TextEncoder().encode(found.xml)
+        : bytes(found.xml, join(path, 'xml'));
+    // Only a look at what it is: the XML is the caller's, and checked by their e-invoice tools.
+    const head = new TextDecoder().decode(xml.subarray(0, 8192));
+    if (!head.includes('CrossIndustryInvoice')) {
+      fail(join(path, 'xml'), 'Needs the CII XML of the invoice (rsm:CrossIndustryInvoice).');
+    }
+    // The profile the XML names (its guideline ID), unless the caller names one; both must agree.
+    const named = invoiceLevelOf(head);
+    const profile =
+      found.profile === undefined
+        ? (named ?? fail(join(path, 'profile'), 'The XML names no profile: give one.'))
+        : oneOf(found.profile, join(path, 'profile'), INVOICE_LEVELS);
+    if (named !== undefined && named !== profile) {
+      fail(join(path, 'profile'), `The XML says ${named}.`);
+    }
+    const name = invoiceFileName(profile);
+    if (attachments.some((file) => file.name.toLowerCase() === name)) {
+      fail('attachments', `${name} is attached by output.invoice.`);
+    }
+    return { xml, profile };
+  });
+  // An e-invoice is a PDF/A-3b file (adr/0175).
   const pdfA =
     output.pdfA === undefined || output.pdfA === false
-      ? false
+      ? invoice
+        ? ('3b' as const)
+        : false
       : oneOf(output.pdfA, 'output.pdfA', ['2b', '3b'] as const);
+  if (invoice && pdfA !== '3b') fail('output.pdfA', 'An e-invoice is a PDF/A-3b file.');
   const pdfUA =
     output.pdfUA === undefined || output.pdfUA === false
       ? false
@@ -790,6 +829,7 @@ export function resolveOptions(input: unknown): ResolvedOptions {
       tagged: flag(output, 'tagged', 'output', true),
       pdfA,
       pdfUA,
+      ...(invoice !== undefined && { invoice }),
       color,
       compress: flag(output, 'compress', 'output', true),
       linearized,

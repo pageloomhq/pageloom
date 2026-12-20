@@ -194,6 +194,26 @@ describe('options', () => {
       'print.invalid_options output.createdAt',
     );
     expect(refused({ html: '', output: { pdfA: '1a' } })).toBe('print.invalid_options output.pdfA');
+    // An e-invoice: CII XML whose profile agrees with the one given, PDF/A-3b (adr/0175).
+    const cii =
+      '<rsm:CrossIndustryInvoice><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:factur-x.eu:1p0:minimum</ram:ID>';
+    expect(resolveOptions({ html: '', output: { invoice: { xml: cii } } }).output).toMatchObject({
+      pdfA: '3b',
+      invoice: { profile: 'MINIMUM' },
+    });
+    expect(refused({ html: '', output: { invoice: { xml: cii, profile: 'BASIC' } } })).toBe(
+      'print.invalid_options output.invoice.profile',
+    );
+    expect(refused({ html: '', output: { invoice: { xml: '<Invoice/>' } } })).toBe(
+      'print.invalid_options output.invoice.xml',
+    );
+    expect(refused({ html: '', output: { invoice: { xml: cii }, pdfA: '2b' } })).toBe(
+      'print.invalid_options output.pdfA',
+    );
+    const taken = { name: 'factur-x.xml', data: new Uint8Array(1), mime: 'text/xml' };
+    expect(refused({ html: '', attachments: [taken], output: { invoice: { xml: cii } } })).toBe(
+      'print.invalid_options attachments',
+    );
     // PDF/UA needs a title, a language and tags (adr/0174).
     const named = { title: 'T', language: 'en' };
     expect(refused({ html: '', metadata: named, output: { pdfUA: '1' } })).toBe('ok');

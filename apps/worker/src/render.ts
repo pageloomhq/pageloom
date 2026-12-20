@@ -19,7 +19,7 @@ import {
   type WrittenDocument,
   writeDocument,
 } from '@pageloom/engine';
-import type { PdfPermission } from '@pageloom/pdf';
+import { type InvoiceLevel, invoiceAttachment, type PdfPermission } from '@pageloom/pdf';
 import { builtinPlugins } from '@pageloom/plugins';
 import { notoFontsFromDisk } from '@pageloom/print-fonts-noto/server';
 
@@ -130,6 +130,8 @@ export interface RenderOutput {
   pdfA?: '2b' | '3b';
   pdfUA?: '1';
   title?: string;
+  /** An e-invoice's XML and profile (adr/0175): attached, with PDF/A-3b. */
+  invoice?: { xml: Uint8Array; level: InvoiceLevel };
   before?: Uint8Array[];
   after?: Uint8Array[];
 }
@@ -160,6 +162,10 @@ export async function renderVersion(
     ...(output?.encryption && { encryption: output.encryption }),
     ...(output?.pdfA && { pdfA: output.pdfA }),
     ...(output?.pdfUA && { pdfUA: output.pdfUA }),
+    ...(output?.invoice && {
+      invoice: output.invoice.level,
+      attachments: [invoiceAttachment(output.invoice.xml, output.invoice.level)],
+    }),
     ...(output?.title !== undefined && { metadata: { title: output.title } }),
     ...((output?.before?.length || output?.after?.length) && {
       copied: { before: output.before ?? [], after: output.after ?? [] },

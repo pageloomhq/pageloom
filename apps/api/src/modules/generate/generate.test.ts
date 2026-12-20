@@ -123,6 +123,33 @@ describe.skipIf(!hasDatabase)('generate', () => {
     expect((await json(locked)).code).toBe('OUTPUT_INVALID');
   });
 
+  it('attaches an e-invoice and names its profile, and refuses XML that disagrees (adr/0175)', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann, invoice);
+    const xml = await Bun.file(
+      new URL('../../../../../tests/corpus/invoices/factur-x-minimum.xml', import.meta.url),
+    ).text();
+    const made = await generate(ann, id, {
+      environment: 'production',
+      data: { number: 'INV-7' },
+      pdf: { invoice: { xml } },
+    });
+    expect(made.status).toBe(200);
+    const text = new TextDecoder('latin1').decode(new Uint8Array(await made.arrayBuffer()));
+    expect(text).toContain('<fx:ConformanceLevel>MINIMUM</fx:ConformanceLevel>');
+    expect(text).toContain('<pdfaid:part>3</pdfaid:part>');
+    expect(text).toContain('/AFRelationship /Data');
+    for (const pdf of [
+      { invoice: { xml, profile: 'BASIC' } },
+      { invoice: { xml: '<Invoice/>' } },
+      { invoice: { xml }, pdfA: '2b' },
+    ]) {
+      const refused = await generate(ann, id, { environment: 'production', data: {}, pdf });
+      expect(refused.status).toBe(422);
+      expect((await json(refused)).code).toBe('OUTPUT_INVALID');
+    }
+  });
+
   it('needs a pin, a deployment and an editor', async () => {
     const ann = await signUp('Ann');
     const id = await published(ann, invoice, false);

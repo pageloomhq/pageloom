@@ -5,6 +5,7 @@ import {
   validateData,
 } from '@pageloom/core';
 import { RenderError } from '@pageloom/engine';
+import { invoiceLevelOf } from '@pageloom/pdf';
 import type { RenderOutput } from '@pageloom/worker/render';
 import { layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark';
@@ -99,8 +100,29 @@ export async function postProcessing(
     }
     return files;
   };
+  // An e-invoice is PDF/A-3b, with the profile its XML names (adr/0175).
+  let invoice: RenderOutput['invoice'];
+  if (pdf.invoice) {
+    const head = pdf.invoice.xml.slice(0, 8192);
+    if (!head.includes('CrossIndustryInvoice')) {
+      throw GenerateError.OUTPUT_INVALID('pdf.invoice.xml: needs the CII XML of the invoice.');
+    }
+    const named = invoiceLevelOf(head);
+    const level = pdf.invoice.profile ?? named;
+    if (level === undefined) {
+      throw GenerateError.OUTPUT_INVALID('pdf.invoice.profile: the XML names no profile.');
+    }
+    if (named !== undefined && named !== level) {
+      throw GenerateError.OUTPUT_INVALID(`pdf.invoice.profile: the XML says ${named}.`);
+    }
+    if (pdf.pdfA === '2b') {
+      throw GenerateError.OUTPUT_INVALID('pdf.pdfA: an e-invoice is a PDF/A-3b file.');
+    }
+    invoice = { xml: new TextEncoder().encode(pdf.invoice.xml), level };
+  }
+  const pdfA = pdf.pdfA ?? (invoice ? '3b' : undefined);
   // What PDF/A cannot hold is refused before any charge (adr/0123).
-  if (pdf.pdfA !== undefined) {
+  if (pdfA !== undefined) {
     if (pdf.password)
       throw GenerateError.OUTPUT_INVALID('pdf.password: a PDF/A file cannot be encrypted.');
     if ((pdf.prepend?.length ?? 0) + (pdf.append?.length ?? 0) > 0) {
@@ -115,7 +137,8 @@ export async function postProcessing(
   const output: RenderOutput = {
     ...(before.length > 0 && { before }),
     ...(after.length > 0 && { after }),
-    ...(pdf.pdfA !== undefined && { pdfA: pdf.pdfA }),
+    ...(pdfA !== undefined && { pdfA }),
+    ...(invoice && { invoice }),
     ...(pdf.pdfUA !== undefined && { pdfUA: pdf.pdfUA }),
     ...(title !== undefined && { title }),
     ...(pdf.password && {
