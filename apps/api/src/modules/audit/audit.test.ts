@@ -46,6 +46,12 @@ const AUDITED: Record<string, string> = {
     'suggestion.accepted (and template.draft_saved)',
   'POST /v1/workspaces/:workspaceId/suggestions/:suggestionId/reject': 'suggestion.rejected',
   'DELETE /v1/workspaces/:workspaceId/suggestions/:suggestionId': 'suggestion.withdrawn',
+  'PUT /v1/workspaces/:workspaceId/templates/:templateId/approvals': 'template.approvals_changed',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/publish-requests':
+    'publish_request.created',
+  'POST /v1/workspaces/:workspaceId/publish-requests/:requestId/reviews':
+    'publish_request.reviewed',
+  'DELETE /v1/workspaces/:workspaceId/publish-requests/:requestId': 'publish_request.withdrawn',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

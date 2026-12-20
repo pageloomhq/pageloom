@@ -3825,6 +3825,42 @@ try {
     },
   );
 
+  await journey('requires an approval before publishing and asks for review', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+    const templateId = await page.evaluate(async (w) => {
+      const made = await fetch(`/v1/workspaces/${w}/templates`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Regulated letter' }),
+      });
+      return ((await made.json()) as { id: string }).id;
+    }, workspaceId);
+    await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+    await expectVisible(page, 'Publishing needs no approval.');
+    await page.getByRole('button', { name: 'Change approvals' }).click();
+    await page.getByLabel('Approvals needed').selectOption('1');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expectVisible(page, 'Publishing needs 1 approval.');
+    await page.getByRole('button', { name: 'Publish draft' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Publish version 1' });
+    await dialog.getByTestId('set-summary').first().waitFor();
+    await dialog.getByRole('button', { name: 'Publish version 1' }).click();
+    await dialog.getByText(/needs approved review/).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByLabel('Note for the reviewers').fill('Legal wording checked');
+    await page.getByRole('button', { name: 'Ask for review of the draft' }).click();
+    const requests = page.getByTestId('publish-requests');
+    await requests.getByText('Waiting for review').waitFor();
+    await requests.getByText('Legal wording checked').waitFor();
+    await axeOn(page, 'section[aria-labelledby="approvals"]', 'approvals');
+    await requests.getByRole('button', { name: 'Withdraw request' }).click();
+    await requests.getByText('Withdrawn').waitFor();
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('translates the invoice into German and previews a page', page, async () => {
     await page.getByRole('link', { name: 'Invoice', exact: true }).first().click();
     await page.getByRole('link', { name: 'Open editor' }).click();

@@ -1683,6 +1683,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -2247,6 +2248,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -2683,6 +2685,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -3176,6 +3179,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -3595,6 +3599,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -3985,6 +3990,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -4339,6 +4345,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -4716,6 +4723,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -5041,6 +5049,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -5449,6 +5458,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -5783,6 +5793,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -6172,6 +6183,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -6749,6 +6761,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -7333,6 +7346,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -8347,6 +8361,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -9620,6 +9635,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -10201,6 +10217,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -10789,6 +10806,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -11457,6 +11475,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -12032,6 +12051,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -12985,6 +13005,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -13602,6 +13623,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -14575,6 +14597,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -14960,6 +14983,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -15578,6 +15602,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -40018,6 +40043,7 @@
                       "enum": [
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER",
                         "ASSET_IN_USE"
@@ -41017,6 +41043,7 @@
                         "TOO_MANY_LINKS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -41484,6 +41511,7 @@
                         "TOO_MANY_LINKS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -41951,6 +41979,7 @@
                         "TOO_MANY_LINKS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -43700,6 +43729,7 @@
                         "TOO_MANY_COMMENTS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -44342,6 +44372,7 @@
                         "TOO_MANY_COMMENTS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -44857,6 +44888,7 @@
                         "TOO_MANY_COMMENTS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -45320,6 +45352,7 @@
                         "TOO_MANY_COMMENTS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -45829,6 +45862,7 @@
                         "TOO_MANY_COMMENTS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -46220,6 +46254,7 @@
                         "TOO_MANY_SUGGESTIONS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -46720,6 +46755,7 @@
                         "TOO_MANY_SUGGESTIONS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -47152,6 +47188,7 @@
                         "TOO_MANY_SUGGESTIONS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -47538,6 +47575,7 @@
                         "TOO_MANY_SUGGESTIONS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -47926,6 +47964,7 @@
                         "TOO_MANY_SUGGESTIONS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -48313,6 +48352,7 @@
                         "TOO_MANY_SUGGESTIONS",
                         "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
                       ]
@@ -48406,6 +48446,2719 @@
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdSuggestionsBySuggestionIdReject"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/templates/{templateId}/approvals": {
+      "get": {
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "How many approvals publishing the template needs, and from whom.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "required",
+                    "approvers"
+                  ],
+                  "properties": {
+                    "required": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "approvers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVALS_OFF",
+                        "APPROVER_NOT_MEMBER",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_EXISTS",
+                        "REQUEST_CLOSED",
+                        "REQUEST_STALE",
+                        "ALREADY_REVIEWED",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdTemplatesByTemplateIdApprovals"
+      },
+      "put": {
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Sets the approvals publishing needs (0 turns them off) and the approvers (empty: anyone who may write content). Owners and admins.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "required",
+                  "approvers"
+                ],
+                "properties": {
+                  "required": {
+                    "minimum": 0,
+                    "maximum": 5,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 5,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "approvers": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "required",
+                  "approvers"
+                ],
+                "properties": {
+                  "required": {
+                    "minimum": 0,
+                    "maximum": 5,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 5,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "approvers": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "required",
+                  "approvers"
+                ],
+                "properties": {
+                  "required": {
+                    "minimum": 0,
+                    "maximum": 5,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 5,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "approvers": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "required",
+                    "approvers"
+                  ],
+                  "properties": {
+                    "required": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "approvers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVALS_OFF",
+                        "APPROVER_NOT_MEMBER",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_EXISTS",
+                        "REQUEST_CLOSED",
+                        "REQUEST_STALE",
+                        "ALREADY_REVIEWED",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "putV1WorkspacesByWorkspaceIdTemplatesByTemplateIdApprovals"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/templates/{templateId}/publish-requests": {
+      "get": {
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "templateId",
+                      "revision",
+                      "note",
+                      "status",
+                      "requestedBy",
+                      "requesterName",
+                      "version",
+                      "createdAt",
+                      "closedAt",
+                      "stale",
+                      "required",
+                      "reviews"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "templateId": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      "note": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "approved",
+                          "rejected",
+                          "withdrawn",
+                          "published"
+                        ]
+                      },
+                      "requestedBy": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "requesterName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "version": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "format": "date",
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      },
+                      "closedAt": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "stale": {
+                        "type": "boolean"
+                      },
+                      "required": {
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "type": "integer"
+                          }
+                        ]
+                      },
+                      "reviews": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "reviewerId",
+                            "reviewerName",
+                            "decision",
+                            "comment",
+                            "createdAt"
+                          ],
+                          "properties": {
+                            "reviewerId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reviewerName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "decision": {
+                              "type": "string",
+                              "enum": [
+                                "approve",
+                                "reject"
+                              ]
+                            },
+                            "comment": {
+                              "type": "string"
+                            },
+                            "createdAt": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "format": "date",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVALS_OFF",
+                        "APPROVER_NOT_MEMBER",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_EXISTS",
+                        "REQUEST_CLOSED",
+                        "REQUEST_STALE",
+                        "ALREADY_REVIEWED",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdTemplatesByTemplateIdPublish-requests"
+      },
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Asks for review of the draft as it is now.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "maxLength": 500,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "templateId",
+                    "revision",
+                    "note",
+                    "status",
+                    "requestedBy",
+                    "requesterName",
+                    "version",
+                    "createdAt",
+                    "closedAt",
+                    "stale",
+                    "required",
+                    "reviews"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "approved",
+                        "rejected",
+                        "withdrawn",
+                        "published"
+                      ]
+                    },
+                    "requestedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "requesterName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "closedAt": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "format": "date",
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stale": {
+                      "type": "boolean"
+                    },
+                    "required": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "reviewerId",
+                          "reviewerName",
+                          "decision",
+                          "comment",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "reviewerId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewerName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decision": {
+                            "type": "string",
+                            "enum": [
+                              "approve",
+                              "reject"
+                            ]
+                          },
+                          "comment": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVALS_OFF",
+                        "APPROVER_NOT_MEMBER",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_EXISTS",
+                        "REQUEST_CLOSED",
+                        "REQUEST_STALE",
+                        "ALREADY_REVIEWED",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postV1WorkspacesByWorkspaceIdTemplatesByTemplateIdPublish-requests"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/publish-requests/{requestId}/reviews": {
+      "post": {
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Approves or rejects a request; approvers only, never the person who asked. Enough approvals make it approved.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "comment": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "comment": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "decision"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "comment": {
+                    "maxLength": 1000,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "templateId",
+                    "revision",
+                    "note",
+                    "status",
+                    "requestedBy",
+                    "requesterName",
+                    "version",
+                    "createdAt",
+                    "closedAt",
+                    "stale",
+                    "required",
+                    "reviews"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "approved",
+                        "rejected",
+                        "withdrawn",
+                        "published"
+                      ]
+                    },
+                    "requestedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "requesterName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "closedAt": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "format": "date",
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stale": {
+                      "type": "boolean"
+                    },
+                    "required": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "reviewerId",
+                          "reviewerName",
+                          "decision",
+                          "comment",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "reviewerId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewerName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decision": {
+                            "type": "string",
+                            "enum": [
+                              "approve",
+                              "reject"
+                            ]
+                          },
+                          "comment": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVALS_OFF",
+                        "APPROVER_NOT_MEMBER",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_EXISTS",
+                        "REQUEST_CLOSED",
+                        "REQUEST_STALE",
+                        "ALREADY_REVIEWED",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postV1WorkspacesByWorkspaceIdPublish-requestsByRequestIdReviews"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/publish-requests/{requestId}": {
+      "delete": {
+        "tags": [
+          "Approvals"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "templateId",
+                    "revision",
+                    "note",
+                    "status",
+                    "requestedBy",
+                    "requesterName",
+                    "version",
+                    "createdAt",
+                    "closedAt",
+                    "stale",
+                    "required",
+                    "reviews"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "templateId": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "approved",
+                        "rejected",
+                        "withdrawn",
+                        "published"
+                      ]
+                    },
+                    "requestedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "requesterName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    "closedAt": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "format": "date",
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stale": {
+                      "type": "boolean"
+                    },
+                    "required": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "reviews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "reviewerId",
+                          "reviewerName",
+                          "decision",
+                          "comment",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "reviewerId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewerName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "decision": {
+                            "type": "string",
+                            "enum": [
+                              "approve",
+                              "reject"
+                            ]
+                          },
+                          "comment": {
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVALS_OFF",
+                        "APPROVER_NOT_MEMBER",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "REQUEST_EXISTS",
+                        "REQUEST_CLOSED",
+                        "REQUEST_STALE",
+                        "ALREADY_REVIEWED",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteV1WorkspacesByWorkspaceIdPublish-requestsByRequestId"
       }
     },
     "/api/auth/sign-in/social": {

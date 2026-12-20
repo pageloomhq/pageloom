@@ -145,6 +145,10 @@ export const TemplateError = errors({
     'The data schema changes in ways that may refuse data the latest version accepts; publish again with acceptBreaking to go ahead.',
   ],
   DRAFT_CHANGED: [409, 'The draft was saved by someone else since this revision.'],
+  APPROVAL_REQUIRED: [
+    409,
+    'This template needs approved review before it is published; ask for review of the draft as it is.',
+  ],
   NOT_DEPLOYED: [404, 'Nothing is deployed to this environment.'],
   NOTHING_TO_ROLL_BACK: [409, 'This environment has no earlier version to go back to.'],
   TEMPLATE_CANNOT_RENDER: [409, 'This engine cannot render this version.'],

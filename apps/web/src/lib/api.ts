@@ -219,6 +219,74 @@ export const auth = {
 
 export const workspaces = {
   list: () => api<Workspace[]>('/v1/workspaces'),
+  members: (workspaceId: string) => api<WorkspaceMember[]>(`/v1/workspaces/${workspaceId}/members`),
+};
+
+export interface WorkspaceMember {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface ApprovalRule {
+  required: number;
+  approvers: string[];
+}
+
+export interface PublishRequest {
+  id: string;
+  templateId: string;
+  revision: number;
+  note: string;
+  status: 'open' | 'approved' | 'rejected' | 'withdrawn' | 'published';
+  requestedBy: string | null;
+  requesterName: string | null;
+  version: number | null;
+  createdAt: string;
+  closedAt: string | null;
+  stale: boolean;
+  required: number;
+  reviews: {
+    reviewerId: string | null;
+    reviewerName: string | null;
+    decision: 'approve' | 'reject';
+    comment: string;
+    createdAt: string;
+  }[];
+}
+
+/** Publishing approvals (adr/0185). */
+export const approvals = {
+  rule: (workspaceId: string, templateId: string) =>
+    api<ApprovalRule>(`/v1/workspaces/${workspaceId}/templates/${templateId}/approvals`),
+  setRule: (workspaceId: string, templateId: string, rule: ApprovalRule) =>
+    api<ApprovalRule>(`/v1/workspaces/${workspaceId}/templates/${templateId}/approvals`, {
+      method: 'PUT',
+      body: rule,
+    }),
+  requests: (workspaceId: string, templateId: string) =>
+    api<PublishRequest[]>(`/v1/workspaces/${workspaceId}/templates/${templateId}/publish-requests`),
+  request: (workspaceId: string, templateId: string, note: string) =>
+    api<PublishRequest>(`/v1/workspaces/${workspaceId}/templates/${templateId}/publish-requests`, {
+      method: 'POST',
+      body: { note },
+    }),
+  review: (
+    workspaceId: string,
+    requestId: string,
+    decision: 'approve' | 'reject',
+    comment: string,
+  ) =>
+    api<PublishRequest>(`/v1/workspaces/${workspaceId}/publish-requests/${requestId}/reviews`, {
+      method: 'POST',
+      body: { decision, comment },
+    }),
+  withdraw: (workspaceId: string, requestId: string) =>
+    api<PublishRequest>(`/v1/workspaces/${workspaceId}/publish-requests/${requestId}`, {
+      method: 'DELETE',
+    }),
 };
 
 export const templates = {
