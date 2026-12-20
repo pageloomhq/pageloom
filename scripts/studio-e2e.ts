@@ -2973,6 +2973,67 @@ try {
     },
   );
 
+  await journey(
+    'starts from the invoice starter and publishes it in under five minutes',
+    page,
+    async () => {
+      const started = Date.now();
+      await page.getByRole('button', { name: 'New template' }).click();
+      const dialog = page.getByRole('dialog', { name: 'New template' });
+      const starter = dialog.getByRole('radio', { name: 'Invoice', exact: true });
+      await starter.waitFor();
+      // Every starter's first page is drawn by the studio's engine.
+      for (const id of ['invoice', 'quote', 'receipt', 'letter', 'certificate', 'packing-slip']) {
+        await dialog.locator(`[data-testid="starter-page-${id}"][data-ready]`).waitFor({
+          timeout: 20_000,
+        });
+      }
+      const inked = await dialog
+        .getByTestId('starter-page-invoice')
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+          let dark = 0;
+          for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 255) < 128) dark++;
+          return dark;
+        });
+      if (inked === 0) throw new Error('the invoice starter is drawn blank');
+      // Arrow keys move between the starters; the name follows the starter until one is typed.
+      await dialog.getByRole('radio', { name: 'Blank' }).focus();
+      await page.keyboard.press('ArrowRight');
+      if (!(await starter.isChecked())) throw new Error('ArrowRight did not choose the invoice');
+      await page
+        .waitForFunction(
+          () => (document.getElementById('template-name') as HTMLInputElement).value === 'Invoice',
+          null,
+          { timeout: 5000 },
+        )
+        .catch(() => {
+          throw new Error('the name did not follow the starter');
+        });
+      await axeOn(page, '[role="dialog"]', 'new template dialog');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'starters.png') });
+      }
+      // Template names here must not match other journeys' filters.
+      await dialog.getByLabel('Name', { exact: true }).fill('Harbour billing');
+      await dialog.getByRole('button', { name: 'Create and open' }).click();
+      await page.waitForURL('**/edit');
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.locator('[data-page="0"]').waitFor();
+      await page.getByRole('button', { name: 'Publish', exact: true }).click();
+      const publish = page.getByRole('dialog', { name: 'Publish version 1' });
+      await publish.getByText(/Nothing is published yet/).waitFor({ timeout: 20_000 });
+      await publish.getByRole('button', { name: 'Publish version 1' }).click();
+      await page.getByTestId('published-version').getByText('Version 1 published').waitFor();
+      const seconds = (Date.now() - started) / 1000;
+      console.log(`  invoice from a starter to version 1: ${seconds.toFixed(1)} s`);
+      if (seconds > 300) throw new Error('an invoice took more than five minutes');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1];
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
   await journey('reads usage and the audit log, and checks the chain', page, async () => {
     await page.getByRole('link', { name: 'Usage' }).click();
     await expectVisible(page, 'Credits left');

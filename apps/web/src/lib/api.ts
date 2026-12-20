@@ -7,6 +7,8 @@ import type {
   Deployment,
   ImportResult,
   Regression,
+  StarterDetail,
+  StarterSummary,
   TemplateDetail,
   TemplateSummary,
   VersionDetail,
@@ -18,6 +20,8 @@ export type {
   Deployment,
   ImportResult,
   Regression,
+  StarterDetail,
+  StarterSummary,
   TemplateDetail,
   TemplateSummary,
   VersionDetail,
@@ -155,8 +159,11 @@ export const templates = {
     api<TemplateSummary[]>(`${ws(workspaceId)}/templates`, { query }),
   get: (workspaceId: string, templateId: string) =>
     api<TemplateDetail>(tpl(workspaceId, templateId)),
-  create: (workspaceId: string, input: { name: string; folder?: string; tags?: string[] }) =>
-    api<TemplateDetail>(`${ws(workspaceId)}/templates`, { body: input }),
+  /** Blank, or a copy of a starter (adr/0163). */
+  create: (
+    workspaceId: string,
+    input: { name: string; folder?: string; tags?: string[]; starter?: string },
+  ) => api<TemplateDetail>(`${ws(workspaceId)}/templates`, { body: input }),
   update: (
     workspaceId: string,
     templateId: string,
@@ -191,6 +198,15 @@ export const templates = {
     api<Deployment>(`${tpl(workspaceId, templateId)}/environments/${environment}/rollback`, {
       method: 'POST',
     }),
+};
+
+/** Starter templates for a new template (adr/0163); the same for everyone. */
+export const starters = {
+  list: () => api<StarterSummary[]>('/v1/starters'),
+  get: (starterId: string) =>
+    api<StarterDetail & { template: { sampleData?: unknown } }>(
+      `/v1/starters/${encodeURIComponent(starterId)}`,
+    ),
 };
 
 export const apiKeys = {

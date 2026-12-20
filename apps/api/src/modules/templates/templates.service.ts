@@ -18,6 +18,7 @@ import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/ht
 import { db } from '../../database/db';
 import { checkDesign, designCheckService } from '../design-check/design-check.service';
 import { schemaChanges } from '../regression/regression.service';
+import { startersService } from '../starters/starters.service';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import {
   type Deployment,
@@ -211,7 +212,14 @@ export const templatesService = {
     userId: string,
     input: Static<typeof NewTemplate>,
   ): Promise<Static<typeof TemplateDetail>> {
-    const doc = input.template === undefined ? blank() : checked(input.template);
+    if (input.template !== undefined && input.starter !== undefined)
+      throw TemplateError.ONE_SOURCE();
+    const doc =
+      input.starter !== undefined
+        ? startersService.template(input.starter)
+        : input.template === undefined
+          ? blank()
+          : checked(input.template);
     return transaction(async () => {
       const [created] = await db
         .insert(template)
@@ -228,7 +236,10 @@ export const templatesService = {
       await audit({
         action: 'template.created',
         target: { type: 'template', id: found.id },
-        changes: { name: { after: found.name } },
+        changes: {
+          name: { after: found.name },
+          ...(input.starter !== undefined && { starter: { after: input.starter } }),
+        },
       });
       return { ...(await summary(found)), draft: doc, warnings: issues(lint(doc)) };
     });

@@ -37,6 +37,15 @@ export type EngineRequest =
       pages: number[];
       scale: number;
     }
+  /** One page (from 1) of a template as it prints, drawn alone; the latest layout stays as it is. */
+  | {
+      kind: 'thumbnail';
+      id: number;
+      template: unknown;
+      data: JsonValue;
+      page: number;
+      scale: number;
+    }
   /** The faces the worker may load, replacing the list before. */
   | { kind: 'fonts'; id: number; faces: CatalogFace[] }
   /** Where the workspace's pictures are, as `/v1/workspaces/:w/assets`; null for none. */
@@ -134,6 +143,8 @@ export type EngineReply =
   | { kind: 'checked'; id: number; design: DesignIssue[]; ms: number }
   | { kind: 'stale'; id: number }
   | { kind: 'compared'; id: number; pages: ComparedPage[]; ms: number }
+  /** `bitmap` is null when the template has fewer pages. */
+  | { kind: 'thumbnail'; id: number; bitmap: ImageBitmap | null; pages: number; ms: number }
   /** Points: the drawing's size, its baseline from the top, and caret marks from its top-left corner. */
   | {
       kind: 'formula-drawn';

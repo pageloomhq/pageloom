@@ -41,6 +41,21 @@ export interface TemplateSummary {
   updatedAt: string;
 }
 
+/** A starter template to begin from (adr/0163). */
+export interface StarterSummary {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  tags: string[];
+  /** The first section's page in points. */
+  page: { width: number; height: number };
+}
+
+export interface StarterDetail extends StarterSummary {
+  template: TemplateJson;
+}
+
 export interface TemplateDetail extends TemplateSummary {
   draft: TemplateJson;
   warnings: LintIssue[];

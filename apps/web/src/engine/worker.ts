@@ -262,24 +262,53 @@ const pixelsOf = (canvas: OffscreenCanvas) => {
   };
 };
 
+/** A template laid out as it prints, apart from the editor's latest layout. */
+async function layOut(template: unknown, data: JsonValue, profile?: string) {
+  const run = async () =>
+    layoutDocument(template, data, {
+      plugins: builtinPlugins,
+      resources: lazyImages.provider(lazyFonts.provider(await ready())),
+      fontCache,
+      ...(profile !== undefined && { profile }),
+    });
+  try {
+    return await run();
+  } catch (error) {
+    // A font still loading: wait for it, then once more (as `layout` does).
+    if (!(await lazyFonts.settled())) throw error;
+    return run();
+  }
+}
+
+/** One page of a template as it prints, such as a starter's first page for the gallery (adr/0163). */
+async function thumbnail(request: Extract<EngineRequest, { kind: 'thumbnail' }>) {
+  const started = performance.now();
+  const laidOut = await layOut(request.template, request.data);
+  afterFonts();
+  const images = await decodeOwn(laidOut.images);
+  const canvas = drawToCanvas(
+    laidOut,
+    laidOut.fonts.map(loaded),
+    images,
+    request.page - 1,
+    request.scale,
+  );
+  for (const bitmap of images.values()) bitmap.close();
+  const bitmap = canvas ? canvas.transferToImageBitmap() : null;
+  post(
+    {
+      kind: 'thumbnail',
+      id: request.id,
+      bitmap,
+      pages: laidOut.pages.length,
+      ms: performance.now() - started,
+    },
+    bitmap ? [bitmap] : [],
+  );
+}
+
 async function compare(request: Extract<EngineRequest, { kind: 'compare' }>) {
   const started = performance.now();
-  const layOut = async (template: unknown, data: JsonValue, profile?: string) => {
-    const run = async () =>
-      layoutDocument(template, data, {
-        plugins: builtinPlugins,
-        resources: lazyImages.provider(lazyFonts.provider(await ready())),
-        fontCache,
-        ...(profile !== undefined && { profile }),
-      });
-    try {
-      return await run();
-    } catch (error) {
-      // A font still loading: wait for it, then once more (as `layout` does).
-      if (!(await lazyFonts.settled())) throw error;
-      return run();
-    }
-  };
   const before = await layOut(request.before.template, request.before.data, request.before.profile);
   const after = await layOut(request.after.template, request.after.data);
   afterFonts();
@@ -623,6 +652,7 @@ scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
     else if (data.kind === 'formula') await formula(data);
     else if (data.kind === 'check') await check(data);
     else if (data.kind === 'compare') await compare(data);
+    else if (data.kind === 'thumbnail') await thumbnail(data);
     else if (data.kind === 'fonts') {
       lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
       // Text set in a stand-in before the list arrived can now load its own font.
