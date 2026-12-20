@@ -48,6 +48,10 @@ export interface StarterSummary {
   description: string;
   category: string;
   tags: string[];
+  /** The document kind, the same in every style. */
+  layout: string;
+  /** The style's name, such as `Swiss`. */
+  style: string;
   /** The first section's page in points. */
   page: { width: number; height: number };
 }

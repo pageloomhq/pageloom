@@ -1,7 +1,7 @@
 // The starters of the New template dialog (build item 4.12, adr/0163): Blank and each starter, with its
 // first page drawn by the studio's engine from the starter's own sample data. A lazy chunk, loaded when
 // the dialog opens.
-import { cn } from '@pageloom/ui';
+import { cn, Label, NativeSelect } from '@pageloom/ui';
 import { useQuery } from '@tanstack/react-query';
 import { FilePlus2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -77,18 +77,49 @@ export default function StarterGallery({
   onChange(id: string, name: string): void;
 }) {
   const list = useQuery({ queryKey: ['starters'], queryFn: starters.list, staleTime: Infinity });
+  const styles = [...new Set((list.data ?? []).map((s) => s.style))];
+  const [style, setStyle] = useState<string | null>(null);
+  // The default style is listed first.
+  const shown = style ?? styles[0];
   const options: { id: string; name: string; description: string; starter?: StarterSummary }[] = [
     { id: '', name: 'Blank', description: 'An empty A4 page.' },
-    ...(list.data ?? []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      description: s.description,
-      starter: s,
-    })),
+    ...(list.data ?? [])
+      .filter((s) => s.style === shown)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        description: s.description,
+        starter: s,
+      })),
   ];
   // Native radios: arrow keys move between the starters, and Tab leaves the group.
   return (
     <div className="grid gap-2">
+      {styles.length > 1 && (
+        <div className="flex items-center gap-2">
+          <Label htmlFor="starter-style">Style</Label>
+          <NativeSelect
+            id="starter-style"
+            className="w-44"
+            value={shown}
+            onChange={(event) => {
+              setStyle(event.target.value);
+              // The same document in the new style stays chosen.
+              const now = list.data?.find((s) => s.id === value);
+              const next = list.data?.find(
+                (s) => s.layout === now?.layout && s.style === event.target.value,
+              );
+              if (next) onChange(next.id, next.name);
+            }}
+          >
+            {styles.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      )}
       <fieldset className="grid max-h-[50dvh] grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-4">
         <legend className="sr-only">Start from</legend>
         {options.map((option) => {

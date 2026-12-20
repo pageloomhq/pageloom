@@ -1,9 +1,9 @@
-// Starter templates (build item 4.12, adr/0163): the studio's gallery for a new template, and what
+// Starter templates (build item 4.12, adr/0163; as code from 4.16, adr/0165): the studio's gallery for a new template, and what
 // `POST .../templates` copies with `starter`. They are the same for everyone and never change at run time.
 import type { PageSetup, TemplateDocument } from '@pageloom/core';
 import { presetSize } from '@pageloom/engine';
+import { type Starter, starterById, starters } from '@pageloom/templates';
 import type { Static } from 'temenos';
-import { STARTERS, type Starter, starterById } from '../../common/starters';
 import { type StarterDetail, StarterError, type StarterSummary } from './starters.schema';
 
 /** The page's size in points, turned for landscape. */
@@ -21,7 +21,7 @@ const summary = ({ template, ...starter }: Starter): Static<typeof StarterSummar
 
 export const startersService = {
   list(): Static<typeof StarterSummary>[] {
-    return STARTERS.map(summary);
+    return starters().map(summary);
   },
 
   get(id: string): Static<typeof StarterDetail> {

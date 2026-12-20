@@ -1,0 +1,17 @@
+{
+  "name": "@pageloom/templates",
+  "description": "Starter templates as code: layouts written once, styled by any style (adr/0165)",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests",
+    "build:templates": "bun run --cwd ../../apps/api build:templates"
+  },
+  "dependencies": {
+    "@pageloom/core": "workspace:*"
+  }
+}

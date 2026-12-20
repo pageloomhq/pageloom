@@ -29,6 +29,7 @@
     "check:size": "bun run scripts/check-size.ts",
     "build:print": "bun run scripts/build-print.ts",
     "check:print-release": "bun run scripts/print-release-check.ts",
+    "build:templates": "bun run --cwd apps/api build:templates",
     "golden": "bun run scripts/golden.ts",
     "golden:approve": "bun run scripts/golden-approve.ts",
     "check:canvas": "bun run scripts/canvas-check.ts",

@@ -3,24 +3,24 @@
 import { describe, expect, it } from 'bun:test';
 import { canonicalTemplate, type JsonValue, lintTemplate, validateData } from '@pageloom/core';
 import { LATEST_PROFILE } from '@pageloom/engine';
+import { starters } from '@pageloom/templates';
 import { layoutVersion } from '@pageloom/worker/render';
 import { hasDatabase } from '../../../test/env';
 import { json, request, signUp, startApp } from '../../../test/helpers';
-import { STARTERS } from '../../common/starters';
 import { startersService } from './starters.service';
 
 describe('starters', () => {
   it('have unique IDs and say what they are', () => {
-    const ids = STARTERS.map((s) => s.id);
+    const ids = starters().map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const s of STARTERS) {
+    for (const s of starters()) {
       expect(s.id).toMatch(/^[a-z][a-z0-9-]*$/);
       expect(s.name.length).toBeGreaterThan(0);
       expect(s.description.endsWith('.')).toBe(true);
     }
   });
 
-  for (const starter of STARTERS) {
+  for (const starter of starters()) {
     describe(starter.id, () => {
       const doc = starter.template;
 
@@ -57,7 +57,7 @@ describe('starters', () => {
 
   it('lists summaries with page sizes and gives copies', () => {
     const list = startersService.list();
-    expect(list.map((s) => s.id)).toEqual(STARTERS.map((s) => s.id));
+    expect(list.map((s) => s.id)).toEqual(starters().map((s) => s.id));
     expect(list.find((s) => s.id === 'certificate')?.page.width).toBeGreaterThan(800);
     const copy = startersService.template('invoice');
     copy.sections = [];
@@ -85,7 +85,7 @@ describe.skipIf(!hasDatabase)('starters over the API', () => {
     const ann = await signUp('Ann');
     const base = `/v1/workspaces/${ann.workspaceId}/templates`;
     const both = await ann.call(base, {
-      body: { name: 'Both', starter: 'invoice', template: STARTERS[0]?.template },
+      body: { name: 'Both', starter: 'invoice', template: starters()[0]?.template },
     });
     expect(both.status).toBe(400);
     expect((await json(both)).code).toBe('ONE_SOURCE');
@@ -94,7 +94,7 @@ describe.skipIf(!hasDatabase)('starters over the API', () => {
     const created = await json(
       await ann.call(base, { body: { name: 'My invoice', starter: 'invoice' } }),
     );
-    expect(created.draft).toEqual(STARTERS[0]?.template);
+    expect(created.draft).toEqual(starters()[0]?.template);
     expect(created.warnings).toEqual([]);
     expect((await ann.call(`${base}/${created.id}/publish`, { method: 'POST' })).status).toBe(201);
     const printed = await ann.call(`${base}/${created.id}/generate`, {
