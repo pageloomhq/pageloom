@@ -226,11 +226,18 @@ try {
       await page.waitForURL('**/templates/*');
       await expectVisible(page, 'Nothing published yet');
       await page.getByRole('button', { name: 'Publish draft' }).click();
+      const first = page.getByRole('dialog', { name: 'Publish version 1' });
+      await first.getByText(/Nothing is published yet/).waitFor();
+      await first.getByTestId('set-summary').first().waitFor();
+      await first.getByRole('button', { name: 'Publish version 1' }).click();
       await expectVisible(page, 'Published version 1.');
       await page.getByRole('button', { name: 'Deploy to staging' }).click();
       await page.getByRole('button', { name: 'Deploy to production' }).click();
       await expectVisible(page, 'Deployed production version 1');
       await page.getByRole('button', { name: 'Publish draft' }).click();
+      const second = page.getByRole('dialog', { name: 'Publish version 2' });
+      await second.getByText('Compared with version 1: no changes in 1 data set.').waitFor();
+      await second.getByRole('button', { name: 'Publish version 2' }).click();
       await expectVisible(page, 'Published version 2.');
       await page.locator('#deploy-production').selectOption('2');
       await page.getByRole('button', { name: 'Deploy to production' }).click();
@@ -2829,9 +2836,139 @@ try {
       // The design error stops publishing, and the template page says why.
       await page.getByRole('link', { name: 'Back to the template' }).click();
       await page.getByRole('button', { name: 'Publish draft' }).click();
+      await page.getByRole('button', { name: /^Publish version \d+$/ }).click();
       await page.getByTestId('publish-problems').waitFor();
       await expectVisible(page, /Text contrast is 1\.6:1/);
       await expectVisible(page, 'The Check panel in the editor shows where each one is.');
+      await page.goto(`${origin}/w/${workspaceId}/templates`);
+    },
+  );
+
+  await journey(
+    'publishes with regression diffs: changed pages drawn, breaking schema changes need a tick',
+    page,
+    async () => {
+      // A template of its own, published once through the API, then changed in its draft.
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const fonts = [{ id: 'body', family: 'Noto Sans', source: 'builtin' }];
+      const body = (title: string, extra: unknown[] = []) => [
+        { t: 'heading', id: 'h', level: 1, runs: [{ r: 'text', text: title }] },
+        { t: 'paragraph', id: 'p', runs: [{ r: 'field', path: 'number' }] },
+        ...extra,
+      ];
+      const lines = Array.from({ length: 70 }, (_, i) => ({
+        t: 'paragraph',
+        id: `l${i}`,
+        runs: [
+          { r: 'text', text: `Term ${i + 1} of the agreement, which makes the document long.` },
+        ],
+      }));
+      const doc = (title: string, schema: unknown, sampleData: unknown, extra: unknown[] = []) => ({
+        formatVersion: 2,
+        fonts,
+        sections: [
+          {
+            id: 's',
+            page: { size: 'A4', margins: { top: 57, right: 57, bottom: 57, left: 57 } },
+            body: body(title, extra),
+          },
+        ],
+        dataSchema: schema,
+        sampleData,
+      });
+      const v1 = doc(
+        'Offer',
+        { type: 'object', required: ['number'], properties: { number: { type: 'string' } } },
+        { number: 'Q-1' },
+      );
+      const v2 = doc(
+        'Revised offer',
+        {
+          type: 'object',
+          required: ['number', 'due'],
+          properties: { number: { type: 'string' }, due: { type: 'string', format: 'date' } },
+        },
+        { number: 'Q-1', due: '2027-01-31' },
+        lines,
+      );
+      const templateId = await page.evaluate(
+        async ([w, first, next]) => {
+          const call = async (path: string, method: string, json?: unknown) => {
+            const response = await fetch(`/v1/workspaces/${w}/templates${path}`, {
+              method,
+              headers: { 'content-type': 'application/json' },
+              ...(json !== undefined && { body: JSON.stringify(json) }),
+            });
+            if (!response.ok) throw new Error(`${method} ${path}: ${await response.text()}`);
+            return response.json();
+          };
+          const made = await call('', 'POST', { name: 'Regression quote', template: first });
+          await call(`/${made.id}/publish`, 'POST');
+          await call(`/${made.id}/draft`, 'PUT', { template: next, revision: made.draftRevision });
+          return made.id as string;
+        },
+        [workspaceId, v1, v2] as const,
+      );
+      await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}`);
+      await page.getByRole('button', { name: 'Publish draft' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Publish version 2' });
+      await dialog
+        .getByText('Compared with version 1: 1 of 1 data set changes.')
+        .waitFor({ timeout: 20_000 });
+      await dialog.getByText('1 page → 2 pages; pages 1 and 2 change').waitFor();
+      const schema = dialog.getByTestId('schema-changes');
+      await schema.getByText('"due" was added and is required.').waitFor();
+      await schema.getByText('Breaking').waitFor();
+      const publish = dialog.getByRole('button', { name: 'Publish version 2' });
+      if (await publish.isEnabled()) throw new Error('publish enabled before the tick');
+
+      // The changed pages drawn by the studio's engine, side by side and as differences.
+      await dialog.getByRole('button', { name: 'Show the pages' }).click();
+      await dialog.getByRole('img', { name: 'Page 1, published' }).waitFor({ timeout: 20_000 });
+      await dialog.getByRole('img', { name: 'Page 1, draft' }).waitFor();
+      await dialog.getByText('No page 2').waitFor();
+      await dialog.getByText(/^ · \d+(\.\d+)?% of the page differs$/).waitFor();
+      const inked = await dialog
+        .getByRole('img', { name: 'Page 1, draft' })
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+          let dark = 0;
+          for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 255) < 128) dark++;
+          return dark;
+        });
+      if (inked === 0) throw new Error('the draft page is blank');
+      await dialog.getByRole('radio', { name: 'Differences' }).check();
+      const marked = await dialog
+        .getByRole('img', { name: /^Page 1: the draft with the differences marked/ })
+        .evaluate((canvas: HTMLCanvasElement) => {
+          const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+          let red = 0;
+          for (let i = 0; i < data.length; i += 4)
+            if (data[i] === 225 && data[i + 1] === 29 && data[i + 2] === 72) red++;
+          return red;
+        });
+      if (marked === 0) throw new Error('no differences marked');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'publish-regression.png') });
+      }
+      await axeOn(page, '[role="dialog"]', 'publish dialog');
+
+      await dialog.getByRole('checkbox').click();
+      await publish.click();
+      await expectVisible(page, 'Published version 2.');
+
+      // The editor publishes too, once the draft is saved: nothing changed since version 2.
+      await page.getByRole('link', { name: 'Open editor' }).click();
+      await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await page.getByRole('button', { name: 'Publish', exact: true }).click();
+      const again = page.getByRole('dialog', { name: 'Publish version 3' });
+      await again.getByText('Compared with version 2: no changes in 1 data set.').waitFor({
+        timeout: 20_000,
+      });
+      await again.getByRole('button', { name: 'Publish version 3' }).click();
+      await page.getByTestId('published-version').getByText('Version 3 published').waitFor();
       await page.goto(`${origin}/w/${workspaceId}/templates`);
     },
   );

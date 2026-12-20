@@ -19,7 +19,7 @@ Canvas with drag, resize, rotate, snapping to guides, margins and items; multi-s
 | Properties | Content, style, binding and format, validation rules, visibility and conditional formatting, flow settings |
 | Pages and sections | Size, orientation, margins, background PDF, headers, footers, underlays, overlays |
 | Preview | Switch sample data, overflow warnings, real PDF |
-| Publish | Regression diffs, breaking schema warnings, engine version notes, new version |
+| Publish | Regression diffs, breaking schema warnings, engine version notes, new version (adr/0162) |
 
 ## Rich text (Google Docs level)
 
