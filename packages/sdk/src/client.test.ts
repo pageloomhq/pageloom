@@ -73,6 +73,17 @@ describe('Pageloom client', () => {
     expect(put.seen).toHaveLength(1);
   });
 
+  it('sends acceptBreaking only when given, and the regression check body', async () => {
+    const { client, seen } = mock([json({ number: 2 }), json({ number: 3 }), json({ sets: [] })]);
+    await client.templates.publish('t1');
+    await client.templates.publish('t1', { acceptBreaking: true });
+    await client.templates.regression('t1', { against: 2 });
+    expect(seen[0]?.body).toBeFalsy();
+    expect(JSON.parse(seen[1]?.body as string)).toEqual({ acceptBreaking: true });
+    expect(seen[2]?.url).toBe('https://api.test/v1/workspaces/ws%201/templates/t1/regression');
+    expect(JSON.parse(seen[2]?.body as string)).toEqual({ against: 2 });
+  });
+
   it('retries while the same Idempotency-Key is still running', async () => {
     const { client, seen } = mock([
       json({ code: 'IDEMPOTENCY_IN_PROGRESS', message: 'still running' }, 409, {

@@ -101,6 +101,18 @@ export const Deployment = t.Object({
   createdAt: t.Date(),
 });
 
+/** Optional: a publish with no body is refused only by problems and breaking schema changes. */
+export const Publish = t.Optional(
+  t.Object({
+    acceptBreaking: t.Optional(
+      t.Boolean({
+        description:
+          'Publish although the data schema changes in ways that may refuse data the latest version accepts (adr/0162).',
+      }),
+    ),
+  }),
+);
+
 export const Deploy = t.Object({ version: t.Integer({ minimum: 1 }) });
 
 export const TemplateParams = t.Object({ workspaceId: t.String(), templateId: t.String() });
@@ -124,6 +136,10 @@ export const ResolveQuery = t.Object({
 export const TemplateError = errors({
   TEMPLATE_INVALID: [422, 'The template is not valid.'],
   TEMPLATE_NOT_PUBLISHABLE: [422, 'The template has errors that stop it from being published.'],
+  SCHEMA_BREAKING: [
+    409,
+    'The data schema changes in ways that may refuse data the latest version accepts; publish again with acceptBreaking to go ahead.',
+  ],
   DRAFT_CHANGED: [409, 'The draft was saved by someone else since this revision.'],
   NOT_DEPLOYED: [404, 'Nothing is deployed to this environment.'],
   NOTHING_TO_ROLL_BACK: [409, 'This environment has no earlier version to go back to.'],

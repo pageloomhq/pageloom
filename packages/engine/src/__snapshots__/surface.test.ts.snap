@@ -43,6 +43,7 @@ exports[`the exported values are the ones listed 1`] = `
   "nearestFace",
   "pluginProblem",
   "presetSize",
+  "profileNotes",
   "renderError",
   "resolveProfile",
   "textOf",

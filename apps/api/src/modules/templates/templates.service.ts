@@ -17,6 +17,7 @@ import { audit } from '../../common/audit';
 import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
 import { db } from '../../database/db';
 import { checkDesign, designCheckService } from '../design-check/design-check.service';
+import { schemaChanges } from '../regression/regression.service';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import {
   type Deployment,
@@ -309,9 +310,15 @@ export const templatesService = {
 
   /**
    * Publishes the draft as the next immutable version, recording the engine version and profile
-   * it was checked with and what it requires of them. Linter errors stop it; warnings do not.
+   * it was checked with and what it requires of them. Linter errors stop it; warnings do not. A data
+   * schema change that may refuse data the latest version accepted stops it unless `acceptBreaking`
+   * (adr/0162).
    */
-  async publish(templateId: string, userId: string): Promise<Static<typeof VersionSummary>> {
+  async publish(
+    templateId: string,
+    userId: string,
+    { acceptBreaking = false }: { acceptBreaking?: boolean } = {},
+  ): Promise<Static<typeof VersionSummary>> {
     // The design check lays the draft out with its sample data, outside the transaction (adr/0161). Its
     // errors stop publishing; a draft that cannot be laid out with its sample data is not judged.
     const [checkedDraft, settings] = await Promise.all([
@@ -350,6 +357,18 @@ export const templatesService = {
         .select({ number: max(templateVersion.number) })
         .from(templateVersion)
         .where(eq(templateVersion.templateId, templateId));
+      const previous =
+        latest?.number == null ? undefined : await versionByNumber(templateId, latest.number);
+      const schema = schemaChanges(
+        previous && (JSON.parse(previous.template) as TemplateDocument),
+        doc,
+      );
+      if (schema.breaking && !acceptBreaking) {
+        throw TemplateError.SCHEMA_BREAKING(undefined, {
+          details: { changes: schema.changes.filter((change) => change.breaking) },
+        });
+      }
+      const breaking = schema.changes.filter((change) => change.breaking).map((c) => c.path);
       const [created] = await db
         .insert(templateVersion)
         .values({
@@ -368,7 +387,11 @@ export const templatesService = {
       await audit({
         action: 'template.published',
         target: { type: 'template', id: templateId },
-        changes: { version: { after: version.number }, hash: { after: version.hash } },
+        changes: {
+          version: { after: version.number },
+          hash: { after: version.hash },
+          ...(breaking.length > 0 && { breakingSchemaChanges: { after: breaking } }),
+        },
       });
       await emitWebhook('template.published', { templateId, version: version.number });
       return versionSummary(version);

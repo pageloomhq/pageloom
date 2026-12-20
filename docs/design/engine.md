@@ -82,7 +82,7 @@ A laid-out document carries a `report` (counts, fonts, warnings, adjustments, an
 
 1. **Versioning and layout stability (Phase 1):** semantic versions; each published template version records `engineVersion`; layout-changing fixes ship behind compatibility profiles; workers can load several engine builds; every release is diffed against a template corpus.
 2. **Deterministic output (Phase 0):** same template, data, resources and engine version give byte-identical PDFs in Bun and the browser; no clock or randomness (IDs and subset tags from hashes, dates passed in); stable ordering; fixed number precision; tested by rendering twice on two runtimes.
-3. **Regression checks before publishing (engine Phase 2, screen Phase 4):** named sample data sets are test cases; Publish shows visual diffs, page-count changes and new warnings; also via API and on engine upgrades.
+3. **Regression checks before publishing (engine Phase 2, screen Phase 4):** named sample data sets are test cases; Publish shows visual diffs, page-count changes and new warnings; also via API and on engine upgrades (`POST .../regression`, adr/0162).
 4. **Streaming large documents (Phase 2):** pages produced and written one at a time with flat memory; shared objects (fonts, xref) at the end; two passes for page counts; bulk output merged, zipped or per row with naming patterns.
 5. **Standards-ready writer (Phase 1):** structure tree always built (PDF/UA becomes a setting); XMP metadata, output intents, embedded files (PDF/A-3, Factur-X, ZUGFeRD); room for PAdES signatures; correct page boxes and no print scaling; font embedding permissions checked; veraPDF validation in CI.
 

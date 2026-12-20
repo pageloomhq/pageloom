@@ -9,6 +9,7 @@ import {
   DraftSaved,
   EnvironmentParams,
   NewTemplate,
+  Publish,
   ResolveQuery,
   TemplateDetail,
   TemplateError,
@@ -75,11 +76,19 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   )
   .post(
     '/:templateId/publish',
-    ({ params, user }) => templatesService.publish(params.templateId, user.id),
+    ({ params, user, body }) =>
+      templatesService.publish(params.templateId, user.id, {
+        acceptBreaking: body?.acceptBreaking === true,
+      }),
     {
       params: TemplateParams,
+      body: Publish,
       guard: write,
       response: VersionSummary,
+      detail: {
+        description:
+          'Publishes the draft as the next version. Lint, design check and plugin errors stop it; so does a breaking data schema change unless `acceptBreaking` (see `POST .../regression`).',
+      },
     },
   )
   .get('/:templateId/versions', ({ params }) => templatesService.versions(params.templateId), {

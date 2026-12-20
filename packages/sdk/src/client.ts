@@ -16,6 +16,7 @@ import type {
   PdfOptions,
   Pin,
   Problem,
+  Regression,
   TemplateDetail,
   TemplateJson,
   TemplateSummary,
@@ -328,9 +329,33 @@ class Templates extends Part {
     });
   }
 
-  /** Makes a new immutable version from the draft. */
-  publish(templateId: string, options: CallOptions = {}): Promise<VersionSummary> {
-    return this.client.call('POST', this.path(`/templates/${enc(templateId)}/publish`), options);
+  /**
+   * Makes a new immutable version from the draft. A data schema change that may refuse data the latest
+   * version accepts is a 409 `SCHEMA_BREAKING` unless `acceptBreaking` (see `regression`).
+   */
+  publish(
+    templateId: string,
+    { acceptBreaking, ...options }: CallOptions & { acceptBreaking?: boolean } = {},
+  ): Promise<VersionSummary> {
+    return this.client.call('POST', this.path(`/templates/${enc(templateId)}/publish`), {
+      ...options,
+      ...(acceptBreaking !== undefined && { json: { acceptBreaking } }),
+    });
+  }
+
+  /**
+   * Lays the draft's sample data sets out with the latest (or `against`) published version and with the
+   * draft: pages that changed, warnings, breaking schema changes and engine notes. Free.
+   */
+  regression(
+    templateId: string,
+    input: { against?: number } = {},
+    options: CallOptions = {},
+  ): Promise<Regression> {
+    return this.client.call('POST', this.path(`/templates/${enc(templateId)}/regression`), {
+      ...options,
+      json: input,
+    });
   }
 
   versions(templateId: string, options: CallOptions = {}): Promise<VersionSummary[]> {

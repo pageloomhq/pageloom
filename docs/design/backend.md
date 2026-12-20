@@ -8,7 +8,8 @@ One Elysia app for the web app (sessions, Eden Treaty) and developers (API keys,
 |---|---|
 | `POST /v1/templates` | Create (designed or HTML), blank, from starter or import |
 | `PUT /v1/workspaces/:w/templates/:id/draft` | Save the draft with its revision (adr/0134; editor commands come with Phase 4) |
-| `POST /v1/workspaces/:w/templates/:id/publish` | New immutable version (records engine version, profile, requires) |
+| `POST /v1/workspaces/:w/templates/:id/publish` | New immutable version (records engine version, profile, requires); breaking data schema changes need `acceptBreaking` (adr/0162) |
+| `POST /v1/workspaces/:w/templates/:id/regression` | Free regression check: each sample data set laid out with the published version and the draft; changed pages, warnings, schema changes, engine notes (adr/0162) |
 | `PUT /v1/workspaces/:w/templates/:id/environments/:env` | Deploy a version to staging or production; `POST .../rollback` goes back |
 | `GET /v1/workspaces/:w/templates/:id/resolve` | The version for an environment or number, checked against this engine |
 | `GET /v1/templates/:id/schema` | JSON Schema plus rules |

@@ -1692,6 +1692,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -2241,6 +2242,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -2677,6 +2679,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -3170,6 +3173,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -3589,6 +3593,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -3695,6 +3700,7 @@
             "bearerAuth": []
           }
         ],
+        "description": "Publishes the draft as the next version. Lint, design check and plugin errors stop it; so does a breaking data schema change unless `acceptBreaking` (see `POST .../regression`).",
         "parameters": [
           {
             "name": "workspaceId",
@@ -3713,6 +3719,44 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "acceptBreaking": {
+                    "description": "Publish although the data schema changes in ways that may refuse data the latest version accepts (adr/0162).",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "acceptBreaking": {
+                    "description": "Publish although the data schema changes in ways that may refuse data the latest version accepts (adr/0162).",
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "acceptBreaking": {
+                    "description": "Publish although the data schema changes in ways that may refuse data the latest version accepts (adr/0162).",
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Response for status 200",
@@ -3938,6 +3982,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -4290,6 +4335,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -4666,6 +4712,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -4988,6 +5035,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -5396,6 +5444,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -5727,6 +5776,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -6115,6 +6165,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -6692,6 +6743,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -7256,6 +7308,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -7977,6 +8030,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -8952,6 +9006,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -9490,6 +9545,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -10035,6 +10091,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER"
@@ -25010,6 +25067,729 @@
         "operationId": "putV1WorkspacesByWorkspaceIdDesign-check"
       }
     },
+    "/v1/workspaces/{workspaceId}/templates/{templateId}/regression": {
+      "post": {
+        "tags": [
+          "Templates"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Regression check before publishing (adr/0162): lays out each of the draft's sample data sets with the published version (latest, or `against`) and with the draft, and lists the pages that draw differently, page-count changes, new and gone warnings, breaking data schema changes and engine notes. Free; nothing is stored.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "templateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "against": {
+                    "minimum": 1,
+                    "description": "A published version number; the latest if left out.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "A published version number; the latest if left out.",
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "against": {
+                    "minimum": 1,
+                    "description": "A published version number; the latest if left out.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "A published version number; the latest if left out.",
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "against": {
+                    "minimum": 1,
+                    "description": "A published version number; the latest if left out.",
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "default": 0,
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "description": "A published version number; the latest if left out.",
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "draftRevision",
+                    "schema",
+                    "engine",
+                    "sets"
+                  ],
+                  "properties": {
+                    "draftRevision": {
+                      "description": "The draft revision compared; publish refuses a later one only if it changed.",
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "default": 0,
+                          "type": "string"
+                        },
+                        {
+                          "description": "The draft revision compared; publish refuses a later one only if it changed.",
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "against": {
+                      "description": "The published version compared; absent when nothing is published.",
+                      "type": "object",
+                      "required": [
+                        "number",
+                        "engineVersion",
+                        "profile"
+                      ],
+                      "properties": {
+                        "number": {
+                          "anyOf": [
+                            {
+                              "format": "integer",
+                              "default": 0,
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        },
+                        "engineVersion": {
+                          "type": "string"
+                        },
+                        "profile": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "schema": {
+                      "type": "object",
+                      "required": [
+                        "changes",
+                        "breaking"
+                      ],
+                      "properties": {
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "code",
+                              "path",
+                              "message",
+                              "breaking"
+                            ],
+                            "properties": {
+                              "code": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "description": "Data path such as `items[].qty`; `\"\"` for the data itself.",
+                                "type": "string"
+                              },
+                              "message": {
+                                "type": "string"
+                              },
+                              "breaking": {
+                                "description": "Data the old schema accepted may be refused by the new one.",
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        },
+                        "breaking": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "engine": {
+                      "type": "object",
+                      "required": [
+                        "to",
+                        "notes",
+                        "sets"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "object",
+                          "required": [
+                            "version",
+                            "profile"
+                          ],
+                          "properties": {
+                            "version": {
+                              "type": "string"
+                            },
+                            "profile": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "to": {
+                          "type": "object",
+                          "required": [
+                            "version",
+                            "profile"
+                          ],
+                          "properties": {
+                            "version": {
+                              "type": "string"
+                            },
+                            "profile": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "notes": {
+                          "description": "What publishing again changes in the engine, in words.",
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "sets": {
+                          "description": "When the compatibility profile changes: the published version laid out with its profile and with the latest, set by set.",
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "id",
+                              "name",
+                              "changedPages",
+                              "pagesBefore",
+                              "pagesAfter"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "changedPages": {
+                                "type": "array",
+                                "items": {
+                                  "anyOf": [
+                                    {
+                                      "format": "integer",
+                                      "default": 0,
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "integer"
+                                    }
+                                  ]
+                                }
+                              },
+                              "pagesBefore": {
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              "pagesAfter": {
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "sets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "after",
+                          "changedPages",
+                          "newWarnings",
+                          "goneWarnings"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": "object",
+                            "required": [
+                              "pages",
+                              "pageHashes",
+                              "warnings",
+                              "errors"
+                            ],
+                            "properties": {
+                              "pages": {
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              "pageHashes": {
+                                "description": "SHA-256 of each page's display list: equal hashes draw equal pages.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "warnings": {
+                                "description": "Engine warnings and design check issues.",
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "code",
+                                    "message"
+                                  ],
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "errors": {
+                                "description": "Why the set could not be laid out (invalid data, missing fonts...); then there are no pages.",
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "code",
+                                    "message",
+                                    "stage"
+                                  ],
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "stage": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "after": {
+                            "type": "object",
+                            "required": [
+                              "pages",
+                              "pageHashes",
+                              "warnings",
+                              "errors"
+                            ],
+                            "properties": {
+                              "pages": {
+                                "anyOf": [
+                                  {
+                                    "format": "integer",
+                                    "default": 0,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  }
+                                ]
+                              },
+                              "pageHashes": {
+                                "description": "SHA-256 of each page's display list: equal hashes draw equal pages.",
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "warnings": {
+                                "description": "Engine warnings and design check issues.",
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "code",
+                                    "message"
+                                  ],
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "errors": {
+                                "description": "Why the set could not be laid out (invalid data, missing fonts...); then there are no pages.",
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "code",
+                                    "message",
+                                    "stage"
+                                  ],
+                                  "properties": {
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "type": "string"
+                                    },
+                                    "path": {
+                                      "type": "string"
+                                    },
+                                    "stage": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "changedPages": {
+                            "description": "Page numbers, from 1, that draw differently or are on one side only.",
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "format": "integer",
+                                  "default": 0,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            }
+                          },
+                          "newWarnings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "goneWarnings": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "code",
+                                "message"
+                              ],
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "message": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed: every failing field is listed in `fields`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Validation failed: every failing field is listed in `fields`",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId",
+                    "fields"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "VALIDATION_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "path",
+                          "message"
+                        ],
+                        "properties": {
+                          "path": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not found",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "NOT_FOUND",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postV1WorkspacesByWorkspaceIdTemplatesByTemplateIdRegression"
+      }
+    },
     "/v1/workspaces/{workspaceId}/html/render": {
       "post": {
         "tags": [
@@ -26601,6 +27381,7 @@
                     "code": {
                       "type": "string",
                       "enum": [
+                        "SCHEMA_BREAKING",
                         "DRAFT_CHANGED",
                         "NOTHING_TO_ROLL_BACK",
                         "TEMPLATE_CANNOT_RENDER",
