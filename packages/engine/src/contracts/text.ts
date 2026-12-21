@@ -17,6 +17,8 @@ export interface ResolvedStyle {
   strike?: boolean;
   /** Painted behind the text, from the font's ascent to its descent (adr/0089). */
   highlight?: Paint;
+  /** Drawn as a black bar, with none of its text written (adr/0216). */
+  redacted?: boolean;
   /** Set smaller, above or below the baseline (adr/0031). */
   script?: 'super' | 'sub';
   /** A multiple of the font's line height. */

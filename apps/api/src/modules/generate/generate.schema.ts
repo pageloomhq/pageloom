@@ -101,6 +101,10 @@ export const GenerateBody = t.Object({
   pdf: t.Optional(PdfPost),
   /** The template's text in this language; else the language its `languageFrom` data field names. */
   language: t.Optional(Language),
+  /** Redaction labels (adr/0216): text marked with one is a black bar, none of it written; `*` is every label. */
+  redact: t.Optional(
+    t.Array(t.String({ pattern: '^(\\*|[a-z0-9-]{1,40})$' }), { minItems: 1, maxItems: 20 }),
+  ),
 });
 
 export const ValidateBody = t.Object({

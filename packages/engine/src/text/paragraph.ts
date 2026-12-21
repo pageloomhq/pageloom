@@ -922,13 +922,14 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
 
   // Pieces are cut apart where what is drawn changes: the colour, the strokes with their font, and
   // where a link leads.
-  const paints = styles.map(({ color, underline, strike, link, fonts, inline, highlight }, i) =>
-    // Each picture is a piece of its own.
-    inline
-      ? `picture ${i}`
-      : underline || strike || link || highlight
-        ? JSON.stringify([color, underline, strike, fonts[0]?.id, link, highlight])
-        : color && JSON.stringify(color),
+  const paints = styles.map(
+    ({ color, underline, strike, link, fonts, inline, highlight, redacted }, i) =>
+      // Each picture is a piece of its own.
+      inline
+        ? `picture ${i}`
+        : underline || strike || link || highlight
+          ? JSON.stringify([color, underline, strike, fonts[0]?.id, link, highlight, redacted])
+          : color && JSON.stringify(color),
   );
 
   /** The style of a cluster: that of its first visible character. */
@@ -1191,6 +1192,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
               color: piece.style.color ?? color,
             });
             linked(piece.style, pen, placed.width);
+            if (piece.style.redacted) {
+              // Only the bar: none of the text is written (adr/0216).
+              pen += placed.width;
+              return [];
+            }
             const { inline } = piece.style;
             if (inline?.formula) {
               // Its own glyph runs from the math font, and its rules as strokes.
@@ -1239,7 +1245,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
             width: own.width,
           });
           linked(style, pen, own.width);
-          placed.push(own.glyphs);
+          if (!style.redacted) placed.push(own.glyphs);
           map?.runs.push(-1);
           map?.ends.push(pen + own.width);
         }

@@ -7828,6 +7828,15 @@
                     "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
                     "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
                     "type": "string"
+                  },
+                  "redact": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "pattern": "^(\\*|[a-z0-9-]{1,40})$",
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -8041,6 +8050,15 @@
                     "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
                     "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
                     "type": "string"
+                  },
+                  "redact": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "pattern": "^(\\*|[a-z0-9-]{1,40})$",
+                      "type": "string"
+                    }
                   }
                 }
               }
@@ -8254,6 +8272,15 @@
                     "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$",
                     "description": "The language to show the template in, such as de or pt-BR (BCP 47).",
                     "type": "string"
+                  },
+                  "redact": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "pattern": "^(\\*|[a-z0-9-]{1,40})$",
+                      "type": "string"
+                    }
                   }
                 }
               }

@@ -1,5 +1,5 @@
 // Measures and lays out text for plugins, with fonts that are already loaded.
-import type { LinkTarget } from '@pageloom/display-list';
+import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { ColourShape, LeaderLine, LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
 import type { MathFont } from '../math/font';
@@ -29,6 +29,9 @@ function indents({ indent = {} }: ResolvedStyle) {
 
 // Letters closed up by more than this share of their size run into each other, or go backwards.
 const TIGHTEST = 0.25;
+
+/** The bar redacted text is drawn as (adr/0216). */
+const REDACTION: Paint = { kind: 'solid', color: [0, 0, 0] };
 // Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
 const ROUNDING = 1e-6;
 
@@ -93,6 +96,7 @@ export function createTextService(
         underline,
         strike,
         highlight,
+        redacted,
       } = run.style;
       const fonts = chain(run.style);
       const drawn = drawnAs(run.style, fonts[0], scale);
@@ -118,12 +122,15 @@ export function createTextService(
         return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
       }
       const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
-      const strokes = {
-        ...(underline && { underline }),
-        ...(strike && { strike }),
-        ...(highlight && { highlight }),
-      };
-      const link = run.link && { link: target(run.link) };
+      // Redacted text keeps its width, but has a black bar and no strokes or link (adr/0216).
+      const strokes = redacted
+        ? { redacted, highlight: REDACTION }
+        : {
+            ...(underline && { underline }),
+            ...(strike && { strike }),
+            ...(highlight && { highlight }),
+          };
+      const link = !redacted && run.link && { link: target(run.link) };
       return { end: text.length, ...used, ...language, ...strokes, ...link };
     });
     // `auto` takes the direction of the first letter.

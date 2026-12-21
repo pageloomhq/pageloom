@@ -8,6 +8,8 @@ export interface Decorated {
   underline?: boolean;
   strike?: boolean;
   highlight?: Paint;
+  /** No glyph is drawn: a black bar stands in its place (adr/0216). */
+  redacted?: boolean;
 }
 
 export interface Strokes {

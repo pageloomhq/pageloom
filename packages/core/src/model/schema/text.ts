@@ -12,6 +12,7 @@ import {
   boolean,
   count,
   integer,
+  label,
   list,
   literal,
   nonEmpty,
@@ -54,7 +55,8 @@ const markProps = {
   ),
 };
 
-export const marks = object<Marks>()({}, markProps);
+// Redaction marks runs only: a named style would hide text that bookmarks and references show.
+export const marks = object<Marks>()({}, { ...markProps, redact: label });
 
 const breakKind = oneOfStrings('page', 'oddPage', 'evenPage', 'column');
 

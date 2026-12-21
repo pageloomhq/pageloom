@@ -259,6 +259,8 @@ export interface StreamInput {
   pdf?: Static<typeof PdfPost> | undefined;
   /** The language to show the template in (adr/0173). */
   language?: string | undefined;
+  /** Redaction labels to hide (adr/0216). */
+  redact?: readonly string[] | undefined;
   /** Where the PDF came from, for the archive (adr/0187). */
   source?: 'generate' | 'form' | 'html';
 }
@@ -275,6 +277,7 @@ async function streamPdf({
   request,
   pdf,
   language,
+  redact,
   source = 'generate',
 }: StreamInput): Promise<Response> {
   await assertActive(workspaceId);
@@ -323,6 +326,7 @@ async function streamPdf({
       pdfs: prepared.pdfs,
       onLaidOut: (document) => laidOut.resolve(document.pages.length),
       language,
+      redact,
     },
   );
   written.catch((error) => {
@@ -459,6 +463,7 @@ export const generateService = {
       request: { route: 'generate', templateId, version: version.number, body },
       pdf: body.pdf,
       language: body.language,
+      redact: body.redact,
     });
   },
 
