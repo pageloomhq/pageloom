@@ -38,6 +38,7 @@ import {
 } from '../lib/api';
 import { timeAgo } from '../lib/format';
 import { sessionQuery } from '../lib/queries';
+import { ProductAnalytics } from './admin-analytics';
 
 const failure = (error: unknown) =>
   error instanceof ApiError
@@ -618,6 +619,7 @@ function AdminPage() {
             <Alert variant="danger">{failure(found.error ?? people.error)}</Alert>
           )}
           {!q && <Reports onOpen={setOpen} />}
+          {!q && <ProductAnalytics />}
           {q && (
             <section aria-labelledby="hits-workspaces" className="grid gap-2">
               <h2 id="hits-workspaces" className="text-lg font-semibold">
