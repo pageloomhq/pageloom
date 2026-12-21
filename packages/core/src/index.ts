@@ -94,6 +94,7 @@ export {
   type OutlineBlock,
   templateOutline,
 } from './commands/outline';
+export { type PdfOutputArgs, setPdfOutput } from './commands/output';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
 export { redactionLabels, redactTemplate } from './commands/redaction';
 export {

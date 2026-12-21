@@ -86,4 +86,32 @@ describe('languages (adr/0173)', () => {
       writeDocument(sink, unnamed, data, { ...pdf, metadata: { title: 'Invoice' } }),
     ).rejects.toThrow('Missing: language.');
   });
+  test('the template can ask for PDF/UA and name its title (adr/0228)', async () => {
+    const subsetter = await Bun.file(
+      Bun.resolveSync('harfbuzzjs/dist/harfbuzz-subset.wasm', import.meta.dir),
+    ).bytes();
+    const write = async (tpl: TemplateDocument, extra: object = {}) => {
+      const chunks: Uint8Array[] = [];
+      await writeDocument(
+        (chunk) => void chunks.push(chunk.slice()),
+        tpl,
+        { total: '5' },
+        {
+          ...options,
+          subsetter,
+          ...extra,
+        },
+      );
+      return new TextDecoder('latin1').decode(Buffer.concat(chunks));
+    };
+    const accessible = { ...template(), title: 'Receipt', pdfUA: '1' as const };
+    const text = await write(accessible);
+    expect(text).toContain('<pdfuaid:part>1</pdfuaid:part>');
+    expect(text).toContain('Receipt');
+    // A request's own title wins; tagged: false leaves the template's switch out.
+    expect(await write(accessible, { metadata: { title: 'Paid' } })).toContain('Paid');
+    expect(await write(accessible, { tagged: false })).not.toContain('pdfuaid');
+    const { language: _, ...unnamed } = accessible;
+    await expect(write(unnamed)).rejects.toThrow('Missing: language.');
+  });
 });

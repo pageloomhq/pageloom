@@ -28,6 +28,8 @@ export const ERROR_CODES = {
   'lint.unsafe_link': 'A link must be #blockId, https, http, mailto or tel.',
   'lint.image_alt': 'An image has no alternative text, so screen readers skip it.',
   'lint.language': 'A language must be a BCP 47 tag, such as en or pt-BR.',
+  'lint.accessible_pdf':
+    'An accessible PDF needs the template language, or a data field that picks it.',
   'lint.unknown_translation': 'A translation names no paragraph or heading of the template.',
   'lint.footnote_place':
     'A footnote stands in the body of a section only, and never inside another.',

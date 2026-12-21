@@ -1847,5 +1847,11 @@
   "ed.popups.rubyHint": "टेक्स्ट के ऊपर छोटे अक्षरों में उच्चारण या टिप्पणी",
   "ed.popups.removeRuby": "रूबी हटाएँ",
   "ed.formatBar.ruby": "रूबी (टेक्स्ट के ऊपर उच्चारण)",
-  "ed.designTools.verticalText": "खड़ा टेक्स्ट (दाईं ओर से कॉलम)"
+  "ed.designTools.verticalText": "खड़ा टेक्स्ट (दाईं ओर से कॉलम)",
+  "ed.pdf.needsTitle": "फ़ाइल को सुलभ बनाने के लिए उसे एक शीर्षक दें।",
+  "ed.pdf.needsLanguage": "भाषाएँ टैब में टेम्पलेट की भाषा चुनें, वरना हर PDF अस्वीकार होगी।",
+  "ed.pdf.accessibleHint": "हर PDF PDF/UA-1 टैग वाली होती है, ताकि स्क्रीन रीडर उसे पढ़ सकें।",
+  "ed.pdf.pdfFile": "PDF फ़ाइल",
+  "ed.pdf.title": "शीर्षक",
+  "ed.pdf.accessible": "सुलभ PDF (PDF/UA)"
 }

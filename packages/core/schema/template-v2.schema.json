@@ -848,6 +848,14 @@
       "minLength": 1,
       "type": "string"
     },
+    "title": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "pdfUA": {
+      "const": "1",
+      "type": "string"
+    },
     "meta": {
       "type": "object",
       "default": {}
