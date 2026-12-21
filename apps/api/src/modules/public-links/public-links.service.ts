@@ -16,6 +16,7 @@ import {
 import { allows } from '../../auth/access';
 import { audit } from '../../common/audit';
 import { memberRole } from '../../common/guards/workspace-access';
+import { refused } from '../../common/metrics';
 import { suspensionOf } from '../../common/suspension';
 import { db } from '../../database/db';
 import { GenerateError } from '../generate/generate.schema';
@@ -238,6 +239,7 @@ export const publicLinksService = {
       const version = await versionOf(row);
       const invalid = dataErrors(version.template, data ?? null);
       if (invalid.length > 0) {
+        refused.inc({ code: 'DATA_INVALID' });
         throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
       }
       const [template, prepared] = await Promise.all([

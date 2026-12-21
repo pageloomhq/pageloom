@@ -19,6 +19,7 @@ import {
 } from 'temenos';
 import { decrypt, encrypt } from 'temenos/crypto';
 import { audit, diff } from '../../common/audit';
+import { webhookDeliveries } from '../../common/metrics';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import {
@@ -186,6 +187,8 @@ async function deliver({ workspaceId, deliveryId }: { workspaceId: string; deliv
     }
     const attempts = found.delivery.attempts + 1;
     const delays = retryDelays();
+    const willRetry = delays[attempts - 1] !== undefined;
+    webhookDeliveries.inc({ outcome: !error ? 'delivered' : willRetry ? 'retry' : 'failed' });
     if (!error) {
       await transaction(() =>
         db

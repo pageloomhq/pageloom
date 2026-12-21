@@ -27,6 +27,7 @@ const FOOT: [string, [string, string][]][] = [
       ['/templates', 'Template gallery'],
       ['/pricing', 'Pricing'],
       ['/self-hosting', 'Self-hosting'],
+      ['/status', 'Status'],
     ],
   ],
   [

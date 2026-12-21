@@ -13,6 +13,7 @@ import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark'
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
+import { pagesMade, refunds, refused, renderSeconds } from '../../common/metrics';
 import { assertActive } from '../../common/suspension';
 import { env } from '../../config/env';
 import { archiveDays, archiveService } from '../archive/archive.service';
@@ -66,6 +67,7 @@ export async function ready(template: unknown, data: unknown): Promise<ReadyRend
     return await prepareOne(template, data);
   } catch (error) {
     if (!(error instanceof HtmlProblems)) throw error;
+    refused.inc({ code: 'RENDER_FAILED' });
     throw GenerateError.RENDER_FAILED(error.message, { details: { errors: htmlErrors(error) } });
   }
 }
@@ -73,6 +75,7 @@ export async function ready(template: unknown, data: unknown): Promise<ReadyRend
 /** A render failure from before the first byte, as the API's 422 with every engine error. */
 function failed(error: unknown): never {
   if (error instanceof RenderError) {
+    refused.inc({ code: 'RENDER_FAILED' });
     throw GenerateError.RENDER_FAILED(error.errors[0]?.message, {
       details: { errors: error.errors },
     });
@@ -291,6 +294,7 @@ async function streamPdf({
   // A signed file is kept whole until it is signed: the signature covers every byte (adr/0177).
   const kept: Uint8Array[] = [];
   const now = new Date();
+  const started = performance.now();
   const written = renderVersion(
     async (chunk) => {
       if (whole) {
@@ -343,6 +347,16 @@ async function streamPdf({
     throw error;
   }
   const charge = { source: held.source, pages, ...about, test };
+  // Figures for /metrics (adr/0213): the render's time and pages when it finishes, a refund when not.
+  written.then(
+    () => {
+      renderSeconds.observe((performance.now() - started) / 1000, { kind: source });
+      pagesMade.inc({ kind: source, mode: test ? 'test' : 'live' }, pages);
+    },
+    () => {
+      if (held.charged) refunds.inc({ kind: source });
+    },
+  );
   const headers = {
     'content-type': 'application/pdf',
     'content-disposition': `attachment; filename="${safeFileName(fileName)}"`,
@@ -427,8 +441,10 @@ export const generateService = {
     const test = isTest();
     // Refused data is never rendered or billed.
     const invalid = dataErrors(version.template, body.data ?? null);
-    if (invalid.length > 0)
+    if (invalid.length > 0) {
+      refused.inc({ code: 'DATA_INVALID' });
       throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
+    }
     // Images become bytes, and an HTML template a v2 one, before anything is rendered or charged.
     const prepared = await ready(version.template, body.data ?? null);
     return streamPdf({

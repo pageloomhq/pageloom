@@ -52,6 +52,8 @@ export const app = createApp({
   // guard on every such route, checks membership before anything else runs.
   tenant: tenantFromPath('/v1/workspaces'),
   security: { rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' } },
+  // Prometheus figures (adr/0213); scrapers send METRICS_TOKEN as a bearer token.
+  ops: { metrics: true },
 })
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))

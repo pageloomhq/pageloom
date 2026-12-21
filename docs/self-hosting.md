@@ -113,6 +113,14 @@ Put the licence text in `LICENCE` (or mount it and set `LICENCE_FILE`) and resta
 state at `GET /v1/admin/licence`; `GET /v1/admin/usage-report?month=YYYY-MM` gives the counts to
 send us each month. 30 days after a licence ends, templates turn read-only; generation goes on.
 
+## Monitoring
+
+The api and the worker serve Prometheus figures at `/metrics` (set `METRICS_TOKEN` and scrape with
+it as a bearer token): requests, the database, job queues, and Pageloom's own pages, render times,
+refusals, refunds and webhook deliveries. Load `ops/prometheus/pageloom-alerts.yml` and temenos's
+rules (`node_modules/temenos/ops/prometheus/temenos-alerts.yml`); each alert links a runbook in
+`docs/runbooks/`. Import `node_modules/temenos/ops/grafana/temenos.json` for a dashboard.
+
 ## Troubleshooting
 
 - **`migrate` fails:** check `POSTGRES_PASSWORD` matches the one the database volume was made with;
