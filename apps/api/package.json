@@ -22,6 +22,7 @@
     "@pageloom/display-list": "workspace:*",
     "@pageloom/engine": "workspace:*",
     "@pageloom/net": "workspace:*",
+    "@pageloom/pricing": "workspace:*",
     "@pageloom/pdf": "workspace:*",
     "@pageloom/plugins": "workspace:*",
     "@pageloom/print": "workspace:*",
