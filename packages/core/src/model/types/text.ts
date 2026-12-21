@@ -63,7 +63,14 @@ export type ParagraphFormat = {
   hyphenate?: boolean;
   direction?: 'ltr' | 'rtl' | 'auto';
   list?: ListStyle;
+  /**
+   * The first letter set large, down `lines` lines, with the text beside it (adr/0218). `gap` is
+   * the room after it in points, default 4.
+   */
+  dropCap?: DropCap;
 };
+
+export type DropCap = { lines: number; gap?: number };
 
 export type ParagraphStyle = ParagraphFormat & FlowOptions;
 

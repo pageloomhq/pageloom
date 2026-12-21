@@ -1,4 +1,5 @@
 import type {
+  DropCap,
   ListStyle,
   Marks,
   ParagraphFormat,
@@ -85,6 +86,8 @@ const listStyle = object<ListStyle>()(
   { format: string, start: integer(0), restart: boolean },
 );
 
+const dropCap = object<DropCap>()({ lines: integer(2, 6) }, { gap: pt });
+
 const paragraphProps = {
   align: oneOfStrings('start', 'center', 'end', 'justify'),
   lineHeight: positive,
@@ -101,6 +104,7 @@ const paragraphProps = {
   hyphenate: boolean,
   direction: oneOfStrings('ltr', 'rtl', 'auto'),
   list: listStyle,
+  dropCap,
 };
 
 export const paragraphFormat = object<ParagraphFormat>()({}, paragraphProps);

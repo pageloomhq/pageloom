@@ -281,6 +281,7 @@ function pStyle(w: Writer, block: Block): string | undefined {
 }
 
 function paragraphXml(w: Writer, block: TextBlock, extra = ''): string {
+  if (block.paragraph?.dropCap) w.warn(block.id, 'A drop cap is written as ordinary text.');
   const style = pStyle(w, block);
   const props = [
     style && `<w:pStyle w:val="${style}"/>`,

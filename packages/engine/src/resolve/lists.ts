@@ -90,6 +90,9 @@ function withMarker(block: Block, list: ListStyle, marker: string): Block {
   if (indent.firstLine !== undefined || indent.hanging !== undefined) {
     throw renderError('render.unsupported', `${block.id}.paragraph.indent`, 'A list sets its own.');
   }
+  if (rest.dropCap !== undefined) {
+    throw renderError('render.unsupported', `${block.id}.paragraph.dropCap`, 'Not in a list.');
+  }
   const start = LEVEL_INDENT * (list.level + 1) + (indent.start ?? 0);
   return {
     ...block,

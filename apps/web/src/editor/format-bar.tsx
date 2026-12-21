@@ -31,6 +31,7 @@ import {
   AlignRight,
   Baseline,
   Bold,
+  CaseUpper,
   Check,
   ChevronDown,
   EyeOff,
@@ -676,6 +677,16 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         </Tool>
       ))}
       <SpacingMenu paragraph={paragraph} disabled={disabled} />
+      <Tool
+        label={t('ed.formatBar.dropCap', 'Drop cap')}
+        pressed={paragraph.dropCap !== undefined}
+        onPress={() =>
+          setParagraph({ dropCap: paragraph.dropCap === undefined ? { lines: 3 } : null })
+        }
+        disabled={disabled || list !== undefined}
+      >
+        <CaseUpper />
+      </Tool>
       <Divider />
       <Tool
         label={t('ed.formatBar.bulletedList', 'Bulleted list')}

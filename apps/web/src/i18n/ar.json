@@ -1653,5 +1653,6 @@
   "ed.formatBar.notRedacted": "غير محجوب",
   "fill.theWordFileIsDownloaded": "تم تنزيل ملف Word.",
   "fill.makingTheWordFile": "جارٍ إنشاء ملف Word…",
-  "fill.createWordFile": "ملف Word"
+  "fill.createWordFile": "ملف Word",
+  "ed.formatBar.dropCap": "حرف استهلالي"
 }

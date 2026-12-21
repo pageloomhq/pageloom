@@ -43,6 +43,8 @@ export interface ParagraphStyle {
   firstIndent?: number;
   /** By default no stops are given and the lines start where the box does. */
   tabs?: TabSettings;
+  /** The first `lines` lines are `width` narrower, for a drop cap beside them (adr/0218). */
+  hang?: { lines: number; width: number };
   /**
    * Parts of the text with their own settings, in order, each from the end of the one before. The
    * settings above are those of the paragraph: its first font counts for the height of every line.
@@ -476,7 +478,7 @@ function split(text: string): [from: number, to: number][] {
 
 export function createParagraph(text: string, settings: ParagraphStyle): Paragraph {
   const { fonts, size, direction = 'ltr', lang, spans: parts } = settings;
-  const { justify = false, firstIndent = 0, tabs = { stops: [], origin: 0 } } = settings;
+  const { justify = false, firstIndent = 0, tabs = { stops: [], origin: 0 }, hang } = settings;
   const { hyphenate = false } = settings;
   if (direction === 'rtl' && text.includes('\t')) {
     throw new TextError('tabs in right-to-left text are not supported yet');
@@ -1046,7 +1048,9 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     let y = 0;
     for (const segment of segments) {
       // The width of the line that comes next.
-      const room = () => (found.length === 0 ? width - firstIndent : width);
+      const room = () =>
+        (found.length === 0 ? width - firstIndent : width) -
+        (hang && found.length < hang.lines ? hang.width : 0);
       const add = (from: number, to: number, full: boolean) => {
         const { origin } = segment;
         const size = lineSize(segment, from, to);
@@ -1214,6 +1218,11 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
                 map?.ends.push(pen);
               }
               return drawn.runs;
+            }
+            if (inline && inline.image === undefined) {
+              // A place holder, such as the letter a drop cap draws (adr/0218): nothing drawn here.
+              pen += placed.width;
+              return [];
             }
             if (inline?.image !== undefined) {
               // Drawn as a picture, so that no glyph is written for it.
