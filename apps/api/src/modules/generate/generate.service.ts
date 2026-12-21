@@ -10,7 +10,7 @@ import { checkSigner, invoiceLevelOf, type PdfSignature, signPdf } from '@pagelo
 import type { RenderOutput } from '@pageloom/worker/render';
 import { docxVersion, layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark';
-import { type Static, withTenant } from 'temenos';
+import { logger, type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
 import { pagesMade, refunds, refused, renderSeconds } from '../../common/metrics';
@@ -18,7 +18,7 @@ import { assertActive } from '../../common/suspension';
 import { env } from '../../config/env';
 import { archiveDays, archiveService } from '../archive/archive.service';
 import { assetsService } from '../assets/assets.service';
-import { creditsService } from '../credits/credits.service';
+import { creditsService, refundSoon } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {
   type DocxBody,
@@ -402,22 +402,22 @@ async function streamPdf({
             now,
           }),
         ).catch((error) => {
-          console.error('generate: archiving failed', error);
+          logger.error('generate: archiving failed', { error: messageOf(error) });
           throw GenerateError.ARCHIVE_FAILED();
         });
       }
     } catch (error) {
       writer.abort(error).catch(() => {});
       // Not made: the credits go back, and an engine error is the usual 422.
-      if (held.charged) {
-        await withTenant(workspaceId, () => creditsService.refund(held.source)).catch((e) =>
-          console.error('generate: refunding failed', e),
-        );
-      }
+      if (held.charged) await withTenant(workspaceId, () => refundSoon(held.source));
       if (error instanceof RenderError) return failed(error);
       throw error;
     }
-    await withTenant(workspaceId, () => creditsService.record(charge, { debit: false }));
+    // The credits were taken by the hold; usage is the record of it, and its failure does not keep
+    // a made and paid-for PDF from its caller.
+    await withTenant(workspaceId, () => creditsService.record(charge, { debit: false })).catch(
+      (error) => logger.error('generate: recording usage failed', { error: messageOf(error) }),
+    );
     return new Response(signed, { headers });
   }
   written
@@ -428,12 +428,11 @@ async function streamPdf({
           withTenant(workspaceId, () => creditsService.record(charge, { debit: false })),
         ]),
       // Not finished (an engine error): the credits go back.
-      () =>
-        held.charged
-          ? withTenant(workspaceId, () => creditsService.refund(held.source))
-          : undefined,
+      () => (held.charged ? withTenant(workspaceId, () => refundSoon(held.source)) : undefined),
     )
-    .catch((error) => console.error('generate: recording the outcome failed', error));
+    .catch((error) =>
+      logger.error('generate: recording the outcome failed', { error: messageOf(error) }),
+    );
   return new Response(readable, { headers });
 }
 
@@ -600,3 +599,5 @@ export const generateService = {
     }
   },
 };
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -3,7 +3,15 @@
 // ledger's unique (kind, source) makes a second charge of the same thing impossible.
 import { creditLedger, organization, usageEvent, workspaceSettings } from '@pageloom/db';
 import { and, desc, eq, like, sql } from 'drizzle-orm';
-import { NotFoundException, type Static, transaction, withTenant } from 'temenos';
+import {
+  job,
+  logger,
+  NotFoundException,
+  queue,
+  type Static,
+  transaction,
+  withTenant,
+} from 'temenos';
 import { audit } from '../../common/audit';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
@@ -283,3 +291,36 @@ export const creditsService = {
     );
   },
 };
+
+/**
+ * Gives a held debit back from a background job, tried again until it works: a refund that failed
+ * in the request (the database was busy) must not leave someone paying for a PDF they never got.
+ * Runs in the workspace that added it; a refund done twice changes nothing.
+ */
+export const refundJob = job(
+  'refund-credits',
+  async ({ source }: { source: string }) => {
+    await creditsService.refund(source);
+  },
+  { retry: { attempts: 10, backoff: 'exponential', delay: 30 } },
+);
+
+/**
+ * Refunds now, or, when that fails, from `refundJob`. Call inside the workspace. Never throws: the
+ * caller is already answering with the original failure.
+ */
+export async function refundSoon(source: string): Promise<void> {
+  try {
+    await creditsService.refund(source);
+    return;
+  } catch (error) {
+    logger.warn('refund failed; queued to try again', { source, error: messageOf(error) });
+  }
+  try {
+    await queue.add(refundJob, { source }, { key: `refund:${source}` });
+  } catch (error) {
+    logger.error('refund could not be queued', { source, error: messageOf(error) });
+  }
+}
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

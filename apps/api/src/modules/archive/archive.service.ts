@@ -2,10 +2,11 @@
 // (or ZIP of PDFs) it generates live, with what made it: template, version, source, the caller's
 // reference, size, pages and SHA-256, never the data. Owners and admins list, download and delete
 // them; downloads and deletions are audited. A daily cron deletes those past their retention.
-import { archivedDocument, organization, template, workspaceSettings } from '@pageloom/db';
+import { archivedDocument, template, workspaceSettings } from '@pageloom/db';
 import { and, desc, eq, gte, lt, lte, type SQL } from 'drizzle-orm';
-import { cron, type Static, storage, transaction, withTenant } from 'temenos';
+import { cron, type Static, storage, transaction } from 'temenos';
 import { audit } from '../../common/audit';
+import { eachWorkspace } from '../../common/each-workspace';
 import { db } from '../../database/db';
 import {
   type ArchivedDocument,
@@ -175,21 +176,27 @@ export const archiveService = {
 
   /** Deletes documents past their retention in every workspace; returns how many. */
   async sweep(now = new Date()): Promise<number> {
-    const workspaces = await db.select({ id: organization.id }).from(organization);
-    let gone = 0;
-    for (const { id } of workspaces) {
-      const rows = await withTenant(id, () =>
-        transaction(() =>
-          db
-            .delete(archivedDocument)
-            .where(lt(archivedDocument.expiresAt, now))
-            .returning({ id: archivedDocument.id, fileKey: archivedDocument.fileKey }),
-        ),
+    return eachWorkspace('archive-sweep', async () => {
+      const rows = await transaction(() =>
+        db
+          .select({ id: archivedDocument.id, fileKey: archivedDocument.fileKey })
+          .from(archivedDocument)
+          .where(lt(archivedDocument.expiresAt, now)),
       );
-      for (const row of rows) await storage.delete(row.fileKey).catch(() => {});
-      gone += rows.length;
-    }
-    return gone;
+      let gone = 0;
+      for (const row of rows) {
+        // The file first: a row is only deleted once its file is, so no file is left behind
+        // unlisted. A file that cannot be deleted now is tried again tomorrow.
+        try {
+          await storage.delete(row.fileKey);
+        } catch {
+          continue;
+        }
+        await transaction(() => db.delete(archivedDocument).where(eq(archivedDocument.id, row.id)));
+        gone += 1;
+      }
+      return gone;
+    });
   },
 };
 

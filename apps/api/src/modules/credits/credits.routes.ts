@@ -1,7 +1,7 @@
 import { routes, t, withTenant } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
 import { Credits, CreditsError, Grant, UsageEntry } from './credits.schema';
-import { creditsService } from './credits.service';
+import { creditsService, refundJob } from './credits.service';
 
 const read = workspaceAccess();
 
@@ -9,6 +9,7 @@ export const creditsRoutes = routes('/v1/workspaces/:workspaceId', {
   tag: 'Credits',
   errors: CreditsError,
 })
+  .use(refundJob)
   .get('/credits', () => creditsService.overview(), {
     params: t.Object({ workspaceId: t.String() }),
     guard: read,

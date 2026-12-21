@@ -60,6 +60,8 @@ export const generationJob = pgTable(
   (t) => [
     index('generation_job_tenant_idx').on(t.tenantId, t.createdAt),
     index('generation_job_template_idx').on(t.templateId),
+    // Open jobs (credit reservations, sweeps) are found by status.
+    index('generation_job_status_idx').on(t.tenantId, t.status, t.createdAt),
     tenantPolicy(),
   ],
 ).enableRLS();

@@ -10,7 +10,12 @@ import {
   NewEndpoint,
   WebhookError,
 } from './webhooks.schema';
-import { deliverWebhook, webhookListeners, webhooksService } from './webhooks.service';
+import {
+  deliverWebhook,
+  requeueDeliveriesCron,
+  webhookListeners,
+  webhooksService,
+} from './webhooks.service';
 
 // Webhooks send workspace events out, so they are set up by owners and admins.
 const manage = workspaceAccess({ workspace: ['update'] }, { key: 'webhooks' });
@@ -22,6 +27,7 @@ export const webhooksRoutes = routes('/v1/workspaces/:workspaceId/webhooks', {
 })
   .use(deliverWebhook)
   .use(webhookListeners)
+  .use(requeueDeliveriesCron)
   .post('/', ({ body, user }) => webhooksService.create(user.id, body), {
     params,
     body: NewEndpoint,

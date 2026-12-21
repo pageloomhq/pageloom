@@ -1,13 +1,14 @@
 // Scheduled generation (build item 5.2, adr/0168): a bulk job started on a cron schedule from kept
 // records or a data link. A minutely cron claims each due schedule (moving its next run first, so
 // a run is never started twice) and starts the job as the schedule's maker would.
-import { organization, schedule } from '@pageloom/db';
+import { schedule } from '@pageloom/db';
 import { checkUrl } from '@pageloom/net';
 import { and, asc, eq, isNotNull, lte } from 'drizzle-orm';
-import { cron, logger, type Static, transaction, withTenant } from 'temenos';
+import { cron, logger, type Static, transaction } from 'temenos';
 import { decrypt, encrypt } from 'temenos/crypto';
 import { audit, diff } from '../../common/audit';
 import { CronError, checkTimeZone, nextRun, parseCron } from '../../common/cron';
+import { eachWorkspace } from '../../common/each-workspace';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { connectorsService, linkRecords } from '../connectors/connectors.service';
@@ -321,45 +322,40 @@ export const schedulesService = {
 
   /** Starts every due schedule of every workspace. Each is claimed before it runs. */
   async runDue(now = new Date()): Promise<number> {
-    const workspaces = await db.select({ id: organization.id }).from(organization);
-    let started = 0;
-    for (const { id: workspaceId } of workspaces) {
-      await withTenant(workspaceId, async () => {
-        const due = await transaction(() =>
-          db
-            .select()
-            .from(schedule)
-            .where(
-              and(
-                eq(schedule.enabled, true),
-                isNotNull(schedule.nextRunAt),
-                lte(schedule.nextRunAt, now),
-              ),
+    return eachWorkspace('run-schedules', async (workspaceId) => {
+      let started = 0;
+      const due = await transaction(() =>
+        db
+          .select()
+          .from(schedule)
+          .where(
+            and(
+              eq(schedule.enabled, true),
+              isNotNull(schedule.nextRunAt),
+              lte(schedule.nextRunAt, now),
             ),
-        );
-        for (const found of due) {
-          let next: Date | null = null;
-          try {
-            next = nextRun(parseCron(found.cron), found.timeZone, now);
-          } catch {
-            next = null;
-          }
-          // Moving the next run is the claim: another worker's update finds nothing to change.
-          const claimed = await transaction(() =>
-            db
-              .update(schedule)
-              .set({ nextRunAt: next })
-              .where(
-                and(eq(schedule.id, found.id), eq(schedule.nextRunAt, found.nextRunAt as Date)),
-              )
-              .returning({ id: schedule.id }),
-          );
-          if (claimed.length === 0) continue;
-          if (await run(workspaceId, found, now)) started += 1;
+          ),
+      );
+      for (const found of due) {
+        let next: Date | null = null;
+        try {
+          next = nextRun(parseCron(found.cron), found.timeZone, now);
+        } catch {
+          next = null;
         }
-      });
-    }
-    return started;
+        // Moving the next run is the claim: another worker's update finds nothing to change.
+        const claimed = await transaction(() =>
+          db
+            .update(schedule)
+            .set({ nextRunAt: next })
+            .where(and(eq(schedule.id, found.id), eq(schedule.nextRunAt, found.nextRunAt as Date)))
+            .returning({ id: schedule.id }),
+        );
+        if (claimed.length === 0) continue;
+        if (await run(workspaceId, found, now)) started += 1;
+      }
+      return started;
+    });
   },
 };
 

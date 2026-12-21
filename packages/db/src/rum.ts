@@ -22,5 +22,9 @@ export const rumMetric = pgTable(
     release: text('release').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, precision: 3 }).notNull().defaultNow(),
   },
-  (t) => [index('rum_metric_name_idx').on(t.name, t.createdAt)],
+  (t) => [
+    index('rum_metric_name_idx').on(t.name, t.createdAt),
+    // The daily cleanup deletes by age alone.
+    index('rum_metric_created_idx').on(t.createdAt),
+  ],
 );

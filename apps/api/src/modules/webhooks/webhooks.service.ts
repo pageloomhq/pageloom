@@ -3,8 +3,9 @@
 
 import { webhookDelivery, webhookEndpoint, webhookEvent } from '@pageloom/db';
 import { checkUrl, SafeFetchError, safeFetch } from '@pageloom/net';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNull, lt, or } from 'drizzle-orm';
 import {
+  cron,
   currentTenant,
   emit,
   event,
@@ -19,6 +20,7 @@ import {
 } from 'temenos';
 import { decrypt, encrypt } from 'temenos/crypto';
 import { audit, diff } from '../../common/audit';
+import { eachWorkspace } from '../../common/each-workspace';
 import { webhookDeliveries } from '../../common/metrics';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
@@ -259,6 +261,51 @@ async function deliver({ workspaceId, deliveryId }: { workspaceId: string; deliv
 
 /** One attempt of a delivery; its own schedule handles retries, so the queue does not retry it. */
 export const deliverWebhook = job('deliver-webhook', deliver, { retry: { attempts: 1 } });
+
+/** A pending delivery this late was lost on its way to the queue (a restart, Redis away). */
+export const LOST_AFTER_MS = 5 * 60 * 1000;
+
+/**
+ * Adds the deliveries that should have been tried by now back to the queue: never started (the
+ * process stopped between commit and queueing) or a retry whose delayed job is gone. Keyed by the
+ * delivery and its attempt, so a sweep while one is still queued adds nothing.
+ */
+export async function requeueLostDeliveries(now = new Date()): Promise<number> {
+  const late = new Date(now.getTime() - LOST_AFTER_MS);
+  return eachWorkspace('requeue-webhook-deliveries', async (workspaceId) => {
+    const lost = await transaction(() =>
+      db
+        .select({ id: webhookDelivery.id, attempts: webhookDelivery.attempts })
+        .from(webhookDelivery)
+        .where(
+          and(
+            eq(webhookDelivery.status, 'pending'),
+            or(
+              lt(webhookDelivery.nextAttemptAt, late),
+              and(isNull(webhookDelivery.nextAttemptAt), lt(webhookDelivery.createdAt, late)),
+            ),
+          ),
+        )
+        .limit(1000),
+    );
+    for (const row of lost) {
+      await queue.add(
+        deliverWebhook,
+        { workspaceId, deliveryId: row.id },
+        { key: `webhook-sweep:${row.id}:${row.attempts}` },
+      );
+    }
+    return lost.length;
+  });
+}
+
+export const requeueDeliveriesCron = cron(
+  'requeue-webhook-deliveries',
+  '*/5 * * * *',
+  async function requeueDeliveries() {
+    await requeueLostDeliveries();
+  },
+);
 
 /** Starts the deliveries an `emitWebhook` wrote, after their transaction committed. */
 export const webhookListeners = on(DeliveriesQueued, async function queueDeliveries(payload) {
