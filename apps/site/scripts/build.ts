@@ -1,6 +1,6 @@
 // Builds the marketing site, with the docs under docs/ and the gallery's sample PDFs, into
 // apps/site/dist: `bun run --cwd apps/site build`. Nothing is published.
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { JsonValue } from '@pageloom/core';
 import { ALIASES, PAGES, REPO_URL } from '@pageloom/docs/pages';
@@ -11,6 +11,7 @@ import { layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { ARTICLES } from '../src/articles';
 import { galleryLayouts } from '../src/gallery';
 import { buildMarketing } from '../src/site';
+import { parseIncident } from '../src/status';
 
 const root = join(import.meta.dir, '../../..');
 const out = join(import.meta.dir, '../dist');
@@ -56,10 +57,26 @@ const site = buildMarketing({
     ARTICLES.map(async (a) => ({ ...a, markdown: await readFile(join(root, a.file), 'utf8') })),
   ),
   llmsTxt: await readFile(join(root, 'docs/launch/llms.txt'), 'utf8'),
+  incidents: await Promise.all(
+    (await readdir(join(root, 'ops/status/incidents')))
+      .filter((name) => name.endsWith('.md'))
+      .map(async (name) =>
+        parseIncident(
+          name.replace(/\.md$/, ''),
+          await readFile(join(root, 'ops/status/incidents', name), 'utf8'),
+        ),
+      ),
+  ),
   external,
 });
 if (site.problems.length) throw new Error(`site links:\n${site.problems.join('\n')}`);
 for (const [path, text] of site.files) files.set(path, text);
+
+// `--status <file>`: a status.json from scripts/status-probe.ts to serve next to the page.
+const statusAt = process.argv.indexOf('--status');
+if (statusAt > 0) {
+  files.set('status/status.json', await readFile(process.argv[statusAt + 1] as string, 'utf8'));
+}
 
 await rm(out, { recursive: true, force: true });
 for (const [path, data] of files) {

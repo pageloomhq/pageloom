@@ -1,0 +1,54 @@
+# Prometheus alert rules for Pageloom's own figures (build item 6.5, adr/0213). Load them next to
+# temenos's rules (node_modules/temenos/ops/prometheus/temenos-alerts.yml), which cover requests,
+# the database, job queues, memory and restarts. Every alert links its runbook in docs/runbooks.
+# Thresholds are starting points: tune them to real traffic before they page anyone.
+groups:
+  - name: pageloom
+    rules:
+      - alert: PageloomRefundsHigh
+        expr: |
+          sum(rate(pageloom_refunds_total[10m]))
+            / sum(rate(pageloom_render_seconds_count[10m])) > 0.05
+          and sum(rate(pageloom_render_seconds_count[10m])) > 0.05
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "Over 5% of charged PDFs are not finished"
+          description: "{{ $value | humanizePercentage }} of renders gave their credits back over 10 minutes: the engine, storage or the archive fails after layout."
+          runbook_url: docs/runbooks/refunds-high.md
+
+      - alert: PageloomRenderSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le, kind) (rate(pageloom_render_seconds_bucket[10m]))) > 10
+          and sum by (kind) (rate(pageloom_render_seconds_count[10m])) > 0.05
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "{{ $labels.kind }}: p95 render time over 10 s"
+          description: "95% of {{ $labels.kind }} renders take up to {{ $value | humanizeDuration }}."
+          runbook_url: docs/runbooks/render-slow.md
+
+      - alert: PageloomRenderFailures
+        expr: sum(increase(pageloom_refused_total{code="RENDER_FAILED"}[15m])) > 50
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Many documents cannot be laid out"
+          description: "{{ $value }} requests were refused with RENDER_FAILED in 15 minutes. Usually one customer's template or data; after a release, maybe the engine."
+          runbook_url: docs/runbooks/render-failures.md
+
+      - alert: PageloomWebhooksFailing
+        expr: |
+          sum(rate(pageloom_webhook_deliveries_total{outcome!="delivered"}[15m]))
+            / sum(rate(pageloom_webhook_deliveries_total[15m])) > 0.2
+          and sum(rate(pageloom_webhook_deliveries_total[15m])) > 0.02
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Over 20% of webhook deliveries fail"
+          description: "{{ $value | humanizePercentage }} of webhook attempts were not answered with a 2xx. One endpoint failing pauses itself; many at once points at us."
+          runbook_url: docs/runbooks/webhooks-failing.md

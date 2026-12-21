@@ -28,6 +28,7 @@ import { isTest, pinned } from '../../common/api-key';
 import { audit } from '../../common/audit';
 import { limit } from '../../common/entitlements';
 import { HtmlProblems, isHtmlDocument, prepareOne } from '../../common/html';
+import { pagesMade, refused } from '../../common/metrics';
 import { prepareRender } from '../../common/prepare';
 import { assertActive, suspensionOf } from '../../common/suspension';
 import { env } from '../../config/env';
@@ -262,6 +263,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
             },
             { debit: true },
           );
+          pagesMade.inc({ kind: 'job', mode: row.test ? 'test' : 'live' }, result.pages);
           await emitWebhook('job.succeeded', {
             jobId,
             templateId: row.templateId,
@@ -423,6 +425,7 @@ export const jobsService = {
       }
     }
     if (invalid.length > 0) {
+      refused.inc({ code: 'DATA_INVALID' });
       throw GenerateError.DATA_INVALID(undefined, {
         details: { errors: invalid.slice(0, MOST_DATA_ERRORS) },
       });

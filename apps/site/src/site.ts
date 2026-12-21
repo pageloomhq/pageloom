@@ -6,12 +6,14 @@ import { type GalleryLayout, galleryIndex, galleryPage } from './gallery';
 import { homePage } from './home';
 import { internalLinks, renderPage, type SitePage } from './layout';
 import { pricingPage } from './pricing';
+import { type Incident, STATUS_JS, statusPage } from './status';
 
 export interface MarketingInput {
   layouts: GalleryLayout[];
   /** Comparison and use-case pages in Markdown, by site path. */
   articles: { path: string; file: string; markdown: string; description: string }[];
   llmsTxt: string;
+  incidents: Incident[];
   /** Paths that other builds put in the same folder (the docs, sample PDFs), for the link checker. */
   external: ReadonlySet<string>;
 }
@@ -20,7 +22,12 @@ export function buildMarketing(input: MarketingInput): {
   files: Map<string, string>;
   problems: string[];
 } {
-  const pages: SitePage[] = [homePage(), pricingPage(), galleryIndex(input.layouts)];
+  const pages: SitePage[] = [
+    homePage(),
+    pricingPage(),
+    galleryIndex(input.layouts),
+    statusPage(input.incidents),
+  ];
   for (const l of input.layouts) pages.push(galleryPage(l));
   for (const a of input.articles) {
     const r = renderMarkdown(a.markdown, { link: (href) => articleLink(a.file, href) });
@@ -55,6 +62,7 @@ export function buildMarketing(input: MarketingInput): {
   );
   files.set('site.css', SITE_CSS);
   files.set('pricing.js', SITE_JS);
+  files.set('status.js', STATUS_JS);
   files.set('llms.txt', input.llmsTxt);
   files.set('robots.txt', 'User-agent: *\nAllow: /\n');
   return { files, problems };
