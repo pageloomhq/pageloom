@@ -27,10 +27,10 @@ const read = workspaceAccess();
 const write = workspaceAccess({ content: ['write'] }, { key: 'templates' });
 const release = workspaceAccess({ content: ['release'] }, { key: 'release' });
 /** Staging is an editor's to change; production needs `release` (owners and admins). */
-// A guard sees the path as sent, before validation: anything but production takes `write`, and a
-// made-up environment is refused by validation afterwards.
+// A guard sees the path as sent, before validation (which trims and decodes it): only an exact
+// `staging` takes `write`; anything else needs `release`, and a made-up environment is then refused.
 const deployTo: RouteGuard = (context) =>
-  (context.params.environment === 'production' ? release : write)(context);
+  (context.params.environment === 'staging' ? write : release)(context);
 
 export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   tag: 'Templates',

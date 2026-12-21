@@ -154,6 +154,10 @@ describe.skipIf(!hasDatabase)('templates', () => {
       who.call(`${path}/environments/${environment}`, { method: 'PUT', body: { version } });
     expect((await deploy(editor, 'staging', 2)).status).toBe(200);
     expect((await deploy(editor, 'production', 2)).status).toBe(403);
+    // Spellings the guard and validation could read differently are production too.
+    for (const odd of ['production%20', '%20production', 'Production', 'productio%6E']) {
+      expect((await deploy(editor, odd, 2)).status).toBe(403);
+    }
     expect((await deploy(owner, 'production', 1)).status).toBe(200);
     expect((await deploy(owner, 'production', 3)).status).toBe(200);
     expect((await deploy(owner, 'production', 9)).status).toBe(404);

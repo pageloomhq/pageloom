@@ -101,6 +101,16 @@ describe.skipIf(!hasDatabase)('live co-editing', () => {
       kind: 'awareness',
     });
 
+    // A member removed while connected changes nothing more.
+    const removed = await ann.call('/api/auth/organization/remove-member', {
+      body: { memberIdOrEmail: ben.email, organizationId: ann.workspaceId },
+    });
+    expect(removed.status).toBe(200);
+    b.send({ kind: 'update', data: 'AQID' });
+    expect(await nextOf(b, (f) => 'error' in f)).toMatchObject({
+      error: { code: 'LIVE_READ_ONLY' },
+    });
+
     // Not a member: refused before the socket opens.
     await expect(
       connect({ ...eve, workspaceId: ann.workspaceId }, live(ann, one)),
