@@ -53,7 +53,7 @@ const run = (text: string, size = 10): GlyphRun => {
   return {
     fontId: 'f',
     size,
-    color: '#000000',
+    color: { kind: 'solid', color: [0, 0, 0] },
     text,
     glyphs: new Uint16Array(chars.length).fill(1),
     x: new Float32Array(chars.map((_, i) => i * size)),
