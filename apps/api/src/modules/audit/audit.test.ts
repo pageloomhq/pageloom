@@ -30,6 +30,8 @@ const AUDITED: Record<string, string> = {
   'PUT /v1/workspaces/:workspaceId/fonts/brand': 'font.brand_changed',
   'PUT /v1/workspaces/:workspaceId/design-check': 'workspace.design_check_changed',
   'POST /v1/workspaces/:workspaceId/embed-sessions': 'embed_session.created',
+  // Relays co-editing frames; the draft is saved (and audited) through PUT .../draft.
+  'WS /v1/workspaces/:workspaceId/templates/:templateId/live': 'none: live co-editing relay',
   'DELETE /v1/workspaces/:workspaceId/embed-sessions/:sessionId': 'embed_session.revoked',
   // A dry run: lints and lays the draft out, changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/check': 'none: design check',

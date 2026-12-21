@@ -34,6 +34,7 @@ import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
+import { liveSocket } from './modules/live/live.routes';
 import { pdfToolsRoutes } from './modules/pdf-tools/pdf-tools.routes';
 import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/public-links.routes';
 import { regressionRoutes } from './modules/regression/regression.routes';
@@ -107,7 +108,8 @@ export const app = createApp({
   .use(commentsRoutes)
   .use(suggestionsRoutes)
   .use(approvalsRoutes)
-  .use(archiveRoutes);
+  .use(archiveRoutes)
+  .use(liveSocket);
 
 // The type the frontend imports for a typed client.
 export type App = typeof app;

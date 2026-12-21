@@ -1677,5 +1677,7 @@
   "ed.images.noWrap": "लपेटें नहीं",
   "ed.images.wrapLeft": "चित्र बाईं ओर",
   "ed.images.wrapRight": "चित्र दाईं ओर",
-  "ed.images.wrapHelp": "इसके बाद के अनुच्छेद इसके बगल में लपेटे जाते हैं, और इसी पेज पर रहते हैं।"
+  "ed.images.wrapHelp": "इसके बाद के अनुच्छेद इसके बगल में लपेटे जाते हैं, और इसी पेज पर रहते हैं।",
+  "ed.editor.editingNow": "{count} लोग संपादन कर रहे हैं",
+  "ed.editor.you": "आप"
 }
