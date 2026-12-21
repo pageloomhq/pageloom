@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import type { JsonValue } from '@pageloom/core';
+import { templateToDocx } from '@pageloom/docx';
 import {
   createFontCache,
   createLayoutCache,
@@ -228,4 +229,29 @@ export async function editFiles(
     subsetter,
   });
   return { pages, bytes: new Uint8Array(await new Blob(chunks).arrayBuffer()) };
+}
+
+/** The version filled with data as a Word file (adr/0217); laid out once for sizes and pages. */
+export async function docxVersion({
+  template,
+  data,
+  profile,
+  now,
+  images,
+  fonts,
+  pdfs,
+  language,
+  redact,
+  title,
+}: Omit<RenderRequest, 'maxPages' | 'onLaidOut' | 'output'> & { title?: string }) {
+  const { subsetter: _, ...shared } = await renderResources();
+  return templateToDocx(template, data, {
+    ...shared,
+    resources: await withOwn(shared.resources, images, fonts, pdfs),
+    profile,
+    now,
+    ...(language !== undefined && { language }),
+    ...(redact !== undefined && { redact }),
+    ...(title !== undefined && { title }),
+  });
 }

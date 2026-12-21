@@ -1,0 +1,19 @@
+{
+  "name": "@pageloom/docx",
+  "description": "Word (.docx) export of a template filled with data (adr/0217)",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests"
+  },
+  "dependencies": {
+    "@pageloom/core": "workspace:*",
+    "@pageloom/engine": "workspace:*",
+    "@pageloom/plugins": "workspace:*",
+    "fflate": "0.8.3"
+  }
+}

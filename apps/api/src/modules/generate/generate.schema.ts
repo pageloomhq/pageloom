@@ -107,6 +107,9 @@ export const GenerateBody = t.Object({
   ),
 });
 
+/** A Word file of the version filled with data (adr/0217): generation without the PDF options. */
+export const DocxBody = t.Omit(GenerateBody, ['pdf']);
+
 export const ValidateBody = t.Object({
   environment: t.Optional(Environment),
   version: t.Optional(t.Integer({ minimum: 1 })),

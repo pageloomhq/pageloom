@@ -1650,5 +1650,8 @@
   "ed.formatBar.redaction": "Ocultação",
   "ed.formatBar.redactedAs": "Ocultado como “{label}”",
   "ed.formatBar.redactionHelp": "Um PDF feito com este rótulo mostra uma barra preta aqui, sem nada do texto.",
-  "ed.formatBar.notRedacted": "Não ocultado"
+  "ed.formatBar.notRedacted": "Não ocultado",
+  "fill.theWordFileIsDownloaded": "O arquivo do Word foi baixado.",
+  "fill.makingTheWordFile": "Criando o arquivo do Word…",
+  "fill.createWordFile": "Arquivo do Word"
 }

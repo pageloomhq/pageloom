@@ -8,7 +8,7 @@ import { RenderError } from '@pageloom/engine';
 import { checkUrl, safeFetch } from '@pageloom/net';
 import { checkSigner, invoiceLevelOf, type PdfSignature, signPdf } from '@pageloom/pdf';
 import type { RenderOutput } from '@pageloom/worker/render';
-import { layoutVersion, renderVersion } from '@pageloom/worker/render';
+import { docxVersion, layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
@@ -21,6 +21,7 @@ import { assetsService } from '../assets/assets.service';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {
+  type DocxBody,
   type GenerateBody,
   GenerateError,
   type PdfPost,
@@ -48,6 +49,14 @@ export function generateSource(
   if (!idempotencyKey) return { source: `generate:${Bun.randomUUIDv7()}` };
   const keyPrefix = `generate:key:${sha256(idempotencyKey)}:`;
   return { source: `${keyPrefix}${sha256(JSON.stringify(request)).slice(0, 32)}`, keyPrefix };
+}
+
+/** Test keys make Word files this short: a Word file carries no test mark (adr/0217). */
+export const DOCX_TEST_PAGES = 3;
+
+/** `safeFileName` for a Word file. */
+export function docxFileName(name: string | undefined): string {
+  return `${safeFileName(name?.replace(/\.docx$/i, '')).slice(0, -4)}.docx`;
 }
 
 /** A file name safe for Content-Disposition. */
@@ -473,6 +482,77 @@ export const generateService = {
    */
   async stream(input: StreamInput): Promise<Response> {
     return streamPdf(input);
+  },
+
+  /**
+   * The version filled with data as a Word file (adr/0217). Made whole before it is charged, one
+   * credit per page of the PDF the same data makes; a test key makes files of up to 3 pages.
+   */
+  async docx(
+    workspaceId: string,
+    templateId: string,
+    body: Static<typeof DocxBody>,
+    options: { idempotencyKey?: string | undefined } = {},
+  ): Promise<Response> {
+    await assertActive(workspaceId);
+    const version = await templatesService.resolve(templateId, pinned(body));
+    const test = isTest();
+    const invalid = dataErrors(version.template, body.data ?? null);
+    if (invalid.length > 0) {
+      refused.inc({ code: 'DATA_INVALID' });
+      throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
+    }
+    const prepared = await ready(version.template, body.data ?? null);
+    const started = performance.now();
+    const made = await docxVersion({
+      template: prepared.template,
+      data: prepared.data as JsonValue,
+      profile: version.profile,
+      now: new Date(),
+      images: prepared.images,
+      fonts: prepared.fonts,
+      pdfs: prepared.pdfs,
+      language: body.language,
+      redact: body.redact,
+      ...(body.fileName !== undefined && { title: body.fileName.replace(/\.docx$/i, '') }),
+    }).catch(failed);
+    const { pages } = made;
+    if (pages > env.GENERATE_MAX_PAGES) {
+      failed(
+        new RenderError([
+          { code: 'render.page_limit', message: `${pages} pages.`, stage: 'render' },
+        ]),
+      );
+    }
+    if (test && pages > DOCX_TEST_PAGES) {
+      refused.inc({ code: 'OUTPUT_INVALID' });
+      throw GenerateError.OUTPUT_INVALID(
+        `A test key makes Word files of at most ${DOCX_TEST_PAGES} pages; use a live key.`,
+      );
+    }
+    const { source, keyPrefix } = generateSource(options.idempotencyKey, {
+      route: 'docx',
+      templateId,
+      version: version.number,
+      body,
+    });
+    const about = { templateId, version: version.number };
+    const held = test
+      ? { source, charged: false }
+      : await creditsService.hold({ source, pages, ...about }, { keyPrefix });
+    await creditsService.record({ source: held.source, pages, ...about, test }, { debit: false });
+    renderSeconds.observe((performance.now() - started) / 1000, { kind: 'docx' });
+    pagesMade.inc({ kind: 'docx', mode: test ? 'test' : 'live' }, pages);
+    const warnings = [...prepared.warnings, ...made.warnings];
+    return new Response(made.bytes, {
+      headers: {
+        'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'content-disposition': `attachment; filename="${docxFileName(body.fileName)}"`,
+        'x-pageloom-pages': String(pages),
+        'x-pageloom-version': String(version.number),
+        ...(warnings.length > 0 && { 'x-pageloom-warnings': warningsHeader(warnings) }),
+      },
+    });
   },
 
   /** The free dry run: the data stage, then with `layout` the layout stage; never a PDF, never billed. */

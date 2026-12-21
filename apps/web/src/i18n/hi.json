@@ -1650,5 +1650,8 @@
   "ed.formatBar.redaction": "रिडैक्शन",
   "ed.formatBar.redactedAs": "“{label}” के रूप में छिपाया गया",
   "ed.formatBar.redactionHelp": "इस लेबल के साथ बनी PDF में यहाँ काली पट्टी दिखती है, और कोई टेक्स्ट नहीं।",
-  "ed.formatBar.notRedacted": "छिपाया नहीं गया"
+  "ed.formatBar.notRedacted": "छिपाया नहीं गया",
+  "fill.theWordFileIsDownloaded": "Word फ़ाइल डाउनलोड हो गई।",
+  "fill.makingTheWordFile": "Word फ़ाइल बन रही है…",
+  "fill.createWordFile": "Word फ़ाइल"
 }
