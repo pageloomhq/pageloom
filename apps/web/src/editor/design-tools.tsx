@@ -562,6 +562,7 @@ export function ItemSettings({ id }: { id: string }) {
   const pushId = useId();
   const wrapId = useId();
   const flowId = useId();
+  const verticalId = useId();
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
   const place = tree?.places.get(id);
   if (!template || place?.canvas === undefined || place.index === undefined) return null;
@@ -572,6 +573,7 @@ export function ItemSettings({ id }: { id: string }) {
           pushDown?: boolean;
           textWrap?: object;
           flowInto?: string;
+          writingMode?: string;
           block: { id: string; t: string };
         }[];
       }
@@ -638,6 +640,18 @@ export function ItemSettings({ id }: { id: string }) {
         </div>
       )}
       {flows && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={verticalId}
+            checked={item.writingMode === 'vertical-rl'}
+            onCheckedChange={(on) => run((t) => setCanvasItem(t, { id, vertical: on === true }))}
+          />
+          <Label htmlFor={verticalId}>
+            {t('ed.designTools.verticalText', 'Vertical text (columns from the right)')}
+          </Label>
+        </div>
+      )}
+      {flows && item.writingMode === undefined && (
         <div className="grid gap-1">
           <Label htmlFor={flowId}>
             {t('ed.designTools.continueTextIn', 'Text that does not fit continues in')}

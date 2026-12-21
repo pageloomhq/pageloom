@@ -1846,5 +1846,6 @@
   "ed.popups.rubyText": "النص في الأعلى",
   "ed.popups.rubyHint": "قراءة أو ملاحظة بخط صغير فوق النص",
   "ed.popups.removeRuby": "إزالة روبي",
-  "ed.formatBar.ruby": "روبي (القراءة فوق النص)"
+  "ed.formatBar.ruby": "روبي (القراءة فوق النص)",
+  "ed.designTools.verticalText": "نص عمودي (أعمدة تبدأ من اليمين)"
 }

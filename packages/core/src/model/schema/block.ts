@@ -124,6 +124,7 @@ export const canvasItem = object<CanvasItem>()(
     locked: withDefault(boolean, false),
     textWrap: object<{ gap?: number }>()({}, { gap: pt }),
     flowInto: id,
+    writingMode: oneOfStrings('vertical-rl'),
   },
 );
 

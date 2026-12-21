@@ -1846,5 +1846,6 @@
   "ed.popups.rubyText": "Texto acima",
   "ed.popups.rubyHint": "Leitura ou nota em letra pequena acima do texto",
   "ed.popups.removeRuby": "Remover ruby",
-  "ed.formatBar.ruby": "Ruby (leitura acima do texto)"
+  "ed.formatBar.ruby": "Ruby (leitura acima do texto)",
+  "ed.designTools.verticalText": "Texto vertical (colunas a partir da direita)"
 }
