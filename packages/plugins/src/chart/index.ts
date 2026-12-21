@@ -1,9 +1,11 @@
 // Charts from a list in the data (adr/0178): bar, line and pie, drawn as vectors with their labels
 // set in the template's fonts. Layout works out every shape and label; draw only emits them.
-import type { BuiltInBlock, JsonValue } from '@pageloom/core';
+import { type BuiltInBlock, Decimal, type Format, type JsonValue } from '@pageloom/core';
 import { type GlyphRun, type PathData, parseColor } from '@pageloom/display-list';
 import {
   type BlockPlugin,
+  checkFormat,
+  formatValue,
   type MeasureContext,
   RenderError,
   renderError,
@@ -63,7 +65,16 @@ export interface ChartProps {
   compare?: string;
   /** A progress bar's percentage beside it. */
   showValue?: boolean;
+  /** Bars of one item on top of each other, negative ones below zero (adr/0232). */
+  stacked?: boolean;
+  /** How the value axis shows its numbers: number, integer, currency or percent (adr/0232). */
+  axisFormat?: Format;
+  /** How each item's label is shown, such as a date (adr/0232). */
+  labelFormat?: Format;
 }
+
+/** The formats a value axis can show its numbers in. */
+const AXIS_FORMATS = new Set(['number', 'integer', 'currency', 'percent']);
 
 const KINDS = ['bar', 'line', 'pie', ...GRAPHIC_KINDS] as const;
 const MOST_ITEMS = 1000;
@@ -81,6 +92,9 @@ const PROP_NAMES = new Set([
   'max',
   'compare',
   'showValue',
+  'stacked',
+  'axisFormat',
+  'labelFormat',
 ]);
 
 export const chartSchema = Type.Object({}, { additionalProperties: true });
@@ -116,8 +130,24 @@ export function propsOf(block: ChartBlock): ChartProps {
     ...(max !== undefined && { max }),
     ...(text('compare') !== undefined && { compare: text('compare') as string }),
     ...(raw.showValue === true && { showValue: true }),
+    ...(raw.stacked === true && { stacked: true }),
+    ...(isFormat(raw.axisFormat) && { axisFormat: raw.axisFormat }),
+    ...(isFormat(raw.labelFormat) && { labelFormat: raw.labelFormat }),
   };
 }
+
+/** A format by name or with options; checked in full by `checkFormat`. */
+function isFormat(value: JsonValue | undefined): value is Format & JsonValue {
+  if (typeof value === 'string') return true;
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof value.type === 'string'
+  );
+}
+
+const typeOf = (format: Format) => (typeof format === 'string' ? format : format.type);
 
 function propIssues(block: ChartBlock, path: string) {
   const at = `${path}.props`;
@@ -171,6 +201,27 @@ function propIssues(block: ChartBlock, path: string) {
     bad('max', 'Larger than min.');
   }
   if (legend !== undefined && typeof legend !== 'boolean') bad('legend', 'true or false.');
+  if (raw.stacked !== undefined && typeof raw.stacked !== 'boolean')
+    bad('stacked', 'true or false.');
+  if (raw.stacked === true && block.kind !== 'bar') bad('stacked', 'Only bar charts stack.');
+  for (const key of ['axisFormat', 'labelFormat'] as const) {
+    const value = raw[key];
+    if (value === undefined) continue;
+    if (!isFormat(value)) {
+      bad(key, 'A format, such as "number" or { "type": "currency", "currency": "EUR" }.');
+      continue;
+    }
+    if (key === 'axisFormat' && !AXIS_FORMATS.has(typeOf(value))) {
+      bad(key, 'number, integer, currency or percent.');
+      continue;
+    }
+    try {
+      checkFormat(value, `${at}.${key}`);
+    } catch (error) {
+      if (!(error instanceof RenderError)) throw error;
+      bad(key, error.errors[0]?.message ?? 'Not a format.');
+    }
+  }
   return found;
 }
 
@@ -192,7 +243,7 @@ function itemsOf(block: ChartBlock, values: ValueReader, props: ChartProps): Ite
     throw renderError('render.chart', block.id, `At most ${MOST_ITEMS} items.`);
   }
   return readers.map((reader) => ({
-    label: textAt(reader, props.label),
+    label: textAt(reader, props.label, props.labelFormat),
     values: props.values.map((field) => {
       const value = reader.number(field);
       return value === null ? null : Number(value.toString());
@@ -296,8 +347,18 @@ function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): Chart
     return { shapes, runs };
   }
 
-  // Bar and line: a value axis on the left, categories along the bottom.
-  const all = items.flatMap((item) => item.values).filter((v): v is number => v !== null);
+  // Bar and line: a value axis on the left, categories along the bottom. Stacked bars reach the
+  // sums of each item's positive values and of its negative ones.
+  const all = props.stacked
+    ? items.flatMap((item) => {
+        const present = item.values.filter((v): v is number => v !== null);
+        return [
+          present.filter((v) => v > 0).reduce((sum, v) => sum + v, 0),
+          present.filter((v) => v < 0).reduce((sum, v) => sum + v, 0),
+        ];
+      })
+    : items.flatMap((item) => item.values).filter((v): v is number => v !== null);
+  const tickText = axisLabeller(block, props);
   const axis = niceAxis(
     props.min ?? Math.min(0, ...all),
     props.max ?? Math.max(0, ...all, props.min !== undefined ? props.min + 1 : 0),
@@ -308,7 +369,7 @@ function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): Chart
   for (let v = axis.low; v <= axis.high + axis.step / 2; v += axis.step) {
     if (v >= low - 1e-9 && v <= high + 1e-9) ticks.push(v);
   }
-  const axisWidth = Math.max(...ticks.map((v) => text.width(axisText(v), size))) + 4;
+  const axisWidth = Math.max(...ticks.map((v) => text.width(tickText(v), size))) + 4;
   const left = axisWidth;
   const plotBottom = bottom - lineHeight;
   const plotTop = top + size / 2;
@@ -319,7 +380,7 @@ function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): Chart
   for (const v of ticks) {
     const y = yOf(v);
     shapes.push({ path: line(left, y, width, y), stroke: { paint: GRID, width: 0.5 } });
-    text.put(axisText(v), size, left - 4, y - size * 0.6, 'end');
+    text.put(tickText(v), size, left - 4, y - size * 0.6, 'end');
   }
   const slot = plotWidth / Math.max(1, items.length);
   // Labels that do not fit their slot are shown every n-th.
@@ -330,7 +391,28 @@ function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): Chart
       text.put(item.label, size, left + slot * (i + 0.5), plotBottom + 2, 'centre');
   });
   const zero = yOf(Math.max(low, Math.min(high, 0)));
-  if (block.kind === 'bar') {
+  if (block.kind === 'bar' && props.stacked) {
+    const bar = slot * 0.6;
+    items.forEach((item, i) => {
+      const x = left + slot * i + (slot - bar) / 2;
+      let above = 0;
+      let below = 0;
+      item.values.forEach((value, s) => {
+        if (value === null || value === 0) return;
+        const from = value > 0 ? above : below;
+        const to = from + value;
+        if (value > 0) above = to;
+        else below = to;
+        const [y1, y2] = [yOf(from), yOf(to)];
+        shapes.push({
+          path: rect(x, Math.min(y1, y2), bar, Math.abs(y1 - y2)),
+          fill: colorAt(props, s),
+          // A thin white edge between the parts of a stack.
+          stroke: { paint: { kind: 'solid', color: [1, 1, 1] }, width: 0.5 },
+        });
+      });
+    });
+  } else if (block.kind === 'bar') {
     const series = props.values.length;
     const group = slot * 0.7;
     const bar = group / series;
@@ -370,16 +452,28 @@ function drawChart(block: ChartBlock, ctx: MeasureContext, width: number): Chart
   return { shapes, runs };
 }
 
+/** The value axis's numbers as text: in the chart's format, else plainly (adr/0232). */
+function axisLabeller(block: ChartBlock, props: ChartProps): (value: number) => string {
+  const format = props.axisFormat;
+  if (format === undefined) return axisText;
+  const path = `${block.id}.props.axisFormat`;
+  // Steps are added up, so a tick can be 0.30000000000000004: rounded before it is shown.
+  return (value) => formatValue(Decimal.fromNumber(Math.round(value * 1e9) / 1e9), format, path);
+}
+
 /** Every text the chart sets, so its fonts are loaded for them. */
 function textsOf(block: ChartBlock, values: ValueReader): string[] {
   const props = propsOf(block);
   if (isGraphic(block.kind)) return graphicTexts(block, values, props).filter((t) => t !== '');
   const items = itemsOf(block, values, props);
+  // A formatted axis can show a currency sign, separators or a percent sign.
+  const tick = axisLabeller(block, props);
   return [
     props.title ?? '',
     ...seriesNames(props),
     ...items.map((item) => item.label),
     '0123456789.-e+',
+    ...(props.axisFormat === undefined ? [] : [tick(-1234567.89), tick(0.5)]),
   ].filter((t) => t !== '');
 }
 

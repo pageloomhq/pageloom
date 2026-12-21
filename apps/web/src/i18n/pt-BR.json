@@ -1854,5 +1854,13 @@
   "ed.pdf.pdfFile": "Arquivo PDF",
   "ed.pdf.title": "Título",
   "ed.pdf.accessible": "PDF acessível (PDF/UA)",
-  "ed.field.kindRadio": "Botões de opção"
+  "ed.field.kindRadio": "Botões de opção",
+  "ed.chart.stacked": "Empilhar as barras de cada item",
+  "ed.chart.axisFormat": "Números no eixo",
+  "ed.chart.axisPlain": "Como estão",
+  "ed.chart.axisNumber": "Número",
+  "ed.chart.axisInteger": "Número inteiro",
+  "ed.chart.axisPercent": "Porcentagem (0,25 é 25%)",
+  "ed.chart.axisCurrency": "Dinheiro",
+  "ed.chart.currencyCode": "Código da moeda"
 }
