@@ -1,4 +1,5 @@
 import { errors, t } from 'temenos';
+import { PageQuery } from '../../common/paging';
 
 export const Environment = t.Union([t.Literal('staging'), t.Literal('production')], {
   description: 'Where a published version is served. The draft is the third environment.',
@@ -77,6 +78,7 @@ export const TemplateListQuery = t.Object({
   /** This folder and the folders inside it. */
   folder: t.Optional(Folder),
   tag: t.Optional(t.String({ maxLength: 40 })),
+  ...PageQuery,
 });
 
 export const DraftSave = t.Object({

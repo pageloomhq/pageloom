@@ -102,6 +102,25 @@ export async function api<T>(
   return answer<T>(response);
 }
 
+/**
+ * Every page of a list route that pages with X-Next-Cursor (at most `most` items), as one array.
+ */
+export async function apiAll<T>(path: string, query: Query = {}, most = 5000): Promise<T[]> {
+  const out: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) {
+      if (value !== undefined && value !== '') params.set(key, String(value));
+    }
+    if (cursor) params.set('cursor', cursor);
+    const response = await fetch(params.size ? `${path}?${params}` : path, authInit());
+    out.push(...(await answer<T[]>(response)));
+    cursor = response.headers.get('x-next-cursor');
+  } while (cursor && out.length < most);
+  return out;
+}
+
 async function answer<T>(response: Response): Promise<T> {
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {
@@ -377,7 +396,7 @@ export const templates = {
   exportUrl: (workspaceId: string, templateId: string, version?: number) =>
     `${tpl(workspaceId, templateId)}/export${version === undefined ? '' : `?version=${version}`}`,
   list: (workspaceId: string, query: { q?: string; folder?: string; tag?: string } = {}) =>
-    api<TemplateSummary[]>(`${ws(workspaceId)}/templates`, { query }),
+    apiAll<TemplateSummary>(`${ws(workspaceId)}/templates`, query),
   get: (workspaceId: string, templateId: string) =>
     api<TemplateDetail>(tpl(workspaceId, templateId)),
   /** Blank, or a copy of a starter (adr/0163). */
@@ -447,7 +466,7 @@ export const templates = {
   version: (workspaceId: string, templateId: string, number: number) =>
     api<VersionDetail>(`${tpl(workspaceId, templateId)}/versions/${number}`),
   versions: (workspaceId: string, templateId: string) =>
-    api<VersionSummary[]>(`${tpl(workspaceId, templateId)}/versions`),
+    apiAll<VersionSummary>(`${tpl(workspaceId, templateId)}/versions`),
   deployments: (workspaceId: string, templateId: string) =>
     api<Deployment[]>(`${tpl(workspaceId, templateId)}/deployments`),
   deploy: (workspaceId: string, templateId: string, environment: Environment, version: number) =>

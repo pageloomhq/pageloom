@@ -242,6 +242,25 @@ describe.skipIf(!hasDatabase)('templates', () => {
     expect(await names('?folder=Archive')).toEqual(['Invoice']);
   });
 
+  it('pages the list with a cursor in X-Next-Cursor, newest change first', async () => {
+    const ann = await signUp('Ann');
+    for (const name of ['One', 'Two', 'Three']) {
+      expect((await ann.call(base(ann), { body: { name } })).status).toBe(201);
+    }
+    const first = await ann.call(`${base(ann)}?limit=2`);
+    expect((await json(first)).map((t: { name: string }) => t.name)).toEqual(['Three', 'Two']);
+    const cursor = first.headers.get('x-next-cursor') as string;
+    expect(cursor).toBeTruthy();
+    const second = await ann.call(`${base(ann)}?limit=2&cursor=${cursor}`);
+    expect((await json(second)).map((t: { name: string }) => t.name)).toEqual(['One']);
+    expect(second.headers.get('x-next-cursor')).toBeNull();
+    const all = await ann.call(base(ann));
+    expect(await json(all)).toHaveLength(3);
+    const bad = await ann.call(`${base(ann)}?cursor=nonsense`);
+    expect(bad.status).toBe(400);
+    expect((await json(bad)).code).toBe('CURSOR_INVALID');
+  });
+
   it('lets viewers read but not write', async () => {
     const owner = await signUp('Olive');
     const viewer = await signUp('Victor');
