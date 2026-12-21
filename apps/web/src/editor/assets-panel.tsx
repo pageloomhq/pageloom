@@ -22,9 +22,41 @@ import { useParams } from '@tanstack/react-router';
 import { MoreHorizontal, Search, Upload } from 'lucide-react';
 import { type DragEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n';
-import { ApiError, type AssetInfo, assets } from '../lib/api';
+import { ApiError, type AssetInfo, assets, blobUrlOf, embedded } from '../lib/api';
 import { assetsIn, insertAsset, replacePicture, selectedPicture } from './assets';
 import { useEditor } from './store';
+
+/** An asset file's address: the API's, or, embedded (adr/0194), a blob fetched with the embed token. */
+function useAssetSrc(url: string): string | undefined {
+  const [blob, setBlob] = useState<string>();
+  useEffect(() => {
+    if (!embedded()) return;
+    let made: string | undefined;
+    let gone = false;
+    void blobUrlOf(url).then(
+      (href) => {
+        made = href;
+        if (gone) URL.revokeObjectURL(href);
+        else setBlob(href);
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [url]);
+  return embedded() ? blob : url;
+}
+
+async function downloadOriginal(url: string, name: string) {
+  const href = await blobUrlOf(url);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
+}
 
 export const PICTURE_TYPES =
   'image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp,image/tiff';
@@ -68,6 +100,7 @@ function AssetTile({
   picture: string | null;
   onDelete(asset: AssetInfo): void;
 }) {
+  const thumb = useAssetSrc(assets.content(workspaceId, asset.id, 'thumb'));
   return (
     <li className="group relative grid gap-1" data-asset={asset.id}>
       <button
@@ -94,7 +127,7 @@ function AssetTile({
         }}
       >
         <img
-          src={assets.content(workspaceId, asset.id, 'thumb')}
+          src={thumb}
           alt=""
           loading="lazy"
           draggable={false}
@@ -135,11 +168,24 @@ function AssetTile({
             >
               {t('ed.assetsPanel.replaceTheSelectedPicture', 'Replace the selected picture')}
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={assets.content(workspaceId, asset.id, 'original')} download={asset.name}>
+            {embedded() ? (
+              <DropdownMenuItem
+                onSelect={() =>
+                  void downloadOriginal(
+                    assets.content(workspaceId, asset.id, 'original'),
+                    asset.name,
+                  )
+                }
+              >
                 {t('ed.assetsPanel.downloadTheOriginal', 'Download the original')}
-              </a>
-            </DropdownMenuItem>
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem asChild>
+                <a href={assets.content(workspaceId, asset.id, 'original')} download={asset.name}>
+                  {t('ed.assetsPanel.downloadTheOriginal', 'Download the original')}
+                </a>
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem className="text-danger" onSelect={() => onDelete(asset)}>
               {t('ed.assetsPanel.delete', 'Delete…')}
             </DropdownMenuItem>

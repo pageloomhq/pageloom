@@ -18,6 +18,7 @@ import {
 import { setPasteWorkspace } from '../editor/clipboard';
 import { useDesignCheck } from '../editor/design-check';
 import { nudgeKey } from '../editor/design-tools';
+import { useEmbedding } from '../editor/embedding';
 import { FindBar, openFind, openWordCount, WordCount } from '../editor/find-bar';
 import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
@@ -48,6 +49,7 @@ function useAutosave(workspaceId: string, templateId: string) {
   const save = useEditor((state) => state.save);
   const suggesting = useEditor((state) => state.suggesting);
   const queryClient = useQueryClient();
+  const embedding = useEmbedding();
   const busy = useRef(false);
   // Viewers cannot save the draft: their changes become a suggestion (adr/0184).
   const role = useQuery(workspacesQuery).data?.find((w) => w.id === workspaceId)?.role;
@@ -66,6 +68,7 @@ function useAutosave(workspaceId: string, templateId: string) {
       try {
         const saved = await templates.saveDraft(workspaceId, templateId, template, revision);
         useEditor.getState().saved(saved.revision, version);
+        embedding?.onSaved(saved.revision);
         void queryClient.invalidateQueries({ queryKey: ['templates', workspaceId] });
       } catch (error) {
         useEditor
@@ -80,7 +83,7 @@ function useAutosave(workspaceId: string, templateId: string) {
       }
     }, SAVE_AFTER);
     return () => clearTimeout(timer);
-  }, [version, save.state, suggesting, workspaceId, templateId, queryClient]);
+  }, [version, save.state, suggesting, workspaceId, templateId, queryClient, embedding]);
 
   // Warn before leaving with changes not yet saved.
   useEffect(() => {
@@ -256,19 +259,23 @@ function Toolbar({
   const saved = useEditor((state) => state.save.state === 'saved');
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<number | null>(null);
+  // Embedded, the partner's page owns navigation and publishing (adr/0194).
+  const embedded = useEmbedding() !== null;
   return (
     <header
       className="flex items-center gap-2 border-b bg-surface px-3 py-1.5"
       data-region="editor-top"
     >
-      <Link
-        to="/w/$workspaceId/templates/$templateId"
-        params={{ workspaceId, templateId }}
-        className="flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
-        aria-label={t('ed.editor.backToTheTemplate', 'Back to the template')}
-      >
-        <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
-      </Link>
+      {!embedded && (
+        <Link
+          to="/w/$workspaceId/templates/$templateId"
+          params={{ workspaceId, templateId }}
+          className="flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+          aria-label={t('ed.editor.backToTheTemplate', 'Back to the template')}
+        >
+          <ChevronLeft className="size-4 rtl:-scale-x-100" aria-hidden />
+        </Link>
+      )}
       <h1 className="max-w-64 truncate font-medium">{name}</h1>
       <SaveState />
       <span className="mx-1 h-5 w-px bg-border" />
@@ -320,18 +327,20 @@ function Toolbar({
         </span>
       )}
       {/* The comparison is of the saved draft, so it waits for the save. */}
-      <Button
-        size="sm"
-        onClick={() => setPublishing(true)}
-        disabled={!saved}
-        title={
-          saved
-            ? undefined
-            : t('ed.editor.publishingWaitsUntilThe', 'Publishing waits until the draft is saved.')
-        }
-      >
-        {t('ed.editor.publish', 'Publish')}
-      </Button>
+      {!embedded && (
+        <Button
+          size="sm"
+          onClick={() => setPublishing(true)}
+          disabled={!saved}
+          title={
+            saved
+              ? undefined
+              : t('ed.editor.publishingWaitsUntilThe', 'Publishing waits until the draft is saved.')
+          }
+        >
+          {t('ed.editor.publish', 'Publish')}
+        </Button>
+      )}
       {publishing && (
         <Suspense fallback={null}>
           <PublishDialog
@@ -388,11 +397,14 @@ function Problem() {
   );
 }
 
-function Editor() {
-  const { workspaceId, templateId } = useParams({ strict: false }) as {
-    workspaceId: string;
-    templateId: string;
-  };
+/** The designer for one template; the studio's route and the embedded page (adr/0194) both use it. */
+export function TemplateEditor({
+  workspaceId,
+  templateId,
+}: {
+  workspaceId: string;
+  templateId: string;
+}) {
   const detail = useQuery({
     queryKey: ['templates', workspaceId, templateId],
     queryFn: () => templates.get(workspaceId, templateId),
@@ -472,6 +484,14 @@ function Editor() {
       </div>
     </div>
   );
+}
+
+function Editor() {
+  const { workspaceId, templateId } = useParams({ strict: false }) as {
+    workspaceId: string;
+    templateId: string;
+  };
+  return <TemplateEditor workspaceId={workspaceId} templateId={templateId} />;
 }
 
 export const Route = createLazyRoute('/w/$workspaceId/templates/$templateId/edit')({

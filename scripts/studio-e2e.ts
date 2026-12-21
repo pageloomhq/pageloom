@@ -4073,6 +4073,88 @@ try {
     await page.getByRole('link', { name: 'Templates' }).first().waitFor();
   });
 
+  await journey('a partner page embeds the editor with an embed token', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+    const partnerPort = port(31_000);
+    const partnerOrigin = `http://127.0.0.1:${partnerPort}`;
+    const session = await page.evaluate(
+      async ([w, partner]) => {
+        const made = await fetch(`/v1/workspaces/${w}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Partner invoice', starter: 'invoice' }),
+        });
+        const invoice = (await made.json()) as { id: string };
+        const response = await fetch(`/v1/workspaces/${w}/embed-sessions`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            templateId: invoice?.id,
+            origin: partner,
+            theme: { accent: '#0f766e' },
+          }),
+        });
+        return (await response.json()) as { url: string; templateId: string };
+      },
+      [workspaceId, partnerOrigin] as const,
+    );
+    if (!session.url?.startsWith(`${origin}/embed/`)) throw new Error(`embed url ${session.url}`);
+    // The partner's page: the loader script and a frame, with the events it hears.
+    const partner = Bun.serve({
+      port: partnerPort,
+      hostname: '127.0.0.1',
+      fetch: () =>
+        new Response(
+          `<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div>
+<script src="${origin}/embed.js"></script>
+<script>window.events = [];
+Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(session.url)},
+  onReady: (e) => events.push(e.type), onSaved: (e) => events.push(e.type), onError: (e) => events.push(e.type) });
+</script></body></html>`,
+          { headers: { 'content-type': 'text/html' } },
+        ),
+    });
+    try {
+      await page.goto(partnerOrigin);
+      await page.waitForFunction(() =>
+        (window as unknown as { events: string[] }).events.includes('pageloom:ready'),
+      );
+      const frame = page.frameLocator('iframe');
+      await frame.locator('html[data-editor-ready="true"]').waitFor({ timeout: 20_000 });
+      // No way back to the studio, no publishing, no review: the partner's page owns those.
+      if ((await frame.getByRole('button', { name: 'Publish' }).count()) > 0)
+        throw new Error('publish shown in the embed');
+      if ((await frame.getByRole('tab', { name: 'Review' }).count()) > 0)
+        throw new Error('review shown in the embed');
+      const accent = await frame
+        .locator('html')
+        .evaluate((html) => getComputedStyle(html).getPropertyValue('--pl-color-primary').trim());
+      if (accent !== '#0f766e') throw new Error(`accent ${accent}`);
+      // Typing saves the draft with the token, and the partner hears of it.
+      const guide = await frame
+        .locator('[data-page="0"] [data-testid="margin-guide"]')
+        .boundingBox();
+      if (!guide) throw new Error('no margin guide in the embed');
+      await page.mouse.click(guide.x + 1, guide.y + 6);
+      await frame.getByTestId('caret').waitFor();
+      await page.keyboard.type('Embedded ');
+      await page.waitForFunction(
+        () => (window as unknown as { events: string[] }).events.includes('pageloom:saved'),
+        undefined,
+        { timeout: 10_000 },
+      );
+      // The same link outside the partner's page refuses to open.
+      await page.goto(session.url);
+      await page.getByText('This editor can only open inside the page it was made for.').waitFor();
+    } finally {
+      partner.stop(true);
+    }
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

@@ -51,6 +51,8 @@ export type EngineRequest =
   | { kind: 'fonts'; id: number; faces: CatalogFace[] }
   /** Where the workspace's pictures are, as `/v1/workspaces/:w/assets`; null for none. */
   | { kind: 'assets'; id: number; base: string | null }
+  /** An embed token for the workspace's fonts and pictures (adr/0194); null for the session cookie. */
+  | { kind: 'auth'; id: number; token: string | null }
   /** The formula editor's drawing of a math tree, with caret marks (adr/0159); not a page layout. */
   | { kind: 'formula'; id: number; tree: MathRow; size: number; display: boolean; scale: number };
 

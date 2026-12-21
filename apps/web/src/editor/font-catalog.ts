@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { BODY_FAMILY, BUILTIN_FAMILIES } from '../engine/fonts';
 import type { CatalogFace } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
-import { type FontFamilyInfo, fonts } from '../lib/api';
+import { blobUrlOf, embedded, type FontFamilyInfo, fonts } from '../lib/api';
 
 export interface MenuFamily {
   family: string;
@@ -132,18 +132,22 @@ export function rememberFont(family: string) {
   }
 }
 
-const previews = new Map<string, FontFace>();
+const previews = new Set<string>();
 /** Loads a family's face into the page, so its name can be drawn in it; the CSS name is returned. */
 export function previewFamily(family: MenuFamily): string | undefined {
-  if (!family.previewUrl || typeof FontFace === 'undefined') return undefined;
+  const url = family.previewUrl;
+  if (!url || typeof FontFace === 'undefined') return undefined;
   const name = `pl-preview-${family.family}`;
   if (!previews.has(name)) {
-    const face = new FontFace(name, `url(${JSON.stringify(family.previewUrl)})`);
-    previews.set(name, face);
-    void face.load().then(
-      (loaded) => document.fonts.add(loaded),
-      () => {},
-    );
+    previews.add(name);
+    // Embedded, the workspace's fonts need the embed token, which a CSS url() cannot send.
+    const source = embedded() && url.startsWith('/v1/') ? blobUrlOf(url) : Promise.resolve(url);
+    void source
+      .then((href) => new FontFace(name, `url(${JSON.stringify(href)})`).load())
+      .then(
+        (loaded) => document.fonts.add(loaded),
+        () => {},
+      );
   }
   return name;
 }

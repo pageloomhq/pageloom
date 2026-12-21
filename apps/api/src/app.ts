@@ -27,6 +27,7 @@ import {
   publicDeliveryRoutes,
 } from './modules/deliveries/deliveries.routes';
 import { designCheckRoutes } from './modules/design-check/design-check.routes';
+import { embedsRoutes } from './modules/embeds/embeds.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
@@ -55,7 +56,8 @@ export const app = createApp({
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
   // Scripts and servers sign in with keys; a request with a key is answered by this plugin alone (adr/0141).
-  .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test'] }))
+  // `pl_embed_` tokens open one template in a partner's iframe (adr/0194).
+  .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test', 'pl_embed'] }))
   .use(cache)
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
   .use(queue({ process: env.RUN_JOBS }))
@@ -89,6 +91,7 @@ export const app = createApp({
   .use(htmlRoutes)
   .use(importsRoutes)
   .use(bundlesRoutes)
+  .use(embedsRoutes)
   .use(rumRoutes)
   .use(startersRoutes)
   .use(publicLinksRoutes)

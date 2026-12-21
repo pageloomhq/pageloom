@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
 } from 'temenos';
 import { allows, type statements } from '../../auth/access';
+import type { KeyData } from '../../auth/api-keys';
 import { requiresTwoFactor } from '../../auth/workspace-hooks';
 import { db } from '../../database/db';
 import type { Scope } from '../api-key';
@@ -30,18 +31,29 @@ type Permission = { [K in keyof typeof statements]?: (typeof statements)[K][numb
  * a key of another workspace (403 TENANT_MISMATCH). `key: false` closes a route with no `permission`
  * to keys too: what only people do, such as commenting.
  *
+ * An embed token (adr/0194) is a key that reaches only its template's routes (`:templateId`) and the
+ * workspace routes marked `embed: true` (fonts, assets, settings the editor reads); anything else is
+ * 404, as for a stranger.
+ *
  * Use it on a route:  .get('/', handler, { guard: workspaceAccess({ workspace: ['update'] }) })
  */
 export function workspaceAccess(
   permission?: Permission,
-  options: { key?: Scope | false } = {},
+  options: { key?: Scope | false; embed?: boolean } = {},
 ): RouteGuard {
   const scope =
     options.key === false ? undefined : (options.key ?? (permission ? undefined : 'read'));
-  return async function workspaceAccessGuard({ user, tenant: workspaceId }: GuardContext) {
+  return async function workspaceAccessGuard({ user, tenant: workspaceId, params }: GuardContext) {
     if (!user) throw new UnauthorizedException();
     if (!workspaceId) throw new NotFoundException('Workspace not found');
-    const key = apiKeyOf(user);
+    const key = apiKeyOf<KeyData>(user);
+    const embed = key?.data?.embed;
+    if (embed) {
+      const templateId = params.templateId;
+      if (templateId === undefined ? !options.embed : templateId !== embed.templateId) {
+        throw new NotFoundException('Not found');
+      }
+    }
     if (key && (scope === undefined || !key.scopes.includes(scope))) {
       throw new ForbiddenException(
         scope ? `This API key lacks the scope ${scope}.` : 'API keys cannot do this.',
@@ -70,3 +82,12 @@ export async function memberRole(workspaceId: string, userId: string): Promise<s
     .where(and(eq(member.organizationId, workspaceId), eq(member.userId, userId)));
   return row?.role ?? null;
 }
+
+/**
+ * For the few routes outside a workspace that keys reach (the caller's workspaces, the key itself):
+ * an embed token (adr/0194) is refused there, so the partner's page learns nothing beyond its
+ * template.
+ */
+export const notEmbedded: RouteGuard = ({ user }: GuardContext) => {
+  if (apiKeyOf<KeyData>(user)?.data?.embed) throw new NotFoundException('Not found');
+};

@@ -48,8 +48,21 @@ const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (reply: EngineReply, transfer: Transferable[] = []) =>
   scope.postMessage(reply, transfer);
 
+/** An embed token (adr/0194), sent only to the API, never with cookies. */
+let bearer: string | null = null;
+
 async function bytesAt(url: string): Promise<Uint8Array> {
-  const response = await fetch(new URL(url, scope.location.origin), { credentials: 'same-origin' });
+  const target = new URL(url, scope.location.origin);
+  const api =
+    bearer !== null &&
+    target.origin === scope.location.origin &&
+    target.pathname.startsWith('/v1/');
+  const response = await fetch(
+    target,
+    api
+      ? { credentials: 'omit', headers: { authorization: `Bearer ${bearer}` } }
+      : { credentials: 'same-origin' },
+  );
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
   return new Uint8Array(await response.arrayBuffer());
 }
@@ -657,6 +670,8 @@ scope.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
       lazyFonts.setCatalog([...builtinCatalog(), ...data.faces]);
       // Text set in a stand-in before the list arrived can now load its own font.
       post({ kind: 'fonts-loaded', failed: lazyFonts.failed() });
+    } else if (data.kind === 'auth') {
+      bearer = data.token;
     } else if (data.kind === 'assets') {
       // Pages laid out before the pictures could load are laid out again.
       if (lazyImages.setBase(data.base)) post({ kind: 'fonts-loaded', failed: lazyFonts.failed() });

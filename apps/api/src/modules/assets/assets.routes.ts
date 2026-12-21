@@ -13,9 +13,11 @@ import {
 } from './assets.schema';
 import { assetsService } from './assets.service';
 
-const read = workspaceAccess();
+/** Also for the editor in a partner's iframe (adr/0194). */
+const embedRead = workspaceAccess(undefined, { embed: true });
 // Assets go into templates, so adding or deleting one takes an editor (or a `templates` key).
 const write = workspaceAccess({ content: ['write'] }, { key: 'templates' });
+const embedWrite = workspaceAccess({ content: ['write'] }, { key: 'templates', embed: true });
 const params = t.Object({ workspaceId: t.String() });
 
 export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
@@ -25,7 +27,7 @@ export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
   .post('/', ({ body, user }) => assetsService.upload(user.id, body.file, body.name), {
     params,
     body: Upload,
-    guard: write,
+    guard: embedWrite,
     response: Asset,
     bodyLimit: '21mb',
     detail: {
@@ -36,7 +38,7 @@ export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
   .post('/import', ({ body, user }) => assetsService.import(user.id, body.url, body.name), {
     params,
     body: Import,
-    guard: write,
+    guard: embedWrite,
     response: Asset,
     detail: {
       description:
@@ -46,13 +48,13 @@ export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
   .get('/', ({ query }) => assetsService.list(query), {
     params,
     query: AssetQuery,
-    guard: read,
+    guard: embedRead,
     response: AssetPage,
   })
   .get('/linked', ({ query }) => assetsService.linked(query.url), {
     params,
     query: LinkedQuery,
-    guard: read,
+    guard: embedRead,
     detail: {
       description:
         'A "keep it linked" picture as a PDF would get it now, for previews: fetched through the SSRF-safe fetcher (cached 24 hours per workspace, revalidated) and cleaned, not stored as an asset. Failures are `IMAGE_REJECTED` with the code.',
@@ -60,7 +62,7 @@ export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
   })
   .get('/:assetId', ({ params }) => assetsService.get(params.assetId), {
     params: AssetParams,
-    guard: read,
+    guard: embedRead,
     response: Asset,
   })
   .get(
@@ -69,7 +71,7 @@ export const assetsRoutes = routes('/v1/workspaces/:workspaceId/assets', {
     {
       params: AssetParams,
       query: ContentQuery,
-      guard: read,
+      guard: embedRead,
       detail: {
         description:
           'The file: `normalized` (default, what PDFs embed), `original` (as uploaded, a download) or `thumb` (256 px WebP).',

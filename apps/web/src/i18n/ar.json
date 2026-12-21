@@ -1611,5 +1611,9 @@
   "publicForm.reportFailed": "تعذّر إرسال البلاغ. حاول مرة أخرى لاحقًا.",
   "import.bundle": "حزمة Pageloom",
   "import.bundleHint": "ملف .pageloom.zip مُصدَّر من قالب، مع صوره وخطوطه.",
-  "template.exportBundle": "تصدير"
+  "template.exportBundle": "تصدير",
+  "embed.noToken": "يحتاج هذا المحرر إلى رابط تضمين من الصفحة التي فتحته.",
+  "embed.wrongPage": "لا يمكن فتح هذا المحرر إلا داخل الصفحة التي أُنشئ لها.",
+  "embed.expired": "انتهت صلاحية رابط التحرير هذا. أعد تحميل الصفحة للحصول على رابط جديد.",
+  "embed.poweredBy": "صُنع باستخدام Pageloom"
 }

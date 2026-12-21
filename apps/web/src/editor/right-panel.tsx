@@ -25,6 +25,7 @@ import { CheckCount, CheckPanel } from './check-panel';
 import { CodeProperties } from './code-props';
 import { detachOne, enterComponent } from './components';
 import { ArrangeSection, ItemSettings } from './design-tools';
+import { useEmbedding } from './embedding';
 import { FieldProperties } from './field-props';
 import { PictureProperties } from './images';
 import { PageSetupPanel, UnitField } from './page-setup';
@@ -237,6 +238,8 @@ export function RightPanel({
 }) {
   const tab = useEditor((state) => state.rightTab);
   const setTab = useEditor((state) => state.setRightTab);
+  // Embedded (adr/0194), the token opens the template, its fonts, pictures and check only.
+  const embedded = useEmbedding() !== null;
   return (
     <Tabs
       value={tab}
@@ -252,8 +255,12 @@ export function RightPanel({
           {t('ed.rightPanel.check', 'Check')}
           <CheckCount />
         </TabsTrigger>
-        <TabsTrigger value="assistant">{t('ed.rightPanel.assistant', 'Assistant')}</TabsTrigger>
-        <TabsTrigger value="comments">{t('ed.rightPanel.review', 'Review')}</TabsTrigger>
+        {!embedded && (
+          <>
+            <TabsTrigger value="assistant">{t('ed.rightPanel.assistant', 'Assistant')}</TabsTrigger>
+            <TabsTrigger value="comments">{t('ed.rightPanel.review', 'Review')}</TabsTrigger>
+          </>
+        )}
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties">

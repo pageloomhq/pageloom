@@ -86,6 +86,8 @@ export interface EngineClient {
   setFonts(faces: CatalogFace[]): void;
   /** Where the workspace's pictures are, for templates that show them. */
   setAssets(base: string | null): void;
+  /** The embed token for fonts and pictures (adr/0194); null for the session cookie. */
+  setToken(token: string | null): void;
   /** Called when fonts a layout asked for have arrived (lay out again) or failed, by family. */
   onFontsLoaded(handler: ((failed: string[]) => void) | null): void;
   dispose(): void;
@@ -254,6 +256,11 @@ export function createEngineClient(
     setAssets(base) {
       void started.then(() =>
         worker.postMessage({ kind: 'assets', id: next++, base } satisfies EngineRequest),
+      );
+    },
+    setToken(token) {
+      void started.then(() =>
+        worker.postMessage({ kind: 'auth', id: next++, token } satisfies EngineRequest),
       );
     },
     setFonts(faces) {
