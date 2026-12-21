@@ -195,6 +195,11 @@ const publicFormRoute = createRoute({ getParentRoute: () => rootRoute, path: '/f
   () => import('./routes/public-form').then((module) => module.Route),
 );
 
+/** A signer's link: no session, no workspace frame (adr/0222). */
+const signingRoute = createRoute({ getParentRoute: () => rootRoute, path: '/s/$token' }).lazy(() =>
+  import('./routes/signing').then((module) => module.Route),
+);
+
 /** The designer in a partner's iframe with an embed token: no session, no frame (adr/0194). */
 const embedRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -228,6 +233,7 @@ const routeTree = rootRoute.addChildren([
   editorRoute,
   adminRoute,
   publicFormRoute,
+  signingRoute,
   mockCheckoutRoute,
   unsubscribeRoute,
   previewRoute,

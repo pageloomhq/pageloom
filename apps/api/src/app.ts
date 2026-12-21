@@ -40,6 +40,7 @@ import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/pub
 import { regressionRoutes } from './modules/regression/regression.routes';
 import { rumRoutes } from './modules/rum/rum.routes';
 import { schedulesRoutes } from './modules/schedules/schedules.routes';
+import { signingPublicRoutes, signingRoutes } from './modules/signing/signing.routes';
 import { spreadsheetsRoutes } from './modules/spreadsheets/spreadsheets.routes';
 import { startersRoutes } from './modules/starters/starters.routes';
 import { suggestionsRoutes } from './modules/suggestions/suggestions.routes';
@@ -102,6 +103,8 @@ export const app = createApp({
   .use(startersRoutes)
   .use(publicLinksRoutes)
   .use(publicFormsRoutes)
+  .use(signingRoutes)
+  .use(signingPublicRoutes)
   .use(adminRoutes)
   .use(analyticsRoutes)
   .use(assistantRoutes)
