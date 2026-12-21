@@ -4092,7 +4092,7 @@ try {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
     const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
-    const partnerPort = port(31_000);
+    const partnerPort = freePort();
     const partnerOrigin = `http://127.0.0.1:${partnerPort}`;
     const session = await page.evaluate(
       async ([w, partner]) => {
