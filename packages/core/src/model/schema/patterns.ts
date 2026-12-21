@@ -10,6 +10,8 @@ export const PATTERNS = {
   httpsUrl: '^https://',
   pluginType: '^x-[a-z0-9-]+/[a-z0-9-]+$',
   currency: '^[A-Z]{3}$',
+  // A redaction label (adr/0216).
+  label: '^[a-z0-9-]{1,40}$',
 } as const;
 
 const DIGITS = '0123456789';
@@ -58,5 +60,6 @@ export const PATTERN_CHECKS: Record<string, (value: string) => boolean> = {
   [PATTERNS.percent]: isPercent,
   [PATTERNS.httpsUrl]: (v) => v.startsWith('https://'),
   [PATTERNS.pluginType]: isPluginType,
+  [PATTERNS.label]: (v) => consistsOf(v, `${LOWER}${DIGITS}-`, 1, 40),
   [PATTERNS.currency]: (v) => consistsOf(v, UPPER, 3, 3),
 };

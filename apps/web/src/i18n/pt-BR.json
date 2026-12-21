@@ -1646,5 +1646,9 @@
   "analytics.hours": "{hours} h",
   "analytics.week": "Semana de",
   "analytics.newWorkspaces": "Novos espaços de trabalho",
-  "analytics.features": "Espaços de trabalho que usaram cada recurso, últimos 30 dias"
+  "analytics.features": "Espaços de trabalho que usaram cada recurso, últimos 30 dias",
+  "ed.formatBar.redaction": "Ocultação",
+  "ed.formatBar.redactedAs": "Ocultado como “{label}”",
+  "ed.formatBar.redactionHelp": "Um PDF feito com este rótulo mostra uma barra preta aqui, sem nada do texto.",
+  "ed.formatBar.notRedacted": "Não ocultado"
 }

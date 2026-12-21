@@ -2,6 +2,7 @@
 // compile time: a missing, extra, wrongly optional or wrongly typed property fails `typecheck`.
 
 import { type TSchema, type TUnsafe, Type } from '@sinclair/typebox';
+import { PATTERNS } from './patterns';
 
 // Schemas are real TypeBox schemas, typed as `TUnsafe<T>`: TypeScript cannot expand TypeBox's own
 // static types through the recursive block types.
@@ -74,6 +75,8 @@ export const integer = (minimum: number, maximum?: number) =>
 export const nil = node<null>(Type.Null());
 export const string = node<string>(Type.String());
 export const nonEmpty = node<string>(Type.String({ minLength: 1 }));
+/** A short name chosen by the author, such as a redaction label (adr/0216). */
+export const label = node<string>(patterned(PATTERNS.label));
 export const boolean = node<boolean>(Type.Boolean());
 export const number = node<number>(Type.Number());
 export const nonNegative = node<number>(Type.Number({ minimum: 0 }));

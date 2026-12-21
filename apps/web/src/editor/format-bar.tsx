@@ -1,7 +1,7 @@
 // The format bar (docs/design/editor.md, "Rich text"; fonts.md, "Font picker"): style, font, size, marks,
 // colours, alignment and spacing for the text selection, or for the next typed text at a caret.
 
-import { TEXT_STYLES, type TemplateDocument } from '@pageloom/core';
+import { redactionLabels, TEXT_STYLES, type TemplateDocument } from '@pageloom/core';
 import {
   Button,
   Checkbox,
@@ -33,6 +33,7 @@ import {
   Bold,
   Check,
   ChevronDown,
+  EyeOff,
   Highlighter,
   IndentDecrease,
   IndentIncrease,
@@ -414,6 +415,65 @@ function ColourMenu({
   );
 }
 
+/** Labels offered even before a template uses them (adr/0216). */
+const REDACTION_LABELS = ['pii', 'confidential'];
+
+/**
+ * Marks the selected text for redaction under a label: a PDF made with that label shows a black bar
+ * in its place (adr/0216). The text stays as it is in the editor and in other PDFs.
+ */
+function RedactMenu({
+  template,
+  value,
+  disabled,
+}: {
+  template: TemplateDocument;
+  value: string | undefined;
+  disabled: boolean;
+}) {
+  const label = t('ed.formatBar.redaction', 'Redaction');
+  const labels = [...new Set([...REDACTION_LABELS, ...redactionLabels(template)])];
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild disabled={disabled}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={label}
+          title={
+            value ? t('ed.formatBar.redactedAs', 'Redacted as “{label}”', { label: value }) : label
+          }
+          aria-pressed={value !== undefined}
+          className={cn(value !== undefined && 'bg-muted')}
+        >
+          <EyeOff />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent onCloseAutoFocus={returnFocus} className="w-64">
+        <DropdownMenuLabel className="font-normal text-muted-foreground text-xs">
+          {t(
+            'ed.formatBar.redactionHelp',
+            'A PDF made with this label shows a black bar here, and none of the text.',
+          )}
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={value ?? ''}
+          onValueChange={(next) => applyMarks({ redact: next === '' ? null : next })}
+        >
+          <DropdownMenuRadioItem value="">
+            {t('ed.formatBar.notRedacted', 'Not redacted')}
+          </DropdownMenuRadioItem>
+          {labels.map((name) => (
+            <DropdownMenuRadioItem key={name} value={name}>
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function NumberedList({ pressed, disabled }: { pressed: boolean; disabled: boolean }) {
   return (
     <div className="flex items-center">
@@ -602,6 +662,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       >
         <Highlighter />
       </ColourMenu>
+      <RedactMenu template={template} value={marks.redact} disabled={disabled} />
       <Divider />
       {ALIGNS.map(({ value, label, icon: Icon }) => (
         <Tool

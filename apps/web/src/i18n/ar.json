@@ -1646,5 +1646,9 @@
   "analytics.hours": "{hours} ساعة",
   "analytics.week": "أسبوع",
   "analytics.newWorkspaces": "مساحات عمل جديدة",
-  "analytics.features": "مساحات العمل التي استخدمت كل ميزة، آخر 30 يومًا"
+  "analytics.features": "مساحات العمل التي استخدمت كل ميزة، آخر 30 يومًا",
+  "ed.formatBar.redaction": "الحجب",
+  "ed.formatBar.redactedAs": "محجوب بالتسمية “{label}”",
+  "ed.formatBar.redactionHelp": "ملف PDF المُنشأ بهذه التسمية يعرض شريطًا أسود هنا، دون أي من النص.",
+  "ed.formatBar.notRedacted": "غير محجوب"
 }

@@ -16,6 +16,11 @@ export type Marks = {
   lang?: string;
   /** Divide the words that start in this text, or keep them whole, whatever the paragraph says. */
   hyphenate?: boolean;
+  /**
+   * A redaction label, such as `pii`: a render that asks for this label draws a black bar in
+   * place of the text and writes none of it (adr/0216). Other renders show the text.
+   */
+  redact?: string;
   outline?: { width: number; paint: Paint };
   shadow?: { dx: number; dy: number; blur?: number; color: string };
 };
@@ -63,7 +68,8 @@ export type ParagraphFormat = {
 export type ParagraphStyle = ParagraphFormat & FlowOptions;
 
 /** A named style. */
-export type Style = Marks & ParagraphStyle & { weight?: number; fallback?: string[] };
+export type Style = Omit<Marks, 'redact'> &
+  ParagraphStyle & { weight?: number; fallback?: string[] };
 
 export type NumberStyle = '1' | 'i' | 'I' | 'a' | 'A';
 export type NumberScope = 'document' | 'section' | 'record';

@@ -25,6 +25,7 @@ const SUPPORTED = new Set<string>([
   'indent',
   'tabStops',
   'hyphenate',
+  'redact',
   'lang',
   'fallback',
 ]);
@@ -109,5 +110,7 @@ export function resolveStyle(
       highlight: { kind: 'solid', color: colorOf(found.highlight, `${path}.highlight`) },
     }),
     ...(found.script !== undefined && { script: found.script }),
+    // Only the labels a render asks for are left by now (redactTemplate).
+    ...('redact' in found && found.redact !== undefined && { redacted: true }),
   };
 }

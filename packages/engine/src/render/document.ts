@@ -9,6 +9,7 @@ import {
   type JsonValue,
   lintTemplate,
   type PageloomError,
+  redactTemplate,
   type Section,
   type Style,
   type TemplateDocument,
@@ -64,7 +65,7 @@ import { numberLists } from '../resolve/lists';
 import { loadMathFont } from '../resolve/math-font';
 import { type OutlineEntry, outlineOf } from '../resolve/outline';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
-import { indexBlocks, plain, referenceText } from '../resolve/refs';
+import { indexBlocks, plain, REDACTED, referenceText } from '../resolve/refs';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues, type Values } from '../resolve/values';
@@ -117,6 +118,11 @@ export interface RenderOptions {
    * text. Without one, the data value at the template's `languageFrom` path, if it has one.
    */
   language?: string;
+  /**
+   * Redaction labels (adr/0216): text marked with one of them is drawn as a black bar and none of it
+   * is written; `*` stands for every label. Without any, marked text shows as it is.
+   */
+  redact?: readonly string[];
 }
 
 export interface LaidOutDocument {
@@ -156,7 +162,9 @@ function titleOf(block: Block): { level: 1 | 2 | 3; text: string } | undefined {
   if (block.t !== 'heading') return undefined;
   const level = block.level ?? 1;
   if (level > 3) return undefined;
-  const text = block.runs.map((run) => (run.r === 'text' ? run.text : '')).join('');
+  const text = block.runs
+    .map((run) => (run.r !== 'text' ? '' : run.marks?.redact !== undefined ? REDACTED : run.text))
+    .join('');
   return { level: level as 1 | 2 | 3, text };
 }
 
@@ -322,6 +330,7 @@ export async function layoutDocument(
     mathFont,
     designCheck: designOptions,
     language: asked,
+    redact,
   }: RenderOptions,
 ): Promise<LaidOutDocument> {
   // Blocks with fields whose data is empty, for the design check.
@@ -337,7 +346,7 @@ export async function layoutDocument(
   const checked = check(input, lintWarnings);
   // The language (adr/0173): the one asked for, else the data's, then the template's text in it.
   const wanted = asked ?? languageFromData(checked.languageFrom, data);
-  const translated = translateTemplate(checked, wanted);
+  const translated = translateTemplate(redactTemplate(checked, redact), wanted);
   const languageWarnings = translated.unavailable
     ? [warningOf('render.language_unavailable', 'language', wanted)]
     : [];

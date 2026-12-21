@@ -110,7 +110,7 @@ Paragraph styles and marks: see `editor.md` (`ParagraphFormat` is `ParagraphStyl
 
 ## Planned extensions (not in v1 of the build)
 
-Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, sparkline, rating, KPI), print-only/screen-only layers, line numbering, code blocks (Phase 5); redaction, ruby annotations, vertical text, linked text frames (`flowInto`), footnotes, text wrap, drop caps (after launch).
+Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, sparkline, rating, KPI), print-only/screen-only layers, line numbering, code blocks (Phase 5); redaction of marked text (built, adr/0216), ruby annotations, vertical text, linked text frames (`flowInto`), footnotes, text wrap, drop caps (after launch).
 
 ## Template JSON quality
 

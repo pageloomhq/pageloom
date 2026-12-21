@@ -124,6 +124,8 @@ export interface RenderRequest {
   output?: RenderOutput | undefined;
   /** The language to show the template in (adr/0173); else the data's, else its own. */
   language?: string | undefined;
+  /** Redaction labels to hide (adr/0216). */
+  redact?: readonly string[] | undefined;
 }
 
 export interface RenderOutput {
@@ -155,6 +157,7 @@ export async function renderVersion(
     pdfs,
     output,
     language,
+    redact,
   }: RenderRequest,
 ): Promise<WrittenDocument> {
   const options = await renderResources();
@@ -176,6 +179,7 @@ export async function renderVersion(
     profile,
     now,
     ...(language !== undefined && { language }),
+    ...(redact !== undefined && { redact }),
     beforeWrite(document, copied) {
       const pages = document.pages.length + copied;
       if (pages > maxPages) {

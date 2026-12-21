@@ -23,9 +23,16 @@ export function indexBlocks(bodies: readonly (readonly Block[])[], heldBy: HeldB
 }
 
 /** The text of runs, as they show without pages: text, fields and line breaks. */
+/** What text outside the page shows for redacted text. */
+export const REDACTED = '[redacted]';
+
 export function plain(runs: readonly Run[], values: ValueReader): string {
   return runs
     .map((run) => {
+      // Bookmarks, references and running titles never show redacted text (adr/0216).
+      if ((run.r === 'text' || run.r === 'field') && run.marks?.redact !== undefined) {
+        return REDACTED;
+      }
       if (run.r === 'text') return run.text;
       if (run.r === 'field') return values.text(run.path, run.format);
       return run.r === 'break' ? ' ' : '';
