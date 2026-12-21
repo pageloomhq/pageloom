@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { TemplateDocument } from '@pageloom/core';
-import { dictionaryFor, wordsOf } from './spell';
+import { checkable, dictionaryFor, wordsOf } from './spell';
 import { setTextIndex } from './typing';
 
 const template = {
@@ -21,8 +21,9 @@ describe('spell check', () => {
     expect(dictionaryFor(undefined)).toBe('en');
     expect(dictionaryFor('en-GB')).toBe('en-GB');
     expect(dictionaryFor('pt-BR')).toBe('pt');
-    expect(dictionaryFor('hi')).toBeNull();
-    expect(dictionaryFor('ar')).toBeNull();
+    expect(dictionaryFor('hi')).toBe('hi');
+    expect(dictionaryFor('ar-EG')).toBe('ar');
+    expect(dictionaryFor('ja')).toBeNull();
   });
 
   it('checks words, not numbers, acronyms or single letters', () => {
@@ -32,5 +33,15 @@ describe('spell check', () => {
       ['invoice', 9],
       ['café', 23],
     ]);
+  });
+});
+
+describe('checkable', () => {
+  it('acronyms and numbers are left alone; uncased scripts are checked', () => {
+    expect(checkable('NASA')).toBe(false);
+    expect(checkable('a1')).toBe(false);
+    expect(checkable('Hello')).toBe(true);
+    expect(checkable('भारत')).toBe(true);
+    expect(checkable('الكتاب')).toBe(true);
   });
 });

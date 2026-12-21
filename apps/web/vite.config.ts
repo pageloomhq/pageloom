@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -38,10 +39,12 @@ const DICTIONARIES: Record<string, string> = {
   'en-GB': 'dictionary-en-gb',
   pt: 'dictionary-pt',
 };
+/** Kept in apps/web/dictionaries, with no npm package (adr/0229): word lists gzipped. */
+const OWN_DICTIONARIES = ['hi', 'ar'];
 
 function studioDictionaries(): Plugin {
   const require = createRequire(import.meta.url);
-  const files = Object.entries(DICTIONARIES).flatMap(([language, name]) => {
+  const packaged = Object.entries(DICTIONARIES).flatMap(([language, name]) => {
     const folder = dirname(require.resolve(name));
     return [
       ['aff', 'index.aff'],
@@ -49,9 +52,18 @@ function studioDictionaries(): Plugin {
       ['license', 'license'],
     ].map(([kind, file]) => ({
       url: `dictionaries/${language}.${kind}`,
-      path: join(folder, file as string),
+      read: () => readFileSync(join(folder, file as string)),
     }));
   });
+  const own = OWN_DICTIONARIES.flatMap((language) => {
+    const at = (file: string) => join(import.meta.dirname, 'dictionaries', `${language}.${file}`);
+    return [
+      { url: `dictionaries/${language}.aff`, read: () => readFileSync(at('aff')) },
+      { url: `dictionaries/${language}.dic`, read: () => gunzipSync(readFileSync(at('dic.gz'))) },
+      { url: `dictionaries/${language}.license`, read: () => readFileSync(at('license')) },
+    ];
+  });
+  const files = [...packaged, ...own];
   return {
     name: 'pageloom-studio-dictionaries',
     configureServer(server) {
@@ -59,12 +71,12 @@ function studioDictionaries(): Plugin {
         const file = files.find((f) => request.url === `/${f.url}`);
         if (!file) return next();
         response.setHeader('content-type', 'text/plain; charset=utf-8');
-        response.end(readFileSync(file.path));
+        response.end(file.read());
       });
     },
     generateBundle() {
       for (const file of files) {
-        this.emitFile({ type: 'asset', fileName: file.url, source: readFileSync(file.path) });
+        this.emitFile({ type: 'asset', fileName: file.url, source: file.read() });
       }
     },
   };

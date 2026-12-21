@@ -1,6 +1,7 @@
 // The spell checker (build item 5.9, adr/0197): nspell with Hunspell dictionaries, in its own worker
 // so loading a dictionary (seconds for Portuguese) never holds up typing.
 import nspell from 'nspell';
+import { arabicCorrect, arabicSuggest } from './spell-arabic';
 
 export type SpellRequest =
   | { kind: 'check'; id: number; language: string; words: string[] }
@@ -46,12 +47,20 @@ function swaps(spell: ReturnType<typeof nspell>, word: string): string[] {
 scope.onmessage = async ({ data }: MessageEvent<SpellRequest>) => {
   try {
     const spell = await checker(data.language);
+    // Arabic stems take their prefixes and pronouns here: nspell cannot (adr/0229).
+    const arabic = data.language === 'ar';
+    const correct = (word: string) =>
+      arabic ? arabicCorrect(word, (w) => spell.correct(w)) : spell.correct(word);
     if (data.kind === 'check') {
-      const wrong = data.words.filter((word) => !spell.correct(word));
+      const wrong = data.words.filter((word) => !correct(word));
       scope.postMessage({ kind: 'checked', id: data.id, wrong } satisfies SpellReply);
     } else {
       const suggestions = [
-        ...new Set([...swaps(spell, data.word), ...spell.suggest(data.word)]),
+        ...new Set(
+          arabic
+            ? arabicSuggest(data.word, (w) => spell.suggest(w))
+            : [...swaps(spell, data.word), ...spell.suggest(data.word)],
+        ),
       ].slice(0, 5);
       scope.postMessage({ kind: 'suggested', id: data.id, suggestions } satisfies SpellReply);
     }
