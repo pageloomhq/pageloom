@@ -1291,6 +1291,28 @@
                       "type": "boolean"
                     }
                   }
+                },
+                "dropCap": {
+                  "patternProperties": {
+                    "^x-": {}
+                  },
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "lines"
+                  ],
+                  "properties": {
+                    "lines": {
+                      "minimum": 2,
+                      "maximum": 6,
+                      "type": "integer"
+                    },
+                    "gap": {
+                      "minimum": 0,
+                      "x-unit": "pt",
+                      "type": "number"
+                    }
+                  }
                 }
               },
               "default": {}
@@ -8276,6 +8298,10 @@
               "type": "number"
             }
           }
+        },
+        "redact": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,40}$"
         }
       }
     },
@@ -9285,6 +9311,28 @@
             },
             "restart": {
               "type": "boolean"
+            }
+          }
+        },
+        "dropCap": {
+          "patternProperties": {
+            "^x-": {}
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "lines"
+          ],
+          "properties": {
+            "lines": {
+              "minimum": 2,
+              "maximum": 6,
+              "type": "integer"
+            },
+            "gap": {
+              "minimum": 0,
+              "x-unit": "pt",
+              "type": "number"
             }
           }
         },

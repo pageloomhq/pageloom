@@ -8,11 +8,12 @@ import { RenderError } from '@pageloom/engine';
 import { checkUrl, safeFetch } from '@pageloom/net';
 import { checkSigner, invoiceLevelOf, type PdfSignature, signPdf } from '@pageloom/pdf';
 import type { RenderOutput } from '@pageloom/worker/render';
-import { layoutVersion, renderVersion } from '@pageloom/worker/render';
+import { docxVersion, layoutVersion, renderVersion } from '@pageloom/worker/render';
 import { type Stamp, withStamp, withTestMark } from '@pageloom/worker/test-mark';
 import { type Static, withTenant } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { HtmlProblems, prepareOne, type ReadyRender, warningsHeader } from '../../common/html';
+import { pagesMade, refunds, refused, renderSeconds } from '../../common/metrics';
 import { assertActive } from '../../common/suspension';
 import { env } from '../../config/env';
 import { archiveDays, archiveService } from '../archive/archive.service';
@@ -20,6 +21,7 @@ import { assetsService } from '../assets/assets.service';
 import { creditsService } from '../credits/credits.service';
 import { templatesService } from '../templates/templates.service';
 import {
+  type DocxBody,
   type GenerateBody,
   GenerateError,
   type PdfPost,
@@ -49,6 +51,14 @@ export function generateSource(
   return { source: `${keyPrefix}${sha256(JSON.stringify(request)).slice(0, 32)}`, keyPrefix };
 }
 
+/** Test keys make Word files this short: a Word file carries no test mark (adr/0217). */
+export const DOCX_TEST_PAGES = 3;
+
+/** `safeFileName` for a Word file. */
+export function docxFileName(name: string | undefined): string {
+  return `${safeFileName(name?.replace(/\.docx$/i, '')).slice(0, -4)}.docx`;
+}
+
 /** A file name safe for Content-Disposition. */
 export function safeFileName(name: string | undefined): string {
   const base = (name ?? 'document').replace(/[^A-Za-z0-9._-]/g, '-').replace(/^\.+/, '');
@@ -66,6 +76,7 @@ export async function ready(template: unknown, data: unknown): Promise<ReadyRend
     return await prepareOne(template, data);
   } catch (error) {
     if (!(error instanceof HtmlProblems)) throw error;
+    refused.inc({ code: 'RENDER_FAILED' });
     throw GenerateError.RENDER_FAILED(error.message, { details: { errors: htmlErrors(error) } });
   }
 }
@@ -73,6 +84,7 @@ export async function ready(template: unknown, data: unknown): Promise<ReadyRend
 /** A render failure from before the first byte, as the API's 422 with every engine error. */
 function failed(error: unknown): never {
   if (error instanceof RenderError) {
+    refused.inc({ code: 'RENDER_FAILED' });
     throw GenerateError.RENDER_FAILED(error.errors[0]?.message, {
       details: { errors: error.errors },
     });
@@ -256,6 +268,8 @@ export interface StreamInput {
   pdf?: Static<typeof PdfPost> | undefined;
   /** The language to show the template in (adr/0173). */
   language?: string | undefined;
+  /** Redaction labels to hide (adr/0216). */
+  redact?: readonly string[] | undefined;
   /** Where the PDF came from, for the archive (adr/0187). */
   source?: 'generate' | 'form' | 'html';
 }
@@ -272,6 +286,7 @@ async function streamPdf({
   request,
   pdf,
   language,
+  redact,
   source = 'generate',
 }: StreamInput): Promise<Response> {
   await assertActive(workspaceId);
@@ -291,6 +306,7 @@ async function streamPdf({
   // A signed file is kept whole until it is signed: the signature covers every byte (adr/0177).
   const kept: Uint8Array[] = [];
   const now = new Date();
+  const started = performance.now();
   const written = renderVersion(
     async (chunk) => {
       if (whole) {
@@ -319,6 +335,7 @@ async function streamPdf({
       pdfs: prepared.pdfs,
       onLaidOut: (document) => laidOut.resolve(document.pages.length),
       language,
+      redact,
     },
   );
   written.catch((error) => {
@@ -343,6 +360,16 @@ async function streamPdf({
     throw error;
   }
   const charge = { source: held.source, pages, ...about, test };
+  // Figures for /metrics (adr/0213): the render's time and pages when it finishes, a refund when not.
+  written.then(
+    () => {
+      renderSeconds.observe((performance.now() - started) / 1000, { kind: source });
+      pagesMade.inc({ kind: source, mode: test ? 'test' : 'live' }, pages);
+    },
+    () => {
+      if (held.charged) refunds.inc({ kind: source });
+    },
+  );
   const headers = {
     'content-type': 'application/pdf',
     'content-disposition': `attachment; filename="${safeFileName(fileName)}"`,
@@ -427,8 +454,10 @@ export const generateService = {
     const test = isTest();
     // Refused data is never rendered or billed.
     const invalid = dataErrors(version.template, body.data ?? null);
-    if (invalid.length > 0)
+    if (invalid.length > 0) {
+      refused.inc({ code: 'DATA_INVALID' });
       throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
+    }
     // Images become bytes, and an HTML template a v2 one, before anything is rendered or charged.
     const prepared = await ready(version.template, body.data ?? null);
     return streamPdf({
@@ -443,6 +472,7 @@ export const generateService = {
       request: { route: 'generate', templateId, version: version.number, body },
       pdf: body.pdf,
       language: body.language,
+      redact: body.redact,
     });
   },
 
@@ -452,6 +482,77 @@ export const generateService = {
    */
   async stream(input: StreamInput): Promise<Response> {
     return streamPdf(input);
+  },
+
+  /**
+   * The version filled with data as a Word file (adr/0217). Made whole before it is charged, one
+   * credit per page of the PDF the same data makes; a test key makes files of up to 3 pages.
+   */
+  async docx(
+    workspaceId: string,
+    templateId: string,
+    body: Static<typeof DocxBody>,
+    options: { idempotencyKey?: string | undefined } = {},
+  ): Promise<Response> {
+    await assertActive(workspaceId);
+    const version = await templatesService.resolve(templateId, pinned(body));
+    const test = isTest();
+    const invalid = dataErrors(version.template, body.data ?? null);
+    if (invalid.length > 0) {
+      refused.inc({ code: 'DATA_INVALID' });
+      throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
+    }
+    const prepared = await ready(version.template, body.data ?? null);
+    const started = performance.now();
+    const made = await docxVersion({
+      template: prepared.template,
+      data: prepared.data as JsonValue,
+      profile: version.profile,
+      now: new Date(),
+      images: prepared.images,
+      fonts: prepared.fonts,
+      pdfs: prepared.pdfs,
+      language: body.language,
+      redact: body.redact,
+      ...(body.fileName !== undefined && { title: body.fileName.replace(/\.docx$/i, '') }),
+    }).catch(failed);
+    const { pages } = made;
+    if (pages > env.GENERATE_MAX_PAGES) {
+      failed(
+        new RenderError([
+          { code: 'render.page_limit', message: `${pages} pages.`, stage: 'render' },
+        ]),
+      );
+    }
+    if (test && pages > DOCX_TEST_PAGES) {
+      refused.inc({ code: 'OUTPUT_INVALID' });
+      throw GenerateError.OUTPUT_INVALID(
+        `A test key makes Word files of at most ${DOCX_TEST_PAGES} pages; use a live key.`,
+      );
+    }
+    const { source, keyPrefix } = generateSource(options.idempotencyKey, {
+      route: 'docx',
+      templateId,
+      version: version.number,
+      body,
+    });
+    const about = { templateId, version: version.number };
+    const held = test
+      ? { source, charged: false }
+      : await creditsService.hold({ source, pages, ...about }, { keyPrefix });
+    await creditsService.record({ source: held.source, pages, ...about, test }, { debit: false });
+    renderSeconds.observe((performance.now() - started) / 1000, { kind: 'docx' });
+    pagesMade.inc({ kind: 'docx', mode: test ? 'test' : 'live' }, pages);
+    const warnings = [...prepared.warnings, ...made.warnings];
+    return new Response(made.bytes, {
+      headers: {
+        'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'content-disposition': `attachment; filename="${docxFileName(body.fileName)}"`,
+        'x-pageloom-pages': String(pages),
+        'x-pageloom-version': String(version.number),
+        ...(warnings.length > 0 && { 'x-pageloom-warnings': warningsHeader(warnings) }),
+      },
+    });
   },
 
   /** The free dry run: the data stage, then with `layout` the layout stage; never a PDF, never billed. */

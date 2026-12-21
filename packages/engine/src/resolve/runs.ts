@@ -21,6 +21,11 @@ export interface RunValues {
   reference?(run: Extract<Run, { r: 'ref' }>, path: string): Run;
   /** Told of each field whose data is empty, for the design check's placeholders (adr/0161). */
   emptyField?(path: string): void;
+  /**
+   * Page numbers, page counts and running titles stay as runs where no page is given: an export
+   * to a format that counts its own pages writes them as fields (adr/0217).
+   */
+  keepPageRuns?: boolean;
 }
 
 // Free JSON, in which nothing is a run.
@@ -57,6 +62,13 @@ function replace(run: Run, context: RunValues, path: string): Run {
     const shown = values.text(run.path, run.format);
     if (shown === '') context.emptyField?.(run.path);
     return text(shown, relinked(run.marks, context));
+  }
+  if (
+    !page &&
+    context.keepPageRuns &&
+    (run.r === 'pageNumber' || run.r === 'pageCount' || run.r === 'runningTitle')
+  ) {
+    return run;
   }
   if (run.r === 'pageNumber' || run.r === 'pageCount') {
     if (!page) throw renderError('render.unsupported', path, 'Page numbers in the body.');

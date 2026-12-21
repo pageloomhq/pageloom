@@ -25,8 +25,10 @@ const SUPPORTED = new Set<string>([
   'indent',
   'tabStops',
   'hyphenate',
+  'redact',
   'lang',
   'fallback',
+  'dropCap',
 ]);
 
 function colorOf(value: string, path: string): Color {
@@ -103,11 +105,16 @@ export function resolveStyle(
     ...(found.lang !== undefined && { lang: found.lang }),
     ...(found.hyphenate !== undefined && { hyphenate: found.hyphenate }),
     ...(found.fallback !== undefined && { fallback: found.fallback }),
+    ...(found.dropCap !== undefined && {
+      dropCap: { lines: found.dropCap.lines, gap: found.dropCap.gap ?? 4 },
+    }),
     ...(found.underline !== undefined && { underline: found.underline }),
     ...(found.strike !== undefined && { strike: found.strike }),
     ...(found.highlight !== undefined && {
       highlight: { kind: 'solid', color: colorOf(found.highlight, `${path}.highlight`) },
     }),
     ...(found.script !== undefined && { script: found.script }),
+    // Only the labels a render asks for are left by now (redactTemplate).
+    ...('redact' in found && found.redact !== undefined && { redacted: true }),
   };
 }

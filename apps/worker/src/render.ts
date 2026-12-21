@@ -4,11 +4,14 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import type { JsonValue } from '@pageloom/core';
+import { templateToDocx } from '@pageloom/docx';
 import {
   createFontCache,
   createLayoutCache,
   createMemoryResources,
   type DesignCheckOptions,
+  type EditOptions,
+  editPdfFiles,
   type LaidOutDocument,
   layoutDocument,
   type MemoryImage,
@@ -122,6 +125,8 @@ export interface RenderRequest {
   output?: RenderOutput | undefined;
   /** The language to show the template in (adr/0173); else the data's, else its own. */
   language?: string | undefined;
+  /** Redaction labels to hide (adr/0216). */
+  redact?: readonly string[] | undefined;
 }
 
 export interface RenderOutput {
@@ -153,6 +158,7 @@ export async function renderVersion(
     pdfs,
     output,
     language,
+    redact,
   }: RenderRequest,
 ): Promise<WrittenDocument> {
   const options = await renderResources();
@@ -174,6 +180,7 @@ export async function renderVersion(
     profile,
     now,
     ...(language !== undefined && { language }),
+    ...(redact !== undefined && { redact }),
     beforeWrite(document, copied) {
       const pages = document.pages.length + copied;
       if (pages > maxPages) {
@@ -207,5 +214,44 @@ export async function layoutVersion({
     now,
     ...(designCheck && { designCheck }),
     ...(language !== undefined && { language }),
+  });
+}
+
+/** Picked, reordered and turned pages of uploaded PDFs as one new file, in memory (adr/0215). */
+export async function editFiles(
+  files: readonly Uint8Array[],
+  options: Omit<EditOptions, 'subsetter'>,
+): Promise<{ pages: number; bytes: Uint8Array }> {
+  const { subsetter } = await renderResources();
+  const chunks: Uint8Array[] = [];
+  const { pages } = await editPdfFiles((chunk) => void chunks.push(chunk.slice()), files, {
+    ...options,
+    subsetter,
+  });
+  return { pages, bytes: new Uint8Array(await new Blob(chunks).arrayBuffer()) };
+}
+
+/** The version filled with data as a Word file (adr/0217); laid out once for sizes and pages. */
+export async function docxVersion({
+  template,
+  data,
+  profile,
+  now,
+  images,
+  fonts,
+  pdfs,
+  language,
+  redact,
+  title,
+}: Omit<RenderRequest, 'maxPages' | 'onLaidOut' | 'output'> & { title?: string }) {
+  const { subsetter: _, ...shared } = await renderResources();
+  return templateToDocx(template, data, {
+    ...shared,
+    resources: await withOwn(shared.resources, images, fonts, pdfs),
+    profile,
+    now,
+    ...(language !== undefined && { language }),
+    ...(redact !== undefined && { redact }),
+    ...(title !== undefined && { title }),
   });
 }

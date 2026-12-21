@@ -1,5 +1,5 @@
 // Measures and lays out text for plugins, with fonts that are already loaded.
-import type { LinkTarget } from '@pageloom/display-list';
+import type { LinkTarget, Paint } from '@pageloom/display-list';
 import type { ColourShape, LeaderLine, LineBox } from '../contracts/layout';
 import type { ResolvedStyle, TextBox, TextContent, TextService } from '../contracts/text';
 import type { MathFont } from '../math/font';
@@ -29,6 +29,38 @@ function indents({ indent = {} }: ResolvedStyle) {
 
 // Letters closed up by more than this share of their size run into each other, or go backwards.
 const TIGHTEST = 0.25;
+
+/** The height of capitals, as a share of the size, that drop caps are fitted to (adr/0218). */
+const CAP_HEIGHT = 0.7;
+
+type Held = TextContent['runs'][number] & { capHolder?: boolean };
+
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/**
+ * A paragraph's drop cap: its first letter, and the runs with that letter held by a place of no
+ * width, so the text keeps its offsets (adr/0218). None where the paragraph asks for none, or
+ * starts with a picture, a formula or a space.
+ */
+function dropCapOf(runs: TextContent['runs'], style: ResolvedStyle) {
+  if (!style.dropCap) return undefined;
+  const written = runs.filter((run) => run.text !== '');
+  const first = written[0];
+  if (!first || first.image || first.formula) return undefined;
+  const letter = graphemes.segment(first.text)[Symbol.iterator]().next().value?.segment;
+  if (!letter || letter.trim() === '') return undefined;
+  const holder = `\uFFFC${'\u2060'.repeat(letter.length - 1)}`;
+  const rest = first.text.slice(letter.length);
+  const held: Held[] = [
+    { ...first, text: holder, capHolder: true },
+    ...(rest === '' ? [] : [{ ...first, text: rest }]),
+    ...written.slice(1),
+  ];
+  return { text: letter, style: first.style, runs: held };
+}
+
+/** The bar redacted text is drawn as (adr/0216). */
+const REDACTION: Paint = { kind: 'solid', color: [0, 0, 0] };
 // Heights are sums of fractions, which may pass a box of exactly their size by a rounding error.
 const ROUNDING = 1e-6;
 
@@ -74,7 +106,8 @@ export function createTextService(
   math?: () => MathFont,
 ): TextService {
   const prepare = ({ runs, style }: TextContent, scale = 1) => {
-    const written = runs.filter((run) => run.text !== '');
+    const cap = dropCapOf(runs, style);
+    const written: Held[] = cap ? cap.runs : runs.filter((run) => run.text !== '');
     // Empty text is set in the style of its first run.
     const own = (written[0] ?? runs[0])?.style ?? style;
     const closed = ({ style }: (typeof written)[number]) =>
@@ -85,6 +118,13 @@ export function createTextService(
     let text = '';
     const spans = written.map((run): ParagraphSpan => {
       text += run.text;
+      if (run.capHolder) {
+        // The drop cap's letter keeps its place in the text but is drawn beside the lines (adr/0218).
+        const fonts = chain(run.style);
+        const { size } = drawnAs(run.style, fonts[0], scale);
+        const inline = { width: 0, height: 0 };
+        return { end: text.length, fonts, size, color: run.style.color, letterSpacing: 0, inline };
+      }
       const {
         color,
         lang,
@@ -93,6 +133,7 @@ export function createTextService(
         underline,
         strike,
         highlight,
+        redacted,
       } = run.style;
       const fonts = chain(run.style);
       const drawn = drawnAs(run.style, fonts[0], scale);
@@ -118,12 +159,15 @@ export function createTextService(
         return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
       }
       const used = { fonts, ...drawn, color, letterSpacing, hyphenate };
-      const strokes = {
-        ...(underline && { underline }),
-        ...(strike && { strike }),
-        ...(highlight && { highlight }),
-      };
-      const link = run.link && { link: target(run.link) };
+      // Redacted text keeps its width, but has a black bar and no strokes or link (adr/0216).
+      const strokes = redacted
+        ? { redacted, highlight: REDACTION }
+        : {
+            ...(underline && { underline }),
+            ...(strike && { strike }),
+            ...(highlight && { highlight }),
+          };
+      const link = !redacted && run.link && { link: target(run.link) };
       return { end: text.length, ...used, ...language, ...strokes, ...link };
     });
     // `auto` takes the direction of the first letter.
@@ -134,7 +178,9 @@ export function createTextService(
     // The paragraph's first font, which counts for every line, is that of its own style.
     const fonts = chain(style);
     const indent = indents(style);
+    const drop = cap && dropCapSet(cap, style, fonts, scale, direction);
     const paragraph = createParagraph(text, {
+      ...(drop && { hang: { lines: drop.lines, width: drop.width + drop.gap } }),
       fonts,
       size,
       direction,
@@ -144,7 +190,40 @@ export function createTextService(
       tabs: { stops: tabStops(style), origin: indent.start },
       ...language,
     });
-    return { own, direction, paragraph, indent };
+    return { own, direction, paragraph, indent, drop };
+  };
+
+  /** The large letter, set with the fonts of the first run, its top at the first line's capitals. */
+  const dropCapSet = (
+    cap: NonNullable<ReturnType<typeof dropCapOf>>,
+    style: ResolvedStyle,
+    fonts: readonly LoadedFont[],
+    scale: number,
+    direction: 'ltr' | 'rtl',
+  ) => {
+    const { lines, gap } = style.dropCap as NonNullable<ResolvedStyle['dropCap']>;
+    const body = fonts[0] as LoadedFont;
+    const size = style.size * scale;
+    const advance = ((body.ascender + body.descender) / body.unitsPerEm) * size * style.lineHeight;
+    // Capitals are about 0.7 em tall in the fonts that come with Pageloom.
+    const capSize = ((lines - 1) * advance + CAP_HEIGHT * size) / CAP_HEIGHT;
+    const capFonts = chain(cap.style);
+    const letter = createParagraph(cap.text, {
+      fonts: capFonts,
+      size: capSize,
+      direction,
+      spans: [{ end: cap.text.length, fonts: capFonts, size: capSize, color: cap.style.color }],
+    });
+    const line = letter.spans(Number.POSITIVE_INFINITY)[0] as ReturnType<typeof letter.spans>[0];
+    return {
+      lines,
+      gap: gap * scale,
+      advance,
+      width: line.width,
+      letter,
+      line,
+      color: cap.style.color,
+    };
   };
 
   /** The largest scale at which the text fits its box. */
@@ -164,8 +243,8 @@ export function createTextService(
 
   const service: TextService = {
     measure(content) {
-      const { paragraph, indent } = prepare(content);
-      const beside = indent.start + indent.end;
+      const { paragraph, indent, drop } = prepare(content);
+      const beside = indent.start + indent.end + (drop ? drop.width + drop.gap : 0);
       return { min: paragraph.minWidth + beside, max: paragraph.maxWidth + beside };
     },
 
@@ -173,8 +252,9 @@ export function createTextService(
       if (box) checkBox(box);
       const { minSize } = box ?? {};
       const scale = box && minSize !== undefined ? fitted(content, width, { ...box, minSize }) : 1;
-      const { own, direction, paragraph, indent } = prepare(content, scale);
+      const { own, direction, paragraph, indent, drop } = prepare(content, scale);
       const inner = width - indent.start - indent.end;
+      const hung = drop ? drop.width + drop.gap : 0;
       if (inner < -OVERHANG) throw new TextError('the indents leave no room for text');
       for (const { image } of content.runs) {
         if (image && image.width * scale > inner + OVERHANG) {
@@ -188,7 +268,12 @@ export function createTextService(
       const rtl = direction === 'rtl';
       const fromRight = align === 'center' ? false : align === 'end' ? !rtl : rtl;
       const share = align === 'center' ? 0.5 : fromRight ? 1 : 0;
-      const total = spaceBefore + paragraph.height(inner) * lineHeight + spaceAfter;
+      // A drop cap takes its lines even when the text is shorter.
+      const textHeight = Math.max(
+        paragraph.height(inner) * lineHeight,
+        drop ? drop.lines * drop.advance : 0,
+      );
+      const total = spaceBefore + textHeight + spaceAfter;
       const down = box ? verticalOffset(box, total) : 0;
       const lines = paragraph.spans(inner).map((line, i): LineBox => {
         const height = line.height * lineHeight;
@@ -196,8 +281,9 @@ export function createTextService(
         const baseline = line.baseline + (height - line.height) / 2;
         // The first line's indent is on the start side.
         const first = i === 0 ? indent.first : 0;
-        const left = rtl ? indent.end : indent.start + first;
-        const x = left + (inner - first - line.width) * share;
+        const beside = drop && i < drop.lines ? hung : 0;
+        const left = rtl ? indent.end : indent.start + first + beside;
+        const x = left + (inner - first - beside - line.width) * share;
         const at = { x, y: baseline, color: own.color };
         const decorations: LeaderLine[] = [];
         const highlights: LeaderLine[] = [];
@@ -241,6 +327,17 @@ export function createTextService(
         };
         return { y, height, baseline, runs, start, end, ...(map && { map }), ...strokes };
       });
+      const top = lines[0];
+      if (drop && top) {
+        // Drawn with the first line, its baseline on that of the last line it spans.
+        const last = lines[drop.lines - 1];
+        const down = last
+          ? last.y - top.y + last.baseline
+          : top.baseline + (drop.lines - 1) * drop.advance;
+        const x = rtl ? indent.end + inner - drop.width : indent.start + indent.first;
+        const placed = drop.letter.place(drop.line, { x, y: down, color: drop.color ?? own.color });
+        top.runs = [...placed, ...top.runs];
+      }
       return { lines, height: total, ...(scale < 1 && { scale }) };
     },
   };

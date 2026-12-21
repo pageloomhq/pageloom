@@ -471,6 +471,21 @@ export const templates = {
     if (!response.ok) return answer<never>(response);
     return response.blob();
   },
+  /** The same, as an editable Word file (adr/0217). */
+  docx: async (
+    workspaceId: string,
+    templateId: string,
+    input: { version?: number; environment?: Environment; data: unknown; fileName?: string },
+  ): Promise<Blob> => {
+    const response = await fetch(`${tpl(workspaceId, templateId)}/docx`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) return answer<never>(response);
+    return response.blob();
+  },
   rollback: (workspaceId: string, templateId: string, environment: Environment) =>
     api<Deployment>(`${tpl(workspaceId, templateId)}/environments/${environment}/rollback`, {
       method: 'POST',
@@ -547,11 +562,11 @@ export const publicForms = {
 };
 
 /** Saves a PDF the browser was given as a download. */
-export function download(blob: Blob, fileName: string) {
+export function download(blob: Blob, fileName: string, extension: 'pdf' | 'docx' = 'pdf') {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${fileName.replace(/[^\w.-]+/g, '-')}.pdf`;
+  link.download = `${fileName.replace(/[^\w.-]+/g, '-')}.${extension}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
@@ -704,6 +719,7 @@ export interface AbuseReport {
 
 export const credits = {
   get: (workspaceId: string) => api<Credits>(`${ws(workspaceId)}/credits`),
+  usage: (workspaceId: string) => api<{ pages: number }[]>(`${ws(workspaceId)}/usage`),
 };
 
 export interface ArchivedDocument {

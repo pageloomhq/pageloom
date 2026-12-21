@@ -6,6 +6,7 @@ import { layoutVersion } from '@pageloom/worker/render';
 import type { Static } from 'temenos';
 import { isTest } from '../../common/api-key';
 import { checkHtmlDocument, HtmlProblems, prepareOne } from '../../common/html';
+import { refused } from '../../common/metrics';
 import { GenerateError } from '../generate/generate.schema';
 import { dataErrors, generateService, htmlErrors, ready } from '../generate/generate.service';
 import type { HtmlRenderBody, HtmlValidateBody, HtmlValidation } from './html.schema';
@@ -29,8 +30,10 @@ export const htmlService = {
     const doc = checked(body.document);
     const data = body.data ?? null;
     const invalid = dataErrors(doc, data);
-    if (invalid.length > 0)
+    if (invalid.length > 0) {
+      refused.inc({ code: 'DATA_INVALID' });
       throw GenerateError.DATA_INVALID(undefined, { details: { errors: invalid } });
+    }
     const prepared = await ready(doc, data);
     return generateService.stream({
       workspaceId,

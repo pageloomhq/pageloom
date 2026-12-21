@@ -62,7 +62,7 @@ ${plans}
 <p>Need more pages? A pack adds pages to your workspace's balance at once.</p>
 <div class="table"><table><thead><tr><th>Pack</th><th>Price</th></tr></thead><tbody>${packs}</tbody></table></div>
 <h2>Enterprise</h2>
-<p>Self-hosting licences, single sign-on, audit log streaming, higher limits and a contract that fits your procurement.</p>
+<p>Self-hosting licences, single sign-on, audit log streaming, higher limits and a contract that fits your procurement. <a href="/self-hosting">Run it yourself</a> or <a href="/trust">read how we handle security and data</a>.</p>
 <h2>Questions</h2>
 <dl class="faq">
 <dt>What is a page?</dt><dd>One page of a finished PDF made with a live key. A three-page invoice is three pages.</dd>

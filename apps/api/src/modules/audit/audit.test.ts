@@ -80,6 +80,7 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/templates/:templateId/publish': 'template.published',
   // Changes no data: a generation is recorded as usage and in the credit ledger (adr/0138).
   'POST /v1/workspaces/:workspaceId/templates/:templateId/generate': 'none: usage and ledger',
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/docx': 'none: usage and ledger',
   'POST /v1/workspaces/:workspaceId/webhooks': 'webhook.created',
   'PATCH /v1/workspaces/:workspaceId/webhooks/:endpointId': 'webhook.updated or webhook.resumed',
   'DELETE /v1/workspaces/:workspaceId/webhooks/:endpointId': 'webhook.deleted',
@@ -90,6 +91,7 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/webhooks/:endpointId/test': 'none: test event',
   // Like generating from a template: usage and ledger; a dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/html/render': 'none: usage and ledger',
+  'POST /v1/workspaces/:workspaceId/pdf/edit': 'none: usage and ledger',
   'POST /v1/workspaces/:workspaceId/html/validate': 'none: dry run',
   'POST /v1/workspaces/:workspaceId/spreadsheets/read': 'none: dry run',
   'POST /v1/workspaces/:workspaceId/schedules': 'schedule.created',

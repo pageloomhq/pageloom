@@ -38,6 +38,13 @@ export const PAGES: { path: string; section: string; file: string }[] = [
   { path: 'guides/print-package', section: 'Guides', file: 'packages/print/README.md' },
   { path: 'guides/self-hosting', section: 'Guides', file: 'docs/self-hosting.md' },
   { path: 'guides/no-code', section: 'Guides', file: 'apps/docs/content/guides/no-code.md' },
+  { path: 'guides/pdf-tools', section: 'Guides', file: 'apps/docs/content/guides/pdf-tools.md' },
+  { path: 'guides/redaction', section: 'Guides', file: 'apps/docs/content/guides/redaction.md' },
+  {
+    path: 'guides/word-export',
+    section: 'Guides',
+    file: 'apps/docs/content/guides/word-export.md',
+  },
 ];
 
 /** Repo files that are site pages or files, so links between them stay on the site. */

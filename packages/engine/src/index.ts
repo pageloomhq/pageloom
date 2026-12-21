@@ -66,9 +66,17 @@ export {
   mergePdfFiles,
   type PdfOptions,
   type RenderOptions,
+  type ResolvedDocument,
+  type ResolvedSection,
   type WrittenDocument,
   writeDocument,
 } from './render/document';
+export {
+  type EditOptions,
+  type EditPage,
+  editPdfFiles,
+  type Rotation,
+} from './render/edit-pdf';
 export { RenderError, renderError } from './render/error';
 export type { RenderReport, ReportAdjustment, Stage } from './render/report';
 export {

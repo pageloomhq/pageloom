@@ -11,6 +11,7 @@ import { cache, files, queue } from './common/infra';
 import { env } from './config/env';
 import { db } from './database/db';
 import { adminRoutes } from './modules/admin/admin.routes';
+import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { apiKeysRoutes, currentKeyRoutes } from './modules/api-keys/api-keys.routes';
 import { approvalsRoutes } from './modules/approvals/approvals.routes';
 import { archiveRoutes } from './modules/archive/archive.routes';
@@ -33,6 +34,7 @@ import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
+import { pdfToolsRoutes } from './modules/pdf-tools/pdf-tools.routes';
 import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/public-links.routes';
 import { regressionRoutes } from './modules/regression/regression.routes';
 import { rumRoutes } from './modules/rum/rum.routes';
@@ -52,6 +54,8 @@ export const app = createApp({
   // guard on every such route, checks membership before anything else runs.
   tenant: tenantFromPath('/v1/workspaces'),
   security: { rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' } },
+  // Prometheus figures (adr/0213); scrapers send METRICS_TOKEN as a bearer token.
+  ops: { metrics: true },
 })
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(betterAuth(auth))
@@ -89,6 +93,7 @@ export const app = createApp({
   .use(designCheckRoutes)
   .use(regressionRoutes)
   .use(htmlRoutes)
+  .use(pdfToolsRoutes)
   .use(importsRoutes)
   .use(bundlesRoutes)
   .use(embedsRoutes)
@@ -97,6 +102,7 @@ export const app = createApp({
   .use(publicLinksRoutes)
   .use(publicFormsRoutes)
   .use(adminRoutes)
+  .use(analyticsRoutes)
   .use(assistantRoutes)
   .use(commentsRoutes)
   .use(suggestionsRoutes)

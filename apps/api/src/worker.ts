@@ -15,7 +15,7 @@ import { rumCleanupCron } from './modules/rum/rum.service';
 import { scheduleCron } from './modules/schedules/schedules.service';
 import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
 
-export const worker = createApp({ docs: { enabled: false } })
+export const worker = createApp({ docs: { enabled: false }, ops: { metrics: true } })
   .use(drizzle(db, { tenant: { rls: true } }))
   .use(cache)
   .use(queue({ process: true }))

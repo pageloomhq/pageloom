@@ -1,4 +1,5 @@
 import type {
+  DropCap,
   ListStyle,
   Marks,
   ParagraphFormat,
@@ -12,6 +13,7 @@ import {
   boolean,
   count,
   integer,
+  label,
   list,
   literal,
   nonEmpty,
@@ -54,7 +56,8 @@ const markProps = {
   ),
 };
 
-export const marks = object<Marks>()({}, markProps);
+// Redaction marks runs only: a named style would hide text that bookmarks and references show.
+export const marks = object<Marks>()({}, { ...markProps, redact: label });
 
 const breakKind = oneOfStrings('page', 'oddPage', 'evenPage', 'column');
 
@@ -83,6 +86,8 @@ const listStyle = object<ListStyle>()(
   { format: string, start: integer(0), restart: boolean },
 );
 
+const dropCap = object<DropCap>()({ lines: integer(2, 6) }, { gap: pt });
+
 const paragraphProps = {
   align: oneOfStrings('start', 'center', 'end', 'justify'),
   lineHeight: positive,
@@ -99,6 +104,7 @@ const paragraphProps = {
   hyphenate: boolean,
   direction: oneOfStrings('ltr', 'rtl', 'auto'),
   list: listStyle,
+  dropCap,
 };
 
 export const paragraphFormat = object<ParagraphFormat>()({}, paragraphProps);

@@ -93,6 +93,7 @@ export {
   templateOutline,
 } from './commands/outline';
 export type { HeaderFooterVariant, Parent, Placement, Position } from './commands/position';
+export { redactionLabels, redactTemplate } from './commands/redaction';
 export {
   MOST_COMMANDS,
   type NamedCommand,

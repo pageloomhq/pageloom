@@ -1,30 +1,26 @@
 import { errors, t } from 'temenos';
 import { Environment } from '../templates/templates.schema';
 
+/** Passwords and permissions for a file (adr/0122). Never stored or logged. */
+export const PdfPassword = t.Object({
+  /** Asked for when the file is opened; without it the file opens freely. */
+  user: t.Optional(t.String({ maxLength: 128 })),
+  /** Lifts every restriction. */
+  owner: t.String({ minLength: 1, maxLength: 128 }),
+  /** Allowed without the owner password; none: viewing only. */
+  permissions: t.Optional(
+    t.Array(
+      t.Union([t.Literal('print'), t.Literal('copy'), t.Literal('modify'), t.Literal('annotate')]),
+      { maxItems: 4 },
+    ),
+  ),
+});
+
 /** What is done to the finished file (adr/0148). Passwords are never stored or logged. */
 export const PdfPost = t.Object({
   /** Kept with the PDF in the workspace's archive, when it is on (adr/0187): such as an invoice number. */
   archiveReference: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
-  password: t.Optional(
-    t.Object({
-      /** Asked for when the file is opened; without it the file opens freely. */
-      user: t.Optional(t.String({ maxLength: 128 })),
-      /** Lifts every restriction. */
-      owner: t.String({ minLength: 1, maxLength: 128 }),
-      /** Allowed without the owner password; none: viewing only. */
-      permissions: t.Optional(
-        t.Array(
-          t.Union([
-            t.Literal('print'),
-            t.Literal('copy'),
-            t.Literal('modify'),
-            t.Literal('annotate'),
-          ]),
-          { maxItems: 4 },
-        ),
-      ),
-    }),
-  ),
+  password: t.Optional(PdfPassword),
   /** PDF assets whose pages come before the document's, copied as they are. */
   prepend: t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 20 })),
   /** PDF assets whose pages come after. */
@@ -105,7 +101,14 @@ export const GenerateBody = t.Object({
   pdf: t.Optional(PdfPost),
   /** The template's text in this language; else the language its `languageFrom` data field names. */
   language: t.Optional(Language),
+  /** Redaction labels (adr/0216): text marked with one is a black bar, none of it written; `*` is every label. */
+  redact: t.Optional(
+    t.Array(t.String({ pattern: '^(\\*|[a-z0-9-]{1,40})$' }), { minItems: 1, maxItems: 20 }),
+  ),
 });
+
+/** A Word file of the version filled with data (adr/0217): generation without the PDF options. */
+export const DocxBody = t.Omit(GenerateBody, ['pdf']);
 
 export const ValidateBody = t.Object({
   environment: t.Optional(Environment),

@@ -19,6 +19,7 @@
     "@jsquash/webp": "1.5.0",
     "@pageloom/core": "workspace:*",
     "@pageloom/db": "workspace:*",
+    "@pageloom/docx": "workspace:*",
     "@pageloom/engine": "workspace:*",
     "@pageloom/pdf": "workspace:*",
     "@pageloom/plugins": "workspace:*",

@@ -17,6 +17,8 @@ export interface ResolvedStyle {
   strike?: boolean;
   /** Painted behind the text, from the font's ascent to its descent (adr/0089). */
   highlight?: Paint;
+  /** Drawn as a black bar, with none of its text written (adr/0216). */
+  redacted?: boolean;
   /** Set smaller, above or below the baseline (adr/0031). */
   script?: 'super' | 'sub';
   /** A multiple of the font's line height. */
@@ -34,6 +36,8 @@ export interface ResolvedStyle {
   lang?: string;
   /** Divide words at line ends, by the patterns of their language (adr/0025). */
   hyphenate?: boolean;
+  /** The first letter set down this many lines, with the text beside it (adr/0218). */
+  dropCap?: { lines: number; gap: number };
   /** Font families tried, in order, for characters the font does not have. */
   fallback?: readonly string[];
 }

@@ -17,6 +17,7 @@ const NAV: [string, string][] = [
   ['/pricing', 'Pricing'],
   ['/docs', 'Docs'],
   ['/compare/puppeteer-alternative', 'Compare'],
+  ['/trust', 'Trust'],
 ];
 
 const FOOT: [string, [string, string][]][] = [
@@ -25,7 +26,8 @@ const FOOT: [string, [string, string][]][] = [
     [
       ['/templates', 'Template gallery'],
       ['/pricing', 'Pricing'],
-      ['/docs/guides/self-hosting', 'Self-hosting'],
+      ['/self-hosting', 'Self-hosting'],
+      ['/status', 'Status'],
     ],
   ],
   [
@@ -35,6 +37,16 @@ const FOOT: [string, [string, string][]][] = [
       ['/docs/reference/api', 'API reference'],
       ['/compare/puppeteer-alternative', 'Puppeteer alternative'],
       ['/compare/html-to-pdf-without-chrome', 'HTML to PDF without Chrome'],
+    ],
+  ],
+  [
+    'Company',
+    [
+      ['/trust', 'Trust centre'],
+      ['/legal/terms', 'Terms (draft)'],
+      ['/legal/privacy', 'Privacy (draft)'],
+      ['/legal/dpa', 'Data processing (draft)'],
+      ['/legal/acceptable-use', 'Acceptable use (draft)'],
     ],
   ],
 ];

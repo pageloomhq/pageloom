@@ -29,14 +29,20 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const port = (base: number) => base + Math.floor(Math.random() * 10_000);
-const apiPort = port(41_000);
-const webPort = port(51_000);
+/** A port the OS says is free now; random ports collided with outgoing connections' ephemeral ports. */
+function freePort(): number {
+  const probe = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
+  const free = probe.port as number;
+  probe.stop(true);
+  return free;
+}
+const apiPort = freePort();
+const webPort = freePort();
 const origin = `http://127.0.0.1:${webPort}`;
 
 // Stands in for the Google Fonts Developer API and its file host (build item 4.8).
 const fontFile = (name: string) => readFileSync(join(root, 'assets/fonts', name));
-const fontPort = port(22_000);
+const fontPort = freePort();
 const fontLibrary = Bun.serve({
   port: fontPort,
   hostname: '127.0.0.1',
@@ -220,6 +226,15 @@ try {
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.waitForURL('**/w/*/templates');
     await expectVisible(page, 'No templates yet');
+    // The first-run checklist (6.4): every step to do; hiding it lasts.
+    const onboarding = page.getByTestId('onboarding');
+    await onboarding.getByText('5 steps left, about ten minutes in all.').waitFor();
+    await onboarding.getByRole('button', { name: 'Hide the checklist' }).click();
+    await onboarding.waitFor({ state: 'detached' });
+    await page.reload();
+    await expectVisible(page, 'No templates yet');
+    await page.waitForLoadState('networkidle');
+    if (await page.getByTestId('onboarding').count()) throw new Error('the checklist came back');
   });
 
   await journey(
@@ -4077,7 +4092,7 @@ try {
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
     const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
-    const partnerPort = port(31_000);
+    const partnerPort = freePort();
     const partnerOrigin = `http://127.0.0.1:${partnerPort}`;
     const session = await page.evaluate(
       async ([w, partner]) => {

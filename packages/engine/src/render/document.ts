@@ -9,6 +9,7 @@ import {
   type JsonValue,
   lintTemplate,
   type PageloomError,
+  redactTemplate,
   type Section,
   type Style,
   type TemplateDocument,
@@ -47,6 +48,7 @@ import type {
   Measurement,
   PluginRegistry,
   StoredBlock,
+  ValueReader,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
 import type { ResolvedStyle, TextService } from '../contracts/text';
@@ -64,7 +66,7 @@ import { numberLists } from '../resolve/lists';
 import { loadMathFont } from '../resolve/math-font';
 import { type OutlineEntry, outlineOf } from '../resolve/outline';
 import { type PageGeometry, pageGeometry } from '../resolve/page';
-import { indexBlocks, plain, referenceText } from '../resolve/refs';
+import { indexBlocks, plain, REDACTED, referenceText } from '../resolve/refs';
 import { replaceRuns } from '../resolve/runs';
 import { resolveStyle } from '../resolve/style';
 import { createValues, type Values } from '../resolve/values';
@@ -117,6 +119,35 @@ export interface RenderOptions {
    * text. Without one, the data value at the template's `languageFrom` path, if it has one.
    */
   language?: string;
+  /**
+   * Redaction labels (adr/0216): text marked with one of them is drawn as a black bar and none of it
+   * is written; `*` stands for every label. Without any, marked text shows as it is.
+   */
+  redact?: readonly string[];
+  /**
+   * Also give the sections as their blocks, with `repeat`, `if` and components expanded and runs
+   * filled from the data, for exports that are not laid out by the engine, such as Word (adr/0217).
+   */
+  keepResolved?: boolean;
+}
+
+/** A section as an export to another format reads it (adr/0217). */
+export interface ResolvedSection {
+  id: string;
+  /** In points. */
+  size: { width: number; height: number };
+  margins: { top: number; right: number; bottom: number; left: number };
+  /** Ordinary blocks with their runs filled; a table bound to data keeps its binding. */
+  body: Block[];
+  /** Filled too, but for page numbers, page counts and running titles. */
+  header: Partial<Record<'default' | 'first' | 'even' | 'last', Block[]>>;
+  footer: Partial<Record<'default' | 'first' | 'even' | 'last', Block[]>>;
+}
+
+export interface ResolvedDocument {
+  sections: ResolvedSection[];
+  /** What a block reads, for blocks whose content comes from the data, such as a bound table. */
+  valuesOf(blockId: string): ValueReader;
 }
 
 export interface LaidOutDocument {
@@ -140,6 +171,8 @@ export interface LaidOutDocument {
   pdfPages: { id: string; data: Uint8Array; page: number; path: string }[];
   /** What was used in place of what the template asks for, and the conditions fonts set. */
   warnings: PageloomError[];
+  /** With `keepResolved` (adr/0217). */
+  resolved?: ResolvedDocument;
 }
 
 // Numbers used to find the height of a header or footer before the pages are counted.
@@ -156,7 +189,9 @@ function titleOf(block: Block): { level: 1 | 2 | 3; text: string } | undefined {
   if (block.t !== 'heading') return undefined;
   const level = block.level ?? 1;
   if (level > 3) return undefined;
-  const text = block.runs.map((run) => (run.r === 'text' ? run.text : '')).join('');
+  const text = block.runs
+    .map((run) => (run.r !== 'text' ? '' : run.marks?.redact !== undefined ? REDACTED : run.text))
+    .join('');
   return { level: level as 1 | 2 | 3, text };
 }
 
@@ -322,6 +357,8 @@ export async function layoutDocument(
     mathFont,
     designCheck: designOptions,
     language: asked,
+    redact,
+    keepResolved,
   }: RenderOptions,
 ): Promise<LaidOutDocument> {
   // Blocks with fields whose data is empty, for the design check.
@@ -337,7 +374,7 @@ export async function layoutDocument(
   const checked = check(input, lintWarnings);
   // The language (adr/0173): the one asked for, else the data's, then the template's text in it.
   const wanted = asked ?? languageFromData(checked.languageFrom, data);
-  const translated = translateTemplate(checked, wanted);
+  const translated = translateTemplate(redactTemplate(checked, redact), wanted);
   const languageWarnings = translated.unavailable
     ? [warningOf('render.language_unavailable', 'language', wanted)]
     : [];
@@ -436,7 +473,7 @@ export async function layoutDocument(
     const own = expansion.valuesOf(block.id);
     return { data: own.data, values: counting(own, block.id, block.id) };
   };
-  const filled = (block: Block, page?: RunningPage): Block => {
+  const filled = (block: Block, page?: RunningPage, keepPageRuns = false): Block => {
     const held = heldBy(block);
     // What a container holds is filled block by block: each may read an item of its own.
     const own = held ? held.with(held.blocks.map(() => [])) : block;
@@ -485,6 +522,7 @@ export async function layoutDocument(
       },
       ...(page && { page }),
       ...(now && { now }),
+      ...(keepPageRuns && { keepPageRuns }),
       ...(designOptions && {
         emptyField: (path: string) => {
           const paths = emptyFields.get(block.id) ?? [];
@@ -495,7 +533,7 @@ export async function layoutDocument(
     });
     if (!held) return done;
     // The runs of the container itself, then each block it holds, put back where it stood.
-    const filledHeld = held.blocks.map((child) => [filled(child, page)]);
+    const filledHeld = held.blocks.map((child) => [filled(child, page, keepPageRuns)]);
     return { ...done, ...held.with(filledHeld) } as Block;
   };
 
@@ -1272,6 +1310,26 @@ export async function layoutDocument(
       options: designOptions,
     });
   }
+  /** The sections as their blocks, for exports to other formats (adr/0217). */
+  const resolvedOf = (): ResolvedDocument => {
+    const running = (set: Running) =>
+      Object.fromEntries(
+        Object.entries(set).flatMap(([kind, blocks]) =>
+          blocks ? [[kind, blocks.map((block) => filled(block, undefined, true))]] : [],
+        ),
+      );
+    return {
+      sections: sections.map(({ section, geometry, body, header, footer }) => ({
+        id: section.id,
+        size: { width: geometry.size.width, height: geometry.size.height },
+        margins: { ...geometry.margins },
+        body: body.map((block) => filled(block)),
+        header: running(header),
+        footer: running(footer),
+      })),
+      valuesOf: (blockId) => expansion.valuesOf(blockId),
+    };
+  };
   return {
     engine,
     report,
@@ -1288,6 +1346,7 @@ export async function layoutDocument(
       ...fonts.warnings,
       ...(math?.warnings ?? []),
     ],
+    ...(keepResolved && { resolved: resolvedOf() }),
   };
 }
 

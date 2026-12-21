@@ -19,6 +19,7 @@ x-app: &app
     STORAGE_SECRET: ${STORAGE_SECRET:?}
     DEPLOYMENT_MODE: self-hosted
     LICENCE: ${LICENCE:-}
+    METRICS_TOKEN: ${METRICS_TOKEN:-}
     RUN_JOBS: "false"
     # production refuses the mock mail, AI and payment providers (none are live yet, adr/0191);
     # PAGELOOM_NODE_ENV=development tries the stack out with them.

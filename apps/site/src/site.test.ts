@@ -8,6 +8,7 @@ import { ARTICLES } from './articles';
 import { galleryLayouts } from './gallery';
 import { money } from './money';
 import { buildMarketing } from './site';
+import { parseIncident } from './status';
 
 const root = join(import.meta.dir, '../../..');
 const layouts = galleryLayouts(starters(), () => [{ set: 'short', pages: 1 }]);
@@ -21,6 +22,12 @@ const site = buildMarketing({
   layouts,
   articles: ARTICLES.map((a) => ({ ...a, markdown: readFileSync(join(root, a.file), 'utf8') })),
   llmsTxt: 'llms',
+  incidents: [
+    parseIncident(
+      '2027-02-03-slow',
+      '---\ntitle: Slow PDFs\nstatus: resolved\nimpact: minor\ncomponents: api, generate\nstarted: 2027-02-03T09:12Z\nresolved: 2027-02-03T10:05Z\n---\n**10:05 UTC** Fixed.',
+    ),
+  ],
   external,
 });
 
@@ -62,6 +69,37 @@ describe('marketing site', () => {
       'https://github.com/pageloomhq/pageloom/blob/main/packages/print/MIGRATING.md',
     );
   });
+});
+
+test('every legal page is marked as a draft that is not in force', () => {
+  const legal = [...site.files.keys()].filter((p) => p.startsWith('legal/'));
+  expect(legal.length).toBe(4);
+  for (const path of legal) {
+    expect(site.files.get(path)).toContain('<strong>Draft, not in force.</strong>');
+  }
+});
+
+test('the status page lists components and past incidents', () => {
+  const html = site.files.get('status/index.html') as string;
+  expect(html).toContain('data-component="generate"');
+  expect(html).toContain('Slow PDFs');
+  expect(html).toContain('2027-02-03 09:12 UTC to 2027-02-03 10:05 UTC');
+});
+
+test('incident files are checked', () => {
+  expect(() => parseIncident('x', 'no front matter')).toThrow('no front matter');
+  expect(() =>
+    parseIncident(
+      'x',
+      '---\ntitle: A\nstatus: resolved\nimpact: minor\ncomponents: api\nstarted: 2027-01-01T00:00Z\n---\n',
+    ),
+  ).toThrow('resolved incidents need resolved');
+  expect(() =>
+    parseIncident(
+      'x',
+      '---\ntitle: A\nstatus: fine\nimpact: minor\ncomponents: api\nstarted: 2027-01-01T00:00Z\n---\n',
+    ),
+  ).toThrow('status fine');
 });
 
 describe('money', () => {
