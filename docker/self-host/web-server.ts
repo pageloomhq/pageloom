@@ -31,21 +31,55 @@ async function passOn(request: Request, url: URL, client: string | undefined): P
   });
 }
 
+/**
+ * Headers on every studio file. Pages may not be framed, except the embedded editor
+ * (`/embed/...`, adr/0194), which partners frame and which checks the framing origin itself.
+ */
+function securityHeaders(pathname: string): Record<string, string> {
+  const embed = pathname.startsWith('/embed/');
+  return {
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    'content-security-policy': `object-src 'none'; base-uri 'self'; frame-ancestors ${embed ? '*' : "'none'"}`,
+    ...(embed ? {} : { 'x-frame-options': 'DENY' }),
+  };
+}
+
 async function file(pathname: string): Promise<Response> {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return new Response('Bad request', { status: 400 });
+  }
   // normalize() folds `..`; anything that still leaves the folder is refused.
-  const path = normalize(join(root, decodeURIComponent(pathname)));
-  if (!path.startsWith(root)) return new Response('Not found', { status: 404 });
+  const path = normalize(join(root, decoded));
+  if (path !== root && !path.startsWith(`${root}/`)) {
+    return new Response('Not found', { status: 404 });
+  }
+  const security = securityHeaders(pathname);
   const found = Bun.file(path);
   if (pathname !== '/' && (await found.exists())) {
     const immutable = pathname.startsWith('/assets/');
     return new Response(found, {
-      headers: { 'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache' },
+      headers: {
+        ...security,
+        'cache-control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
+      },
     });
   }
   return new Response(Bun.file(join(root, 'index.html')), {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' },
+    headers: {
+      ...security,
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-cache',
+    },
   });
 }
+
+/** Frames held while the api socket opens; a client that sends more is closed (1008). */
+const MOST_QUEUED = 64;
 
 /** A browser socket and the api socket it is passed on to (live editing, adr/0196). */
 type Relay = { upstream: WebSocket; queue: (string | Buffer)[] };
@@ -63,7 +97,8 @@ Bun.serve<Relay, never>({
     },
     message(ws, frame) {
       if (ws.data.upstream.readyState === WebSocket.OPEN) ws.data.upstream.send(frame as string);
-      else ws.data.queue.push(frame);
+      else if (ws.data.queue.length < MOST_QUEUED) ws.data.queue.push(frame);
+      else ws.close(1008, 'Too many frames before the connection opened');
     },
     close(ws) {
       ws.data.upstream.close();

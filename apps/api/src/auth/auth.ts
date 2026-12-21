@@ -9,6 +9,7 @@ import { env } from '../config/env';
 import { db } from '../database/db';
 import * as schema from '../database/schema';
 import { ac, roles } from './access';
+import { CLIENT_IP_HEADER, passClientIp, rateLimitStorage } from './rate-limit';
 import { ssoMemberJoined } from './sso-hooks';
 import {
   auditSecurityRoute,
@@ -46,7 +47,13 @@ export const auth = betterAuth({
   // Internal identity providers SSO may reach (adr/0195); the studio's own origin is always trusted.
   trustedOrigins: ssoTrustedOrigins,
   // UUIDv7 ids everywhere: time-ordered, and valid temenos tenant ids for workspaces.
-  advanced: { database: { generateId: () => Bun.randomUUIDv7() } },
+  advanced: {
+    database: { generateId: () => Bun.randomUUIDv7() },
+    // Set from temenos's view of the client (TRUST_PROXY), never the client's own headers.
+    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+  },
+  // Better Auth's limits on sign-in, sign-up and codes, shared across instances (auth/rate-limit.ts).
+  rateLimit: { customStorage: rateLimitStorage },
   databaseHooks: { user: { create: { after: (user) => createPersonalWorkspace(user) } } },
   hooks: { before: guardWorkspaceAuthRoute, after: auditSecurityRoute },
   plugins: [
@@ -85,3 +92,4 @@ export const auth = betterAuth({
 
 // The SSO plugin's requests to identity providers go through the SSRF-safe fetcher (adr/0198).
 scopeSsoFetches(auth, ssoTrustedOrigins);
+passClientIp(auth);

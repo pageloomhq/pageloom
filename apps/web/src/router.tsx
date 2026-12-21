@@ -10,6 +10,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { isLocalPath } from './lib/local-path';
 import { sessionQuery, workspacesQuery } from './lib/queries';
 import { SignInPage, SignUpPage } from './routes/auth';
 import { TemplatesPage } from './routes/templates';
@@ -46,7 +47,7 @@ const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-in',
   validateSearch: (search: Record<string, unknown>): { next?: string | undefined } =>
-    typeof search.next === 'string' && search.next.startsWith('/') ? { next: search.next } : {},
+    typeof search.next === 'string' && isLocalPath(search.next) ? { next: search.next } : {},
   component: SignInPage,
 });
 
