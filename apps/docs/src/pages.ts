@@ -45,6 +45,7 @@ export const PAGES: { path: string; section: string; file: string }[] = [
     section: 'Guides',
     file: 'apps/docs/content/guides/word-export.md',
   },
+  { path: 'guides/text-wrap', section: 'Guides', file: 'apps/docs/content/guides/text-wrap.md' },
 ];
 
 /** Repo files that are site pages or files, so links between them stay on the site. */

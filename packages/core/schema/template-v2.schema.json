@@ -3790,6 +3790,30 @@
                 }
               },
               "default": {}
+            },
+            "wrap": {
+              "patternProperties": {
+                "^x-": {}
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "side"
+              ],
+              "properties": {
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "left",
+                    "right"
+                  ]
+                },
+                "gap": {
+                  "minimum": 0,
+                  "x-unit": "pt",
+                  "type": "number"
+                }
+              }
             }
           }
         },

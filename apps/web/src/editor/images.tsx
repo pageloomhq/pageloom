@@ -186,6 +186,9 @@ export function InsertPicture({
   );
 }
 
+/** The width a picture is given when text first wraps beside it, in points. */
+const WRAP_WIDTH = 150;
+
 const NEW_CAPTION: Caption = { kind: 'figure', position: 'below', runs: [], numbered: true };
 
 const captionText = (caption: Caption | undefined) =>
@@ -198,6 +201,7 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
   const altId = useId();
   const captionId = useId();
   const positionId = useId();
+  const wrapId = useId();
   const set = (values: Record<string, unknown>) =>
     run((t) => updateBlock(t, { id: block.id, set: values }));
   const unset = (key: string) => run((t) => updateBlock(t, { id: block.id, unset: [key] }));
@@ -237,6 +241,37 @@ export function PictureProperties({ block, inFlow }: { block: ImageBlock; inFlow
           ) : (
             <p className="text-sm text-fg-muted">
               {t('ed.images.shownAtItsOwn', 'Shown at its own size, within the column.')}
+            </p>
+          )}
+        </div>
+      )}
+      {inFlow && (
+        <div className="grid gap-1">
+          <Label htmlFor={wrapId}>{t('ed.images.wrapText', 'Wrap text')}</Label>
+          <NativeSelect
+            id={wrapId}
+            value={block.wrap?.side ?? 'none'}
+            onChange={(event) => {
+              const side = event.target.value;
+              if (side === 'none') unset('wrap');
+              // Text wraps beside a picture of a set width.
+              else
+                set({
+                  wrap: { ...block.wrap, side },
+                  ...(block.width === undefined && { width: WRAP_WIDTH }),
+                });
+            }}
+          >
+            <option value="none">{t('ed.images.noWrap', 'No wrap')}</option>
+            <option value="left">{t('ed.images.wrapLeft', 'Picture on the left')}</option>
+            <option value="right">{t('ed.images.wrapRight', 'Picture on the right')}</option>
+          </NativeSelect>
+          {block.wrap && (
+            <p className="text-sm text-fg-muted">
+              {t(
+                'ed.images.wrapHelp',
+                'The paragraphs after it wrap beside it, and stay on its page.',
+              )}
             </p>
           )}
         </div>

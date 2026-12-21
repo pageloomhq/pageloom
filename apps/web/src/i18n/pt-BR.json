@@ -1654,5 +1654,10 @@
   "fill.theWordFileIsDownloaded": "O arquivo do Word foi baixado.",
   "fill.makingTheWordFile": "Criando o arquivo do Word…",
   "fill.createWordFile": "Arquivo do Word",
-  "ed.formatBar.dropCap": "Capitular"
+  "ed.formatBar.dropCap": "Capitular",
+  "ed.images.wrapText": "Contornar texto",
+  "ed.images.noWrap": "Sem contorno",
+  "ed.images.wrapLeft": "Imagem à esquerda",
+  "ed.images.wrapRight": "Imagem à direita",
+  "ed.images.wrapHelp": "Os parágrafos seguintes contornam a imagem e ficam na mesma página."
 }
