@@ -18,6 +18,7 @@ import {
 import { Type } from '@sinclair/typebox';
 import { issue } from '../shared/issues';
 import { textContent } from '../shared/runs';
+import { captionOf, type Signed, signedAt, strokeSegments } from './signed';
 
 export type FieldBlock = Extract<BuiltInBlock, { t: 'signature' | 'formField' }>;
 
@@ -26,7 +27,13 @@ export interface FieldContent {
   field: Omit<FormFieldSpec, 'lines'>;
   /** The starting value, laid out inside the padding, from the top of the box. */
   lines: LineBox[];
+  /** A signature given (adr/0221): its strokes, drawn in the room above the caption. */
+  signed?: { strokes?: number[][]; inkHeight: number };
 }
+
+const CAPTION: Paint = { kind: 'solid', color: [0.33, 0.33, 0.33] };
+/** The ink of a signature given. */
+const INK: Paint = { kind: 'solid', color: [0.08, 0.16, 0.45] };
 
 /** Room between the box's edge and its text. */
 export const PADDING = 2;
@@ -67,6 +74,43 @@ function heightOf(block: FieldBlock, kind: FormFieldKind, size: number): number 
   if (kind === 'checkbox') return size + 2;
   if (kind === 'signature') return Math.max(36, line * 2.5);
   return line;
+}
+
+/**
+ * The lines of a signature given: the typed name large in the room above, fitted to the width, and
+ * the caption small at the foot of the box.
+ */
+function signedLines(
+  signed: Signed,
+  block: FieldBlock,
+  ctx: Parameters<BlockPlugin<FieldBlock, FieldContent>['layout']>[1],
+  size: number,
+  width: number,
+  height: number,
+): { lines: LineBox[]; inkHeight: number } {
+  const inner = Math.max(1, width - 2 * PADDING);
+  const line = (text: string, at: number, color?: Paint) => {
+    const style = { ...ctx.style, size: at, ...(color && { color }) };
+    const content = textContent([{ r: 'text', text }], style, ctx, block.id);
+    return ctx.text.layout(content, Number.MAX_SAFE_INTEGER).lines[0] as LineBox;
+  };
+  const captionText = captionOf(signed);
+  const captionSize = Math.max(5, size * 0.6);
+  const caption = line(captionText, captionSize, CAPTION);
+  const inkHeight = Math.max(0, height - 2 * PADDING - caption.height);
+  const lines: LineBox[] = [{ ...caption, y: inkHeight }];
+  if (signed.typed !== undefined) {
+    // As large as the room allows, at most twice the text size, and no wider than the box.
+    let at = Math.min(size * 2, inkHeight * 0.7);
+    const style = { ...ctx.style, size: at };
+    const wide = ctx.text.measure(
+      textContent([{ r: 'text', text: signed.typed }], style, ctx, block.id),
+    ).max;
+    if (wide > inner) at = (at * inner) / wide;
+    const typed = line(signed.typed, Math.max(1, at), INK);
+    lines.unshift({ ...typed, y: Math.max(0, (inkHeight - typed.height) / 2) });
+  }
+  return { lines, inkHeight };
 }
 
 const moved = (run: GlyphRun, dx: number, dy: number): GlyphRun => ({
@@ -118,7 +162,13 @@ function makeField(kind: FormFieldKind) {
     // The starting value is set in the template's fonts, which are loaded for its characters.
     resources(block, _data, values) {
       const kind = kindOf(block);
-      if (kind === undefined || kind === 'checkbox' || kind === 'signature') return [];
+      if (kind === 'signature') {
+        // A signature given is set in the template's fonts too (adr/0221).
+        const signed = signedAt(values, block.field, block.id);
+        const text = signed && `${signed.typed ?? ''} ${captionOf(signed)}`;
+        return text ? [{ kind: 'text', text }] : [];
+      }
+      if (kind === undefined || kind === 'checkbox') return [];
       const value = startingText(values, block.field);
       return value ? [{ kind: 'text', text: value }] : [];
     },
@@ -145,9 +195,20 @@ function makeField(kind: FormFieldKind) {
         ...(block.options && kind === 'choice' && { options: block.options }),
       };
       let lines: LineBox[] = [];
-      if (kind === 'checkbox') {
+      let signedContent: FieldContent['signed'];
+      if (kind === 'signature') {
+        const signed = signedAt(ctx.values, block.field, block.id);
+        if (signed) {
+          const made = signedLines(signed, block, ctx, size, width, height);
+          lines = made.lines;
+          signedContent = {
+            inkHeight: made.inkHeight,
+            ...(signed.strokes && { strokes: signed.strokes }),
+          };
+        }
+      } else if (kind === 'checkbox') {
         if (ctx.values.condition(block.field, block.field)) field.checked = true;
-      } else if (kind !== 'signature') {
+      } else {
         const value = startingText(ctx.values, block.field);
         if (value !== undefined && value !== '') {
           field.value = value;
@@ -176,7 +237,7 @@ function makeField(kind: FormFieldKind) {
         y: 0,
         width,
         height,
-        content: { field, lines },
+        content: { field, lines, ...(signedContent && { signed: signedContent }) },
         children: [],
         breaks: [],
         keep: {},
@@ -186,6 +247,39 @@ function makeField(kind: FormFieldKind) {
     draw({ content, width, height }, { origin, emit }) {
       if (!content || !(width > 0) || !(height > 0)) return;
       const { x, y } = origin;
+      if (content.signed) {
+        // Signed: a line to sign on, the signature and its caption; no field to fill (adr/0221).
+        emit({
+          op: 'path',
+          path: {
+            segments: [
+              ['M', x, y + height],
+              ['L', x + width, y + height],
+            ],
+          },
+          stroke: { paint: BORDER, width: 0.75 },
+        });
+        const { strokes, inkHeight } = content.signed;
+        if (strokes) {
+          const box = {
+            x: x + PADDING,
+            y: y + PADDING,
+            width: width - 2 * PADDING,
+            height: inkHeight,
+          };
+          emit({
+            op: 'path',
+            path: { segments: strokeSegments(strokes, box) },
+            stroke: { paint: INK, width: 1.2, cap: 'round', join: 'round' },
+          });
+        }
+        for (const line of content.lines) {
+          for (const run of line.runs) {
+            emit({ op: 'text', run: moved(run, x + PADDING, y + PADDING + line.y) });
+          }
+        }
+        return;
+      }
       emit({
         op: 'path',
         path: {
