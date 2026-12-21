@@ -25,6 +25,13 @@ app.kubernetes.io/component: {{ .component }}
   value: {{ .Values.publicUrl | quote }}
 - name: STUDIO_URL
   value: {{ .Values.publicUrl | quote }}
+# Proxies that append the client's address (adr/0198): the studio server, plus the ingress when on.
+- name: TRUST_PROXY
+  {{- if kindIs "invalid" .Values.trustProxy }}
+  value: {{ ternary "2" "1" .Values.ingress.enabled | quote }}
+  {{- else }}
+  value: {{ .Values.trustProxy | int | toString | quote }}
+  {{- end }}
 {{- range $name := list "DATABASE_URL" "REDIS_URL" "BETTER_AUTH_SECRET" "ENCRYPTION_KEY" "STORAGE_SECRET" }}
 - name: {{ $name }}
   valueFrom:

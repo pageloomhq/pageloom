@@ -27,6 +27,12 @@ export const env = defineEnv({
   RENDER_TIMEOUT_MS: t.Numeric({ default: 60_000, minimum: 1_000 }),
   /** Requests per minute from one address (temenos default 300); the tests, all from one address, raise it. */
   RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 300, minimum: 1 }),
+  /**
+   * Proxies in front of the api that append the client's address to X-Forwarded-For (adr/0198).
+   * 0 (the default) ignores the header, since clients can type it; the self-hosted studio server is
+   * one proxy, and an ingress or load balancer in front of it is another. Never more than there are.
+   */
+  TRUST_PROXY: t.Numeric({ default: 0, minimum: 0, maximum: 10 }),
   /** Credits every new workspace starts with, until payments exist (adr/0138). */
   STARTING_CREDITS: t.Numeric({ default: 100, minimum: 0 }),
   /**

@@ -55,6 +55,10 @@ web:
 
 extraEnv: []
 
+# Proxies in front of the api that append the client's address to X-Forwarded-For (adr/0198).
+# Empty: 1 (the studio server) or 2 with the ingress below. Set it when a load balancer adds another;
+# never higher than the real count, or clients can pick their own address.
+trustProxy: null
 ingress:
   enabled: false
   className: ""

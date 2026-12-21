@@ -61,7 +61,11 @@ export const app = createApp({
   // The workspace in `/v1/workspaces/:workspaceId/...` is the client's word: `workspaceAccess()`, the
   // guard on every such route, checks membership before anything else runs.
   tenant: tenantFromPath('/v1/workspaces'),
-  security: { rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' } },
+  security: {
+    rateLimit: { max: env.RATE_LIMIT_PER_MINUTE, per: '1m' },
+    // Client addresses (rate limits, audit) come from X-Forwarded-For only behind known proxies (adr/0198).
+    trustProxy: env.TRUST_PROXY > 0 ? env.TRUST_PROXY : false,
+  },
   // Prometheus figures (adr/0213); scrapers send METRICS_TOKEN as a bearer token.
   ops: { metrics: true },
 })
