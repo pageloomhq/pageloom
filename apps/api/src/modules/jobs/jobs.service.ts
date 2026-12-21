@@ -34,6 +34,7 @@ import { assertActive, suspensionOf } from '../../common/suspension';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { archiveService } from '../archive/archive.service';
+import { connectorsService } from '../connectors/connectors.service';
 import { CreditsError } from '../credits/credits.schema';
 import { creditsService } from '../credits/credits.service';
 import { deliveriesService } from '../deliveries/deliveries.service';
@@ -415,9 +416,23 @@ export const failStuckJobsCron = cron(
 
 // The records are kept only encrypted, and only until the job has run (docs/design/backend.md,
 // "Privacy"). They are never logged.
+/** A job's records: sent, or read now from a data connector (adr/0223). Reading is never billed. */
+async function recordsOf(body: Static<typeof NewJob>): Promise<unknown[]> {
+  if ((body.records === undefined) === (body.connector === undefined)) {
+    throw JobError.RECORDS_REQUIRED();
+  }
+  if (body.records) return body.records;
+  const { id, ...options } = body.connector as NonNullable<typeof body.connector>;
+  const version = await templatesService.resolve(body.templateId, pinned(body));
+  const { records } = await connectorsService.read(id, version.template, options);
+  if (records.length === 0) throw JobError.NO_RECORDS();
+  return records;
+}
+
 export const jobsService = {
-  async create(workspaceId: string, userId: string | null, body: Static<typeof NewJob>) {
+  async create(workspaceId: string, userId: string | null, given: Static<typeof NewJob>) {
     await assertActive(workspaceId);
+    const body = { ...given, records: await recordsOf(given) };
     if (body.output === 'merged' && body.records.length > MOST_MERGED_RECORDS) {
       throw JobError.MERGED_TOO_MANY();
     }

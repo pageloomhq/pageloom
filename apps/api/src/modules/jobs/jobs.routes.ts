@@ -1,5 +1,6 @@
 import { routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { ConnectorError } from '../connectors/connectors.schema';
 import { CreditsError } from '../credits/credits.schema';
 import { GenerateError } from '../generate/generate.schema';
 import { TemplateError } from '../templates/templates.schema';
@@ -12,7 +13,7 @@ const start = workspaceAccess({ content: ['write'] }, { key: 'generate' });
 
 export const jobsRoutes = routes('/v1/workspaces/:workspaceId/jobs', {
   tag: 'Jobs',
-  errors: { ...TemplateError, ...GenerateError, ...JobError, ...CreditsError },
+  errors: { ...TemplateError, ...GenerateError, ...JobError, ...CreditsError, ...ConnectorError },
 })
   .use(renderJob)
   .use(failStuckJobsCron)

@@ -1,5 +1,6 @@
 import { routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { ConnectorError } from '../connectors/connectors.schema';
 import { CreditsError } from '../credits/credits.schema';
 import { GenerateError } from '../generate/generate.schema';
 import { TemplateError } from '../templates/templates.schema';
@@ -19,7 +20,13 @@ const params = t.Object({ workspaceId: t.String() });
 
 export const schedulesRoutes = routes('/v1/workspaces/:workspaceId/schedules', {
   tag: 'Schedules',
-  errors: { ...ScheduleError, ...TemplateError, ...GenerateError, ...CreditsError },
+  errors: {
+    ...ScheduleError,
+    ...TemplateError,
+    ...GenerateError,
+    ...CreditsError,
+    ...ConnectorError,
+  },
 })
   .use(scheduleCron)
   .get('/', () => schedulesService.list(), {

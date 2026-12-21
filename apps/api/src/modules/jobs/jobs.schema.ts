@@ -1,4 +1,5 @@
 import { errors, t } from 'temenos';
+import { ConnectorRead } from '../connectors/connectors.schema';
 import { PdfPost } from '../generate/generate.schema';
 import { Environment } from '../templates/templates.schema';
 
@@ -15,8 +16,13 @@ export const NewJob = t.Object({
   environment: t.Optional(Environment),
   version: t.Optional(t.Integer({ minimum: 1 })),
   output: Output,
-  /** The data of each document, in order. */
-  records: t.Array(t.Unknown(), { minItems: 1, maxItems: MOST_RECORDS }),
+  /** The data of each document, in order. Give this or `connector`. */
+  records: t.Optional(t.Array(t.Unknown(), { minItems: 1, maxItems: MOST_RECORDS })),
+  /**
+   * A data connector read now for the records instead (adr/0223), with how its columns map to
+   * the data as for a spreadsheet.
+   */
+  connector: t.Optional(ConnectorRead),
   /** A record field that names each PDF of a zip, such as `number`. */
   nameField: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   /** The name the finished file is offered under. */
@@ -63,5 +69,7 @@ export const Job = t.Object({
 export const JobParams = t.Object({ workspaceId: t.String(), jobId: t.String() });
 
 export const JobError = errors({
+  RECORDS_REQUIRED: [400, 'Give either records or connector.'],
+  NO_RECORDS: [422, 'The connector gave no records.'],
   MERGED_TOO_MANY: [422, 'A merged file can have at most 100 records for now; use a zip.'],
 });

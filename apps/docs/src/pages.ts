@@ -51,6 +51,11 @@ export const PAGES: { path: string; section: string; file: string }[] = [
     section: 'Guides',
     file: 'apps/docs/content/guides/e-signature.md',
   },
+  {
+    path: 'guides/data-connectors',
+    section: 'Guides',
+    file: 'apps/docs/content/guides/data-connectors.md',
+  },
 ];
 
 /** Repo files that are site pages or files, so links between them stay on the site. */

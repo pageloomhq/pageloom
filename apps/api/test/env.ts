@@ -28,6 +28,10 @@ process.env.ASSET_ALLOW_PRIVATE ??= 'true';
 // Redis take ports from it, and one of them holding ours made the app fail to start.
 process.env.PAGELOOM_TEST_FONTS_PORT ??= String(10000 + Math.floor(Math.random() * 10000));
 process.env.GOOGLE_FONTS_API_KEY ??= 'test-fonts-key';
+// Data connectors read Airtable and Google Sheets from a local stand-in (connectors.test.ts).
+process.env.PAGELOOM_TEST_CONNECTORS_PORT ??= String(5000 + Math.floor(Math.random() * 4000));
+process.env.AIRTABLE_API_ORIGIN ??= `http://127.0.0.1:${process.env.PAGELOOM_TEST_CONNECTORS_PORT}`;
+process.env.GOOGLE_SHEETS_ORIGIN ??= `http://127.0.0.1:${process.env.PAGELOOM_TEST_CONNECTORS_PORT}`;
 // SSO signs in through a local identity provider (test/sso.test.ts), trusted as an internal one.
 process.env.PAGELOOM_TEST_IDP_PORT ??= String(20000 + Math.floor(Math.random() * 10000));
 process.env.SSO_TRUSTED_ORIGINS ??= `http://127.0.0.1:${process.env.PAGELOOM_TEST_IDP_PORT}`;

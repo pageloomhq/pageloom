@@ -21,6 +21,7 @@ import { auditRoutes } from './modules/audit/audit.routes';
 import { billingRoutes, catalogueRoutes } from './modules/billing/billing.routes';
 import { bundlesRoutes } from './modules/bundles/bundles.routes';
 import { commentsRoutes } from './modules/comments/comments.routes';
+import { connectorsRoutes } from './modules/connectors/connectors.routes';
 import { creditsAdminRoutes, creditsRoutes } from './modules/credits/credits.routes';
 import {
   deliveriesRoutes,
@@ -80,6 +81,7 @@ export const app = createApp({
   .use(spreadsheetsRoutes)
   .use(schedulesRoutes)
   .use(deliveriesRoutes)
+  .use(connectorsRoutes)
   .use(jobDeliveriesRoutes)
   .use(publicDeliveryRoutes)
   .use(creditsRoutes)

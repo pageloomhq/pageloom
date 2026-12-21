@@ -29,11 +29,13 @@ export const NewSchedule = t.Object({
   environment: t.Optional(fields.environment),
   cron: fields.cron,
   timeZone: t.Optional(fields.timeZone),
-  /** The data of each run's documents, kept encrypted. Give this or `url`. */
+  /** The data of each run's documents, kept encrypted. Give this, `url` or `connectorId`. */
   records: t.Optional(t.Array(t.Unknown(), { minItems: 1, maxItems: MOST_RECORDS })),
   /** An https link fetched at each run: JSON records (a list, or `{ records }`), CSV or .xlsx. */
   url: t.Optional(t.String({ minLength: 8, maxLength: 2000 })),
-  /** For a spreadsheet link (adr/0168). */
+  /** A data connector read at each run (adr/0223), instead of `records` or `url`. */
+  connectorId: t.Optional(t.String()),
+  /** For a spreadsheet link or connector (adr/0168). */
   sheet: t.Optional(t.String({ maxLength: 200 })),
   mapping: t.Optional(Mapping),
   groupBy: t.Optional(t.Integer({ minimum: 0, maximum: 999 })),
@@ -44,12 +46,13 @@ export const NewSchedule = t.Object({
   deliverTo: t.Optional(fields.deliverTo),
 });
 
-/** Changes; the data source changes only by giving `records` or `url`. */
+/** Changes; the data source changes only by giving `records`, `url` or `connectorId`. */
 export const ScheduleChanges = t.Partial(
   t.Object({
     ...fields,
     records: t.Array(t.Unknown(), { minItems: 1, maxItems: MOST_RECORDS }),
     url: t.String({ minLength: 8, maxLength: 2000 }),
+    connectorId: t.String(),
     sheet: t.Union([t.String({ maxLength: 200 }), t.Null()]),
     mapping: t.Union([Mapping, t.Null()]),
     groupBy: t.Union([t.Integer({ minimum: 0, maximum: 999 }), t.Null()]),
@@ -63,8 +66,9 @@ export const Schedule = t.Object({
   environment: t.String(),
   cron: t.String(),
   timeZone: t.String(),
-  source: t.Union([t.Literal('records'), t.Literal('url')]),
+  source: t.Union([t.Literal('records'), t.Literal('url'), t.Literal('connector')]),
   url: t.Union([t.String(), t.Null()]),
+  connectorId: t.Union([t.String(), t.Null()]),
   /** How many records are kept (source `records`); the records themselves are never shown again. */
   records: t.Union([t.Integer(), t.Null()]),
   sheet: t.Union([t.String(), t.Null()]),

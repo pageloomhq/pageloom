@@ -204,6 +204,13 @@
       "when": 1797822761998,
       "tag": "0028_signing",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797823689958,
+      "tag": "0029_connectors",
+      "breakpoints": true
     }
   ]
 }

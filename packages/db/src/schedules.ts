@@ -3,6 +3,7 @@
 import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns';
 import { boolean, index, integer, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { organization, user } from './auth';
+import { dataConnector } from './connectors';
 import { template } from './templates';
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -22,8 +23,10 @@ export const schedule = pgTable(
     cron: text('cron').notNull(),
     /** IANA time zone the expression is read in. */
     timeZone: text('time_zone').notNull(),
-    /** `records` (kept, encrypted, in `records`) or `url` (fetched at each run). */
+    /** `records` (kept, encrypted), `url` (fetched at each run) or `connector` (read at each run). */
     source: text('source').notNull(),
+    /** The data connector read at each run (source `connector`, adr/0223); in use, it cannot be deleted. */
+    connectorId: text('connector_id').references(() => dataConnector.id, { onDelete: 'restrict' }),
     /** The records as encrypted JSON (source `records`). */
     records: text('records'),
     /** The data link (source `url`): JSON records, CSV or .xlsx. */

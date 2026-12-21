@@ -28,7 +28,14 @@ import { CalendarClock, Play, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { SendTo } from '../delivery/send-to';
 import { t } from '../i18n';
-import { ApiError, jobs, type ScheduleInfo, schedules, templates } from '../lib/api';
+import {
+  ApiError,
+  dataConnectors,
+  jobs,
+  type ScheduleInfo,
+  schedules,
+  templates,
+} from '../lib/api';
 import { dateTime } from '../lib/format';
 
 const failure = (error: unknown) =>
@@ -165,11 +172,13 @@ function Row({
           {template} ·{' '}
           {schedule.source === 'url'
             ? t('schedules.dataLinkSource', 'data link')
-            : t(
-                'schedules.keptRecords',
-                '{count, plural, one {# kept record} other {# kept records}}',
-                { count: schedule.records ?? 0 },
-              )}
+            : schedule.source === 'connector'
+              ? t('schedules.connectorSource', 'data connector')
+              : t(
+                  'schedules.keptRecords',
+                  '{count, plural, one {# kept record} other {# kept records}}',
+                  { count: schedule.records ?? 0 },
+                )}
           {schedule.deliverTo.length > 0 &&
             ` · ${t('schedules.sentTo', '{count, plural, one {sent to # target} other {sent to # targets}}', { count: schedule.deliverTo.length })}`}
         </div>
@@ -255,7 +264,13 @@ function NewScheduleDialog({
   const [when, setWhen] = useState<string>(PRESETS[0].cron);
   const [custom, setCustom] = useState('0 8 * * *');
   const [timeZone, setTimeZone] = useState(localZone);
-  const [source, setSource] = useState<'url' | 'records'>('url');
+  const [source, setSource] = useState<'url' | 'records' | 'connector'>('url');
+  const [connectorId, setConnectorId] = useState('');
+  const connectors = useQuery({
+    queryKey: ['data-connectors', workspaceId],
+    queryFn: () => dataConnectors.list(workspaceId),
+  });
+  const chosenConnector = connectorId || connectors.data?.[0]?.id || '';
   const [url, setUrl] = useState('');
   const [records, setRecords] = useState('[\n  {}\n]');
   const [groupBy, setGroupBy] = useState('');
@@ -277,8 +292,12 @@ function NewScheduleDialog({
         cron: when === 'custom' ? custom : when,
         timeZone,
         output,
-        ...(source === 'url' ? { url } : { records: parsed as unknown[] }),
-        ...(source === 'url' && groupBy !== '' ? { groupBy: Number(groupBy) - 1 } : {}),
+        ...(source === 'url'
+          ? { url }
+          : source === 'connector'
+            ? { connectorId: chosenConnector }
+            : { records: parsed as unknown[] }),
+        ...(source !== 'records' && groupBy !== '' ? { groupBy: Number(groupBy) - 1 } : {}),
         ...(deliverTo.length > 0 && { deliverTo }),
       });
     },
@@ -376,7 +395,7 @@ function NewScheduleDialog({
             <NativeSelect
               id="schedule-source"
               value={source}
-              onChange={(e) => setSource(e.target.value as 'url' | 'records')}
+              onChange={(e) => setSource(e.target.value as 'url' | 'records' | 'connector')}
             >
               <option value="url">
                 {t('schedules.aLinkFetchedAt', 'A link, fetched at each run (JSON, CSV or .xlsx)')}
@@ -384,21 +403,46 @@ function NewScheduleDialog({
               <option value="records">
                 {t('schedules.recordsKeptWithThe', 'Records kept with the schedule (JSON)')}
               </option>
+              {(connectors.data?.length ?? 0) > 0 && (
+                <option value="connector">
+                  {t('schedules.aDataConnector', 'A data connector, read at each run')}
+                </option>
+              )}
             </NativeSelect>
           </div>
-          {source === 'url' ? (
+          {source === 'connector' && (
+            <div className="grid gap-1">
+              <Label htmlFor="schedule-connector">
+                {t('schedules.connector', 'Data connector')}
+              </Label>
+              <NativeSelect
+                id="schedule-connector"
+                value={chosenConnector}
+                onChange={(e) => setConnectorId(e.target.value)}
+              >
+                {(connectors.data ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
+          {source !== 'records' ? (
             <>
-              <div className="grid gap-1">
-                <Label htmlFor="schedule-url">{t('schedules.dataLink', 'Data link')}</Label>
-                <Input
-                  id="schedule-url"
-                  type="url"
-                  required
-                  value={url}
-                  placeholder="https://"
-                  onChange={(e) => setUrl(e.target.value)}
-                />
-              </div>
+              {source === 'url' && (
+                <div className="grid gap-1">
+                  <Label htmlFor="schedule-url">{t('schedules.dataLink', 'Data link')}</Label>
+                  <Input
+                    id="schedule-url"
+                    type="url"
+                    required
+                    value={url}
+                    placeholder="https://"
+                    onChange={(e) => setUrl(e.target.value)}
+                  />
+                </div>
+              )}
               <div className="grid gap-1">
                 <Label htmlFor="schedule-group">
                   {t(
