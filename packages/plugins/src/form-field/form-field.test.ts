@@ -64,6 +64,27 @@ describe('form field (adr/0176)', () => {
     expect(made?.field.value).toBeUndefined();
   });
 
+  test('draws a signature given: typed or drawn, with who signed, and no field to fill', async () => {
+    const block = { id: 's', t: 'signature', field: 'sign', width: 180 } as never as Block;
+    const typed = await render([block], {
+      sign: { signedBy: 'Ann Lee', signedAt: '2026-12-21 10:00 UTC', typed: 'Ann Lee' },
+    });
+    const commands = typed.displayLists[0]?.commands ?? [];
+    expect(commands.some((c) => c.op === 'field')).toBe(false);
+    const text = commands.flatMap((c) => (c.op === 'text' ? [c.run.text] : [])).join('|');
+    expect(text).toContain('Ann Lee');
+    expect(text).toContain('Signed by Ann Lee · 2026-12-21 10:00 UTC');
+    const drawn = await render([block], {
+      sign: { signedBy: 'Ann Lee', strokes: [[0.1, 0.5, 0.4, 0.2, 0.9, 0.6]] },
+    });
+    const paths = (drawn.displayLists[0]?.commands ?? []).filter((c) => c.op === 'path');
+    // The line to sign on and the stroke.
+    expect(paths.length).toBe(2);
+    await expect(render([block], { sign: { signedBy: 'Ann', strokes: [[2, 0]] } })).rejects.toThrow(
+      'render.form_field',
+    );
+  });
+
   test('refuses a kind it does not know and a choice field without choices', async () => {
     await expect(render([field({ kind: 'radio' })])).rejects.toThrow('render.form_field');
     await expect(render([field({ kind: 'choice' })])).rejects.toThrow('render.form_field');
