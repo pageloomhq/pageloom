@@ -30,7 +30,8 @@ export interface ReferenceGroup {
 
 /** Tags only staff use; they are not part of the public reference. */
 const HIDDEN_TAGS = new Set(['Auth: Admin']);
-const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
+// `ws` is a socket route (opened with a GET upgrade); it is listed like the others.
+const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'ws'];
 
 export function referenceGroups(spec: OpenApi): ReferenceGroup[] {
   const groups = new Map<string, ReferenceGroup>();
