@@ -73,6 +73,17 @@ export interface TextContent {
   }[];
   /** The paragraph's settings. */
   style: ResolvedStyle;
+  /**
+   * Something standing beside the top of the text: lines whose top is less than `height` below
+   * the top of the box are `width` narrower, on the `side` it stands (adr/0219).
+   */
+  beside?: TextBeside;
+}
+
+export interface TextBeside {
+  height: number;
+  width: number;
+  side: 'left' | 'right';
 }
 
 /** A box of a set height that text is set in (adr/0026). */

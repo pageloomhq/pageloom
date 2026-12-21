@@ -622,6 +622,9 @@ function tocXml(block: Block & { levels: number[] }): string {
 }
 
 function imageXml(w: Writer, block: Block): string {
+  if (block.t === 'image' && block.wrap) {
+    w.warn(block.id, 'Text wrapped beside a picture is written under it.');
+  }
   const picture = w.pictureOf(block.id);
   const name = picture && w.mediaName(picture.data);
   if (!picture || !name) {

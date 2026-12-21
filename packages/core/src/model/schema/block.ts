@@ -5,6 +5,7 @@ import type {
   Caption,
   Column,
   Frame,
+  ImageWrap,
   KeyValueItem,
   PageItem,
   PluginBlock,
@@ -228,6 +229,7 @@ export const block = union(
       cornerRadius: withDefault(pt, 0),
       maxDpi: positive,
       adjust: withDefault(imageAdjust, {}),
+      wrap: object<ImageWrap>()({ side: oneOfStrings('left', 'right') }, { gap: pt }),
     },
   ),
   object<Content<'formula'>>()(

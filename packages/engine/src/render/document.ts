@@ -1,4 +1,4 @@
-import type { CanvasItem, PageItem, PageKind, Run, TableCell } from '@pageloom/core';
+import type { CanvasItem, ImageWrap, PageItem, PageKind, Run, TableCell } from '@pageloom/core';
 // The engine's entry points: template and data in, pages, display lists or a PDF out
 // (docs/design/engine.md, "Pipeline").
 import {
@@ -51,7 +51,7 @@ import type {
   ValueReader,
 } from '../contracts/plugin';
 import type { PreparedResources, ResourceProvider } from '../contracts/resources';
-import type { ResolvedStyle, TextService } from '../contracts/text';
+import type { ResolvedStyle, TextBeside, TextService } from '../contracts/text';
 import { drawPage, linkTargets } from '../draw/draw';
 import { contentArea, createPaginator, pageMargins, variantFor } from '../paginate/paginator';
 import { type Profile, resolveProfile } from '../profile';
@@ -259,6 +259,9 @@ function linked(sections: PreparedSection[]): PreparedSection[] {
   }
   return out;
 }
+
+/** The room between a picture that text wraps beside and the text, in points (adr/0219). */
+const WRAP_GAP = 8;
 
 /** The most times the pages are broken, each time with taller headers or footers (adr/0066). */
 const MOST_PASSES = 3;
@@ -797,9 +800,13 @@ export async function layoutDocument(
   const overflowed = new Map<string, number>();
   // Keep rules the paginator had to ignore.
   const kept: KeepIgnored[] = [];
+  // What stands beside the top of a paragraph's text, by block: a picture it wraps beside (adr/0219).
+  const besides = new Map<string, TextBeside>();
   const textFor = (blockId: string): TextService => ({
     measure: (content) => text.measure(content),
-    layout(content, width, box) {
+    layout(written, width, box) {
+      const beside = besides.get(blockId);
+      const content = beside ? { ...written, beside } : written;
       const result = text.layout(content, width, box);
       if (box && result.height > box.height + OVERFLOW) {
         overflowed.set(blockId, Math.max(overflowed.get(blockId) ?? 0, result.height - box.height));
@@ -898,15 +905,78 @@ export async function layoutDocument(
     const box = atBlock(block, () => pluginFor(block).layout(block, ctx, width));
     return { ...box, keep: { ...box.keep, ...flowOptions(block) } };
   };
-  /** Blocks one under another. */
+  /**
+   * A picture that text wraps beside, with the paragraphs after it that start beside it, from
+   * `blocks[at]`: one box kept on one page, and the index of the first block after it (adr/0219).
+   * Nothing where they would not fit on a page together: they then stand one under another.
+   */
+  const wrapGroup = (
+    blocks: readonly Block[],
+    at: number,
+    width: number,
+  ): { box: LayoutBox; next: number } | undefined => {
+    const image = blocks[at] as Extract<Block, { t: 'image' }>;
+    const { side, gap = WRAP_GAP } = image.wrap as ImageWrap;
+    if (image.width === undefined) {
+      const detail = 'A picture that text wraps beside sets its width.';
+      throw renderError('render.unsupported', `${image.id}.wrap`, detail);
+    }
+    const own = image.width;
+    // A caption goes under its picture, which does not wrap yet; one too wide to leave room beside
+    // it stands alone.
+    if (image.caption) return undefined;
+    if (own + gap >= width) return undefined;
+    const picture = layoutBlock(image, own);
+    const reach = picture.height + gap;
+    const room = own + gap;
+    const children: LayoutBox[] = [{ ...picture, x: side === 'left' ? 0 : width - own, y: 0 }];
+    let y = 0;
+    let next = at + 1;
+    const wrapped: string[] = [];
+    for (; next < blocks.length && y < reach; next += 1) {
+      const block = blocks[next] as Block;
+      if (block.t !== 'paragraph' && block.t !== 'heading') break;
+      if (styleOf(block).dropCap) break;
+      // A word too wide for the lines beside the picture: the paragraph goes under it.
+      if (measureBlock(block, { maxWidth: width }).min > width - room) break;
+      besides.set(block.id, { height: reach - y, width: room, side });
+      wrapped.push(block.id);
+      const box = layoutBlock(block, width);
+      children.push({ ...box, x: 0, y });
+      y += box.height;
+    }
+    const height = Math.max(reach, y);
+    if (pageRoom !== undefined && height > pageRoom) {
+      for (const id of wrapped) besides.delete(id);
+      return undefined;
+    }
+    const box: LayoutBox = {
+      id: `${image.id}.wrap`,
+      kind: 'block',
+      type: GROUP_BOX_TYPE,
+      x: 0,
+      y: 0,
+      width,
+      height,
+      children,
+      breaks: [],
+      keep: { ...picture.keep, ...children.at(-1)?.keep },
+      source: { blockId: image.id, path: `${image.id}.wrap` },
+    };
+    return { box, next };
+  };
+  /** Blocks one under another; a picture that text wraps beside takes the paragraphs beside it. */
   const stack = (blocks: readonly Block[], width: number) => {
     let height = 0;
-    const boxes = blocks.map((block) => {
-      const box = layoutBlock(block, width);
-      const placed = { ...box, x: 0, y: height };
+    const boxes: LayoutBox[] = [];
+    for (let at = 0; at < blocks.length; at += 1) {
+      const block = blocks[at] as Block;
+      const group = block.t === 'image' && block.wrap ? wrapGroup(blocks, at, width) : undefined;
+      const box = group?.box ?? layoutBlock(block, width);
+      boxes.push({ ...box, x: 0, y: height });
       height += box.height;
-      return placed;
-    });
+      if (group) at = group.next - 1;
+    }
     return { boxes, height };
   };
 

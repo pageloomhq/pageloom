@@ -124,6 +124,9 @@ export type ContainerProps = {
   widths?: Width[];
 };
 
+/** `gap` is the room between the picture and the text beside and below it, default 8 points. */
+export type ImageWrap = { side: 'left' | 'right'; gap?: number };
+
 export type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
 
 export type CanvasItem = {
@@ -161,6 +164,11 @@ export type BlockContent =
       cornerRadius?: number;
       maxDpi?: number;
       adjust?: ImageAdjust;
+      /**
+       * In a section's body, the picture stands at this side and the paragraphs after it wrap
+       * beside it until its bottom; `width` is then required (adr/0219).
+       */
+      wrap?: ImageWrap;
     }
   | {
       t: 'formula';

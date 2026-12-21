@@ -1654,5 +1654,10 @@
   "fill.theWordFileIsDownloaded": "تم تنزيل ملف Word.",
   "fill.makingTheWordFile": "جارٍ إنشاء ملف Word…",
   "fill.createWordFile": "ملف Word",
-  "ed.formatBar.dropCap": "حرف استهلالي"
+  "ed.formatBar.dropCap": "حرف استهلالي",
+  "ed.images.wrapText": "التفاف النص",
+  "ed.images.noWrap": "بلا التفاف",
+  "ed.images.wrapLeft": "الصورة على اليسار",
+  "ed.images.wrapRight": "الصورة على اليمين",
+  "ed.images.wrapHelp": "تلتف الفقرات التالية بجانبها، وتبقى في صفحتها."
 }
