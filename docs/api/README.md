@@ -176,6 +176,10 @@ sends a random key for each call, so its own retries are safe. It retries networ
 502-504 twice by default (`maxRetries`). Pass your own key (`{ idempotencyKey }`) to make a retry
 safe across restarts of your process.
 
+Long lists (templates, a template's versions) answer at most 200 items (`?limit=` for fewer). When
+there are more, the answer has an `X-Next-Cursor` header: send it back as `?cursor=` for the next
+page. No header means the last page. The TypeScript SDK reads every page for you.
+
 ## 9. The CLI and local preview
 
 The SDK ships a `pageloom` command. It reads `PAGELOOM_API_KEY`, `PAGELOOM_WORKSPACE_ID` and

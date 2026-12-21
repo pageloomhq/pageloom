@@ -291,12 +291,25 @@ export interface ImportInput {
 }
 
 class Templates extends Part {
-  /** Newest first; `folder` includes the folders inside it, `q` matches part of the name. */
-  list(
+  /**
+   * Last changed first; `folder` includes the folders inside it, `q` matches part of the name. The
+   * API answers 200 at a time with an `X-Next-Cursor` header; every page is read here.
+   */
+  async list(
     query: { q?: string; folder?: string; tag?: string } = {},
     options: CallOptions = {},
   ): Promise<TemplateSummary[]> {
-    return this.client.call('GET', this.path('/templates'), { ...options, query });
+    const out: TemplateSummary[] = [];
+    let cursor: string | null = null;
+    do {
+      const response = await this.client.send('GET', this.path('/templates'), {
+        ...options,
+        query: { ...query, ...(cursor && { cursor }) },
+      });
+      out.push(...((await response.json()) as TemplateSummary[]));
+      cursor = response.headers.get('x-next-cursor');
+    } while (cursor);
+    return out;
   }
 
   get(templateId: string, options: CallOptions = {}): Promise<TemplateDetail> {
@@ -380,8 +393,20 @@ class Templates extends Part {
     });
   }
 
-  versions(templateId: string, options: CallOptions = {}): Promise<VersionSummary[]> {
-    return this.client.call('GET', this.path(`/templates/${enc(templateId)}/versions`), options);
+  /** Newest first; every page of the API's answer (200 at a time, `X-Next-Cursor`). */
+  async versions(templateId: string, options: CallOptions = {}): Promise<VersionSummary[]> {
+    const out: VersionSummary[] = [];
+    let cursor: string | null = null;
+    do {
+      const response = await this.client.send(
+        'GET',
+        this.path(`/templates/${enc(templateId)}/versions`),
+        { ...options, query: cursor ? { cursor } : {} },
+      );
+      out.push(...((await response.json()) as VersionSummary[]));
+      cursor = response.headers.get('x-next-cursor');
+    } while (cursor);
+    return out;
   }
 
   version(templateId: string, number: number, options: CallOptions = {}): Promise<VersionDetail> {

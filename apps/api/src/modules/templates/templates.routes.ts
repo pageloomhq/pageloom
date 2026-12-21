@@ -1,5 +1,6 @@
 import { type RouteGuard, routes, t } from 'temenos';
 import { workspaceAccess } from '../../common/guards/workspace-access';
+import { NEXT_CURSOR, PageQuery } from '../../common/paging';
 import { DesignCheck } from '../design-check/design-check.schema';
 import { designCheckService } from '../design-check/design-check.service';
 import {
@@ -36,12 +37,20 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
   tag: 'Templates',
   errors: TemplateError,
 })
-  .get('/', ({ query }) => templatesService.list(query), {
-    params: t.Object({ workspaceId: t.String() }),
-    query: TemplateListQuery,
-    guard: read,
-    response: t.Array(TemplateSummary),
-  })
+  .get(
+    '/',
+    async ({ query, set }) => {
+      const { items, next } = await templatesService.list(query);
+      if (next) set.headers[NEXT_CURSOR] = next;
+      return items;
+    },
+    {
+      params: t.Object({ workspaceId: t.String() }),
+      query: TemplateListQuery,
+      guard: read,
+      response: t.Array(TemplateSummary),
+    },
+  )
   .post('/', ({ body, user }) => templatesService.create(user.id, body), {
     params: t.Object({ workspaceId: t.String() }),
     body: NewTemplate,
@@ -91,11 +100,20 @@ export const templatesRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       },
     },
   )
-  .get('/:templateId/versions', ({ params }) => templatesService.versions(params.templateId), {
-    params: TemplateParams,
-    guard: read,
-    response: t.Array(VersionSummary),
-  })
+  .get(
+    '/:templateId/versions',
+    async ({ params, query, set }) => {
+      const { items, next } = await templatesService.versions(params.templateId, query);
+      if (next) set.headers[NEXT_CURSOR] = next;
+      return items;
+    },
+    {
+      params: TemplateParams,
+      query: t.Object(PageQuery),
+      guard: read,
+      response: t.Array(VersionSummary),
+    },
+  )
   .get(
     '/:templateId/versions/:number',
     ({ params }) => templatesService.version(params.templateId, params.number),

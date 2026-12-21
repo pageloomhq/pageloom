@@ -11,12 +11,26 @@ import {
 import { template, templateDeployment, templateVersion } from '@pageloom/db';
 import { checkRequires, computeRequires, engineVersion, LATEST_PROFILE } from '@pageloom/engine';
 import { builtinPlugins } from '@pageloom/plugins';
-import { and, arrayContains, asc, desc, eq, ilike, max, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  arrayContains,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  lt,
+  max,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { NotFoundException, type Static, transaction } from 'temenos';
 import { approvedRequest, markPublished } from '../../common/approval-gate';
 import { audit } from '../../common/audit';
 import { checkHtmlDocument, HtmlProblems, isHtmlDocument } from '../../common/html';
 import { assertEditable } from '../../common/licence';
+import { badCursor, DEFAULT_LIMIT, decodeCursor, encodeCursor } from '../../common/paging';
 import { db } from '../../database/db';
 import { checkDesign, designCheckService } from '../design-check/design-check.service';
 import { schemaChanges } from '../regression/regression.service';
@@ -164,6 +178,65 @@ async function summary(
   };
 }
 
+/**
+ * Summaries of many templates in three queries (latest versions, deployments) instead of several
+ * per template. Deployments are replayed as `history` does: a rollback pops the one before it.
+ */
+async function summaries(
+  rows: {
+    id: string;
+    name: string;
+    folder: string;
+    tags: string[];
+    draftRevision: number;
+    updatedAt: Date;
+    head: string;
+  }[],
+): Promise<Static<typeof TemplateSummary>[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const latest = new Map(
+    (
+      await db
+        .select({ templateId: templateVersion.templateId, number: max(templateVersion.number) })
+        .from(templateVersion)
+        .where(inArray(templateVersion.templateId, ids))
+        .groupBy(templateVersion.templateId)
+    ).map((r) => [r.templateId, r.number]),
+  );
+  const deployed = await db
+    .select({
+      templateId: templateDeployment.templateId,
+      environment: templateDeployment.environment,
+      rollbackOf: templateDeployment.rollbackOf,
+      number: templateVersion.number,
+    })
+    .from(templateDeployment)
+    .innerJoin(templateVersion, eq(templateVersion.id, templateDeployment.versionId))
+    .where(inArray(templateDeployment.templateId, ids))
+    .orderBy(asc(templateDeployment.id));
+  const stacks = new Map<string, number[]>();
+  for (const entry of deployed) {
+    const key = `${entry.templateId}:${entry.environment}`;
+    const stack = stacks.get(key) ?? [];
+    if (entry.rollbackOf) stack.pop();
+    else stack.push(entry.number);
+    stacks.set(key, stack);
+  }
+  const top = (id: string, environment: Env) => stacks.get(`${id}:${environment}`)?.at(-1) ?? null;
+  return rows.map((found) => ({
+    id: found.id,
+    name: found.name,
+    folder: found.folder,
+    tags: found.tags,
+    kind: found.head.startsWith('{"kind":"html"') ? 'html' : 'designed',
+    draftRevision: found.draftRevision,
+    latestVersion: latest.get(found.id) ?? null,
+    environments: { staging: top(found.id, 'staging'), production: top(found.id, 'production') },
+    updatedAt: found.updatedAt,
+  }));
+}
+
 function versionSummary(v: typeof templateVersion.$inferSelect): Static<typeof VersionSummary> {
   return {
     number: v.number,
@@ -184,9 +257,10 @@ async function versionByNumber(templateId: string, number: number) {
 }
 
 export const templatesService = {
+  /** A page of templates, last changed first, and the cursor of the next page (null: the end). */
   async list(
     query: Static<typeof TemplateListQuery> = {},
-  ): Promise<Static<typeof TemplateSummary>[]> {
+  ): Promise<{ items: Static<typeof TemplateSummary>[]; next: string | null }> {
     const where: SQL[] = [];
     if (query.q) where.push(ilike(template.name, `%${likeText(query.q)}%`));
     if (query.folder) {
@@ -198,15 +272,38 @@ export const templatesService = {
       );
     }
     if (query.tag) where.push(arrayContains(template.tags, [query.tag.toLowerCase()]));
+    const after = decodeCursor(query.cursor, 2);
+    if (after) {
+      const [updatedAt, id] = after as [string, string];
+      where.push(sql`(${template.updatedAt}, ${template.id}) < (${updatedAt}::timestamptz, ${id})`);
+    }
+    const limit = query.limit ?? DEFAULT_LIMIT;
     return transaction(async () => {
+      // Without the draft (it can be large): its first characters tell an HTML template.
       const rows = await db
-        .select()
+        .select({
+          id: template.id,
+          name: template.name,
+          folder: template.folder,
+          tags: template.tags,
+          draftRevision: template.draftRevision,
+          updatedAt: template.updatedAt,
+          head: sql<string>`left(${template.draft}, 16)`,
+        })
         .from(template)
         .where(where.length ? and(...where) : undefined)
-        .orderBy(desc(template.updatedAt));
-      const out = [];
-      for (const found of rows) out.push(await summary(found));
-      return out;
+        .orderBy(desc(template.updatedAt), desc(template.id))
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const items = await summaries(page);
+      const last = page.at(-1);
+      return {
+        items,
+        next:
+          rows.length > limit && last
+            ? encodeCursor([last.updatedAt.toISOString(), last.id])
+            : null,
+      };
     });
   },
 
@@ -420,15 +517,34 @@ export const templatesService = {
     });
   },
 
-  async versions(templateId: string): Promise<Static<typeof VersionSummary>[]> {
+  /** A page of versions, newest first, and the cursor of the next page (null: the end). */
+  async versions(
+    templateId: string,
+    query: { limit?: number | undefined; cursor?: string | undefined } = {},
+  ): Promise<{ items: Static<typeof VersionSummary>[]; next: string | null }> {
+    const after = decodeCursor(query.cursor, 1);
+    const below = after ? Number(after[0]) : null;
+    if (below !== null && !Number.isInteger(below)) throw badCursor();
+    const limit = query.limit ?? DEFAULT_LIMIT;
     return transaction(async () => {
       await row(templateId);
       const rows = await db
         .select()
         .from(templateVersion)
-        .where(eq(templateVersion.templateId, templateId))
-        .orderBy(desc(templateVersion.number));
-      return rows.map(versionSummary);
+        .where(
+          and(
+            eq(templateVersion.templateId, templateId),
+            ...(below !== null ? [lt(templateVersion.number, below)] : []),
+          ),
+        )
+        .orderBy(desc(templateVersion.number))
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
+      return {
+        items: page.map(versionSummary),
+        next: rows.length > limit && last ? encodeCursor([String(last.number)]) : null,
+      };
     });
   },
 
