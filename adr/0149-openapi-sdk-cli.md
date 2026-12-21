@@ -13,7 +13,8 @@ reference page at `/docs`), off in production by default. `packages/sdk` was emp
 
 - **OpenAPI:** the reference is served in production too (`docs.enabled: true`, version `1.0.0`).
   `bun run openapi` writes it to `docs/api/openapi.json` with `tmn openapi --out`, and CI fails when
-  the committed file differs from the routes (`git diff --exit-code` after `bun run openapi`).
+  the committed file differs from the routes (`tmn openapi --check`, temenos 1.10, which lists the
+  operations added, removed and changed; before 1.10, `git diff --exit-code` after `bun run openapi`).
   (Until temenos 1.8, `tmn openapi` cut off documents this large, so `apps/api/scripts/openapi.ts`
   asked the app itself; it was removed with the move to temenos 1.9.)
 - **SDK (`@pageloom/sdk`):** a hand-written, dependency-free client on `fetch`, `FormData` and Web

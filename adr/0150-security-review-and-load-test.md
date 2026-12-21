@@ -42,6 +42,10 @@ Update (temenos 1.9): the render job's `onFailure` now fails the job with `JOB_F
 its last try throws (records deleted, `job.failed` sent, nothing charged). The cron stays for a
 worker that died mid-try.
 
+Update (temenos 1.10): `onFailure` also runs when BullMQ gives a job up because its worker died
+mid-try twice (the stall limit). The render job then fails at once with `JOB_ABANDONED`. The cron
+stays as the backstop for a crash before `onFailure` runs.
+
 ## Load test
 
 `apps/api/scripts/load-test.ts` (`bun run load-test`) drives a running api over HTTP and fails on any
