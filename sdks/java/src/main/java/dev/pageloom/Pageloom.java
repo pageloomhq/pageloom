@@ -152,6 +152,22 @@ public final class Pageloom {
     return call(method, path, json, null);
   }
 
+  /** Every page of a list that pages with X-Next-Cursor, as one list. */
+  @SuppressWarnings("unchecked")
+  public <T> List<T> callAll(String path, Map<String, Object> query) {
+    List<T> out = new ArrayList<>();
+    String cursor = null;
+    do {
+      Map<String, Object> page = new LinkedHashMap<>();
+      if (query != null) page.putAll(query);
+      if (cursor != null) page.put("cursor", cursor);
+      Answer answer = send("GET", path, null, page, null, null, null);
+      out.addAll((List<T>) Json.parse(new String(answer.body(), StandardCharsets.UTF_8)));
+      cursor = answer.headers().get("x-next-cursor");
+    } while (cursor != null && !cursor.isEmpty());
+    return out;
+  }
+
   private static Pdf pdf(Answer answer) {
     String disposition = answer.headers().getOrDefault("content-disposition", "");
     String fileName = null;
@@ -209,7 +225,7 @@ public final class Pageloom {
     }
 
     public List<Map<String, Object>> list() {
-      return call("GET", workspacePath("/templates"), null);
+      return callAll(workspacePath("/templates"), null);
     }
 
     public Map<String, Object> get(String templateId) {

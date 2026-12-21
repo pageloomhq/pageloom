@@ -153,6 +153,17 @@ class Pageloom:
             return None
         return json.loads(answer.body.decode("utf-8"))
 
+    def call_all(self, path: str, query: Optional[Mapping[str, Any]] = None) -> List[Any]:
+        """Every page of a list that pages with X-Next-Cursor, as one list."""
+        out: List[Any] = []
+        cursor: Optional[str] = None
+        while True:
+            answer = self.send("GET", path, query={**(query or {}), "cursor": cursor})
+            out.extend(json.loads(answer.body.decode("utf-8")))
+            cursor = answer.headers.get("x-next-cursor")
+            if not cursor:
+                return out
+
     def pdf(self, answer: _Answer) -> Pdf:
         return Pdf(
             answer.body,
@@ -210,7 +221,7 @@ class _Part:
 
 class Templates(_Part):
     def list(self, q: Optional[str] = None, folder: Optional[str] = None, tag: Optional[str] = None) -> Json:
-        return self._client.call("GET", self._path("/templates"), query={"q": q, "folder": folder, "tag": tag})
+        return self._client.call_all(self._path("/templates"), {"q": q, "folder": folder, "tag": tag})
 
     def get(self, template_id: str) -> Json:
         return self._client.call("GET", self._path(f"/templates/{_enc(template_id)}"))
@@ -238,7 +249,7 @@ class Templates(_Part):
         )
 
     def versions(self, template_id: str) -> Json:
-        return self._client.call("GET", self._path(f"/templates/{_enc(template_id)}/versions"))
+        return self._client.call_all(self._path(f"/templates/{_enc(template_id)}/versions"))
 
     def deploy(self, template_id: str, environment: str, version: int) -> Json:
         return self._client.call(
