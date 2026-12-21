@@ -32,6 +32,7 @@ function runsText(runs: readonly Run[]): string {
     else if (run.r === 'field') text += `{{${run.path}}}`;
     else if (run.r === 'break') text += '\n';
     else if (run.r === 'formula') text += '[formula]';
+    else if (run.r === 'ruby') text += `${run.base}(${run.text})`;
     else if (run.r === 'pageNumber') text += '{{page}}';
   }
   return text;

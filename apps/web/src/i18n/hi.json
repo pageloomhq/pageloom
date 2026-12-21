@@ -1840,5 +1840,11 @@
   "marketplace.byline": "{category} · {publisher} द्वारा · {installs, plural, one {# इंस्टॉल} other {# इंस्टॉल}}",
   "marketplace.installName": "{name} इंस्टॉल करें",
   "marketplace.installing": "इंस्टॉल हो रहा है…",
-  "marketplace.install": "इंस्टॉल करें"
+  "marketplace.install": "इंस्टॉल करें",
+  "ed.popups.selectTextForRuby": "जिस टेक्स्ट के ऊपर रूबी लगानी है, उसे चुनें।",
+  "ed.popups.ruby": "रूबी",
+  "ed.popups.rubyText": "ऊपर का टेक्स्ट",
+  "ed.popups.rubyHint": "टेक्स्ट के ऊपर छोटे अक्षरों में उच्चारण या टिप्पणी",
+  "ed.popups.removeRuby": "रूबी हटाएँ",
+  "ed.formatBar.ruby": "रूबी (टेक्स्ट के ऊपर उच्चारण)"
 }

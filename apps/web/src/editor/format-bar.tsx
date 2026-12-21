@@ -39,6 +39,7 @@ import {
   IndentDecrease,
   IndentIncrease,
   Italic,
+  Languages,
   Link2,
   List,
   ListChecks,
@@ -97,7 +98,7 @@ import {
   toggleScript,
 } from './format';
 import { InsertPicture } from './images';
-import { openLinkEditor } from './popups';
+import { openLinkEditor, openRubyEditor } from './popups';
 import { useEditor } from './store';
 import { TableMenu } from './table-menu';
 
@@ -726,6 +727,13 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         disabled={!text}
       >
         <Link2 />
+      </Tool>
+      <Tool
+        label={t('ed.formatBar.ruby', 'Ruby (reading above the text)')}
+        onPress={openRubyEditor}
+        disabled={!text}
+      >
+        <Languages />
       </Tool>
       <TableMenu disabled={!text} />
       <InsertPicture workspaceId={workspaceId} disabled={!text} />

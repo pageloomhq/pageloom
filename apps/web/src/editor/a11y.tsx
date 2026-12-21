@@ -90,7 +90,9 @@ const runText = (run: Run) =>
         ? '\n'
         : run.r === 'formula'
           ? `formula ${run.latex}`
-          : '';
+          : run.r === 'ruby'
+            ? `${run.base} (${run.text})`
+            : '';
 
 function useIndexVersion() {
   return useSyncExternalStore(subscribeIndex, textIndex);

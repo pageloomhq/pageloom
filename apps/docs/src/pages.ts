@@ -46,6 +46,7 @@ export const PAGES: { path: string; section: string; file: string }[] = [
     file: 'apps/docs/content/guides/word-export.md',
   },
   { path: 'guides/text-wrap', section: 'Guides', file: 'apps/docs/content/guides/text-wrap.md' },
+  { path: 'guides/ruby', section: 'Guides', file: 'apps/docs/content/guides/ruby.md' },
   {
     path: 'guides/e-signature',
     section: 'Guides',

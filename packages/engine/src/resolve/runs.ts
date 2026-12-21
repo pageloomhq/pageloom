@@ -92,6 +92,12 @@ function replace(run: Run, context: RunValues, path: string): Run {
   }
   // The asset a picture shows, named by the data in a repeat's copy of it.
   if (run.r === 'image') return { ...run, source: assetOf(run.source, values, path) };
+  // Ruby is set by the text service, over its base (adr/0226).
+  if (run.r === 'ruby') {
+    const { marks: own, ...rest } = run;
+    const marks = relinked(own, context);
+    return marks ? { ...rest, marks } : rest;
+  }
   if (run.r === 'footnote') {
     throw renderError('render.unsupported', path, 'Footnotes stand in the body of a section only.');
   }

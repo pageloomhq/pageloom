@@ -116,6 +116,30 @@ describe('Word export (adr/0217)', () => {
     expect(hidden).toContain('w:fill="000000"');
   });
 
+  test('ruby is written as Word ruby (adr/0226)', async () => {
+    const withRuby = build.template(
+      [
+        build.section([
+          build.paragraph(
+            [
+              build.text('Visit '),
+              { r: 'ruby', base: 'Tokyo', text: 'to-kyo', marks: { size: 20 } },
+            ],
+            { id: 'r' },
+          ),
+        ]),
+      ],
+      { fonts: template.fonts ?? [] },
+    );
+    const xml =
+      parts((await templateToDocx(withRuby, {}, options)).bytes)['word/document.xml'] ?? '';
+    expect(xml).toContain('<w:ruby>');
+    expect(xml).toContain('<w:hps w:val="20"/>');
+    expect(xml).toMatch(/<w:rt>.*to-kyo.*<\/w:rt>/);
+    expect(xml).toMatch(/<w:rubyBase>.*Tokyo.*<\/w:rubyBase>/);
+    expect(xml.match(/<w:rt>.*?<\/w:rt>/)?.[0]).not.toContain('w:val="40"');
+  });
+
   test('gives the same bytes for the same inputs', async () => {
     const a = await templateToDocx(template, data, options);
     const b = await templateToDocx(template, data, options);

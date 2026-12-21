@@ -84,7 +84,20 @@ export interface ParagraphSpan extends Decorated {
     depth?: number;
     image?: string;
     formula?: { box: MathBox; fontId: string };
+    /**
+     * Ruby over the part's characters (adr/0226), each of which is `width` wide: the base and the
+     * annotation as set on lines of their own, centred on the whole part, which is never broken.
+     */
+    ruby?: { width: number; base: RubyLine; annotation: RubyLine };
   };
+}
+
+/** A line of ruby: its runs from the left of the line and its top, and its width. */
+export interface RubyLine {
+  width: number;
+  runs: readonly GlyphRun[];
+  baseline: number;
+  height: number;
 }
 
 /** A picture of a line, placed: x from the line's left, y from its top. */
@@ -625,7 +638,15 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       const inline = (styles[styleAt(origin[at] as number)] as ParagraphSpan).inline;
       breaking += inline ? '\u4e00' : normal[at];
     }
+    // Ruby is never broken inside (adr/0226).
+    const rubyOf = (at: number) => {
+      const index = styleAt(origin[at] as number);
+      return (styles[index] as ParagraphSpan).inline?.ruby ? index : -1;
+    };
     for (const { at } of breakPoints(breaking)) {
+      if (at > 0 && at < normal.length && rubyOf(at) >= 0 && rubyOf(at) === rubyOf(at - 1)) {
+        continue;
+      }
       if (at < normal.length && normal[at - 1] === SOFT_HYPHEN) {
         const hyphen = base === 0 ? softBreak(normal, at, runOf, shapedHyphens) : undefined;
         if (hyphen === undefined) continue;
@@ -1174,6 +1195,7 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       if (map) map.origin = originOf(segment);
       const hyphen = segment.hyphens.get(fields.at(-1)?.to as number);
       const strokes: Strokes = { underlines: [], strikes: [], highlights: [] };
+      const rubied = new Set<ParagraphSpan>();
       const runs = fields.flatMap((field, i) => {
         let pen = x + field.x;
         let drawn = shown(segment, field.from, field.to);
@@ -1223,6 +1245,29 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
                 map?.ends.push(pen);
               }
               return drawn.runs;
+            }
+            if (inline?.ruby) {
+              // Drawn once, by the first piece of its part on the line, centred on the whole part.
+              const own = piece.style;
+              const left = pen;
+              pen += placed.width;
+              if (rubied.has(own)) return [];
+              rubied.add(own);
+              const { width, base, annotation } = inline.ruby;
+              const baseline = y - piece.rise;
+              const top = baseline - base.baseline;
+              const moved = (line: RubyLine, lineTop: number) =>
+                line.runs.map((run) => ({
+                  ...run,
+                  x: run.x.map((at) => at + left + (width - line.width) / 2),
+                  y: run.y.map((at) => at + lineTop),
+                }));
+              const drawn = [...moved(base, top), ...moved(annotation, top - annotation.height)];
+              for (const _ of drawn) {
+                map?.runs.push(piece.run.start);
+                map?.ends.push(pen);
+              }
+              return drawn;
             }
             if (inline && inline.image === undefined) {
               // A place holder, such as the letter a drop cap draws (adr/0218): nothing drawn here.

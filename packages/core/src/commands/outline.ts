@@ -33,6 +33,7 @@ function runsText(runs: readonly Run[], fields: Set<string>): string {
       text += `{{${run.path}}}`;
     } else if (run.r === 'break') text += ' ';
     else if (run.r === 'formula') text += '[formula]';
+    else if (run.r === 'ruby') text += run.base;
     else if (run.r === 'pageNumber') text += '{{page}}';
     if (text.length > MOST_TEXT) break;
   }

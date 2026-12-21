@@ -1840,5 +1840,11 @@
   "marketplace.byline": "{category} · por {publisher} · {installs, plural, one {# instalação} other {# instalações}}",
   "marketplace.installName": "Instalar {name}",
   "marketplace.installing": "Instalando…",
-  "marketplace.install": "Instalar"
+  "marketplace.install": "Instalar",
+  "ed.popups.selectTextForRuby": "Selecione o texto que vai receber o ruby.",
+  "ed.popups.ruby": "Ruby",
+  "ed.popups.rubyText": "Texto acima",
+  "ed.popups.rubyHint": "Leitura ou nota em letra pequena acima do texto",
+  "ed.popups.removeRuby": "Remover ruby",
+  "ed.formatBar.ruby": "Ruby (leitura acima do texto)"
 }

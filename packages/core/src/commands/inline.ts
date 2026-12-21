@@ -59,7 +59,7 @@ export type MarksPatch = { [K in keyof Marks]?: Marks[K] | null };
 export type SetRunMarksArgs = { target: TextTarget; from: number; to: number; marks: MarksPatch };
 
 function patchRun(run: Run, patch: [string, unknown][]): Run {
-  if (run.r !== 'text' && run.r !== 'field') return run;
+  if (run.r !== 'text' && run.r !== 'field' && run.r !== 'ruby') return run;
   const marks: Record<string, unknown> = { ...run.marks };
   for (const [key, value] of patch) {
     if (value === null) delete marks[key];
@@ -107,4 +107,32 @@ export function insertField(template: TemplateDocument, args: InsertFieldArgs): 
   const text = findText(template, target);
   const [before, after] = splitRuns(text.runs, at);
   return replaceRuns(template, text, [...before, field, ...after]);
+}
+
+export type SetRubyArgs = { target: TextTarget; from: number; to: number; text: string | null };
+
+/**
+ * Ruby (adr/0226): puts `text` over the plain text between two offsets, which becomes one ruby
+ * run in the first run's marks. On a range that is one ruby run, changes its text, or with `null`
+ * turns it back into plain text.
+ */
+export function setRuby(template: TemplateDocument, args: SetRubyArgs): TemplateDocument {
+  const { target, from, to, text: over } = args;
+  const invalid = () => new CommandError('command.invalid_value', { from, to, text: over });
+  if (from >= to || (over !== null && (typeof over !== 'string' || over === ''))) throw invalid();
+  const text = findText(template, target);
+  const [head, tail] = splitRuns(text.runs, to);
+  const [before, middle] = splitRuns(head, from);
+  const [only] = middle;
+  if (middle.length === 1 && only?.r === 'ruby') {
+    const { r: _, base, text: __, ...rest } = only;
+    const next: Run = over === null ? { r: 'text', text: base, ...rest } : { ...only, text: over };
+    return replaceRuns(template, text, [...before, next, ...tail]);
+  }
+  if (over === null || !middle.every((run) => run.r === 'text')) throw invalid();
+  const runs = middle as Extract<Run, { r: 'text' }>[];
+  const base = runs.map((run) => run.text).join('');
+  const marks = runs[0]?.marks;
+  const ruby: Run = { r: 'ruby', base, text: over, ...(marks && { marks }) };
+  return replaceRuns(template, text, [...before, ruby, ...tail]);
 }

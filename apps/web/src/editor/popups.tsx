@@ -13,6 +13,7 @@ import {
   linkAt,
   type Run,
   replaceInline,
+  setRuby,
   setRunMarks,
   setTextStyle,
   type TemplateDocument,
@@ -31,6 +32,7 @@ import {
   useState,
 } from 'react';
 import { t } from '../i18n';
+import { announce } from './a11y';
 import { BLOCK_KINDS, newId } from './catalog';
 import type { FormulaValue } from './formula-editor';
 import { CSS_PX_PER_PT } from './geometry';
@@ -626,6 +628,93 @@ function LinkEditor({ popup }: { popup: Extract<Popup, { kind: 'link' }> }) {
   );
 }
 
+// ---- Ruby (adr/0226) ----
+
+/** The ruby run at a model offset (each counts as one character), with its offset. */
+function rubyAt(runs: readonly Run[], offset: number) {
+  let at = 0;
+  for (const run of runs) {
+    const length = run.r === 'text' ? run.text.length : 1;
+    if (run.r === 'ruby' && offset >= at && offset <= at + 1) return { from: at, text: run.text };
+    at += length;
+  }
+  return undefined;
+}
+
+/** The ruby at the caret, else ruby for the selected text in its first block. */
+export function openRubyEditor() {
+  const { template, text, setPopup } = useEditor.getState();
+  if (!template || !text) return;
+  const [from, to] = ordered(text);
+  const runs = runsOf(template, from.block) ?? [];
+  const end = to.block === from.block ? to.offset : from.offset;
+  const around = rubyAt(runs, from.offset);
+  if (around && (collapsed(text) || end - from.offset <= 1)) {
+    const { from: start, text: own } = around;
+    setPopup({ kind: 'ruby', block: from.block, from: start, to: start + 1, text: own });
+    return;
+  }
+  if (end === from.offset) {
+    announce(t('ed.popups.selectTextForRuby', 'Select the text to put ruby over.'));
+    return;
+  }
+  setPopup({ kind: 'ruby', block: from.block, from: from.offset, to: end, text: '' });
+}
+
+function RubyEditor({ popup }: { popup: Extract<Popup, { kind: 'ruby' }> }) {
+  const [value, setValue] = useState(popup.text);
+  const { block, from, to } = popup;
+  const save = (text: string | null) => {
+    if (text !== null && text.trim() === '') return;
+    apply((t) => setRuby(t, { target: { block }, from, to, text: text?.trim() ?? null }), {
+      block,
+      offset: text === null ? from : from + 1,
+    });
+  };
+  const cancel = () => {
+    useEditor.getState().setPopup(null);
+    backToText();
+  };
+  return (
+    <Floating at={{ block, offset: from }} label={t('ed.popups.ruby', 'Ruby')}>
+      <form
+        className="flex w-72 flex-col gap-2 p-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save(value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            cancel();
+          }
+        }}
+      >
+        <Input
+          autoFocus
+          aria-label={t('ed.popups.rubyText', 'Text above')}
+          placeholder={t('ed.popups.rubyHint', 'Reading or note set small above the text')}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <div className="flex justify-end gap-2">
+          {popup.text && (
+            <Button type="button" variant="ghost" size="sm" onClick={() => save(null)}>
+              {t('ed.popups.removeRuby', 'Remove ruby')}
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={cancel}>
+            {t('ed.popups.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" size="sm" disabled={value.trim() === ''}>
+            {t('ed.popups.apply', 'Apply')}
+          </Button>
+        </div>
+      </form>
+    </Floating>
+  );
+}
+
 /** The card shown while the caret is in a link: open it, edit it or remove it. */
 function LinkCard() {
   const template = useEditor((state) => state.template);
@@ -756,5 +845,6 @@ export function Popups() {
   if (popup.kind === 'slash') return <SlashMenu key={key} popup={popup} />;
   if (popup.kind === 'field') return <FieldPicker key={key} popup={popup} />;
   if (popup.kind === 'link') return <LinkEditor key={key} popup={popup} />;
+  if (popup.kind === 'ruby') return <RubyEditor key={key} popup={popup} />;
   return <FormulaPopup key={key} popup={popup} />;
 }

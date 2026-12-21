@@ -82,7 +82,9 @@ export {
   type InsertFieldArgs,
   insertField,
   type MarksPatch,
+  type SetRubyArgs,
   type SetRunMarksArgs,
+  setRuby,
   setRunMarks,
   type TextTarget,
 } from './commands/inline';

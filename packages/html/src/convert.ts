@@ -325,6 +325,10 @@ class Converter {
         this.report.add('element svg');
         continue;
       }
+      if (node.tag === 'ruby') {
+        out.push(...this.rubyRuns(node, style, link, highlight));
+        continue;
+      }
       if (node.tag === 'img') {
         const run = this.imageRun(node);
         if (run) out.push(run);
@@ -372,6 +376,36 @@ class Converter {
         ...this.generated(node, 'after', style, target),
       );
     }
+    return out;
+  }
+
+  /**
+   * `<ruby>`: each `<rt>` puts its text over the base before it (adr/0226); `<rp>` is what a
+   * browser without ruby shows, and is left out. A base with no annotation stays plain text.
+   */
+  rubyRuns(node: ElementNode, style: ComputedStyle, link?: string, highlight?: string): Run[] {
+    const out: Run[] = [];
+    let base = '';
+    for (const child of node.children) {
+      if (child.kind === 'element' && child.tag === 'rp') continue;
+      if (child.kind === 'element' && child.tag === 'rt') {
+        const text = collapseSpaces(textOf(child)).trim();
+        const under = collapseSpaces(base).trim();
+        base = '';
+        if (!under) continue;
+        if (!text) {
+          out.push(...this.plainRuns(under, style, link, highlight));
+          continue;
+        }
+        const marks = (this.plainRuns(under, style, link, highlight)[0] as { marks?: Marks })
+          ?.marks;
+        out.push({ r: 'ruby', base: under, text, ...(marks && { marks }) });
+        continue;
+      }
+      base += textOf(child);
+    }
+    const rest = collapseSpaces(base).trim();
+    if (rest) out.push(...this.plainRuns(rest, style, link, highlight));
     return out;
   }
 

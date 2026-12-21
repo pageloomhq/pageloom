@@ -1840,5 +1840,11 @@
   "marketplace.byline": "{category} · من {publisher} · {installs, plural, one {تثبيت واحد} other {# تثبيتات}}",
   "marketplace.installName": "تثبيت {name}",
   "marketplace.installing": "جارٍ التثبيت…",
-  "marketplace.install": "تثبيت"
+  "marketplace.install": "تثبيت",
+  "ed.popups.selectTextForRuby": "حدد النص الذي ستضع فوقه نص روبي.",
+  "ed.popups.ruby": "روبي",
+  "ed.popups.rubyText": "النص في الأعلى",
+  "ed.popups.rubyHint": "قراءة أو ملاحظة بخط صغير فوق النص",
+  "ed.popups.removeRuby": "إزالة روبي",
+  "ed.formatBar.ruby": "روبي (القراءة فوق النص)"
 }

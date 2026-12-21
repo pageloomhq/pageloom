@@ -81,6 +81,7 @@ export type Run =
 // Colours are `#rrggbb` or `cmyk(c m y k)` with parts from 0 to 1 (adr/0130).
   | { r: 'now'; format: Format; timeZone?: string }                 // generation time (passed in, never the clock)
   | { r: 'image'; source: ImageSource; height: number }
+  | { r: 'ruby'; base: string; text: string; marks?: Marks }   // adr/0226
   | { r: 'break' };
 ```
 
@@ -110,7 +111,7 @@ Paragraph styles and marks: see `editor.md` (`ParagraphFormat` is `ParagraphStyl
 
 ## Planned extensions (not in v1 of the build)
 
-Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, sparkline, rating, KPI), print-only/screen-only layers, line numbering, code blocks (Phase 5); redaction of marked text (built, adr/0216), ruby annotations, vertical text, linked text frames (`flowInto`, built, adr/0225), footnotes, drop caps (built, adr/0218), text wrap beside pictures in the flow and around canvas frames (built, adr/0219, adr/0220) (after launch).
+Attachments for e-invoices (Phase 5, with PDF/A-3), data graphics (progress, sparkline, rating, KPI), print-only/screen-only layers, line numbering, code blocks (Phase 5); redaction of marked text (built, adr/0216), ruby annotations (built, adr/0226), vertical text, linked text frames (`flowInto`, built, adr/0225), footnotes, drop caps (built, adr/0218), text wrap beside pictures in the flow and around canvas frames (built, adr/0219, adr/0220) (after launch).
 
 ## Template JSON quality
 

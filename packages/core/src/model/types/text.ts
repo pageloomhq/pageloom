@@ -102,4 +102,9 @@ export type Run =
   /** Generation time, passed in; never read from the clock. */
   | { r: 'now'; format: Format; timeZone?: string }
   | { r: 'image'; source: ImageSource; height: number }
+  /**
+   * Ruby (adr/0226): `text` set small above `base`, as furigana over kanji. Never broken inside;
+   * the marks style both.
+   */
+  | { r: 'ruby'; base: string; text: string; marks?: Marks }
   | { r: 'break' };

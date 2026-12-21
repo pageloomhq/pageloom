@@ -185,8 +185,11 @@ async function apiReady() {
 }
 
 const results: { name: string; ok: boolean; error?: string | undefined }[] = [];
-/** STUDIO_JOURNEYS=text runs only the journeys whose names contain it (after signing up), for local runs. */
-const only = process.env.STUDIO_JOURNEYS;
+/**
+ * STUDIO_JOURNEYS=text runs only the journeys whose names contain it (after signing up), for local
+ * runs; `a|b` runs those that contain either, such as one that makes a template and one that uses it.
+ */
+const only = process.env.STUDIO_JOURNEYS?.split('|');
 
 /** Runs axe (WCAG 2.1 A and AA) on one part of the page; throws with the rules it breaks. */
 async function axeOn(page: Page, selector: string, what: string) {
@@ -214,7 +217,8 @@ async function axeOn(page: Page, selector: string, what: string) {
 }
 
 async function journey(name: string, page: Page, steps: () => Promise<void>) {
-  if (only && !name.includes(only) && !name.startsWith('a new person signs up')) return;
+  const picked = only?.some((part) => name.includes(part)) ?? true;
+  if (!picked && !name.startsWith('a new person signs up')) return;
   try {
     await steps();
     results.push({ name, ok: true });
@@ -822,6 +826,31 @@ try {
       now = await blocks();
       if ((now[4]?.runs ?? []).filter((run) => run.r === 'field').length !== 1)
         throw new Error(`panel: ${JSON.stringify(now[4]?.runs)}`);
+      // Ruby over selected text from the format bar, then taken off again (adr/0226).
+      await input.focus();
+      await input.press('End');
+      await input.press('Enter');
+      await page.keyboard.type('Tokyo');
+      for (let i = 0; i < 5; i++) await input.press('Shift+ArrowLeft');
+      await page.getByRole('button', { name: 'Ruby (reading above the text)' }).click();
+      await page.getByRole('dialog', { name: 'Ruby' }).getByLabel('Text above').fill('to-kyo');
+      await page.getByRole('dialog', { name: 'Ruby' }).getByLabel('Text above').press('Enter');
+      await saved();
+      now = await blocks();
+      const ruby = now[5]?.runs?.find((run) => run.r === 'ruby') as
+        | { base?: string; text?: string }
+        | undefined;
+      if (ruby?.base !== 'Tokyo' || ruby.text !== 'to-kyo')
+        throw new Error(`ruby: ${JSON.stringify(now[5]?.runs)}`);
+      await page.getByRole('button', { name: 'Ruby (reading above the text)' }).click();
+      await page
+        .getByRole('dialog', { name: 'Ruby' })
+        .getByRole('button', { name: 'Remove ruby' })
+        .click();
+      await saved();
+      now = await blocks();
+      if (now[5]?.runs?.map((run) => run.text).join('') !== 'Tokyo' || now[5]?.runs?.length !== 1)
+        throw new Error(`ruby off: ${JSON.stringify(now[5]?.runs)}`);
       if (process.env.STUDIO_SHOTS) {
         await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'lists-links.png') });
       }
