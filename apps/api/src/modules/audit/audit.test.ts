@@ -120,6 +120,11 @@ const AUDITED: Record<string, string> = {
   'POST /v1/public/unsubscribe/:token': 'none: recipient unsubscribed',
   // Anonymous performance samples, not workspace data (adr/0152).
   'POST /v1/rum': 'none: performance samples',
+  // E-signature (adr/0222): signers act through their links, audited as the system.
+  'POST /v1/workspaces/:workspaceId/templates/:templateId/signing-requests': 'signing.created',
+  'POST /v1/workspaces/:workspaceId/signing-requests/:requestId/cancel': 'signing.canceled',
+  'POST /v1/public/signing/:token/sign': 'signing.signed (and signing.completed)',
+  'POST /v1/public/signing/:token/decline': 'signing.declined',
 };
 
 const ws = (s: Session) => `/v1/workspaces/${s.workspaceId}`;
