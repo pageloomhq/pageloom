@@ -152,6 +152,7 @@ export const ERROR_CODES = {
     'An accessible PDF (PDF/UA) needs a title and a language: name them, or give the template a language.',
   'render.no_sections': 'Every section is left out by its condition, so no page is made.',
   'render.running_height': 'A header or footer changes its height between pages.',
+  'render.word_export': 'Word shows this part differently from the PDF, or leaves it out.',
   'html.unsupported': 'Part of the HTML is not supported and is left out.',
 } as const;
 

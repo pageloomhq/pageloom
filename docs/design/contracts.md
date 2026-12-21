@@ -30,6 +30,7 @@ Template JSON + Data JSON
 | `@pageloom/designer` | `core`, `engine`, `plugins`, `display-list`, `ui` | `db` |
 | `@pageloom/templates` | `core` (adr/0165) | everything else internal, React, DOM; `node:*`/`bun:*` |
 | `@pageloom/net` | none (adr/0140); server only: the SSRF-safe fetcher | every internal package, React, DOM |
+| `@pageloom/docx` | `core`, `engine`, `plugins` (adr/0217): Word export from resolved blocks | React, DOM; `node:*`/`bun:*` |
 | `@pageloom/pricing` | none (adr/0211): the price list and plan limits | every internal package, React, DOM; `node:*`/`bun:*` |
 
 The engine knows plugins only through the registry it is given at start-up; it never imports them.

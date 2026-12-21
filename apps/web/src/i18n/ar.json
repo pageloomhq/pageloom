@@ -1650,5 +1650,8 @@
   "ed.formatBar.redaction": "الحجب",
   "ed.formatBar.redactedAs": "محجوب بالتسمية “{label}”",
   "ed.formatBar.redactionHelp": "ملف PDF المُنشأ بهذه التسمية يعرض شريطًا أسود هنا، دون أي من النص.",
-  "ed.formatBar.notRedacted": "غير محجوب"
+  "ed.formatBar.notRedacted": "غير محجوب",
+  "fill.theWordFileIsDownloaded": "تم تنزيل ملف Word.",
+  "fill.makingTheWordFile": "جارٍ إنشاء ملف Word…",
+  "fill.createWordFile": "ملف Word"
 }

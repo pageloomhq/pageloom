@@ -6,7 +6,7 @@ import { type DataSchemaNode, emptyRecord, formFromSchema, type JsonValue } from
 import { Alert, Button, Label, NativeSelect } from '@pageloom/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createLazyRoute, Link, useParams } from '@tanstack/react-router';
-import { ChevronLeft, Download, Eraser, Sparkles } from 'lucide-react';
+import { ChevronLeft, Download, Eraser, FileText, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFontFamilies } from '../editor/font-catalog';
 import { getEngine } from '../engine/shared';
@@ -134,10 +134,16 @@ function FillForm({
       }),
     onSuccess: (blob) => download(blob, name),
   });
+  const word = useMutation({
+    mutationFn: () =>
+      templates.docx(workspaceId, templateId, { version: version.number, data, fileName: name }),
+    onSuccess: (blob) => download(blob, name, 'docx'),
+  });
   const change = (next: JsonValue) => {
     setTouched(true);
     setData(next);
     make.reset();
+    word.reset();
   };
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -185,15 +191,37 @@ function FillForm({
           </p>
         )}
         {make.isError && <Alert variant="danger">{failure(make.error)}</Alert>}
+        {word.isError && <Alert variant="danger">{failure(word.error)}</Alert>}
+        {word.isSuccess && (
+          <Alert variant="success">
+            {t('fill.theWordFileIsDownloaded', 'The Word file is downloaded.')}
+          </Alert>
+        )}
         {make.isSuccess && (
           <Alert variant="success">{t('fill.thePdfIsDownloaded', 'The PDF is downloaded.')}</Alert>
         )}
-        <Button type="submit" className="justify-self-start" disabled={make.isPending}>
-          <Download />{' '}
-          {make.isPending
-            ? t('fill.makingThePdf', 'Making the PDF…')
-            : t('fill.createPdf', 'Create PDF')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={make.isPending}>
+            <Download />{' '}
+            {make.isPending
+              ? t('fill.makingThePdf', 'Making the PDF…')
+              : t('fill.createPdf', 'Create PDF')}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={word.isPending}
+            onClick={() => {
+              setTouched(true);
+              if (problems.length === 0) word.mutate();
+            }}
+          >
+            <FileText />{' '}
+            {word.isPending
+              ? t('fill.makingTheWordFile', 'Making the Word file…')
+              : t('fill.createWordFile', 'Word file')}
+          </Button>
+        </div>
         <p className="text-xs text-fg-muted">
           {t('fill.costsOneCreditPer', 'Costs one credit per page.')}
         </p>

@@ -36,6 +36,7 @@ const ALLOWED: Record<string, string[]> = {
   'print-preview': ['display-list', 'engine', 'pdf', 'print'],
   playground: ['print', 'print-fonts-noto', 'print-preview'],
   designer: ['core', 'engine', 'plugins', 'display-list', 'ui'],
+  docx: ['core', 'engine', 'plugins'],
   net: [],
   ui: [],
   web: [
@@ -69,6 +70,7 @@ const PRINT_SERVER = new Set([
 
 const PORTABLE = new Set([
   'core',
+  'docx',
   'display-list',
   'pdf',
   'engine',

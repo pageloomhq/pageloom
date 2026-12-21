@@ -66,6 +66,8 @@ export {
   mergePdfFiles,
   type PdfOptions,
   type RenderOptions,
+  type ResolvedDocument,
+  type ResolvedSection,
   type WrittenDocument,
   writeDocument,
 } from './render/document';
