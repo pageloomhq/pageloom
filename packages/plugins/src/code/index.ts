@@ -143,6 +143,8 @@ export const code: BlockPlugin<CodeBlock> = {
       .join(' ');
     return [
       { kind: 'text', text: `${text} 0123456789`, style: font },
+      // The box's own lines (its breaks) are measured in the default font: it is loaded too.
+      ...(block.font === undefined ? [] : [{ kind: 'text' as const, text: ' ', style: {} }]),
       ...(comments
         ? [{ kind: 'text' as const, text: comments, style: { ...font, italic: true } }]
         : []),

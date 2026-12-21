@@ -13,6 +13,7 @@ import { lazy, Suspense, useMemo } from 'react';
 import { t } from '../i18n';
 import { focusText } from './a11y';
 import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
+import { withCodeFont } from './code-font';
 import { useComponentEdit } from './components';
 import { ComponentsPanel } from './components-panel';
 import { CalculationsEditor, SampleEditor, SchemaEditor } from './data-panel';
@@ -49,6 +50,16 @@ function flowPosition(
   // While a component is edited, new blocks go into it.
   if (editing) return { parent: { component: editing } };
   return { parent: { section: template.sections[section]?.id as string } };
+}
+
+/** Inserts a block; a code block brings the mono font with it, in the same step (adr/0230). */
+function withCode(
+  template: TemplateDocument,
+  block: Block,
+  insert: (template: TemplateDocument, block: Block) => TemplateDocument,
+): TemplateDocument {
+  const prepared = withCodeFont(template, block);
+  return insert(prepared.template, prepared.block);
 }
 
 function addBlock(kind: BlockKind) {
@@ -92,23 +103,27 @@ export function placeBlock(block: Block, size: { w: number; h: number }, flowOnl
     const margins = pageMarginsOf(template, place?.section ?? sectionIndex);
     const step = (items % 10) * 12;
     const ok = run((t) =>
-      insertBlock(t, {
-        block,
-        at: { parent: { block: canvas } },
-        frame: {
-          x: margins.left + step,
-          y: margins.top + step,
-          w: size.w,
-          h: size.h,
-          rotation: 0,
-        },
-      }),
+      withCode(t, block, (next, placed) =>
+        insertBlock(next, {
+          block: placed,
+          at: { parent: { block: canvas } },
+          frame: {
+            x: margins.left + step,
+            y: margins.top + step,
+            w: size.w,
+            h: size.h,
+            rotation: 0,
+          },
+        }),
+      ),
     );
     if (ok) select(id);
     return ok;
   }
   const ok = run((t) =>
-    insertBlock(t, { block, at: flowPosition(t, tree, selection, sectionIndex) }),
+    withCode(t, block, (next, placed) =>
+      insertBlock(next, { block: placed, at: flowPosition(next, tree, selection, sectionIndex) }),
+    ),
   );
   if (ok) select(id);
   return ok;

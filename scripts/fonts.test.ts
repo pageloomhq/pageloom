@@ -65,7 +65,12 @@ describe.each(MANIFEST.map((entry) => [entry.file, entry] as const))('%s', (file
     }
     expect(entry.license).toBe(`${family}-OFL.txt`);
     expect(license).toContain('SIL OPEN FONT LICENSE Version 1.1');
-    expect(entry.source).toStartWith('https://github.com/notofonts/');
+    // The monospaced font for code is JetBrains Mono (adr/0230); every other one is Noto.
+    expect(entry.source).toStartWith(
+      family === 'JetBrainsMono'
+        ? 'https://github.com/JetBrains/JetBrainsMono'
+        : 'https://github.com/notofonts/',
+    );
   });
 
   test('is what the manifest says it is', async () => {
@@ -155,9 +160,42 @@ test('sets every script in one document, each in a font for it', async () => {
     list.commands.flatMap((command) => (command.op === 'text' ? [command.run] : [])),
   );
   const used = new Set(runs.map((run) => run.fontId));
-  // The page asks for no bold or italic.
-  for (const { file, weight, style } of MANIFEST) {
+  // The page asks for no bold or italic. Faces that are no script's fallback (JetBrains Mono) are
+  // only used by name.
+  for (const { file, weight, style, scripts } of MANIFEST) {
+    if (scripts.length === 0 && file.startsWith('JetBrainsMono')) continue;
     expect(used.has(file)).toBe(weight === 400 && style === 'normal');
   }
   for (const run of runs) expect(run.glyphs).not.toContain(0);
+}, 30_000);
+
+test('sets a code block in JetBrains Mono, comments in its italic (adr/0230)', async () => {
+  const template = build.template(
+    [
+      build.section([
+        {
+          id: 'c',
+          t: 'code',
+          language: 'js',
+          lineNumbers: true,
+          font: 'mono',
+          code: '// total\nconst a = 1;',
+        } as never,
+      ]),
+    ],
+    {
+      fonts: [
+        { id: 'body', family: 'Noto Sans', source: 'builtin' },
+        { id: 'mono', family: 'JetBrains Mono', source: 'builtin' },
+      ],
+    },
+  );
+  const result = await renderDocument(await allFontOptions(), template, {});
+  expect(result.warnings).toEqual([]);
+  const runs = result.displayLists.flatMap((list) =>
+    list.commands.flatMap((command) => (command.op === 'text' ? [command.run] : [])),
+  );
+  const fonts = new Set(runs.map((run) => run.fontId));
+  expect(fonts).toContain('JetBrainsMono-Regular.ttf');
+  expect(fonts).toContain('JetBrainsMono-Italic.ttf');
 }, 30_000);

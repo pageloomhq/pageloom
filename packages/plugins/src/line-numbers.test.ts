@@ -25,6 +25,17 @@ describe('line numbers (adr/0181)', () => {
     }
   });
 
+  test('stay on the page when the margin is narrower than their distance', async () => {
+    // The margin is 10 pt; the default distance of 18 pt would put them off the page.
+    const result = await render(lines(12), {}, 600, { lineNumbers: {} } as never);
+    const numbers = numbersOf(result);
+    expect(numbers.map((n) => n.text)).toContain('12');
+    for (const n of numbers) {
+      expect(n.x).toBeGreaterThanOrEqual(0);
+      expect(n.x).toBeLessThan(10);
+    }
+  });
+
   test('show every n-th, and run on across pages unless they restart', async () => {
     const tall = lines(80);
     const every = await render(tall, {}, 300, {

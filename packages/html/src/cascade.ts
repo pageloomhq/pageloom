@@ -925,6 +925,12 @@ export class Cascade {
             delete style.fontFamily;
             return;
           }
+          // Monospace is the bundled JetBrains Mono where the caller has it (adr/0230).
+          const mono = this.families.get('jetbrains mono');
+          if ((key === 'monospace' || key === 'ui-monospace') && mono !== undefined) {
+            style.fontFamily = mono;
+            return;
+          }
         }
         delete style.fontFamily;
         this.skip(d);

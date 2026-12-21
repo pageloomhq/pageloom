@@ -1015,6 +1015,8 @@ export async function layoutDocument(
    * The numbers beside a page's body lines (adr/0181): each line's baseline once, whatever
    * column or cell it is in; not lines turned, in canvases or in notes. Drawn as an artifact.
    */
+  const NUMBER_EDGE = 4;
+  const NUMBER_GAP = 2;
   const lineNumberBox = (
     page: Page,
     settings: NonNullable<SectionSetup['lineNumbers']>,
@@ -1052,13 +1054,22 @@ export async function layoutDocument(
     });
     const count = before + sorted.length;
     if (children.length === 0) return { count };
+    // Where the widest number starts in the box: the numbers end at its right edge.
+    let start = width;
+    for (const child of children)
+      for (const run of child.lines?.[0]?.runs ?? []) start = Math.min(start, run.x[0] ?? width);
+    // A narrow margin brings the numbers nearer the text, so they stay on the page (4 pt from its
+    // edge, at least 2 pt from the text); with no room at all they start at the edge.
+    let x = left - settings.distance - width;
+    if (x + start < NUMBER_EDGE)
+      x = Math.max(Math.min(NUMBER_EDGE - start, left - NUMBER_GAP - width), -start);
     return {
       count,
       box: {
         id: `${sectionId}.lines-${page.index}`,
         kind: 'block',
         type: GROUP_BOX_TYPE,
-        x: left - settings.distance - width,
+        x,
         y: 0,
         width,
         height: page.size.height,

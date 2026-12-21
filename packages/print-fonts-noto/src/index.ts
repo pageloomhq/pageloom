@@ -249,6 +249,42 @@ export const NOTO_FACES: readonly NotoFace[] = [
     sha256: 'd51afd5739c7ba6c44fcab35a88160e25dfb69a2d4ad0bd99533f8d894af1f96',
   },
   {
+    // Monospaced, for code (adr/0230): not a Noto font, and no script's fallback.
+    file: 'JetBrainsMono-Regular.ttf',
+    family: 'JetBrains Mono',
+    weight: 400,
+    style: 'normal',
+    scripts: [],
+    sha256: 'a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f',
+  },
+  {
+    // Monospaced, for code (adr/0230): not a Noto font, and no script's fallback.
+    file: 'JetBrainsMono-Italic.ttf',
+    family: 'JetBrains Mono',
+    weight: 400,
+    style: 'italic',
+    scripts: [],
+    sha256: '9d0a1f7a708e6af183f1193b7e81d40da294f5c67682c085d8401c60aac8ded4',
+  },
+  {
+    // Monospaced, for code (adr/0230): not a Noto font, and no script's fallback.
+    file: 'JetBrainsMono-Bold.ttf',
+    family: 'JetBrains Mono',
+    weight: 700,
+    style: 'normal',
+    scripts: [],
+    sha256: '5590990c82e097397517f275f430af4546e1c45cff408bde4255dad142479dcb',
+  },
+  {
+    // Monospaced, for code (adr/0230): not a Noto font, and no script's fallback.
+    file: 'JetBrainsMono-BoldItalic.ttf',
+    family: 'JetBrains Mono',
+    weight: 700,
+    style: 'italic',
+    scripts: [],
+    sha256: '4039d5ce0ed225bf9c8b2c8c6436290ae2f356b7e90d70fa666227238324aa3b',
+  },
+  {
     // Colour emoji (adr/0124): not a Noto font, but the set's fallback for emoji.
     file: 'TwemojiMozilla-Regular.ttf',
     family: 'Twemoji Mozilla',
