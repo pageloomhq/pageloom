@@ -64,6 +64,14 @@ describe('marketing site', () => {
   });
 });
 
+test('every legal page is marked as a draft that is not in force', () => {
+  const legal = [...site.files.keys()].filter((p) => p.startsWith('legal/'));
+  expect(legal.length).toBe(4);
+  for (const path of legal) {
+    expect(site.files.get(path)).toContain('<strong>Draft, not in force.</strong>');
+  }
+});
+
 describe('money', () => {
   test('whole amounts have no decimals', () => {
     expect(money(79_00, 'USD')).toBe('$79');

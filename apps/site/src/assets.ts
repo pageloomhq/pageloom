@@ -71,6 +71,8 @@ th, td { text-align: start; padding: .5rem .75rem; border-bottom: 1px solid var(
 .prose pre { background: var(--code); color: var(--code-fg); padding: 1rem; border-radius: 8px; overflow-x: auto; }
 .prose code { font: .9em ui-monospace, Menlo, Consolas, monospace; }
 .anchor { display: none; }
+.prose blockquote { margin: 1rem 0; padding: .75rem 1rem; border-inline-start: 4px solid #b45309; background: var(--soft); border-radius: 0 8px 8px 0; }
+.prose blockquote p { margin: 0; }
 .foot { border-top: 1px solid var(--line); padding: 2.5rem 0 1.5rem; margin-top: 3rem; }
 .foot .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 2rem; }
 .foot h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
