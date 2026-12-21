@@ -326,16 +326,28 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
 /** The render job: the api adds it; the worker runs it (adr/0136). */
 export const renderJob = job('render-bulk', run, {
   retry: { attempts: 3, backoff: 'exponential', delay: 30 },
-  // The last try failed (temenos 1.8): the job fails now instead of waiting for the stuck-job
-  // sweep. The error is not stored or logged: it may quote document data.
+  // The last try failed (temenos 1.8), or the queue gave the job up after its worker died twice
+  // (temenos 1.10): the job fails now instead of waiting for the stuck-job sweep. The error is not
+  // stored or logged: it may quote document data.
   onFailure: lastTryFailed,
 });
 
-/** `onFailure` of the render job (in its workspace, whoever added it: a request or a schedule). */
-export function lastTryFailed({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
-  return withTenant(workspaceId, () =>
-    giveUp(jobId, new Date(), 'JOB_FAILED', 'The job failed after its last try.'),
-  );
+/** BullMQ's error for a job whose worker died mid-try too often (temenos ADR-142). */
+const STALLED = /stalled more than allowable limit/;
+
+/**
+ * `onFailure` of the render job (in its workspace, whoever added it: a request or a schedule). A job
+ * the queue gave up because its worker died fails with `JOB_ABANDONED`, as the stuck-job sweep does.
+ */
+export function lastTryFailed(
+  { workspaceId, jobId }: { workspaceId: string; jobId: string },
+  error?: Error,
+) {
+  const [code, message] =
+    error && STALLED.test(error.message)
+      ? ['JOB_ABANDONED', 'The job stopped after its last try.']
+      : ['JOB_FAILED', 'The job failed after its last try.'];
+  return withTenant(workspaceId, () => giveUp(jobId, new Date(), code, message));
 }
 
 /**
@@ -365,8 +377,9 @@ async function giveUp(jobId: string, now: Date, code: string, message: string): 
 export const STUCK_AFTER_MS = 2 * 3600 * 1000;
 
 /**
- * Fails the jobs left `running` by a worker that died mid-try (`onFailure` covers a last try that
- * threw). Their records are deleted and `job.failed` is sent; nothing is charged.
+ * Fails the jobs left `running` by a worker that died mid-try. `onFailure` covers a last try that
+ * threw and, since temenos 1.10, a job BullMQ gave up as stalled; this sweep is the backstop for a
+ * crash before `onFailure` ran. Their records are deleted and `job.failed` is sent; nothing is charged.
  */
 export async function failStuckJobs(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - STUCK_AFTER_MS);
