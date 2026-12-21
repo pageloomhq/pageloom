@@ -36,11 +36,46 @@ async function file(pathname: string): Promise<Response> {
   });
 }
 
-Bun.serve({
+/** A browser socket and the api socket it is passed on to (live editing, adr/0196). */
+type Relay = { upstream: WebSocket; queue: (string | Buffer)[] };
+
+Bun.serve<Relay, never>({
   port,
-  async fetch(request) {
+  websocket: {
+    open(ws) {
+      const { upstream, queue } = ws.data;
+      upstream.onmessage = (event) => ws.send(event.data as string);
+      upstream.onclose = () => ws.close();
+      upstream.onopen = () => {
+        for (const frame of queue.splice(0)) upstream.send(frame as string);
+      };
+    },
+    message(ws, frame) {
+      if (ws.data.upstream.readyState === WebSocket.OPEN) ws.data.upstream.send(frame as string);
+      else ws.data.queue.push(frame);
+    },
+    close(ws) {
+      ws.data.upstream.close();
+    },
+  },
+  async fetch(request, server) {
     const url = new URL(request.url);
     if (url.pathname === '/healthz') return new Response('ok');
+    if (url.pathname.startsWith('/v1/') && request.headers.get('upgrade') === 'websocket') {
+      const target = new URL(url.pathname + url.search, api);
+      target.protocol = api.protocol === 'https:' ? 'wss:' : 'ws:';
+      // Cookie, Origin and Host go on unchanged, as for requests.
+      const upstream = new WebSocket(target, {
+        headers: {
+          cookie: request.headers.get('cookie') ?? '',
+          origin: request.headers.get('origin') ?? '',
+          host: request.headers.get('host') ?? '',
+        },
+      } as never);
+      if (server.upgrade(request, { data: { upstream, queue: [] } })) return undefined;
+      upstream.close();
+      return new Response('Upgrade failed', { status: 400 });
+    }
     if (API_PATHS.some((prefix) => url.pathname.startsWith(prefix))) return passOn(request, url);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405 });

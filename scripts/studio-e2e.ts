@@ -114,11 +114,42 @@ const api = Bun.spawn(['bun', 'src/main.ts'], {
 });
 
 // The studio's files, and the api behind the same origin (as Vite's proxy does in development).
-const web = Bun.serve({
+type Relay = { upstream: WebSocket; queue: (string | Buffer)[] };
+const web = Bun.serve<Relay, never>({
   port: webPort,
   hostname: '127.0.0.1',
-  async fetch(request) {
+  // Live editing sockets (adr/0196) pass on to the api like the requests do.
+  websocket: {
+    open(ws) {
+      const { upstream, queue } = ws.data;
+      upstream.onmessage = (event) => ws.send(event.data as string);
+      upstream.onclose = () => ws.close();
+      upstream.onopen = () => {
+        for (const frame of queue.splice(0)) upstream.send(frame as string);
+      };
+    },
+    message(ws, frame) {
+      if (ws.data.upstream.readyState === WebSocket.OPEN) ws.data.upstream.send(frame as string);
+      else ws.data.queue.push(frame);
+    },
+    close(ws) {
+      ws.data.upstream.close();
+    },
+  },
+  async fetch(request, server) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/v1/') && request.headers.get('upgrade') === 'websocket') {
+      const upstream = new WebSocket(`ws://127.0.0.1:${apiPort}${url.pathname}${url.search}`, {
+        headers: {
+          cookie: request.headers.get('cookie') ?? '',
+          origin: request.headers.get('origin') ?? origin,
+          host: request.headers.get('host') ?? '',
+        },
+      } as never);
+      if (server.upgrade(request, { data: { upstream, queue: [] } })) return undefined;
+      upstream.close();
+      return new Response('upgrade failed', { status: 400 });
+    }
     if (
       url.pathname.startsWith('/v1/') ||
       url.pathname.startsWith('/api/auth/') ||
@@ -193,6 +224,18 @@ async function journey(name: string, page: Page, steps: () => Promise<void>) {
       .screenshot({ path: join(tmpdir(), `studio-e2e-${results.length}.png`) })
       .catch(() => {});
   }
+}
+
+/** The block types of a template's saved draft, in order. */
+function draftKinds(page: Page, workspaceId: string, templateId: string): Promise<string[]> {
+  return page.evaluate(
+    async ([w, t]) => {
+      const response = await fetch(`/v1/workspaces/${w}/templates/${t}`);
+      const body = (await response.json()) as { draft: { sections: { body: { t: string }[] }[] } };
+      return body.draft.sections[0]?.body.map((block) => block.t) ?? [];
+    },
+    [workspaceId, templateId] as const,
+  );
 }
 
 async function expectVisible(page: Page, text: string | RegExp) {
@@ -4182,6 +4225,57 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     await page.getByLabel('Client secret').fill('secret');
     await page.getByRole('button', { name: 'Add provider' }).click();
     await expectVisible(page, 'Single sign-on is part of the Business and Enterprise plans.');
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
+  await journey('two tabs edit one template live and both changes are saved', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+    const templateId = await page.evaluate(async (w) => {
+      const response = await fetch(`/v1/workspaces/${w}/templates`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Live letter' }),
+      });
+      return ((await response.json()) as { id: string }).id;
+    }, workspaceId);
+    const editorUrl = `${origin}/w/${workspaceId}/templates/${templateId}/edit`;
+    const second = await context.newPage();
+    try {
+      for (const tab of [page, second]) {
+        await tab.goto(editorUrl);
+        await tab.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      }
+      for (const tab of [page, second])
+        await tab.locator('[data-testid="live-people"] li').nth(1).waitFor({ timeout: 10_000 });
+      const paragraphsBefore = (await draftKinds(page, workspaceId, templateId)).filter(
+        (k) => k === 'paragraph',
+      ).length;
+      await page.getByRole('tab', { name: 'Add' }).click();
+      await page.getByRole('button', { name: 'Add Heading' }).click();
+      await second.getByRole('tab', { name: 'Outline' }).click();
+      await second.getByRole('button', { name: 'Heading: Heading' }).waitFor({ timeout: 10_000 });
+      await second.getByRole('tab', { name: 'Add' }).click();
+      await second.getByRole('button', { name: 'Add Text' }).click();
+      const kinds = () => draftKinds(page, workspaceId, templateId);
+      const paragraphs = (list: string[]) => list.filter((k) => k === 'paragraph').length;
+      let saved: string[] = [];
+      for (let i = 0; i < 50; i++) {
+        saved = await kinds();
+        if (saved.includes('heading') && paragraphs(saved) > paragraphsBefore) break;
+        await page.waitForTimeout(200);
+      }
+      if (!saved.includes('heading') || paragraphs(saved) <= paragraphsBefore)
+        throw new Error(`saved draft: ${JSON.stringify(saved)}`);
+      for (const tab of [page, second]) {
+        if ((await tab.getByText('Changed elsewhere').count()) > 0)
+          throw new Error('save conflict');
+      }
+    } finally {
+      await second.close();
+    }
     await page.goto(origin);
     await page.waitForURL('**/w/*/templates');
   });

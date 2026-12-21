@@ -24,6 +24,7 @@ import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
 import { LinkPasteDialog } from '../editor/link-paste';
+import { useLivePeople } from '../editor/live-people';
 import { Pages, useLayout } from '../editor/pages';
 import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
@@ -39,7 +40,7 @@ const FormulaBlockDialog = lazy(() =>
 
 import { t } from '../i18n';
 import { ApiError, assets, templates } from '../lib/api';
-import { workspacesQuery } from '../lib/queries';
+import { sessionQuery, workspacesQuery } from '../lib/queries';
 
 /** Saves this long after the last change. */
 const SAVE_AFTER = 800;
@@ -48,6 +49,7 @@ function useAutosave(workspaceId: string, templateId: string) {
   const version = useEditor((state) => state.version);
   const save = useEditor((state) => state.save);
   const suggesting = useEditor((state) => state.suggesting);
+  const saveHere = useEditor((state) => state.saveHere);
   const queryClient = useQueryClient();
   const embedding = useEmbedding();
   const busy = useRef(false);
@@ -58,7 +60,13 @@ function useAutosave(workspaceId: string, templateId: string) {
   }, [role]);
   useEffect(() => {
     const state = useEditor.getState();
-    if (suggesting || version === state.savedVersion || busy.current || save.state === 'conflict')
+    if (
+      suggesting ||
+      !saveHere ||
+      version === state.savedVersion ||
+      busy.current ||
+      save.state === 'conflict'
+    )
       return;
     const timer = setTimeout(async () => {
       const { template, revision } = useEditor.getState();
@@ -83,7 +91,7 @@ function useAutosave(workspaceId: string, templateId: string) {
       }
     }, SAVE_AFTER);
     return () => clearTimeout(timer);
-  }, [version, save.state, suggesting, workspaceId, templateId, queryClient, embedding]);
+  }, [version, save.state, suggesting, saveHere, workspaceId, templateId, queryClient, embedding]);
 
   // Warn before leaving with changes not yet saved.
   useEffect(() => {
@@ -94,6 +102,57 @@ function useAutosave(workspaceId: string, templateId: string) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
+}
+
+/** Editing live with everyone else who has the template open (adr/0196); not when embedded. */
+function useLive(workspaceId: string, templateId: string, ready: boolean) {
+  const embedded = useEmbedding() !== null;
+  const me = useQuery({ ...sessionQuery, enabled: !embedded }).data?.user;
+  const role = useQuery({ ...workspacesQuery, enabled: !embedded }).data?.find(
+    (w) => w.id === workspaceId,
+  )?.role;
+  useEffect(() => {
+    if (embedded || !ready || !me || !role || typeof WebSocket === 'undefined') return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import('../editor/live').then(({ startLive }) => {
+      if (gone) return;
+      stop = startLive({
+        workspaceId,
+        templateId,
+        me: { id: me.id, name: me.name },
+        canEdit: role !== 'viewer',
+      });
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [embedded, ready, me, role, workspaceId, templateId]);
+}
+
+/** Everyone with the template open, as coloured initials. */
+function LivePeople() {
+  const people = useLivePeople((state) => state.people);
+  if (people.length < 2) return null;
+  return (
+    <ul
+      className="flex -space-x-1"
+      aria-label={t('ed.editor.editingNow', '{count} people editing', { count: people.length })}
+      data-testid="live-people"
+    >
+      {people.map((person) => (
+        <li
+          key={person.key}
+          title={person.self ? t('ed.editor.you', 'You') : person.name}
+          className="grid size-6 place-items-center rounded-full border-2 border-surface text-[10px] font-semibold text-white"
+          style={{ background: person.color }}
+        >
+          {person.name.slice(0, 1).toUpperCase()}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function SaveState() {
@@ -278,6 +337,7 @@ function Toolbar({
       )}
       <h1 className="max-w-64 truncate font-medium">{name}</h1>
       <SaveState />
+      <LivePeople />
       <span className="mx-1 h-5 w-px bg-border" />
       <Button
         variant="ghost"
@@ -432,6 +492,7 @@ export function TemplateEditor({
   }, [workspaceId]);
   const { layout, error } = useLayout();
   useAutosave(workspaceId, templateId);
+  useLive(workspaceId, templateId, ready);
   useDesignCheck(workspaceId);
   useShortcuts();
   useRovingToolbar();

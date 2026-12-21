@@ -97,6 +97,13 @@ export interface EditorState {
   /** Changes are kept here and sent as a suggestion instead of saved (adr/0184); viewers always. */
   suggesting: boolean;
   setSuggesting(on: boolean): void;
+  /** Whether this tab saves the draft; while editing live only one editor does (adr/0196). */
+  saveHere: boolean;
+  setSaveHere(on: boolean): void;
+  /** Takes the template as another editor left it (adr/0196); undo history starts again. */
+  applyRemote(template: TemplateDocument): void;
+  /** Another editor saved the draft as `revision`, with what this tab shows. */
+  followSaved(revision: number): void;
   load(template: TemplateDocument, revision: number): void;
   /**
    * Applies a command; false, with `problem` set, if it refused. Changes with the same `group` soon
@@ -196,15 +203,42 @@ export const useEditor = create<EditorState>()(
     fontProblem: [],
     popup: null,
     suggesting: false,
+    saveHere: true,
 
     setSuggesting: (on) =>
       set((state) => {
         state.suggesting = on;
       }),
+    setSaveHere: (on) =>
+      set((state) => {
+        state.saveHere = on;
+      }),
+    applyRemote: (template) => {
+      endGroup();
+      set((state) => {
+        state.template = template as never;
+        state.version += 1;
+        state.past = [];
+        state.future = [];
+        if (state.selection && !stillThere(template, state.selection)) state.selection = null;
+        state.also = state.also.filter((id) => stillThere(template, id));
+        if (state.text && !stillThere(template, state.text.focus.block)) state.text = null;
+        if (state.section && !template.sections.some((s) => s.id === state.section))
+          state.section = template.sections[0]?.id ?? null;
+      });
+    },
+    followSaved: (revision) =>
+      set((state) => {
+        if (revision <= state.revision) return;
+        state.revision = revision;
+        state.savedVersion = state.version;
+        state.save = { state: 'saved' };
+      }),
     load: (template, revision) =>
       set((state) => {
         state.template = template as never;
         state.revision = revision;
+        state.saveHere = true;
         state.version = 0;
         state.savedVersion = 0;
         state.save = { state: 'saved' };

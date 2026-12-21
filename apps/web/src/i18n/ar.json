@@ -1678,5 +1678,7 @@
   "ed.images.wrapLeft": "الصورة على اليسار",
   "ed.images.wrapRight": "الصورة على اليمين",
   "ed.images.wrapHelp": "تلتف الفقرات التالية بجانبها، وتبقى في صفحتها.",
+  "ed.editor.editingNow": "{count} أشخاص يحررون",
+  "ed.editor.you": "أنت",
   "ed.designTools.wrapTextAround": "لف نص الإطارات الأخرى حوله"
 }

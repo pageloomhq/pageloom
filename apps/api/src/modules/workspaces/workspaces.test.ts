@@ -59,7 +59,9 @@ describe.skipIf(!hasDatabase)('workspaces', () => {
         const path = route.path
           .replace(':workspaceId', bob.workspaceId)
           .replace(/:(\w+)/g, 'not-checked');
-        const response = await ann.call(path, { method: route.method });
+        // A socket route is opened with a GET; the guard answers before the upgrade.
+        const method = route.method === 'WS' ? 'GET' : route.method;
+        const response = await ann.call(path, { method });
         expect(`${key} ${response.status}`).toBe(`${key} 404`);
       }
       // Nothing changed in Bob's workspace.
