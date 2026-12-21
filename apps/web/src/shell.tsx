@@ -24,6 +24,7 @@ import {
   Send,
   ShieldCheck,
   SquareTerminal,
+  Store,
   UserRound,
 } from 'lucide-react';
 import { t } from './i18n';
@@ -34,6 +35,11 @@ import { workspacesQuery } from './lib/queries';
 const nav = () =>
   [
     { to: '/w/$workspaceId/templates', label: t('nav.templates', 'Templates'), icon: FileText },
+    {
+      to: '/w/$workspaceId/marketplace',
+      label: t('nav.marketplace', 'Marketplace'),
+      icon: Store,
+    },
     { to: '/w/$workspaceId/keys', label: t('nav.keys', 'API keys'), icon: KeyRound },
     {
       to: '/w/$workspaceId/schedules',

@@ -36,6 +36,11 @@ import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
 import { liveSocket } from './modules/live/live.routes';
+import {
+  listingRoutes,
+  marketplaceAdminRoutes,
+  marketplaceRoutes,
+} from './modules/marketplace/marketplace.routes';
 import { pdfToolsRoutes } from './modules/pdf-tools/pdf-tools.routes';
 import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/public-links.routes';
 import { regressionRoutes } from './modules/regression/regression.routes';
@@ -82,6 +87,9 @@ export const app = createApp({
   .use(schedulesRoutes)
   .use(deliveriesRoutes)
   .use(connectorsRoutes)
+  .use(listingRoutes)
+  .use(marketplaceRoutes)
+  .use(marketplaceAdminRoutes)
   .use(jobDeliveriesRoutes)
   .use(publicDeliveryRoutes)
   .use(creditsRoutes)
