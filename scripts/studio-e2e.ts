@@ -4179,10 +4179,10 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     await page.waitForURL('**/sign-in');
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill('wrong password here');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.getByRole('alert').waitFor();
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL('**/w/*/templates');
     await expectVisible(page, 'Offer letter 2027');
   });
