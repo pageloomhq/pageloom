@@ -6,6 +6,7 @@ import { audit } from '../common/audit';
 import { env } from '../config/env';
 import { db } from '../database/db';
 import { creditsService } from '../modules/credits/credits.service';
+import { auditSsoRoute, guardSsoRoute } from './sso-hooks';
 
 /** Every workspace gets its settings row, and its starting credits, when it is created. */
 export async function createWorkspaceSettings(workspaceId: string): Promise<void> {
@@ -67,14 +68,17 @@ const CHANGES_A_WORKSPACE = new Set([
 ]);
 
 export const guardWorkspaceAuthRoute = createAuthMiddleware(async (ctx) => {
-  if (!CHANGES_A_WORKSPACE.has(ctx.path)) return;
+  // SSO provider changes (adr/0195) say their workspace themselves.
+  const ssoWorkspace = ctx.path.startsWith('/sso/') ? await guardSsoRoute(ctx) : null;
+  if (!ssoWorkspace && !CHANGES_A_WORKSPACE.has(ctx.path)) return;
   const session = await getSessionFromCtx(ctx);
   if (!session) return; // Better Auth answers 401 itself
   const body = (ctx.body ?? {}) as { organizationId?: unknown };
   const workspaceId =
-    typeof body.organizationId === 'string'
+    ssoWorkspace ??
+    (typeof body.organizationId === 'string'
       ? body.organizationId
-      : (session.session as { activeOrganizationId?: string | null }).activeOrganizationId;
+      : (session.session as { activeOrganizationId?: string | null }).activeOrganizationId);
   if (!workspaceId) return;
   const user = session.user as { twoFactorEnabled?: boolean | null };
   if (!user.twoFactorEnabled && (await requiresTwoFactor(workspaceId))) {
@@ -184,6 +188,7 @@ export const auditWorkspaceHooks = {
 
 /** Two-factor changes are security events in every workspace of the user. */
 export const auditSecurityRoute = createAuthMiddleware(async (ctx) => {
+  if (ctx.path.startsWith('/sso/')) return auditSsoRoute(ctx);
   const action =
     ctx.path === '/two-factor/enable'
       ? 'member.two_factor_enabled'

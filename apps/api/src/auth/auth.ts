@@ -1,10 +1,14 @@
+import { sso } from '@better-auth/sso';
+import { useSecretCodec } from '@pageloom/db';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, openAPI, organization, twoFactor } from 'better-auth/plugins';
+import { decrypt, encrypt } from 'temenos/crypto';
 import { env } from '../config/env';
 import { db } from '../database/db';
 import * as schema from '../database/schema';
 import { ac, roles } from './access';
+import { ssoMemberJoined } from './sso-hooks';
 import {
   auditSecurityRoute,
   auditWorkspaceHooks,
@@ -12,6 +16,9 @@ import {
   createWorkspaceSettings,
   guardWorkspaceAuthRoute,
 } from './workspace-hooks';
+
+// SSO settings hold client secrets and keys: sealed at rest with the app's encryption key.
+useSecretCodec({ seal: encrypt, open: decrypt });
 
 // Say once what a user is; `user` in every handler, `role` and `access` follow it.
 declare module 'temenos' {
@@ -31,6 +38,10 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   emailAndPassword: { enabled: true },
+  // Internal identity providers SSO may reach (adr/0195); the studio's own origin is always trusted.
+  trustedOrigins: env.SSO_TRUSTED_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   // UUIDv7 ids everywhere: time-ordered, and valid temenos tenant ids for workspaces.
   advanced: { database: { generateId: () => Bun.randomUUIDv7() } },
   databaseHooks: { user: { create: { after: (user) => createPersonalWorkspace(user) } } },
@@ -51,6 +62,19 @@ export const auth = betterAuth({
     twoFactor({ issuer: 'Pageloom' }),
     // Platform roles on `user.role`: 'member' for everyone, 'admin' set in the database.
     admin({ defaultRole: 'member', adminRoles: ['admin'] }),
+    // Workspace identity providers (adr/0195): only owners and admins register them, a domain
+    // must be verified before anyone signs in, and people who sign in join as viewers.
+    sso({
+      domainVerification: { enabled: true, tokenPrefix: 'pageloom-sso' },
+      organizationProvisioning: {
+        // Our roles are owner/admin/editor/viewer; the plugin's type only knows member/admin.
+        getRole: async ({ user, provider }) => {
+          await ssoMemberJoined(user.id, provider);
+          return 'viewer' as 'member';
+        },
+      },
+      providersLimit: 10,
+    }),
     // Lists Better Auth's routes in the app's /docs.
     openAPI({ disableDefaultReference: true }),
   ],

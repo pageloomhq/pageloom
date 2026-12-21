@@ -4155,6 +4155,22 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     await page.waitForURL('**/w/*/templates');
   });
 
+  await journey('single sign-on needs a Business plan and a known domain', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    await page.getByRole('link', { name: 'Single sign-on' }).click();
+    await page.getByRole('heading', { name: 'Single sign-on' }).waitFor();
+    await page.getByLabel('Name (letters, digits and dashes)').fill('acme');
+    await page.getByLabel('Email domain').fill('acme.example');
+    await page.getByLabel('Issuer URL').fill('https://idp.acme.example');
+    await page.getByLabel('Client ID').fill('client');
+    await page.getByLabel('Client secret').fill('secret');
+    await page.getByRole('button', { name: 'Add provider' }).click();
+    await expectVisible(page, 'Single sign-on is part of the Business and Enterprise plans.');
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

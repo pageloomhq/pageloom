@@ -238,6 +238,56 @@ export const auth = {
   signUp: (name: string, email: string, password: string) =>
     api('/api/auth/sign-up/email', { body: { name, email, password } }),
   signOut: () => api('/api/auth/sign-out', { body: {} }),
+  /** Starts single sign-on for the address's domain (adr/0195); answers the identity provider's page. */
+  signInSso: (email: string, callbackURL: string) =>
+    api<{ url: string }>('/api/auth/sign-in/sso', { body: { email, callbackURL } }),
+};
+
+export interface SsoProvider {
+  providerId: string;
+  type: 'oidc' | 'saml';
+  issuer: string;
+  domain: string;
+  organizationId: string | null;
+  domainVerified: boolean;
+  oidcConfig?: { clientIdLastFour?: string; discoveryEndpoint?: string };
+}
+
+/** A workspace's identity providers, through @better-auth/sso's routes (adr/0195). */
+export const sso = {
+  list: async (workspaceId: string) =>
+    (await api<{ providers: SsoProvider[] }>('/api/auth/sso/providers')).providers.filter(
+      (provider) => provider.organizationId === workspaceId,
+    ),
+  register: (
+    workspaceId: string,
+    input: {
+      providerId: string;
+      issuer: string;
+      domain: string;
+      clientId: string;
+      clientSecret: string;
+    },
+  ) =>
+    api<SsoProvider>('/api/auth/sso/register', {
+      body: {
+        providerId: input.providerId,
+        issuer: input.issuer,
+        domain: input.domain,
+        organizationId: workspaceId,
+        oidcConfig: {
+          clientId: input.clientId,
+          clientSecret: input.clientSecret,
+          scopes: ['openid', 'email', 'profile'],
+        },
+      },
+    }),
+  requestVerification: (providerId: string) =>
+    api<{ domainVerificationToken: string }>('/api/auth/sso/request-domain-verification', {
+      body: { providerId },
+    }),
+  verify: (providerId: string) => api('/api/auth/sso/verify-domain', { body: { providerId } }),
+  remove: (providerId: string) => api('/api/auth/sso/delete-provider', { body: { providerId } }),
 };
 
 export const workspaces = {

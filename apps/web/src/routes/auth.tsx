@@ -63,6 +63,12 @@ export function SignInPage() {
     event.preventDefault();
     signIn.mutate();
   };
+  // Single sign-on (adr/0195): the identity provider of the address's domain, then back here.
+  const ssoSignIn = useMutation({
+    mutationFn: () =>
+      auth.signInSso(email, new URL(search.next ?? '/', window.location.origin).href),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
   return (
     <AuthFrame
       title={t('auth.signIn.title', 'Sign in to Pageloom')}
@@ -95,8 +101,17 @@ export function SignInPage() {
           />
         </div>
         {signIn.isError && <Alert variant="danger">{message(signIn.error)}</Alert>}
+        {ssoSignIn.isError && <Alert variant="danger">{message(ssoSignIn.error)}</Alert>}
         <Button type="submit" disabled={signIn.isPending}>
           {signIn.isPending ? t('auth.signingIn', 'Signing in…') : t('auth.signIn', 'Sign in')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!email.includes('@') || ssoSignIn.isPending}
+          onClick={() => ssoSignIn.mutate()}
+        >
+          {t('auth.signInSso', 'Sign in with single sign-on')}
         </Button>
         <p className="text-sm text-fg-muted">
           {t('auth.newHere', 'New here?')}{' '}

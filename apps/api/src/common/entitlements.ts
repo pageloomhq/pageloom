@@ -16,8 +16,11 @@ interface PlanRules {
   limits: Readonly<Record<Limit, number | null>>;
 }
 
-/** `liveKeys`: billed `sk_live_` keys; without it only free, watermarked test keys. */
-export type Feature = 'liveKeys';
+/**
+ * `liveKeys`: billed `sk_live_` keys; without it only free, watermarked test keys. `sso`: workspace
+ * identity providers (adr/0195).
+ */
+export type Feature = 'liveKeys' | 'sso';
 /**
  * `jobRecords`: records one job may have. `mailPerDay`: delivery mail recipients a day (adr/0169),
  * which keeps one workspace from hurting the sender's reputation for everyone. `assistantPerDay`:
@@ -25,8 +28,13 @@ export type Feature = 'liveKeys';
  */
 export type Limit = 'jobRecords' | 'mailPerDay' | 'assistantPerDay';
 
-const paid = (jobRecords: number, mailPerDay: number, assistantPerDay: number): PlanRules => ({
-  features: new Set(['liveKeys']),
+const paid = (
+  jobRecords: number,
+  mailPerDay: number,
+  assistantPerDay: number,
+  more: Feature[] = [],
+): PlanRules => ({
+  features: new Set<Feature>(['liveKeys', ...more]),
   limits: { jobRecords, mailPerDay, assistantPerDay },
 });
 
@@ -34,8 +42,8 @@ const RULES: Readonly<Record<Plan, PlanRules>> = {
   free: { features: new Set(), limits: { jobRecords: 100, mailPerDay: 50, assistantPerDay: 20 } },
   starter: paid(1_000, 500, 200),
   pro: paid(10_000, 2_000, 1_000),
-  business: paid(10_000, 10_000, 5_000),
-  enterprise: paid(10_000, 10_000, 5_000),
+  business: paid(10_000, 10_000, 5_000, ['sso']),
+  enterprise: paid(10_000, 10_000, 5_000, ['sso']),
 };
 
 /** The workspace's plan; `free` when it has none yet. */
