@@ -50,5 +50,8 @@
     "harfbuzzjs": "1.6.4",
     "turbo": "2.11.11",
     "typescript": "6.0.3"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.1"
   }
 }
