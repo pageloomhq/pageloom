@@ -1679,5 +1679,6 @@
   "ed.images.wrapRight": "Imagem à direita",
   "ed.images.wrapHelp": "Os parágrafos seguintes contornam a imagem e ficam na mesma página.",
   "ed.editor.editingNow": "{count} pessoas editando",
-  "ed.editor.you": "Você"
+  "ed.editor.you": "Você",
+  "ed.designTools.wrapTextAround": "Contornar o texto de outros quadros em volta dele"
 }

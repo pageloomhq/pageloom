@@ -3105,6 +3105,20 @@
                   "locked": {
                     "type": "boolean",
                     "default": false
+                  },
+                  "textWrap": {
+                    "patternProperties": {
+                      "^x-": {}
+                    },
+                    "additionalProperties": false,
+                    "type": "object",
+                    "properties": {
+                      "gap": {
+                        "minimum": 0,
+                        "x-unit": "pt",
+                        "type": "number"
+                      }
+                    }
                   }
                 }
               }

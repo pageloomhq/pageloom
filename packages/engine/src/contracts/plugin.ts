@@ -17,7 +17,7 @@ import type { TSchema } from '@sinclair/typebox';
 import type { ProfileSwitches } from '../profile';
 import type { BreakOpportunity, LayoutBox } from './layout';
 import type { PreparedResources, ResourceRequest } from './resources';
-import type { ResolvedStyle, TextService } from './text';
+import type { ResolvedStyle, TextBeside, TextService } from './text';
 
 export type { TSchema };
 
@@ -95,8 +95,16 @@ export interface LayoutContext extends MeasureContext {
   pageRoom?: number;
   /** The height of the frame this block stands in, if it was given one (adr/0044). */
   frameHeight?: number;
-  /** Lays out blocks held inside this one, each in a frame of that height if one is given. */
-  layoutChildren(blocks: readonly Block[], width: number, frameHeight?: number): LayoutBox[];
+  /**
+   * Lays out blocks held inside this one, each in a frame of that height if one is given. Text of
+   * paragraphs and headings among them wraps around what `beside` describes (adr/0220).
+   */
+  layoutChildren(
+    blocks: readonly Block[],
+    width: number,
+    frameHeight?: number,
+    beside?: TextBeside,
+  ): LayoutBox[];
   /**
    * Divides a box that `layoutChildren` made, or a part of one, at one of its opportunities, through
    * its own plugin, as the paginator does (adr/0073). A box that cannot be divided is an error.

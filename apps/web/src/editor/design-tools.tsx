@@ -560,11 +560,12 @@ export function ItemSettings({ id }: { id: string }) {
   const run = useEditor((state) => state.run);
   const lockId = useId();
   const pushId = useId();
+  const wrapId = useId();
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
   const place = tree?.places.get(id);
   if (!template || place?.canvas === undefined || place.index === undefined) return null;
   const canvas = blockOf(template, place.canvas) as
-    | { children?: { locked?: boolean; pushDown?: boolean }[] }
+    | { children?: { locked?: boolean; pushDown?: boolean; textWrap?: object }[] }
     | undefined;
   const item = canvas?.children?.[place.index];
   if (!item) return null;
@@ -597,6 +598,18 @@ export function ItemSettings({ id }: { id: string }) {
           {t('ed.designTools.pushItemsBelowWhen', 'Push items below when it grows')}
         </Label>
       </div>
+      {place.area !== 'underlay' && place.area !== 'overlay' && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={wrapId}
+            checked={item.textWrap !== undefined}
+            onCheckedChange={(on) => run((t) => setCanvasItem(t, { id, textWrap: on === true }))}
+          />
+          <Label htmlFor={wrapId}>
+            {t('ed.designTools.wrapTextAround', 'Wrap text in other frames around it')}
+          </Label>
+        </div>
+      )}
     </div>
   );
 }

@@ -23,9 +23,9 @@ function itemSlot(template: TemplateDocument, id: string): Slot {
 const sameList = (a: Trail, b: Trail) =>
   a.length === b.length && a.every((step, i) => step === b[i]);
 
-export type CanvasItemSettings = { pushDown?: boolean; locked?: boolean };
+export type CanvasItemSettings = { pushDown?: boolean; locked?: boolean; textWrap?: boolean };
 
-/** Sets an item's push-down and lock; `false` removes them (both default to off). */
+/** Sets an item's push-down, lock and text wrap; `false` removes them (all default to off). */
 export function setCanvasItem(
   template: TemplateDocument,
   args: { id: string } & CanvasItemSettings,
@@ -40,6 +40,17 @@ export function setCanvasItem(
         throw new CommandError('command.invalid_value', { [key]: value });
       if (value) next[key] = true;
       else delete next[key];
+    }
+    // Text in other frames wraps around it (adr/0220); not on underlays and overlays, which stand on
+    // every page.
+    if (args.textWrap !== undefined) {
+      if (typeof args.textWrap !== 'boolean')
+        throw new CommandError('command.invalid_value', { textWrap: args.textWrap });
+      const area = list.at(-1);
+      if (area === 'underlay' || area === 'overlay')
+        throw new CommandError('command.invalid_position', { id: args.id, textWrap: true });
+      if (args.textWrap) next.textWrap = next.textWrap ?? {};
+      else delete next.textWrap;
     }
     return next;
   });
