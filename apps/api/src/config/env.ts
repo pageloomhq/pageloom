@@ -38,6 +38,10 @@ export const env = defineEnv({
   WEBHOOK_ALLOW_PRIVATE: t.Boolean({ default: false }),
   /** Lets image imports reach http and private addresses: local development and tests only. */
   ASSET_ALLOW_PRIVATE: t.Boolean({ default: false }),
+  /** Where Airtable data connectors read (adr/0223); tests point it at a local stand-in. */
+  AIRTABLE_API_ORIGIN: t.String({ default: 'https://api.airtable.com' }),
+  /** Where Google Sheets data connectors export a tab as CSV (adr/0223); tests use a stand-in. */
+  GOOGLE_SHEETS_ORIGIN: t.String({ default: 'https://docs.google.com' }),
   /**
    * The Google Fonts Developer API key for the font library (adr/0144). Without it the library
    * answers 503 `FONT_LIBRARY_UNAVAILABLE`; uploads and fonts already copied still work.

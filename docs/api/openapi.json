@@ -9263,8 +9263,7 @@
                 "type": "object",
                 "required": [
                   "templateId",
-                  "output",
-                  "records"
+                  "output"
                 ],
                 "properties": {
                   "templateId": {
@@ -9302,6 +9301,47 @@
                     "maxItems": 10000,
                     "type": "array",
                     "items": {}
+                  },
+                  "connector": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "sheet": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "mapping": {
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "maxLength": 300,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "groupBy": {
+                        "minimum": 0,
+                        "maximum": 999,
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 999,
+                            "type": "integer"
+                          }
+                        ]
+                      }
+                    }
                   },
                   "nameField": {
                     "minLength": 1,
@@ -9497,8 +9537,7 @@
                 "type": "object",
                 "required": [
                   "templateId",
-                  "output",
-                  "records"
+                  "output"
                 ],
                 "properties": {
                   "templateId": {
@@ -9536,6 +9575,47 @@
                     "maxItems": 10000,
                     "type": "array",
                     "items": {}
+                  },
+                  "connector": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "sheet": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "mapping": {
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "maxLength": 300,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "groupBy": {
+                        "minimum": 0,
+                        "maximum": 999,
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 999,
+                            "type": "integer"
+                          }
+                        ]
+                      }
+                    }
                   },
                   "nameField": {
                     "minLength": 1,
@@ -9731,8 +9811,7 @@
                 "type": "object",
                 "required": [
                   "templateId",
-                  "output",
-                  "records"
+                  "output"
                 ],
                 "properties": {
                   "templateId": {
@@ -9770,6 +9849,47 @@
                     "maxItems": 10000,
                     "type": "array",
                     "items": {}
+                  },
+                  "connector": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "sheet": {
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "mapping": {
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "maxLength": 300,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "groupBy": {
+                        "minimum": 0,
+                        "maximum": 999,
+                        "anyOf": [
+                          {
+                            "format": "integer",
+                            "type": "string"
+                          },
+                          {
+                            "minimum": 0,
+                            "maximum": 999,
+                            "type": "integer"
+                          }
+                        ]
+                      }
+                    }
                   },
                   "nameField": {
                     "minLength": 1,
@@ -10195,7 +10315,9 @@
                       "type": "string",
                       "enum": [
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "RECORDS_REQUIRED",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -10344,8 +10466,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_DEPLOYED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -10387,7 +10512,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -10431,8 +10557,10 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
+                        "NO_RECORDS",
                         "MERGED_TOO_MANY",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -10506,8 +10634,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -10776,7 +10907,9 @@
                       "type": "string",
                       "enum": [
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "RECORDS_REQUIRED",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -10925,8 +11058,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_DEPLOYED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -10968,7 +11104,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -11012,8 +11149,10 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
+                        "NO_RECORDS",
                         "MERGED_TOO_MANY",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -11087,8 +11226,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -11364,7 +11506,9 @@
                       "type": "string",
                       "enum": [
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "RECORDS_REQUIRED",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -11513,8 +11657,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "NOT_DEPLOYED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -11556,7 +11703,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -11600,8 +11748,10 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
+                        "NO_RECORDS",
                         "MERGED_TOO_MANY",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -11675,8 +11825,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -12360,6 +12513,7 @@
                       "timeZone",
                       "source",
                       "url",
+                      "connectorId",
                       "records",
                       "sheet",
                       "mapping",
@@ -12398,10 +12552,17 @@
                         "type": "string",
                         "enum": [
                           "records",
-                          "url"
+                          "url",
+                          "connector"
                         ]
                       },
                       "url": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "connectorId": {
                         "type": [
                           "string",
                           "null"
@@ -12605,7 +12766,8 @@
                       "enum": [
                         "SCHEDULE_INVALID",
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -12757,7 +12919,8 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE_NOT_FOUND",
-                        "NOT_DEPLOYED"
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
                       ]
                     },
                     "requestId": {
@@ -12800,7 +12963,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -12844,7 +13008,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -12918,8 +13083,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -13001,6 +13169,9 @@
                   "url": {
                     "minLength": 8,
                     "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "connectorId": {
                     "type": "string"
                   },
                   "sheet": {
@@ -13116,6 +13287,9 @@
                     "maxLength": 2000,
                     "type": "string"
                   },
+                  "connectorId": {
+                    "type": "string"
+                  },
                   "sheet": {
                     "maxLength": 200,
                     "type": "string"
@@ -13229,6 +13403,9 @@
                     "maxLength": 2000,
                     "type": "string"
                   },
+                  "connectorId": {
+                    "type": "string"
+                  },
                   "sheet": {
                     "maxLength": 200,
                     "type": "string"
@@ -13314,6 +13491,7 @@
                     "timeZone",
                     "source",
                     "url",
+                    "connectorId",
                     "records",
                     "sheet",
                     "mapping",
@@ -13352,10 +13530,17 @@
                       "type": "string",
                       "enum": [
                         "records",
-                        "url"
+                        "url",
+                        "connector"
                       ]
                     },
                     "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "connectorId": {
                       "type": [
                         "string",
                         "null"
@@ -13558,7 +13743,8 @@
                       "enum": [
                         "SCHEDULE_INVALID",
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -13710,7 +13896,8 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE_NOT_FOUND",
-                        "NOT_DEPLOYED"
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
                       ]
                     },
                     "requestId": {
@@ -13753,7 +13940,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -13797,7 +13985,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -13871,8 +14060,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -13931,6 +14123,7 @@
                     "timeZone",
                     "source",
                     "url",
+                    "connectorId",
                     "records",
                     "sheet",
                     "mapping",
@@ -13969,10 +14162,17 @@
                       "type": "string",
                       "enum": [
                         "records",
-                        "url"
+                        "url",
+                        "connector"
                       ]
                     },
                     "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "connectorId": {
                       "type": [
                         "string",
                         "null"
@@ -14175,7 +14375,8 @@
                       "enum": [
                         "SCHEDULE_INVALID",
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -14327,7 +14528,8 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE_NOT_FOUND",
-                        "NOT_DEPLOYED"
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
                       ]
                     },
                     "requestId": {
@@ -14370,7 +14572,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -14414,7 +14617,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -14488,8 +14692,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -14606,6 +14813,9 @@
                     "maxLength": 2000,
                     "type": "string"
                   },
+                  "connectorId": {
+                    "type": "string"
+                  },
                   "sheet": {
                     "maxLength": 200,
                     "type": [
@@ -14721,6 +14931,9 @@
                   "url": {
                     "minLength": 8,
                     "maxLength": 2000,
+                    "type": "string"
+                  },
+                  "connectorId": {
                     "type": "string"
                   },
                   "sheet": {
@@ -14840,6 +15053,9 @@
                     "maxLength": 2000,
                     "type": "string"
                   },
+                  "connectorId": {
+                    "type": "string"
+                  },
                   "sheet": {
                     "maxLength": 200,
                     "type": [
@@ -14904,6 +15120,7 @@
                     "timeZone",
                     "source",
                     "url",
+                    "connectorId",
                     "records",
                     "sheet",
                     "mapping",
@@ -14942,10 +15159,17 @@
                       "type": "string",
                       "enum": [
                         "records",
-                        "url"
+                        "url",
+                        "connector"
                       ]
                     },
                     "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "connectorId": {
                       "type": [
                         "string",
                         "null"
@@ -15148,7 +15372,8 @@
                       "enum": [
                         "SCHEDULE_INVALID",
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -15300,7 +15525,8 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE_NOT_FOUND",
-                        "NOT_DEPLOYED"
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
                       ]
                     },
                     "requestId": {
@@ -15343,7 +15569,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -15387,7 +15614,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -15461,8 +15689,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -15533,7 +15764,8 @@
                       "enum": [
                         "SCHEDULE_INVALID",
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -15685,7 +15917,8 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE_NOT_FOUND",
-                        "NOT_DEPLOYED"
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
                       ]
                     },
                     "requestId": {
@@ -15728,7 +15961,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -15772,7 +16006,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -15846,8 +16081,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -15907,6 +16145,7 @@
                     "timeZone",
                     "source",
                     "url",
+                    "connectorId",
                     "records",
                     "sheet",
                     "mapping",
@@ -15945,10 +16184,17 @@
                       "type": "string",
                       "enum": [
                         "records",
-                        "url"
+                        "url",
+                        "connector"
                       ]
                     },
                     "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "connectorId": {
                       "type": [
                         "string",
                         "null"
@@ -16151,7 +16397,8 @@
                       "enum": [
                         "SCHEDULE_INVALID",
                         "PIN_ONE",
-                        "ONE_SOURCE"
+                        "ONE_SOURCE",
+                        "CONNECTOR_INVALID"
                       ]
                     },
                     "requestId": {
@@ -16303,7 +16550,8 @@
                       "type": "string",
                       "enum": [
                         "SCHEDULE_NOT_FOUND",
-                        "NOT_DEPLOYED"
+                        "NOT_DEPLOYED",
+                        "CONNECTOR_NOT_FOUND"
                       ]
                     },
                     "requestId": {
@@ -16346,7 +16594,8 @@
                         "DRAFT_CHANGED",
                         "APPROVAL_REQUIRED",
                         "NOTHING_TO_ROLL_BACK",
-                        "TEMPLATE_CANNOT_RENDER"
+                        "TEMPLATE_CANNOT_RENDER",
+                        "CONNECTOR_IN_USE"
                       ]
                     },
                     "requestId": {
@@ -16390,7 +16639,8 @@
                         "DATA_INVALID",
                         "RENDER_FAILED",
                         "OUTPUT_INVALID",
-                        "IDEMPOTENCY_KEY_REUSED"
+                        "IDEMPOTENCY_KEY_REUSED",
+                        "CONNECTOR_DATA_INVALID"
                       ]
                     },
                     "requestId": {
@@ -16464,8 +16714,11 @@
                       "type": "string"
                     },
                     "code": {
-                      "const": "TIMESTAMP_FAILED",
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "TIMESTAMP_FAILED",
+                        "CONNECTOR_READ_FAILED"
+                      ]
                     },
                     "requestId": {
                       "type": "string"
@@ -18927,6 +19180,3176 @@
           }
         },
         "operationId": "postV1WorkspacesByWorkspaceIdDelivery-targetsByTargetIdTest"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/data-connectors": {
+      "get": {
+        "tags": [
+          "Data connectors"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "The workspace's data connectors: web links, Airtable tables and Google Sheets tabs that jobs and schedules read records from.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "name",
+                      "kind",
+                      "settings",
+                      "hasSecret",
+                      "lastError",
+                      "lastReadAt",
+                      "createdAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "link",
+                          "airtable",
+                          "google-sheets"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "patternProperties": {
+                          "^(.*)$": {}
+                        }
+                      },
+                      "hasSecret": {
+                        "type": "boolean"
+                      },
+                      "lastError": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "lastReadAt": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              {
+                                "format": "date",
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "createdAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          {
+                            "format": "date",
+                            "type": "string"
+                          },
+                          {
+                            "type": "number"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_INVALID",
+                        "MAPPING_INVALID",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_IN_USE",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_DATA_INVALID",
+                        "SPREADSHEET_UNREADABLE",
+                        "SPREADSHEET_EMPTY",
+                        "SPREADSHEET_TOO_LARGE",
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "CONNECTOR_READ_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdData-connectors"
+      },
+      "post": {
+        "tags": [
+          "Data connectors"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Makes a data connector. A job or schedule names it instead of sending records; it is read each time. Secrets (a header value, an Airtable token) are kept encrypted and never shown again.",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "settings"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "link",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          },
+                          "header": {
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9-]+$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secret": {
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "base",
+                          "table",
+                          "token"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "airtable",
+                            "type": "string"
+                          },
+                          "base": {
+                            "pattern": "^app[A-Za-z0-9]{14}$",
+                            "type": "string"
+                          },
+                          "table": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "view": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "token": {
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "google-sheets",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "settings"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "link",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          },
+                          "header": {
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9-]+$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secret": {
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "base",
+                          "table",
+                          "token"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "airtable",
+                            "type": "string"
+                          },
+                          "base": {
+                            "pattern": "^app[A-Za-z0-9]{14}$",
+                            "type": "string"
+                          },
+                          "table": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "view": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "token": {
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "google-sheets",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "settings"
+                ],
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "link",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          },
+                          "header": {
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9-]+$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secret": {
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "base",
+                          "table",
+                          "token"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "airtable",
+                            "type": "string"
+                          },
+                          "base": {
+                            "pattern": "^app[A-Za-z0-9]{14}$",
+                            "type": "string"
+                          },
+                          "table": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "view": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "token": {
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "google-sheets",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "settings",
+                    "hasSecret",
+                    "lastError",
+                    "lastReadAt",
+                    "createdAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "link",
+                        "airtable",
+                        "google-sheets"
+                      ]
+                    },
+                    "settings": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    },
+                    "lastError": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "lastReadAt": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "format": "date",
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_INVALID",
+                        "MAPPING_INVALID",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_IN_USE",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_DATA_INVALID",
+                        "SPREADSHEET_UNREADABLE",
+                        "SPREADSHEET_EMPTY",
+                        "SPREADSHEET_TOO_LARGE",
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "CONNECTOR_READ_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postV1WorkspacesByWorkspaceIdData-connectors"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/data-connectors/{connectorId}": {
+      "get": {
+        "tags": [
+          "Data connectors"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "settings",
+                    "hasSecret",
+                    "lastError",
+                    "lastReadAt",
+                    "createdAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "link",
+                        "airtable",
+                        "google-sheets"
+                      ]
+                    },
+                    "settings": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    },
+                    "lastError": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "lastReadAt": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "format": "date",
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_INVALID",
+                        "MAPPING_INVALID",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_IN_USE",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_DATA_INVALID",
+                        "SPREADSHEET_UNREADABLE",
+                        "SPREADSHEET_EMPTY",
+                        "SPREADSHEET_TOO_LARGE",
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "CONNECTOR_READ_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "getV1WorkspacesByWorkspaceIdData-connectorsByConnectorId"
+      },
+      "patch": {
+        "tags": [
+          "Data connectors"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "link",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          },
+                          "header": {
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9-]+$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secret": {
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "base",
+                          "table"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "airtable",
+                            "type": "string"
+                          },
+                          "base": {
+                            "pattern": "^app[A-Za-z0-9]{14}$",
+                            "type": "string"
+                          },
+                          "table": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "view": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "token": {
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "google-sheets",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "link",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          },
+                          "header": {
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9-]+$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secret": {
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "base",
+                          "table"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "airtable",
+                            "type": "string"
+                          },
+                          "base": {
+                            "pattern": "^app[A-Za-z0-9]{14}$",
+                            "type": "string"
+                          },
+                          "table": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "view": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "token": {
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "google-sheets",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "settings": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "link",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          },
+                          "header": {
+                            "minLength": 1,
+                            "maxLength": 100,
+                            "pattern": "^[A-Za-z0-9-]+$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "secret": {
+                            "minLength": 1,
+                            "maxLength": 4000,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "base",
+                          "table"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "airtable",
+                            "type": "string"
+                          },
+                          "base": {
+                            "pattern": "^app[A-Za-z0-9]{14}$",
+                            "type": "string"
+                          },
+                          "table": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": "string"
+                          },
+                          "view": {
+                            "minLength": 1,
+                            "maxLength": 200,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "token": {
+                            "minLength": 1,
+                            "maxLength": 400,
+                            "type": "string"
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "url"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "const": "google-sheets",
+                            "type": "string"
+                          },
+                          "url": {
+                            "minLength": 8,
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "settings",
+                    "hasSecret",
+                    "lastError",
+                    "lastReadAt",
+                    "createdAt"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "link",
+                        "airtable",
+                        "google-sheets"
+                      ]
+                    },
+                    "settings": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^(.*)$": {}
+                      }
+                    },
+                    "hasSecret": {
+                      "type": "boolean"
+                    },
+                    "lastError": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "lastReadAt": {
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "format": "date",
+                              "type": "string"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "createdAt": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "format": "date",
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_INVALID",
+                        "MAPPING_INVALID",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_IN_USE",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_DATA_INVALID",
+                        "SPREADSHEET_UNREADABLE",
+                        "SPREADSHEET_EMPTY",
+                        "SPREADSHEET_TOO_LARGE",
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "CONNECTOR_READ_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "patchV1WorkspacesByWorkspaceIdData-connectorsByConnectorId"
+      },
+      "delete": {
+        "tags": [
+          "Data connectors"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_INVALID",
+                        "MAPPING_INVALID",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_IN_USE",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_DATA_INVALID",
+                        "SPREADSHEET_UNREADABLE",
+                        "SPREADSHEET_EMPTY",
+                        "SPREADSHEET_TOO_LARGE",
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "CONNECTOR_READ_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "deleteV1WorkspacesByWorkspaceIdData-connectorsByConnectorId"
+      }
+    },
+    "/v1/workspaces/{workspaceId}/data-connectors/{connectorId}/preview": {
+      "post": {
+        "tags": [
+          "Data connectors"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Reads the connector for a template, as a job would, and answers the columns, how they map to the data, how many records there are and the first 20. Changes and charges nothing.",
+        "x-idempotent": false,
+        "x-rate-limit": {
+          "max": 30,
+          "per": "10m"
+        },
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "connectorId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "templateId"
+                ],
+                "properties": {
+                  "templateId": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "production",
+                      "staging"
+                    ]
+                  },
+                  "version": {
+                    "minimum": 1,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "sheet": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "maxLength": 300,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "groupBy": {
+                    "minimum": 0,
+                    "maximum": 999,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 999,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "templateId"
+                ],
+                "properties": {
+                  "templateId": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "production",
+                      "staging"
+                    ]
+                  },
+                  "version": {
+                    "minimum": 1,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "sheet": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "maxLength": 300,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "groupBy": {
+                    "minimum": 0,
+                    "maximum": 999,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 999,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "templateId"
+                ],
+                "properties": {
+                  "templateId": {
+                    "type": "string"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "production",
+                      "staging"
+                    ]
+                  },
+                  "version": {
+                    "minimum": 1,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "sheet": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "mapping": {
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "maxLength": 300,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "groupBy": {
+                    "minimum": 0,
+                    "maximum": 999,
+                    "anyOf": [
+                      {
+                        "format": "integer",
+                        "type": "string"
+                      },
+                      {
+                        "minimum": 0,
+                        "maximum": 999,
+                        "type": "integer"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Response for status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "columns",
+                    "mapping",
+                    "count",
+                    "records"
+                  ],
+                  "properties": {
+                    "columns": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "mapping": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "count": {
+                      "anyOf": [
+                        {
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "records": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Response for status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 400,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_INVALID",
+                        "MAPPING_INVALID",
+                        "PIN_ONE",
+                        "ONE_SOURCE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Not logged in",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 401,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "UNAUTHORIZED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Response for status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 404,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_NOT_FOUND",
+                        "NOT_DEPLOYED"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Response for status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 409,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_IN_USE",
+                        "SCHEMA_BREAKING",
+                        "DRAFT_CHANGED",
+                        "APPROVAL_REQUIRED",
+                        "NOTHING_TO_ROLL_BACK",
+                        "TEMPLATE_CANNOT_RENDER"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Response for status 422",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 422,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "CONNECTOR_DATA_INVALID",
+                        "SPREADSHEET_UNREADABLE",
+                        "SPREADSHEET_EMPTY",
+                        "SPREADSHEET_TOO_LARGE",
+                        "TEMPLATE_INVALID",
+                        "TEMPLATE_NOT_PUBLISHABLE"
+                      ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 500,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "INTERNAL_SERVER_ERROR",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Response for status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 502,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "CONNECTOR_READ_FAILED",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "postV1WorkspacesByWorkspaceIdData-connectorsByConnectorIdPreview"
       }
     },
     "/v1/workspaces/{workspaceId}/jobs/{jobId}/deliveries": {

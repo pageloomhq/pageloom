@@ -2,7 +2,7 @@
 // records or a data link. A minutely cron claims each due schedule (moving its next run first, so
 // a run is never started twice) and starts the job as the schedule's maker would.
 import { organization, schedule } from '@pageloom/db';
-import { checkUrl, safeFetch } from '@pageloom/net';
+import { checkUrl } from '@pageloom/net';
 import { and, asc, eq, isNotNull, lte } from 'drizzle-orm';
 import { cron, logger, type Static, transaction, withTenant } from 'temenos';
 import { decrypt, encrypt } from 'temenos/crypto';
@@ -10,18 +10,15 @@ import { audit, diff } from '../../common/audit';
 import { CronError, checkTimeZone, nextRun, parseCron } from '../../common/cron';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
+import { connectorsService, linkRecords } from '../connectors/connectors.service';
 import { deliveriesService } from '../deliveries/deliveries.service';
 import { jobsService } from '../jobs/jobs.service';
-import { spreadsheetsService } from '../spreadsheets/spreadsheets.service';
 import { templatesService } from '../templates/templates.service';
 import { emitWebhook } from '../webhooks/webhooks.service';
 import type { NewSchedule, ScheduleChanges, Schedule as ScheduleView } from './schedules.schema';
 import { ScheduleError } from './schedules.schema';
 
 type Row = typeof schedule.$inferSelect;
-
-/** Bytes a data link may answer with. */
-const MOST_LINK_BYTES = 10 * 1024 * 1024;
 
 function view(row: Row): Static<typeof ScheduleView> {
   let records: number | null = null;
@@ -39,8 +36,9 @@ function view(row: Row): Static<typeof ScheduleView> {
     environment: row.environment,
     cron: row.cron,
     timeZone: row.timeZone,
-    source: row.source as 'records' | 'url',
+    source: row.source as 'records' | 'url' | 'connector',
     url: row.url,
+    connectorId: row.connectorId,
     records,
     sheet: row.sheet,
     mapping: row.mapping ?? null,
@@ -105,63 +103,30 @@ class RunError extends Error {
   }
 }
 
-/** The records of one run: kept ones, or the data link's answer. */
+/** The records of one run: kept ones, the data link's answer, or the data connector's. */
 async function recordsOf(found: Row): Promise<unknown[]> {
   if (found.source === 'records') return JSON.parse(decrypt(found.records as string)) as unknown[];
-  let response: Awaited<ReturnType<typeof safeFetch>>;
-  try {
-    response = await safeFetch(found.url as string, {
-      maxBytes: MOST_LINK_BYTES,
-      timeoutMs: 15_000,
-      redirects: 3,
-      headers: { 'user-agent': 'pageloom-fetcher/1.0' },
-      allowPrivate: env.ASSET_ALLOW_PRIVATE,
-    });
-  } catch (error) {
-    throw new RunError(
-      'LINK_FAILED',
-      `The data link could not be fetched: ${(error as Error).message}`,
-    );
-  }
-  if (response.status < 200 || response.status >= 300) {
-    throw new RunError('LINK_FAILED', `The data link answered ${response.status}.`);
-  }
-  const bytes = response.body;
-  const type = response.headers.get('content-type') ?? '';
-  const first = bytes.find(
-    (b) =>
-      b !== 0x20 &&
-      b !== 0x0a &&
-      b !== 0x0d &&
-      b !== 0x09 &&
-      b !== 0xef &&
-      b !== 0xbb &&
-      b !== 0xbf,
-  );
-  if (type.includes('json') || first === 0x5b || first === 0x7b) {
-    let value: unknown;
-    try {
-      value = JSON.parse(new TextDecoder().decode(bytes));
-    } catch {
-      throw new RunError('LINK_INVALID', 'The data link did not answer valid JSON.');
-    }
-    const list = Array.isArray(value) ? value : (value as { records?: unknown })?.records;
-    if (!Array.isArray(list)) {
-      throw new RunError(
-        'LINK_INVALID',
-        'The JSON is neither a list of records nor { "records": [...] }.',
-      );
-    }
-    return list;
-  }
   const version = await templatesService.resolve(found.templateId, {
     environment: found.environment as 'production' | 'staging',
   });
-  return spreadsheetsService.records(bytes, version.template, {
+  const options = {
     sheet: found.sheet ?? undefined,
     mapping: found.mapping ?? undefined,
     groupBy: found.groupBy ?? undefined,
-  }).records;
+  };
+  if (found.source === 'connector') {
+    return (await connectorsService.read(found.connectorId as string, version.template, options))
+      .records;
+  }
+  try {
+    return (await linkRecords(found.url as string, version.template, options)).records;
+  } catch (error) {
+    const code = (error as { code?: unknown }).code;
+    const message = (error as Error).message;
+    if (code === 'CONNECTOR_READ_FAILED') throw new RunError('LINK_FAILED', message);
+    if (code === 'CONNECTOR_DATA_INVALID') throw new RunError('LINK_INVALID', message);
+    throw error;
+  }
 }
 
 /** Starts one run's job; records the outcome on the schedule. Never throws. */
@@ -218,15 +183,18 @@ export const schedulesService = {
   },
 
   async create(userId: string, body: Static<typeof NewSchedule>) {
-    if ((body.records === undefined) === (body.url === undefined)) {
-      throw ScheduleError.SCHEDULE_INVALID('Give either records or url.');
+    const sources = [body.records, body.url, body.connectorId].filter((v) => v !== undefined);
+    if (sources.length !== 1) {
+      throw ScheduleError.SCHEDULE_INVALID('Give one of records, url or connectorId.');
     }
+    if (body.connectorId !== undefined) await connectorsService.get(body.connectorId);
     // Refuses an unknown template with 404 before anything is kept.
     await templatesService.get(body.templateId);
     const timeZone = body.timeZone ?? 'UTC';
     const enabled = body.enabled ?? true;
     const nextRunAt = planned(body.cron, timeZone, enabled);
     const url = body.url === undefined ? null : await checkedLink(body.url);
+    const source = url ? 'url' : body.connectorId !== undefined ? 'connector' : 'records';
     const deliverTo = await deliveriesService.checkTargets(body.deliverTo);
     const id = Bun.randomUUIDv7();
     const [created] = await transaction(async () => {
@@ -239,9 +207,10 @@ export const schedulesService = {
           environment: body.environment ?? 'production',
           cron: body.cron.trim(),
           timeZone,
-          source: url ? 'url' : 'records',
+          source,
           records: body.records ? encrypt(JSON.stringify(body.records)) : null,
           url,
+          connectorId: body.connectorId ?? null,
           sheet: body.sheet ?? null,
           mapping: body.mapping ?? null,
           groupBy: body.groupBy ?? null,
@@ -263,7 +232,7 @@ export const schedulesService = {
           template: { after: body.templateId },
           cron: { after: body.cron },
           timeZone: { after: timeZone },
-          source: { after: url ? 'url' : 'records' },
+          source: { after: source },
         },
       });
       return inserted;
@@ -273,9 +242,10 @@ export const schedulesService = {
 
   async update(id: string, body: Static<typeof ScheduleChanges>) {
     const before = await row(id);
-    if (body.records !== undefined && body.url !== undefined) {
-      throw ScheduleError.SCHEDULE_INVALID('Give either records or url.');
+    if ([body.records, body.url, body.connectorId].filter((v) => v !== undefined).length > 1) {
+      throw ScheduleError.SCHEDULE_INVALID('Give one of records, url or connectorId.');
     }
+    if (body.connectorId !== undefined) await connectorsService.get(body.connectorId);
     const cronText = body.cron?.trim() ?? before.cron;
     const timeZone = body.timeZone ?? before.timeZone;
     const enabled = body.enabled ?? before.enabled;
@@ -303,8 +273,15 @@ export const schedulesService = {
         source: 'records',
         records: encrypt(JSON.stringify(body.records)),
         url: null,
+        connectorId: null,
       }),
-      ...(url !== undefined && { source: 'url', url, records: null }),
+      ...(url !== undefined && { source: 'url', url, records: null, connectorId: null }),
+      ...(body.connectorId !== undefined && {
+        source: 'connector',
+        connectorId: body.connectorId,
+        records: null,
+        url: null,
+      }),
     };
     const [updated] = await transaction(async () => {
       const saved = await db

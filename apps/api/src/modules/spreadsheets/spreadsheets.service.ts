@@ -74,6 +74,18 @@ export const spreadsheetsService = {
       if (error instanceof ReadError) throw SpreadsheetError.SPREADSHEET_UNREADABLE(error.message);
       throw SpreadsheetError.SPREADSHEET_UNREADABLE();
     }
+    return this.rowsRecords(read, template, options);
+  },
+
+  /** Rows (a header row first) to records for a template: mapping and grouping as for a file. */
+  rowsRecords<R extends { rows: Cell[][] }>(
+    read: R,
+    template: unknown,
+    options: { mapping?: string | unknown[] | undefined; groupBy?: number | undefined },
+  ) {
+    if (read.rows.length > MOST_ROWS + 1) {
+      throw SpreadsheetError.SPREADSHEET_TOO_LARGE(`A sheet may have at most ${MOST_ROWS} rows.`);
+    }
     const [header, ...data] = read.rows;
     if (!header || header.every((c) => c === null || c === ''))
       throw SpreadsheetError.SPREADSHEET_EMPTY();

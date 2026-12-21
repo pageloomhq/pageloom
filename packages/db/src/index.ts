@@ -7,6 +7,7 @@ export * from './audit';
 export * from './auth';
 export * from './billing';
 export * from './comments';
+export * from './connectors';
 export * from './deliveries';
 export * from './embeds';
 export * from './jobs';
