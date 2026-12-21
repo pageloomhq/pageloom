@@ -4280,6 +4280,112 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     await page.waitForURL('**/w/*/templates');
   });
 
+  await journey(
+    'sends a contract for signing; one signer types, the other draws',
+    page,
+    async () => {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+      const contract = {
+        ...build.template(
+          [
+            build.section([
+              build.heading(1, [build.text('Lease with '), build.field('client')]),
+              { id: 'tenant', t: 'signature', field: 'sign.tenant' } as never,
+              { id: 'owner', t: 'signature', field: 'sign.owner' } as never,
+            ]),
+          ],
+          { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] },
+        ),
+        dataSchema: {
+          type: 'object',
+          required: ['client'],
+          properties: { client: { type: 'string', minLength: 1 } },
+        },
+      };
+      const api = `${origin}/v1/workspaces/${workspaceId}/templates`;
+      const created = (await (
+        await page.request.post(api, { data: { name: 'Quayside lease', template: contract } })
+      ).json()) as { id: string };
+      const published = await page.request.post(`${api}/${created.id}/publish`);
+      if (!published.ok()) throw new Error(`publish answered ${published.status()}`);
+      await page.goto(`${origin}/w/${workspaceId}/templates/${created.id}/fill`);
+      await page.getByRole('heading', { name: 'Fill Quayside lease' }).waitFor();
+      await page
+        .getByRole('form', { name: 'Data for Quayside lease' })
+        .getByRole('textbox')
+        .first()
+        .fill('Ada');
+      await page.getByRole('button', { name: 'Send for signing' }).click();
+      const send = page.getByRole('region', { name: 'Send for signing' });
+      const tenant = send.getByRole('group', { name: 'Signer 1' });
+      await tenant.getByLabel('Name', { exact: true }).fill('Tess Tenant');
+      await tenant.getByLabel('Email', { exact: true }).fill(`tess-${Date.now()}@example.com`);
+      const otto = `otto-${Date.now()}@example.com`;
+      const owner = send.getByRole('group', { name: 'Signer 2' });
+      await owner.getByLabel('Name', { exact: true }).fill('Otto Owner');
+      await owner.getByLabel('Email', { exact: true }).fill(otto);
+      await send.getByRole('button', { name: 'Send', exact: true }).click();
+      await expectVisible(page, /these are shown only once/);
+      const links = await send.getByRole('listitem').filter({ hasText: '/s/ps_' }).allInnerTexts();
+      // Signers sign one after another: only the first is asked now.
+      if (links.length !== 1) throw new Error(`expected 1 signing link, saw ${links.length}`);
+      await expectVisible(page, 'Waiting for signatures');
+
+      // The tenant types a name.
+      await page.goto(links[0] as string);
+      await expectVisible(page, 'Hello Tess Tenant.');
+      await axeOn(page, 'body', 'signing page');
+      const first = page.getByRole('form', { name: 'Sign the document' });
+      await first.getByLabel('Your name').fill('Tess Tenant');
+      await first.getByLabel(/I agree to sign this document electronically/).check();
+      await first.getByRole('button', { name: 'Sign', exact: true }).click();
+      await expectVisible(page, /You have signed/);
+
+      // The owner is asked next, by mail (mocked until launch), and draws a signature.
+      let ownerLink: string | undefined;
+      for (let i = 0; i < 40 && !ownerLink; i += 1) {
+        const sent = (await (
+          await page.request.get(`${origin}/v1/dev/mail?to=${encodeURIComponent(otto)}`)
+        ).json()) as { text: string }[];
+        ownerLink = /https?:\/\/\S+\/s\/ps_[A-Za-z0-9_-]+/.exec(sent[0]?.text ?? '')?.[0];
+        if (!ownerLink) await page.waitForTimeout(250);
+      }
+      if (!ownerLink) throw new Error('the owner got no signing mail');
+      await page.goto(ownerLink);
+      await expectVisible(page, 'Hello Otto Owner.');
+      const second = page.getByRole('form', { name: 'Sign the document' });
+      await second.getByRole('radio', { name: 'Draw' }).click();
+      const pad = second.getByLabel('Draw your signature here');
+      const box = await pad.boundingBox();
+      if (!box) throw new Error('no signature pad');
+      await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.7);
+      await page.mouse.down();
+      for (let i = 1; i <= 8; i += 1) {
+        await page.mouse.move(
+          box.x + box.width * (0.1 + i * 0.1),
+          box.y + box.height * (i % 2 ? 0.3 : 0.7),
+        );
+      }
+      await page.mouse.up();
+      await second.getByLabel(/I agree to sign this document electronically/).check();
+      await second.getByRole('button', { name: 'Sign', exact: true }).click();
+      await expectVisible(page, /Everyone has signed/);
+      const signed = await page.request.get(
+        `${origin}/v1/public/signing/${ownerLink.split('/s/')[1]}/pdf`,
+      );
+      if (signed.status() !== 200 || (await signed.body()).byteLength < 1000) {
+        throw new Error(`signed PDF answered ${signed.status()}`);
+      }
+
+      await page.goto(`${origin}/w/${workspaceId}/templates/${created.id}/fill`);
+      await expectVisible(page, 'Signed by everyone');
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

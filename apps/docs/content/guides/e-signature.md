@@ -44,3 +44,10 @@ GET /v1/workspaces/{workspaceId}/signing-requests/{requestId}/pdf
 
 Once everyone has signed, this is the signed document followed by the signing record: each signer's
 name, email, and when and how they signed. Before that, it shows the signatures given so far.
+
+## From the studio
+
+On a template's **Fill in** page, a template with signature blocks shows **Send for signing**. Fill
+in the data, name each signer and tick the signature blocks they sign, then choose whether they sign
+one after another or all at once. The requests sent from the template are listed there, with their
+current or signed copy.
