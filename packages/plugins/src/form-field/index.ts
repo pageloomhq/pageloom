@@ -7,6 +7,7 @@ import {
   type FormFieldSpec,
   type GlyphRun,
   type Paint,
+  type PathSegment,
 } from '@pageloom/display-list';
 import {
   type BlockPlugin,
@@ -29,6 +30,8 @@ export interface FieldContent {
   lines: LineBox[];
   /** A signature given (adr/0221): its strokes, drawn in the room above the caption. */
   signed?: { strokes?: number[][]; inkHeight: number };
+  /** A radio group's buttons (adr/0231): each a square from the box's top left, and its label. */
+  buttons?: { option: number; x: number; y: number; size: number; label: LineBox[] }[];
 }
 
 const CAPTION: Paint = { kind: 'solid', color: [0.33, 0.33, 0.33] };
@@ -37,6 +40,9 @@ const INK: Paint = { kind: 'solid', color: [0.08, 0.16, 0.45] };
 
 /** Room between the box's edge and its text. */
 export const PADDING = 2;
+/** Room between a radio group's rows, and between a button and its label (adr/0231). */
+const RADIO_GAP = 4;
+const radioRow = (size: number) => Math.max(size * 1.25, size + 2) + RADIO_GAP;
 const MOST_OPTIONS = 500;
 const BORDER: Paint = { kind: 'solid', color: [0.55, 0.55, 0.55] };
 
@@ -72,6 +78,10 @@ function heightOf(block: FieldBlock, kind: FormFieldKind, size: number): number 
   const line = size * 1.25 + 2 * PADDING;
   if (kind === 'multiline') return size * 1.25 * 4 + 2 * PADDING;
   if (kind === 'checkbox') return size + 2;
+  if (kind === 'radio') {
+    const count = block.options?.length ?? 1;
+    return count <= 1 ? size + 2 : count * radioRow(size) - RADIO_GAP;
+  }
   if (kind === 'signature') return Math.max(36, line * 2.5);
   return line;
 }
@@ -113,6 +123,19 @@ function signedLines(
   return { lines, inkHeight };
 }
 
+/** A circle as four curves. */
+function circle(cx: number, cy: number, r: number): PathSegment[] {
+  const k = r * 0.5523;
+  return [
+    ['M', cx + r, cy],
+    ['C', cx + r, cy + k, cx + k, cy + r, cx, cy + r],
+    ['C', cx - k, cy + r, cx - r, cy + k, cx - r, cy],
+    ['C', cx - r, cy - k, cx - k, cy - r, cx, cy - r],
+    ['C', cx + k, cy - r, cx + r, cy - k, cx + r, cy],
+    ['Z'],
+  ];
+}
+
 const moved = (run: GlyphRun, dx: number, dy: number): GlyphRun => ({
   ...run,
   x: run.x.map((x) => x + dx),
@@ -131,14 +154,24 @@ function makeField(kind: FormFieldKind) {
       const own = kindOf(block);
       if (own === undefined) {
         found.push(
-          issue('render.form_field', `${path}.kind`, 'Use text, multiline, checkbox or choice.'),
+          issue(
+            'render.form_field',
+            `${path}.kind`,
+            'Use text, multiline, checkbox, choice or radio.',
+          ),
         );
       }
       const options = block.options ?? [];
       if (own === 'choice' && options.length === 0) {
         found.push(issue('render.form_field', `${path}.options`, 'A choice field needs choices.'));
       }
-      if (own !== 'choice' && options.length > 0) {
+      if (own === 'radio' && options.length === 0) {
+        found.push(issue('render.form_field', `${path}.options`, 'Radio buttons need choices.'));
+      }
+      if (own === 'radio' && new Set(options).size !== options.length) {
+        found.push(issue('render.form_field', `${path}.options`, 'Each choice once.'));
+      }
+      if (own !== 'choice' && own !== 'radio' && options.length > 0) {
         found.push(
           issue('render.form_field', `${path}.options`, 'Only a choice field has choices.'),
         );
@@ -168,21 +201,27 @@ function makeField(kind: FormFieldKind) {
         const text = signed && `${signed.typed ?? ''} ${captionOf(signed)}`;
         return text ? [{ kind: 'text', text }] : [];
       }
+      // A group's labels; a lone button (one choice) has none.
+      if (kind === 'radio') {
+        const options = block.options ?? [];
+        return options.length > 1 ? [{ kind: 'text', text: options.join(' ') }] : [];
+      }
       if (kind === undefined || kind === 'checkbox') return [];
       const value = startingText(values, block.field);
       return value ? [{ kind: 'text', text: value }] : [];
     },
     measure(block, ctx) {
       const own = kindOf(block) ?? 'text';
-      const wide =
-        block.width ?? (own === 'checkbox' ? heightOf(block, own, sizeOf(block, ctx)) : 0);
+      const square = own === 'checkbox' || (own === 'radio' && (block.options?.length ?? 0) <= 1);
+      const wide = block.width ?? (square ? heightOf(block, own, sizeOf(block, ctx)) : 0);
       return { min: wide, max: wide };
     },
     layout(block, ctx, room) {
       const kind = kindOf(block) ?? 'text';
       const size = sizeOf(block, ctx);
       const height = heightOf(block, kind, size);
-      const width = Math.min(room, block.width ?? (kind === 'checkbox' ? height : room));
+      const square = kind === 'checkbox' || (kind === 'radio' && (block.options?.length ?? 0) <= 1);
+      const width = Math.min(room, block.width ?? (square ? height : room));
       const label = block.label ?? block.field;
       const field: FieldContent['field'] = {
         name: fieldName(block.field),
@@ -192,8 +231,9 @@ function makeField(kind: FormFieldKind) {
         ...(block.readOnly && { readOnly: true }),
         ...(block.maxLength !== undefined && { maxLength: block.maxLength }),
         ...(block.fontSize !== undefined && { fontSize: block.fontSize }),
-        ...(block.options && kind === 'choice' && { options: block.options }),
+        ...(block.options && (kind === 'choice' || kind === 'radio') && { options: block.options }),
       };
+      let buttons: FieldContent['buttons'];
       let lines: LineBox[] = [];
       let signedContent: FieldContent['signed'];
       if (kind === 'signature') {
@@ -208,6 +248,33 @@ function makeField(kind: FormFieldKind) {
         }
       } else if (kind === 'checkbox') {
         if (ctx.values.condition(block.field, block.field)) field.checked = true;
+      } else if (kind === 'radio') {
+        // The choice made is the data's text at the field's path (adr/0231).
+        const value = startingText(ctx.values, block.field);
+        if (value !== undefined && value !== '') field.value = value;
+        const options = block.options ?? [];
+        if (options.length <= 1) {
+          buttons = [{ option: 0, x: 0, y: 0, size: Math.min(width, height), label: [] }];
+        } else {
+          const side = size + 2;
+          const row = radioRow(size);
+          const style = { ...ctx.style, size };
+          buttons = options.map((text, option) => {
+            const laid = ctx.text.layout(
+              textContent([{ r: 'text', text }], style, ctx, block.id),
+              Number.MAX_SAFE_INTEGER,
+            ).lines;
+            const line = laid[0];
+            const y = option * row;
+            return {
+              option,
+              x: 0,
+              y,
+              size: side,
+              label: line ? [{ ...line, y: y + (side - line.height) / 2 }] : [],
+            };
+          });
+        }
       } else {
         const value = startingText(ctx.values, block.field);
         if (value !== undefined && value !== '') {
@@ -237,7 +304,12 @@ function makeField(kind: FormFieldKind) {
         y: 0,
         width,
         height,
-        content: { field, lines, ...(signedContent && { signed: signedContent }) },
+        content: {
+          field,
+          lines,
+          ...(signedContent && { signed: signedContent }),
+          ...(buttons && { buttons }),
+        },
         children: [],
         breaks: [],
         keep: {},
@@ -277,6 +349,29 @@ function makeField(kind: FormFieldKind) {
           for (const run of line.runs) {
             emit({ op: 'text', run: moved(run, x + PADDING, y + PADDING + line.y) });
           }
+        }
+        return;
+      }
+      if (content.buttons) {
+        // A circle for each choice, its label beside it, and a button over it (adr/0231).
+        for (const button of content.buttons) {
+          const { size } = button;
+          const [bx, by] = [x + button.x, y + button.y];
+          emit({
+            op: 'path',
+            path: { segments: circle(bx + size / 2, by + size / 2, size / 2 - 0.5) },
+            stroke: { paint: BORDER, width: 0.75 },
+          });
+          for (const line of button.label) {
+            for (const run of line.runs) {
+              emit({ op: 'text', run: moved(run, bx + size + RADIO_GAP, y + line.y) });
+            }
+          }
+          emit({
+            op: 'field',
+            rect: { x: bx, y: by, width: size, height: size },
+            field: { ...content.field, option: button.option },
+          });
         }
         return;
       }

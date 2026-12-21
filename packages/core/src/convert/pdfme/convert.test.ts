@@ -300,8 +300,12 @@ describe('content and data', () => {
       'table',
       'x-pdfme/star-rating',
     ]);
-    // The buttons of a radio group share the group's value.
+    // The buttons of a radio group share the group's value, each standing for its own name.
     expect(result.template.sampleData?.answer).toBe('no');
+    const radios = JSON.stringify(result.template).match(
+      /"kind":"radio"[^}]*"options":\["[^"]+"\]/g,
+    );
+    expect(radios?.length).toBeGreaterThan(0);
     expect(codes(result)).toContain('convert.pdfme_unknown_type');
   });
 });

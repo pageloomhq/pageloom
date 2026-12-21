@@ -51,9 +51,9 @@ export interface TagRecorder {
   /**
    * For the page's annotation of this number, a form field: a Form element in the innermost element
    * that is not an artifact, or at the top. A field is content even where its box is drawn as
-   * decoration (adr/0176).
+   * decoration (adr/0176). A radio button says the choice it stands for as its `alt` (adr/0231).
    */
-  field(annotation: number): void;
+  field(annotation: number, alt?: string): void;
   /** For a piece of content: the number and role it is marked with, or nothing for an artifact. */
   leaf(): { mcid: number; role: string } | undefined;
   /** The tags of the page, without the elements that hold no content. */
@@ -110,9 +110,9 @@ export function recordTags(
   const open: number[] = [];
   let artifacts = 0;
   /** An element that holds one annotation, in `parent` (-1: at the top). */
-  const element = (role: string, parent: number, annotation: number) => {
+  const element = (role: string, parent: number, annotation: number, alt?: string) => {
     if (nodes.length >= room.elements) throw tooMany('tagged elements', MOST_ELEMENTS);
-    nodes.push({ role, parent, kids: [{ annotation }] });
+    nodes.push({ role, parent, kids: [{ annotation }], ...(alt !== undefined && { alt }) });
     if (parent >= 0) (nodes[parent] as PageNode).kids.push({ node: nodes.length - 1 });
   };
   return {
@@ -144,9 +144,9 @@ export function recordTags(
       element('Link', parent, annotation);
       return true;
     },
-    field(annotation) {
+    field(annotation, alt) {
       const parent = open.findLast((index) => index >= 0) ?? -1;
-      element('Form', parent, annotation);
+      element('Form', parent, annotation, alt);
     },
     leaf() {
       const index = open.at(-1);

@@ -145,7 +145,15 @@ export type LinkTarget = { url: string } | { blockId: string };
 export const LAYERS = ['print', 'screen'] as const;
 export type Layer = (typeof LAYERS)[number];
 
-export const FORM_FIELD_KINDS = ['text', 'multiline', 'checkbox', 'choice', 'signature'] as const;
+export const FORM_FIELD_KINDS = [
+  'text',
+  'multiline',
+  'checkbox',
+  'choice',
+  'signature',
+  // Format 9: one button of a radio group (adr/0231).
+  'radio',
+] as const;
 export type FormFieldKind = (typeof FORM_FIELD_KINDS)[number];
 
 /** A field the reader of the PDF fills in, drawn as a widget over its box (adr/0176). */
@@ -157,8 +165,13 @@ export interface FormFieldSpec {
   value?: string;
   /** Whether a check box is ticked to begin with. */
   checked?: boolean;
-  /** The choices of a choice field, in order. */
+  /** The choices of a choice field, in order; for a radio button, those of its whole group. */
   options?: string[];
+  /**
+   * For a radio button, the choice it stands for, by its place in `options` (adr/0231). The buttons
+   * of a page with the same name are one group, whose `value` is the choice made.
+   */
+  option?: number;
   /** What a screen reader and a tooltip say of the field. */
   label?: string;
   required?: boolean;

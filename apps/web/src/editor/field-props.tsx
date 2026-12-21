@@ -14,6 +14,7 @@ const KINDS = () =>
     ['multiline', t('ed.field.kindMultiline', 'Several lines of text')],
     ['checkbox', t('ed.field.kindCheckbox', 'Check box')],
     ['choice', t('ed.field.kindChoice', 'Choice from a list')],
+    ['radio', t('ed.field.kindRadio', 'Radio buttons')],
   ] as const;
 
 export function FieldProperties({ block }: { block: FieldBlock }) {
@@ -61,7 +62,8 @@ export function FieldProperties({ block }: { block: FieldBlock }) {
               const next = event.target.value;
               set({
                 kind: next === 'text' ? undefined : next,
-                options: next === 'choice' ? (block.options ?? ['A', 'B']) : undefined,
+                options:
+                  next === 'choice' || next === 'radio' ? (block.options ?? ['A', 'B']) : undefined,
               });
             }}
           >
@@ -73,7 +75,7 @@ export function FieldProperties({ block }: { block: FieldBlock }) {
           </NativeSelect>
         </div>
       )}
-      {kind === 'choice' && (
+      {(kind === 'choice' || kind === 'radio') && (
         <div className="grid gap-1">
           <Label htmlFor={`${id}-options`}>{t('ed.field.choices', 'Choices, one per line')}</Label>
           <textarea
@@ -86,7 +88,9 @@ export function FieldProperties({ block }: { block: FieldBlock }) {
                 .split('\n')
                 .map((line) => line.trim())
                 .filter(Boolean);
-              if (options.length > 0) set({ options });
+              // A radio group takes each choice once (adr/0231).
+              const unique = [...new Set(options)];
+              if (unique.length > 0) set({ options: unique });
             }}
           />
         </div>

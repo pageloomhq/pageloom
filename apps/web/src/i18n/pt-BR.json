@@ -1853,5 +1853,6 @@
   "ed.pdf.accessibleHint": "Todo PDF é marcado como PDF/UA-1, para que leitores de tela possam lê-lo.",
   "ed.pdf.pdfFile": "Arquivo PDF",
   "ed.pdf.title": "Título",
-  "ed.pdf.accessible": "PDF acessível (PDF/UA)"
+  "ed.pdf.accessible": "PDF acessível (PDF/UA)",
+  "ed.field.kindRadio": "Botões de opção"
 }

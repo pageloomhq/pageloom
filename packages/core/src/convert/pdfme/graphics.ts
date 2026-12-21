@@ -147,7 +147,13 @@ export function convertChoice(context: Context, field: PdfmeField, repeated: boo
   if (isFixed(field, repeated)) context.warn('convert.pdfme_fixed_choice', path);
   else if (!radio) context.addSample(name, checked, path);
   else if (checked) context.addSample(name, field.name, path);
-  const block = build.block({ t: 'formField', kind: radio ? 'radio' : 'checkbox', field: name });
+  // A radio button stands for its own name: buttons of one group with the same field (adr/0231).
+  const block = build.block({
+    t: 'formField',
+    kind: radio ? 'radio' : 'checkbox',
+    field: name,
+    ...(radio && { options: [field.name] }),
+  });
   block.meta = { pdfme: { value: field.name, checked } };
   return { block };
 }

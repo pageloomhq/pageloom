@@ -331,6 +331,17 @@ function checkField(field: FormFieldSpec): void {
   if (options.length > MOST_OPTIONS)
     throw new PdfError(`a choice field has more than ${MOST_OPTIONS} choices`);
   for (const option of options) checkText(option, 'a choice');
+  // A radio button stands for one of its group's choices (adr/0231).
+  if (
+    field.kind === 'radio' &&
+    !(
+      Number.isInteger(field.option) &&
+      (field.option as number) >= 0 &&
+      (field.option as number) < options.length
+    )
+  ) {
+    throw new PdfError('a radio button stands for one of its choices');
+  }
   if (
     field.maxLength !== undefined &&
     (!Number.isInteger(field.maxLength) || field.maxLength < 1)

@@ -12,6 +12,8 @@ import { formatNumber } from './syntax';
 const READ_ONLY = 1;
 const REQUIRED = 1 << 1;
 const MULTILINE = 1 << 12;
+const NO_TOGGLE_TO_OFF = 1 << 14;
+const RADIO = 1 << 15;
 const COMBO = 1 << 17;
 
 /** The Helvetica the form's default text names, for what the reader types. */
@@ -46,6 +48,79 @@ function tick(width: number, height: number): ObjectBody {
       `q 0 G ${line} w 1 J 1 j ${at(0.2, 0.52)} m ${at(0.42, 0.28)} l ${at(0.8, 0.75)} l S Q\n`,
     ),
   };
+}
+
+/** A filled dot in the middle of the box: a radio button chosen. */
+function dot(width: number, height: number): ObjectBody {
+  const r = Math.min(width, height) * 0.25;
+  const [cx, cy] = [width / 2, height / 2];
+  // A circle as four Bézier curves.
+  const k = r * 0.5523;
+  const n = formatNumber;
+  const path = [
+    `${n(cx + r)} ${n(cy)} m`,
+    `${n(cx + r)} ${n(cy + k)} ${n(cx + k)} ${n(cy + r)} ${n(cx)} ${n(cy + r)} c`,
+    `${n(cx - k)} ${n(cy + r)} ${n(cx - r)} ${n(cy + k)} ${n(cx - r)} ${n(cy)} c`,
+    `${n(cx - r)} ${n(cy - k)} ${n(cx - k)} ${n(cy - r)} ${n(cx)} ${n(cy - r)} c`,
+    `${n(cx + k)} ${n(cy - r)} ${n(cx + r)} ${n(cy - k)} ${n(cx + r)} ${n(cy)} c`,
+  ].join(' ');
+  return {
+    dict: `/Type /XObject /Subtype /Form /BBox [0 0 ${n(width)} ${n(height)}]`,
+    stream: new TextEncoder().encode(`q 0 g ${path} f Q\n`),
+  };
+}
+
+/** The appearance state of a radio button: its choice's place in the group (adr/0231). */
+const radioState = (option: number) => `/${option}`;
+
+/** The chosen state of a radio group: the place of its value among the choices, else off. */
+function radioValue(field: FormFieldSpec): string {
+  const at = field.value === undefined ? -1 : (field.options ?? []).indexOf(field.value);
+  return at < 0 ? '/Off' : radioState(at);
+}
+
+/**
+ * One button of a radio group (adr/0231): a widget, child of the group's field, whose states are its
+ * choice and off. The group's field holds the name, the label, the choices and the value.
+ */
+export function radioWidget(
+  { rect, field }: PageField,
+  parent: number,
+  page: number,
+  take: () => number,
+): FieldObjects {
+  const [left, bottom, right, top] = rect;
+  const width = right - left;
+  const height = top - bottom;
+  const streams: FieldObjects['streams'] = [];
+  const stream = (body: ObjectBody) => {
+    const id = take();
+    streams.push({ id, body });
+    return id;
+  };
+  const own = radioState(field.option ?? 0);
+  const on = stream(dot(width, height));
+  const off = stream(blank(width, height));
+  const state = radioValue(field) === own ? own : '/Off';
+  const dict = [
+    '/Type /Annot /Subtype /Widget /F 4',
+    `/Rect [${rect.map(formatNumber).join(' ')}] /P ${page} 0 R /Parent ${parent} 0 R`,
+    `/AS ${state} /MK << /CA (l) >> /AP << /N << ${own} ${on} 0 R /Off ${off} 0 R >> >>`,
+  ].join(' ');
+  return { dict, streams, needsAppearance: false };
+}
+
+/** The field of a radio group: its buttons are `kids` (adr/0231). */
+export function radioGroup(field: FormFieldSpec, name: string, kids: readonly number[]): string {
+  const flags =
+    RADIO | NO_TOGGLE_TO_OFF | (field.readOnly ? READ_ONLY : 0) | (field.required ? REQUIRED : 0);
+  const options = (field.options ?? []).map(textString).join(' ');
+  return [
+    `/FT /Btn /Ff ${flags} /T ${textString(name)}`,
+    ...(field.label !== undefined ? [`/TU ${textString(field.label)}`] : []),
+    `/V ${radioValue(field)} /Opt [${options}]`,
+    `/Kids [${kids.map((kid) => `${kid} 0 R`).join(' ')}]`,
+  ].join(' ');
 }
 
 /**

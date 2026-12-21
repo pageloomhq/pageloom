@@ -1,5 +1,5 @@
 /// <reference path="./jpeg-js.d.ts" />
-import { type DisplayList, LAYERS, type Layer } from '@pageloom/display-list';
+import { type DisplayList, type FormFieldSpec, LAYERS, type Layer } from '@pageloom/display-list';
 import { attachmentObjects, checkAttachments, type PdfAttachment } from './attachments';
 import {
   type FontSlot,
@@ -20,7 +20,7 @@ import {
 import { PdfError } from './error';
 import { fontObjects } from './font/embed';
 import { parseFont } from './font/sfnt';
-import { fieldNamer, fieldObjects, HELVETICA_FONT } from './form';
+import { fieldNamer, fieldObjects, HELVETICA_FONT, radioGroup, radioWidget } from './form';
 import { sha256 } from './hash';
 import { srgbProfile } from './icc';
 import { imageObjects } from './image/embed';
@@ -466,6 +466,8 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
         const keys = drawn.tagged
           ? structure.add(drawn.tagged, { id: pageId, annotations: links })
           : undefined;
+        // Radio buttons with one name on a page are one group: a field whose kids they are (adr/0231).
+        const groups = new Map<string, { id: number; field: FormFieldSpec; kids: number[] }>();
         for (const [i, entry] of annotations.entries()) {
           const key = keys?.annotations.get(i);
           const parent = key !== undefined ? ` /StructParent ${key}` : '';
@@ -476,6 +478,18 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           if (helvetica === undefined) {
             helvetica = nextId++;
             await writeObject(helvetica, { dict: HELVETICA_FONT });
+          }
+          if (entry.field.kind === 'radio') {
+            let group = groups.get(entry.field.name);
+            if (!group) {
+              group = { id: nextId++, field: entry.field, kids: [] };
+              groups.set(entry.field.name, group);
+            }
+            const made = radioWidget(entry, group.id, pageId, () => nextId++);
+            for (const { id, body } of made.streams) await writeObject(id, body);
+            await writeObject(links[i] as number, { dict: `${made.dict}${parent}` });
+            group.kids.push(links[i] as number);
+            continue;
           }
           const made = fieldObjects(
             entry,
@@ -489,6 +503,10 @@ export function createPdfWriter(sink: PdfSink, resources: PdfResources): PdfWrit
           await writeObject(links[i] as number, { dict: `${made.dict}${parent}` });
           fields.push(links[i] as number);
           if (made.needsAppearance) needsAppearances = true;
+        }
+        for (const { id, field, kids } of groups.values()) {
+          await writeObject(id, { dict: radioGroup(field, nameField(field.name), kids) });
+          fields.push(id);
         }
         const annots = links.length > 0 ? ` /Annots [${links.map(reference).join(' ')}]` : '';
         // Where the page's marked content leads, and that its links are read in that order.

@@ -1853,5 +1853,6 @@
   "ed.pdf.accessibleHint": "हर PDF PDF/UA-1 टैग वाली होती है, ताकि स्क्रीन रीडर उसे पढ़ सकें।",
   "ed.pdf.pdfFile": "PDF फ़ाइल",
   "ed.pdf.title": "शीर्षक",
-  "ed.pdf.accessible": "सुलभ PDF (PDF/UA)"
+  "ed.pdf.accessible": "सुलभ PDF (PDF/UA)",
+  "ed.field.kindRadio": "रेडियो बटन"
 }

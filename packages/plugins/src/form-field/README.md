@@ -8,9 +8,9 @@ picks from; `signature` makes an empty signature field to sign later.
 | Prop | Meaning |
 |---|---|
 | `field` | Data path the field starts from; also its name in the PDF form (dots become `_`). |
-| `kind` | `text` (default), `multiline`, `checkbox` or `choice` (`formField` only). |
+| `kind` | `text` (default), `multiline`, `checkbox`, `choice` or `radio` (`formField` only). |
 | `label` | What screen readers and tooltips say; else the data path. |
-| `options` | The choices of a `choice` field (required there, refused elsewhere). |
+| `options` | The choices of a `choice` field or `radio` group (required there, refused elsewhere). Two or more radio choices draw a labelled group; one is a lone button, grouped with others of the same field on its page (adr/0231). |
 | `width`, `height` | Points; else the width it is given and a height for its kind. |
 | `required`, `readOnly`, `maxLength`, `fontSize` | Field rules and text size. |
 
