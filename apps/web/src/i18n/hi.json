@@ -1615,5 +1615,15 @@
   "embed.noToken": "इस संपादक को खोलने वाले पेज से एक एम्बेड लिंक चाहिए।",
   "embed.wrongPage": "यह संपादक केवल उसी पेज के अंदर खुल सकता है जिसके लिए इसे बनाया गया था।",
   "embed.expired": "यह संपादन लिंक समाप्त हो गया है। नया लिंक पाने के लिए पेज फिर से लोड करें।",
-  "embed.poweredBy": "Pageloom से बनाया गया"
+  "embed.poweredBy": "Pageloom से बनाया गया",
+  "onboarding.title": "आपके पहले PDF तक",
+  "onboarding.left": "{count, plural, one {# चरण बाकी} other {# चरण बाकी}}, कुल मिलाकर लगभग दस मिनट।",
+  "onboarding.hide": "सूची छिपाएँ",
+  "onboarding.done": "पूरा:",
+  "onboarding.todo": "करना है:",
+  "onboarding.template": "टेम्पलेट बनाएँ: नया टेम्पलेट चुनें और किसी स्टार्टर से शुरू करें।",
+  "onboarding.publish": "नमूना डेटा जोड़ें और एक संस्करण प्रकाशित करें",
+  "onboarding.deploy": "इसे प्रोडक्शन में डिप्लॉय करें",
+  "onboarding.key": "एक टेस्ट API कुंजी बनाएँ (मुफ़्त, पेजों पर TEST लिखा होता है)",
+  "onboarding.pdf": "API प्लेग्राउंड में या भरें से अपना पहला PDF बनाएँ"
 }

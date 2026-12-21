@@ -1615,5 +1615,15 @@
   "embed.noToken": "يحتاج هذا المحرر إلى رابط تضمين من الصفحة التي فتحته.",
   "embed.wrongPage": "لا يمكن فتح هذا المحرر إلا داخل الصفحة التي أُنشئ لها.",
   "embed.expired": "انتهت صلاحية رابط التحرير هذا. أعد تحميل الصفحة للحصول على رابط جديد.",
-  "embed.poweredBy": "صُنع باستخدام Pageloom"
+  "embed.poweredBy": "صُنع باستخدام Pageloom",
+  "onboarding.title": "الطريق إلى أول ملف PDF",
+  "onboarding.left": "{count, plural, zero {لا خطوات متبقية} one {خطوة واحدة متبقية} two {خطوتان متبقيتان} few {# خطوات متبقية} many {# خطوة متبقية} other {# خطوة متبقية}}، نحو عشر دقائق في المجموع.",
+  "onboarding.hide": "إخفاء قائمة الخطوات",
+  "onboarding.done": "تم:",
+  "onboarding.todo": "للقيام به:",
+  "onboarding.template": "أنشئ قالبًا: اختر «قالب جديد» وابدأ من قالب جاهز.",
+  "onboarding.publish": "أضف بيانات نموذجية وانشر إصدارًا",
+  "onboarding.deploy": "انشره في بيئة الإنتاج",
+  "onboarding.key": "أنشئ مفتاح API تجريبيًا (مجاني، وتُعلَّم الصفحات بكلمة TEST)",
+  "onboarding.pdf": "أنشئ أول ملف PDF في ساحة تجربة API، أو عبر «تعبئة»"
 }
