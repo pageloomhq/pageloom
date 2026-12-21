@@ -1,0 +1,29 @@
+Arabic spelling dictionary Ayaspell (LibreOffice dictionaries ar, commit 79195b017e6d70151337856c59e7d13d311d6630).
+Used under the Mozilla Public License (the dictionary offers GPL-2.0+, LGPL-2.1+ or MPL-1.1+). Served unchanged.
+
+GPL 2.0/LGPL 2.1/MPL 1.1 tri-license
+
+The contents of this software may be used under the terms of the GNU General Public License Version 2 or later (the "GPL"), or the GNU Lesser General Public License Version 2.1 or later (the "LGPL") the Mozilla Public License Version 1.1 or later (the "MPL").
+
+Software distributed under these licenses is distributed on an "AS IS" basis,
+WITHOUT WARRANTY OF ANY KIND, either express or implied. See the licences
+for the specific language governing rights and limitations under the licenses.
+
+
+
+----- README_ar.txt -----
+Arabic Spellchecker for Openoffice.org 3.0
+------------------------------------------
+
+Welcome!
+
+This is a package I made for Openoffice.org Arabic spellchecker. I did NOT write this checker, I merely packaged the checker provided by the Ayaspell project[1] into a format recognized by Openoffice.org 3.0.
+
+Any improvements are welcome.
+
+[1] http://ayaspell.sourceforge.net/
+
+
+--
+Ahmad Farghal | ahmad.farghal@gmail.com
+Licence text: https://www.mozilla.org/MPL/2.0/

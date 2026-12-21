@@ -10,12 +10,14 @@ import { runsOf } from './typing';
 const ON_KEY = 'pageloom.spell';
 const WORDS_KEY = 'pageloom.spell.words';
 
-/** The dictionary for a template language, or null where there is none (Hindi, Arabic, ...). */
+/** The dictionary for a template language, or null where there is none. */
 export function dictionaryFor(language: string | undefined): string | null {
   const tag = (language ?? 'en').toLowerCase();
   if (tag === 'en-gb' || tag.startsWith('en-gb-')) return 'en-GB';
   if (tag === 'en' || tag.startsWith('en-')) return 'en';
   if (tag === 'pt' || tag.startsWith('pt-')) return 'pt';
+  if (tag === 'hi' || tag.startsWith('hi-')) return 'hi';
+  if (tag === 'ar' || tag.startsWith('ar-')) return 'ar';
   return null;
 }
 
@@ -77,16 +79,21 @@ const segmenter = (language: string) => {
   return found;
 };
 
-/** Whether a word is one to check: letters only, not an acronym or a single letter. */
-function checkable(word: string): boolean {
+/**
+ * Whether a word is one to check: letters only, not an acronym or a single letter. Scripts without
+ * capitals (Devanagari, Arabic) have no acronyms to tell by case.
+ */
+export function checkable(word: string): boolean {
   if (word.length < 2) return false;
-  let upper = true;
+  let cased = false;
+  let lower = false;
   for (const c of word) {
     if (c >= '0' && c <= '9') return false;
     if (c === '\uFFFC' || c === '_') return false;
-    if (c !== c.toUpperCase()) upper = false;
+    if (c.toUpperCase() !== c.toLowerCase()) cased = true;
+    if (c !== c.toUpperCase()) lower = true;
   }
-  return !upper;
+  return lower || !cased;
 }
 
 /** The words of the blocks that the spell checker looks at. */
