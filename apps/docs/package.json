@@ -1,12 +1,14 @@
 {
   "name": "@pageloom/docs",
+  "description": "Developer docs site: tutorials, guides and the API reference, built as static files",
   "type": "module",
   "private": true,
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
+    "build": "bun scripts/build.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test --pass-with-no-tests"
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@pageloom/core": "workspace:*"
   }
 }

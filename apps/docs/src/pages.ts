@@ -1,0 +1,49 @@
+// The docs site's pages, in navigation order. Files are repo-relative; some are shared with the
+// repository (the getting-started guide, the self-hosting guide, the print package readme).
+
+export const PAGES: { path: string; section: string; file: string }[] = [
+  { path: '', section: 'Home', file: 'apps/docs/content/index.md' },
+  { path: 'start/getting-started', section: 'Start', file: 'docs/api/README.md' },
+  { path: 'start/concepts', section: 'Start', file: 'apps/docs/content/start/concepts.md' },
+  {
+    path: 'tutorials/first-template',
+    section: 'Tutorials',
+    file: 'apps/docs/content/tutorials/first-template.md',
+  },
+  {
+    path: 'tutorials/html-to-pdf',
+    section: 'Tutorials',
+    file: 'apps/docs/content/tutorials/html-to-pdf.md',
+  },
+  {
+    path: 'tutorials/bulk-from-spreadsheet',
+    section: 'Tutorials',
+    file: 'apps/docs/content/tutorials/bulk-from-spreadsheet.md',
+  },
+  {
+    path: 'tutorials/webhooks-and-delivery',
+    section: 'Tutorials',
+    file: 'apps/docs/content/tutorials/webhooks-and-delivery.md',
+  },
+  {
+    path: 'tutorials/public-forms',
+    section: 'Tutorials',
+    file: 'apps/docs/content/tutorials/public-forms.md',
+  },
+  {
+    path: 'tutorials/e-invoices',
+    section: 'Tutorials',
+    file: 'apps/docs/content/tutorials/e-invoices.md',
+  },
+  { path: 'guides/print-package', section: 'Guides', file: 'packages/print/README.md' },
+  { path: 'guides/self-hosting', section: 'Guides', file: 'docs/self-hosting.md' },
+  { path: 'guides/no-code', section: 'Guides', file: 'apps/docs/content/guides/no-code.md' },
+];
+
+/** Repo files that are site pages or files, so links between them stay on the site. */
+export const ALIASES: Record<string, string> = {
+  'docs/api/openapi.json': 'reference/api/openapi.json',
+  ...Object.fromEntries(PAGES.map((p) => [p.file, p.path])),
+};
+
+export const REPO_URL = 'https://github.com/pageloomhq/pageloom';
