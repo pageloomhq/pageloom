@@ -1,30 +1,26 @@
 import { errors, t } from 'temenos';
 import { Environment } from '../templates/templates.schema';
 
+/** Passwords and permissions for a file (adr/0122). Never stored or logged. */
+export const PdfPassword = t.Object({
+  /** Asked for when the file is opened; without it the file opens freely. */
+  user: t.Optional(t.String({ maxLength: 128 })),
+  /** Lifts every restriction. */
+  owner: t.String({ minLength: 1, maxLength: 128 }),
+  /** Allowed without the owner password; none: viewing only. */
+  permissions: t.Optional(
+    t.Array(
+      t.Union([t.Literal('print'), t.Literal('copy'), t.Literal('modify'), t.Literal('annotate')]),
+      { maxItems: 4 },
+    ),
+  ),
+});
+
 /** What is done to the finished file (adr/0148). Passwords are never stored or logged. */
 export const PdfPost = t.Object({
   /** Kept with the PDF in the workspace's archive, when it is on (adr/0187): such as an invoice number. */
   archiveReference: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
-  password: t.Optional(
-    t.Object({
-      /** Asked for when the file is opened; without it the file opens freely. */
-      user: t.Optional(t.String({ maxLength: 128 })),
-      /** Lifts every restriction. */
-      owner: t.String({ minLength: 1, maxLength: 128 }),
-      /** Allowed without the owner password; none: viewing only. */
-      permissions: t.Optional(
-        t.Array(
-          t.Union([
-            t.Literal('print'),
-            t.Literal('copy'),
-            t.Literal('modify'),
-            t.Literal('annotate'),
-          ]),
-          { maxItems: 4 },
-        ),
-      ),
-    }),
-  ),
+  password: t.Optional(PdfPassword),
   /** PDF assets whose pages come before the document's, copied as they are. */
   prepend: t.Optional(t.Array(t.String({ maxLength: 100 }), { maxItems: 20 })),
   /** PDF assets whose pages come after. */

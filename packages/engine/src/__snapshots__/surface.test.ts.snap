@@ -21,6 +21,7 @@ exports[`the exported values are the ones listed 1`] = `
   "createTextIndex",
   "designDefaults",
   "drawCanvasPage",
+  "editPdfFiles",
   "engineVersion",
   "firstStrong",
   "forPreview",
