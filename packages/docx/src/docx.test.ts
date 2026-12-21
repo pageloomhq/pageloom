@@ -129,9 +129,10 @@ describe('Word export (adr/0217)', () => {
           ),
         ]),
       ],
-      { fonts: template.fonts },
+      { fonts: template.fonts ?? [] },
     );
-    const xml = parts((await templateToDocx(withRuby, {}, options)).bytes)['word/document.xml'];
+    const xml =
+      parts((await templateToDocx(withRuby, {}, options)).bytes)['word/document.xml'] ?? '';
     expect(xml).toContain('<w:ruby>');
     expect(xml).toContain('<w:hps w:val="20"/>');
     expect(xml).toMatch(/<w:rt>.*to-kyo.*<\/w:rt>/);
