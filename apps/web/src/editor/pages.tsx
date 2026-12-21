@@ -32,6 +32,7 @@ import { openObjectAt } from './popups';
 import { Ruler, type RulerFrame } from './rulers';
 import { enterRunning, leaveRunning, runningBlocks, setRunningPages, useRunning } from './running';
 import { RunningFrame, runningZone } from './running-bar';
+import { SpellMarks } from './spell-bar';
 import { useEditor } from './store';
 import { CellSelection, ColumnHandles } from './table-menu';
 import { buildIndex } from './text-index';
@@ -628,6 +629,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                 )}
                 <div className="pointer-events-none absolute inset-0">
                   <FindHighlights page={index} scale={scale} index={textIndex} />
+                  <SpellMarks page={index} scale={scale} index={textIndex} />
                   <TextOverlay page={index} scale={scale} index={textIndex} />
                   <CellSelection page={page} scale={scale} />
                   {mode === 'document' && <ColumnHandles page={page} scale={scale} />}
