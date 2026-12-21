@@ -379,4 +379,21 @@ describe('the structure tree', () => {
     const tree = dicts.find(([, o]) => o.dict.includes('/Nums ['))?.[1].dict ?? '';
     expect(tree).toMatch(new RegExp(`1 ${links[0]?.[0]} 0 R`));
   });
+  test('a link says its visible text when it has one, else where it leads (adr/0233)', async () => {
+    const rect = { x: 1, y: 1, width: 5, height: 5 };
+    const pages = [
+      sheet(
+        open('P'),
+        box(),
+        { op: 'link', rect, target: { url: 'https://a.test/' }, text: 'the guide' },
+        { op: 'link', rect, target: { url: 'https://b.test/' }, text: '  ' },
+        close,
+      ),
+    ];
+    const { objects } = await write(pages);
+    const contents = [...objects.values()]
+      .filter((o) => o.dict.includes('/Subtype /Link'))
+      .map((o) => /\/Contents (<[0-9A-F]+>)/.exec(o.dict)?.[1]);
+    expect(contents).toEqual([`<FEFF${hex('the guide')}>`, `<FEFF${hex('https://b.test/')}>`]);
+  });
 });

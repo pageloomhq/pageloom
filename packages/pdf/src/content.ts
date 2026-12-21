@@ -411,7 +411,8 @@ export function pageContent(
       const { x, y, width: wide, height: high } = command.rect;
       const area = numbers(x, height - y - high, x + wide, height - y);
       let action: string;
-      // What a reader says of the link: where it leads (PDF/UA, adr/0174).
+      // What a reader says of the link (PDF/UA): its visible text (adr/0233), else where it leads
+      // (adr/0174).
       let said: string;
       if ('url' in command.target) {
         action = `/A << /S /URI /URI <${nameHex(command.target.url)}> >>`;
@@ -422,6 +423,7 @@ export function pageContent(
         action = `/Dest <${name}>`;
         said = command.target.blockId;
       }
+      if (command.text !== undefined && command.text.trim() !== '') said = command.text;
       // Tagged as a Link element in the element around it, which the writer joins to the tree.
       tags?.link(annotations.length);
       // No border: a link looks as its text does.

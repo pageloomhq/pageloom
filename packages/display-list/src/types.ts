@@ -210,7 +210,8 @@ export type DisplayCommand =
    * `resources.pdfPages`. Added in format version 3 (adr/0054).
    */
   | { op: 'pdfPage'; id: string; x: number; y: number; width: number; height: number }
-  | { op: 'link'; rect: Rect; target: LinkTarget }
+  /** `text`: the link's visible text, which a reader says (format 9, adr/0233). */
+  | { op: 'link'; rect: Rect; target: LinkTarget; text?: string }
   | {
       op: 'beginTag';
       role: StructureRole;

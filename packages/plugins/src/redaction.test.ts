@@ -95,6 +95,33 @@ describe('redaction (adr/0216)', () => {
     expect(text).not.toContain('Asha');
   });
 
+  test('a link says its visible text, never the redacted part (adr/0233)', async () => {
+    const said = (lists: DisplayList[]) =>
+      links(lists).flatMap((c) => (c.op === 'link' && c.text ? [c.text] : []));
+    expect(said((await layoutDocument(template, data, options)).displayLists)).toContain(
+      'Asha Rao',
+    );
+    const link = 'https://example.com/team';
+    const mixed = build.template(
+      [
+        build.section([
+          build.paragraph(
+            [
+              build.text('Ask ', { link }),
+              build.field('name', { marks: { redact: 'pii', link } }),
+              build.text(' today', { link }),
+            ],
+            { id: 'p' },
+          ),
+        ]),
+      ],
+      { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' }] },
+    );
+    const hidden = await layoutDocument(mixed, data, { ...options, redact: ['pii'] });
+    // The hidden name takes its link with it, so each side reads only its own words.
+    expect([...new Set(said(hidden.displayLists))]).toEqual(['Ask', 'today']);
+  });
+
   test('* hides every label, and the PDF holds no link of it', async () => {
     const all = await layoutDocument(template, data, { ...options, redact: ['*'] });
     expect(texts(all.displayLists)).not.toMatch(/Asha|90,000/);

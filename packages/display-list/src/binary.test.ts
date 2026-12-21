@@ -220,7 +220,7 @@ const everything: DisplayList = {
     { op: 'pdfPage', id: 'form#2', x: 5, y: 6, width: 7, height: 8 },
     // Different values in every field, so that reordering fields changes the bytes.
     { op: 'link', rect: { x: 1, y: 2, width: 3, height: 4 }, target: { url: 'https://a.test' } },
-    { op: 'link', rect: { x: 5, y: 6, width: 7, height: 8 }, target: { blockId: 'b' } },
+    { op: 'link', rect: { x: 5, y: 6, width: 7, height: 8 }, target: { blockId: 'b' }, text: 'T' },
     {
       op: 'path',
       path: { segments: [] },
@@ -363,7 +363,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      'ab47c784bedca9f9326c350b489945e954f9014b5b3666a502f7df968fc1b0f6',
+      'c7cfe4f6af4b88e081014855242851fc085f1b83679f35cb0aad6f50f098f804',
     );
   });
 

@@ -401,9 +401,10 @@ export function createTextService(
           ...(shapes.length > 0 && { shapes }),
           ...(found.length > 0 && {
             // As high as the line, from its top.
-            links: found.map(({ x, width, target }) => ({
+            links: found.map(({ x, width, target, text }) => ({
               rect: { x, y: 0, width, height },
               target,
+              ...(text !== undefined && { text }),
             })),
           }),
         };

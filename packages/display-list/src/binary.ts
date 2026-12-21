@@ -277,7 +277,8 @@ const displayCommand = union<DisplayCommand, Op>(
       mask: optional(string),
     }),
     command('pdfPage', { id: string, x: coordinate, y: coordinate, width: length, height: length }),
-    command('link', { rect, target }),
+    // Version 9: the link's visible text (adr/0233).
+    command('link', { rect, target, text: optional(string) }),
     command('beginTag', {
       role: oneOf(STRUCTURE_ROLES),
       alt: optional(string),
