@@ -1,8 +1,9 @@
-// Better Auth's tables (organization, two-factor and admin plugins), owned by us as Drizzle code.
+// Better Auth's tables (organization, two-factor, admin and SSO plugins), owned by us as Drizzle code.
 // Property names are Better Auth's field names; the drizzle adapter finds tables by these export names.
 // An organization is a workspace (adr/0133).
 import {
   boolean,
+  customType,
   index,
   integer,
   pgTable,
@@ -149,4 +150,54 @@ export const twoFactor = pgTable(
     lockedUntil: time('locked_until'),
   },
   (t) => [index('two_factor_user_id_idx').on(t.userId)],
+);
+
+/** How secret columns are sealed at rest; the api sets it at start (temenos `encrypt`/`decrypt`). */
+export interface SecretCodec {
+  seal(text: string): string;
+  open(stored: string): string;
+}
+
+let secretCodec: SecretCodec | null = null;
+
+export function useSecretCodec(codec: SecretCodec): void {
+  secretCodec = codec;
+}
+
+const codec = (): SecretCodec => {
+  if (!secretCodec)
+    throw new Error('No secret codec: call useSecretCodec() before using sealed columns.');
+  return secretCodec;
+};
+
+/** Text sealed in the database and opened on read, for Better Auth columns that hold secrets. */
+const sealedText = customType<{ data: string; driverData: string }>({
+  dataType: () => 'text',
+  toDriver: (value) => codec().seal(value),
+  fromDriver: (value) => codec().open(value),
+});
+
+/**
+ * SSO identity providers (@better-auth/sso, adr/0195), always bound to a workspace. Their OIDC and
+ * SAML settings hold client secrets and keys, so they are sealed at rest.
+ */
+export const ssoProvider = pgTable(
+  'sso_provider',
+  {
+    id: text('id').primaryKey(),
+    issuer: text('issuer').notNull(),
+    oidcConfig: sealedText('oidc_config'),
+    samlConfig: sealedText('saml_config'),
+    userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+    providerId: text('provider_id').notNull().unique(),
+    organizationId: text('organization_id').references(() => organization.id, {
+      onDelete: 'cascade',
+    }),
+    domain: text('domain').notNull(),
+    domainVerified: boolean('domain_verified').default(false),
+  },
+  (t) => [
+    index('sso_provider_organization_id_idx').on(t.organizationId),
+    index('sso_provider_domain_idx').on(t.domain),
+  ],
 );

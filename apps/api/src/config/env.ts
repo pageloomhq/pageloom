@@ -53,6 +53,11 @@ export const env = defineEnv({
    * the product is complete); `@temenosjs/stripe` and `@temenosjs/razorpay` replace it then.
    */
   PAYMENTS: t.Union([t.Literal('mock')], { default: 'mock' }),
+  /**
+   * Identity provider origins on private networks that SSO may reach (adr/0195), comma-separated.
+   * Public IdPs need nothing here; self-hosted installs list an internal IdP.
+   */
+  SSO_TRUSTED_ORIGINS: t.String({ default: '' }),
   /** The studio's address, for the pages a payment returns to. */
   STUDIO_URL: t.String({ default: 'http://localhost:5173' }),
   /** Days a plan whose period ended unpaid is kept before the workspace moves to Free. */

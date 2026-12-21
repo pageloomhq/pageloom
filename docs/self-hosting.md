@@ -87,6 +87,14 @@ The Secret holds `DATABASE_URL` (the `pageloom_app` role), `MIGRATE_DATABASE_URL
 access. Without `storage.s3.bucket`, every api and worker pod mounts one `ReadWriteMany` volume.
 Redis must use `maxmemory-policy noeviction`.
 
+## Single sign-on
+
+Business and Enterprise licences include SSO (adr/0195): owners and admins add an OIDC identity
+provider under Single sign-on. An identity provider on a private network must be listed in
+`SSO_TRUSTED_ORIGINS` (comma-separated origins, such as `https://idp.corp.internal`); public ones
+need nothing. The provider's settings are encrypted with `ENCRYPTION_KEY`: keep old keys in
+`ENCRYPTION_KEYS_PREVIOUS` when you rotate it.
+
 ## Upgrading
 
 1. Read the release notes for changes to settings.

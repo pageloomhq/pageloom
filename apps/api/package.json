@@ -17,6 +17,7 @@
     "load-test": "bun scripts/load-test.ts"
   },
   "dependencies": {
+    "@better-auth/sso": "1.7.29",
     "@pageloom/core": "workspace:*",
     "@pageloom/db": "workspace:*",
     "@pageloom/display-list": "workspace:*",

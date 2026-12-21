@@ -9,8 +9,13 @@ import { licencePlan } from './licence';
 
 export { type Limit, PLANS, type Plan } from '@pageloom/pricing';
 
-/** `liveKeys`: billed `sk_live_` keys; without it only free, watermarked test keys. */
-export type Feature = 'liveKeys';
+/**
+ * `liveKeys`: billed `sk_live_` keys; without it only free, watermarked test keys. `sso`: workspace
+ * identity providers (adr/0195), Business and Enterprise.
+ */
+export type Feature = 'liveKeys' | 'sso';
+
+const SSO_PLANS: readonly Plan[] = ['business', 'enterprise'];
 
 interface PlanRules {
   /** Features the plan includes. */
@@ -20,7 +25,10 @@ interface PlanRules {
 }
 
 const rules = (plan: Plan): PlanRules => ({
-  features: new Set<Feature>(hasLiveKeys(plan) ? ['liveKeys'] : []),
+  features: new Set<Feature>([
+    ...(hasLiveKeys(plan) ? (['liveKeys'] as const) : []),
+    ...(SSO_PLANS.includes(plan) ? (['sso'] as const) : []),
+  ]),
   limits: PLAN_LIMITS[plan],
 });
 

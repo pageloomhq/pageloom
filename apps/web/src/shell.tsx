@@ -16,6 +16,7 @@ import {
   CalendarClock,
   CreditCard,
   FileText,
+  Fingerprint,
   KeyRound,
   LogOut,
   ScrollText,
@@ -43,6 +44,7 @@ const nav = () =>
     { to: '/w/$workspaceId/billing', label: t('nav.billing', 'Billing'), icon: CreditCard },
     { to: '/w/$workspaceId/archive', label: t('nav.archive', 'Archive'), icon: Archive },
     { to: '/w/$workspaceId/audit', label: t('nav.audit', 'Audit log'), icon: ScrollText },
+    { to: '/w/$workspaceId/sso', label: t('nav.sso', 'Single sign-on'), icon: Fingerprint },
     {
       to: '/w/$workspaceId/playground',
       label: t('nav.playground', 'API playground'),

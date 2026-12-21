@@ -28,6 +28,9 @@ process.env.ASSET_ALLOW_PRIVATE ??= 'true';
 // Redis take ports from it, and one of them holding ours made the app fail to start.
 process.env.PAGELOOM_TEST_FONTS_PORT ??= String(10000 + Math.floor(Math.random() * 10000));
 process.env.GOOGLE_FONTS_API_KEY ??= 'test-fonts-key';
+// SSO signs in through a local identity provider (test/sso.test.ts), trusted as an internal one.
+process.env.PAGELOOM_TEST_IDP_PORT ??= String(20000 + Math.floor(Math.random() * 10000));
+process.env.SSO_TRUSTED_ORIGINS ??= `http://127.0.0.1:${process.env.PAGELOOM_TEST_IDP_PORT}`;
 process.env.GOOGLE_FONTS_API_URL ??= `http://localhost:${process.env.PAGELOOM_TEST_FONTS_PORT}/webfonts`;
 process.env.GOOGLE_FONTS_FILE_HOSTS ??= `localhost:${process.env.PAGELOOM_TEST_FONTS_PORT}`;
 process.env.WEBHOOK_RETRY_SECONDS ??= '0.05,0.05';

@@ -162,6 +162,10 @@ const archiveRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '
   () => import('./routes/archive').then((module) => module.Route),
 );
 
+const ssoRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/sso' }).lazy(() =>
+  import('./routes/sso').then((module) => module.Route),
+);
+
 const auditRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/audit' }).lazy(() =>
   import('./routes/audit').then((module) => module.Route),
 );
@@ -218,6 +222,7 @@ const routeTree = rootRoute.addChildren([
     billingRoute,
     archiveRoute,
     auditRoute,
+    ssoRoute,
     playgroundRoute,
   ]),
   editorRoute,
