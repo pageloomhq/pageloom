@@ -1261,6 +1261,70 @@ export const dataConnectors = {
     }),
 };
 
+export const MARKETPLACE_CATEGORIES = [
+  'invoices',
+  'certificates',
+  'letters',
+  'reports',
+  'resumes',
+  'contracts',
+  'labels',
+  'other',
+] as const;
+export type MarketplaceCategory = (typeof MARKETPLACE_CATEGORIES)[number];
+
+export interface ListingInfo {
+  id: string;
+  name: string;
+  summary: string;
+  description: string;
+  category: MarketplaceCategory;
+  tags: string[];
+  publisher: string;
+  version: number;
+  installs: number;
+  mine: boolean;
+  templateId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewListingInput {
+  version: number;
+  summary: string;
+  description?: string;
+  category: MarketplaceCategory;
+  tags?: string[];
+  /** The first page as PNG, base64. */
+  preview: string;
+  agree: true;
+}
+
+/** The template marketplace (adr/0224): free sharing of published versions. */
+export const marketplace = {
+  catalogue: (
+    workspaceId: string,
+    query: { q?: string; category?: string; sort?: 'popular' | 'new'; page?: number },
+  ) =>
+    api<{ items: ListingInfo[]; page: number; more: boolean }>(`${ws(workspaceId)}/marketplace`, {
+      query: Object.fromEntries(
+        Object.entries(query).filter(([, v]) => v !== undefined && v !== ''),
+      ) as Record<string, string>,
+    }),
+  previewUrl: (workspaceId: string, listingId: string) =>
+    `${ws(workspaceId)}/marketplace/${encodeURIComponent(listingId)}/preview`,
+  install: (workspaceId: string, listingId: string, name?: string) =>
+    api<TemplateDetail>(`${ws(workspaceId)}/marketplace/${encodeURIComponent(listingId)}/install`, {
+      body: name ? { name } : {},
+    }),
+  listing: (workspaceId: string, templateId: string) =>
+    api<ListingInfo>(`${tpl(workspaceId, templateId)}/listing`),
+  list: (workspaceId: string, templateId: string, body: NewListingInput) =>
+    api<ListingInfo>(`${tpl(workspaceId, templateId)}/listing`, { method: 'PUT', body }),
+  unlist: (workspaceId: string, templateId: string) =>
+    api<void>(`${tpl(workspaceId, templateId)}/listing`, { method: 'DELETE' }),
+};
+
 /** A mail recipient's unsubscribe link (no session). */
 export const unsubscribe = {
   get: (token: string) =>

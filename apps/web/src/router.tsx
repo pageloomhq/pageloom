@@ -133,6 +133,11 @@ const deliveryRoute = createRoute({
   path: '/delivery',
 }).lazy(() => import('./routes/delivery').then((module) => module.Route));
 
+const marketplaceRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/marketplace',
+}).lazy(() => import('./routes/marketplace').then((module) => module.Route));
+
 const dataConnectorsRoute = createRoute({
   getParentRoute: () => workspaceRoute,
   path: '/data',
@@ -230,6 +235,7 @@ const routeTree = rootRoute.addChildren([
     schedulesRoute,
     deliveryRoute,
     dataConnectorsRoute,
+    marketplaceRoute,
     billingRoute,
     archiveRoute,
     auditRoute,

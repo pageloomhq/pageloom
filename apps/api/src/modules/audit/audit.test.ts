@@ -111,6 +111,12 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/billing/resume': 'billing.resumed',
   // The mock payment page (adr/0167): the outcome is audited as billing.payment_* by the listener.
   'POST /v1/billing/mock-checkouts/:id': 'billing.payment_succeeded or billing.payment_failed',
+  'PUT /v1/workspaces/:workspaceId/templates/:templateId/listing': 'marketplace_listing.published',
+  'DELETE /v1/workspaces/:workspaceId/templates/:templateId/listing':
+    'marketplace_listing.unlisted',
+  'POST /v1/workspaces/:workspaceId/marketplace/:listingId/install':
+    'marketplace_listing.installed',
+  'POST /v1/admin/marketplace/:listingId/remove': 'marketplace_listing.removed',
   'POST /v1/workspaces/:workspaceId/data-connectors': 'data_connector.created',
   'PATCH /v1/workspaces/:workspaceId/data-connectors/:connectorId': 'data_connector.updated',
   'DELETE /v1/workspaces/:workspaceId/data-connectors/:connectorId': 'data_connector.deleted',

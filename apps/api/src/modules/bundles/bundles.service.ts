@@ -17,6 +17,21 @@ const fileName = (name: string) =>
 
 export const bundlesService = {
   async export(templateId: string, query: Static<typeof BundleQuery>): Promise<Response> {
+    const { zip, name } = await this.pack(templateId, query.version);
+    const suffix = query.version === undefined ? 'draft' : `v${query.version}`;
+    return new Response(zip, {
+      headers: {
+        'content-type': 'application/zip',
+        'content-disposition': `attachment; filename="${fileName(name)}-${suffix}.pageloom.zip"`,
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'private, no-store',
+      },
+    });
+  },
+
+  /** A template's draft, or one published version, as a bundle with its files. */
+  async pack(templateId: string, version?: number): Promise<{ zip: Uint8Array; name: string }> {
+    const query = { version };
     const detail = await templatesService.get(templateId);
     const template = (
       query.version === undefined
@@ -56,14 +71,6 @@ export const bundlesService = {
       template,
       files,
     });
-    const suffix = query.version === undefined ? 'draft' : `v${query.version}`;
-    return new Response(zip, {
-      headers: {
-        'content-type': 'application/zip',
-        'content-disposition': `attachment; filename="${fileName(detail.name)}-${suffix}.pageloom.zip"`,
-        'x-content-type-options': 'nosniff',
-        'cache-control': 'private, no-store',
-      },
-    });
+    return { zip, name: detail.name };
   },
 };

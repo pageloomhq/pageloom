@@ -11,6 +11,7 @@ export * from './connectors';
 export * from './deliveries';
 export * from './embeds';
 export * from './jobs';
+export * from './marketplace';
 export * from './public-links';
 export * from './rum';
 export * from './safety';

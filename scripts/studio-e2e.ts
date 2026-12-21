@@ -4493,6 +4493,55 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     },
   );
 
+  await journey('shares a template on the marketplace and installs a copy', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+    const api = `${origin}/v1/workspaces/${workspaceId}/templates`;
+    const name = `Harbour award ${Date.now().toString(36)}`;
+    const created = (await (
+      await page.request.post(api, {
+        data: {
+          name,
+          template: build.template(
+            [build.section([build.heading(1, [build.text('Award for excellence')])])],
+            { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] },
+          ),
+        },
+      })
+    ).json()) as { id: string };
+    await page.request.post(`${api}/${created.id}/publish`);
+    await page.goto(`${origin}/w/${workspaceId}/templates/${created.id}`);
+    await page.getByRole('heading', { name: 'Marketplace' }).waitFor();
+    await page.getByRole('button', { name: 'List on the marketplace' }).click();
+    const form = page.getByRole('form', { name: 'Marketplace listing' });
+    await form.getByLabel('Category').selectOption('certificates');
+    await form.getByLabel('One line about it').fill('A plain award with one big heading.');
+    await form.getByLabel(/owns this design/).check();
+    await form.getByRole('button', { name: 'List on the marketplace' }).click();
+    await expectVisible(page, /Version 1 · 0 installs/);
+
+    await page.getByRole('link', { name: 'Marketplace' }).click();
+    await page.getByRole('heading', { name: 'Marketplace' }).waitFor();
+    await page.getByLabel('Search', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Find' }).click();
+    const card = page.getByRole('listitem').filter({ hasText: name });
+    await card.waitFor();
+    const picture = card.getByRole('img', { name: `First page of ${name}` });
+    await page.waitForFunction(
+      (img) => (img as HTMLImageElement).complete && (img as HTMLImageElement).naturalWidth > 100,
+      await picture.elementHandle(),
+    );
+    await axeOn(page, 'main', 'marketplace');
+    await card.getByRole('button', { name: `Install ${name}` }).click();
+    await page.waitForURL(
+      (url) => /\/templates\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith(created.id),
+    );
+    await page.getByRole('heading', { name, exact: true }).waitFor();
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
