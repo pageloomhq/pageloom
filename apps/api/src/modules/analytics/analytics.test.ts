@@ -4,7 +4,7 @@ import { describe, expect, it } from 'bun:test';
 import { SQL } from 'bun';
 import { hasDatabase } from '../../../test/env';
 import { json, type Session, signUp } from '../../../test/helpers';
-import { cohorts, medianHoursToFirstPdf, weekOf } from './analytics.funnel';
+import { cohorts, medianHoursToFirstPdf, weekOf } from '../../common/analytics-funnel';
 
 describe('funnel', () => {
   const now = new Date('2027-01-13T12:00:00Z'); // a Wednesday

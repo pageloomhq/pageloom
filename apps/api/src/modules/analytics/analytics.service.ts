@@ -18,9 +18,13 @@ import {
 import { eq, gte, min, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { transaction, withTenant } from 'temenos';
+import {
+  cohorts,
+  medianHoursToFirstPdf,
+  type WorkspaceMilestones,
+} from '../../common/analytics-funnel';
 import { planOf } from '../../common/entitlements';
 import { db } from '../../database/db';
-import { cohorts, medianHoursToFirstPdf, type WorkspaceMilestones } from './analytics.funnel';
 
 const FEATURES = {
   jobs: generationJob,
