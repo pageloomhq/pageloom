@@ -14,6 +14,7 @@ export * from './public-links';
 export * from './rum';
 export * from './safety';
 export * from './schedules';
+export * from './signing';
 export * from './suggestions';
 export * from './templates';
 export * from './webhooks';
