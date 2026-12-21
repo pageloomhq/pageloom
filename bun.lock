@@ -48,6 +48,9 @@
     },
     "apps/docs": {
       "name": "@pageloom/docs",
+      "dependencies": {
+        "@pageloom/core": "workspace:*",
+      },
     },
     "apps/playground": {
       "name": "@pageloom/playground",
