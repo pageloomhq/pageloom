@@ -47,7 +47,7 @@ export type PageKind = 'all' | 'first' | 'rest' | 'odd' | 'even' | 'last';
 
 /** An item of an underlay or overlay. Default `pages: 'all'`. */
 /** Underlay and overlay items: text on every page does not wrap around them. */
-export type PageItem = Omit<CanvasItem, 'textWrap'> & { pages?: PageKind };
+export type PageItem = Omit<CanvasItem, 'textWrap' | 'flowInto'> & { pages?: PageKind };
 
 /**
  * `null` shows nothing on those pages. On the last page of a section `last` wins, then `first` on

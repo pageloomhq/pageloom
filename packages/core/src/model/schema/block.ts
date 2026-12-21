@@ -123,6 +123,7 @@ export const canvasItem = object<CanvasItem>()(
     pushDown: withDefault(boolean, false),
     locked: withDefault(boolean, false),
     textWrap: object<{ gap?: number }>()({}, { gap: pt }),
+    flowInto: id,
   },
 );
 

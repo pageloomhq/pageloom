@@ -49,6 +49,73 @@ function besideOf(item: Item, items: readonly Item[]): TextBeside | undefined {
   return undefined;
 }
 
+/**
+ * Text poured through linked frames (adr/0225): each chain's first item lays out its paragraph or
+ * heading in its frame; the lines its frame cannot hold are set again, at the next frame's width,
+ * from the first one left out, and so on. The last frame holds the rest and may run on below, as
+ * any frame does. A frame the text does not reach is empty. Boxes by the ID of each frame's block.
+ */
+function chains(items: readonly Item[], ctx: LayoutContext): Map<string, LayoutBox> {
+  const byId = new Map(items.map((item) => [item.block.id, item]));
+  const targets = new Set(items.flatMap((item) => (item.flowInto ? [item.flowInto] : [])));
+  const boxes = new Map<string, LayoutBox>();
+  for (const head of items) {
+    if (!head.flowInto || targets.has(head.block.id)) continue;
+    const frames: Item[] = [head];
+    // Data may have hidden a frame: the chain ends before it.
+    for (let next = byId.get(head.flowInto); next && !frames.includes(next); ) {
+      frames.push(next);
+      next = next.flowInto ? byId.get(next.flowInto) : undefined;
+    }
+    let from = 0;
+    let done = false;
+    for (const [k, item] of frames.entries()) {
+      const { frame } = item;
+      const beside = besideOf(item, items);
+      if (done) {
+        boxes.set(item.block.id, empty(item.block.id, frame.w));
+        continue;
+      }
+      const [laid] = ctx.layoutChildren([head.block], frame.w, frame.h, beside, from || undefined);
+      const box = { ...(laid as LayoutBox), id: item.block.id };
+      const lines = box.lines ?? [];
+      const fit = lines.filter((line) => line.y + line.height <= frame.h + SLACK).length;
+      const last = k === frames.length - 1;
+      if (last || fit === lines.length) {
+        boxes.set(item.block.id, box);
+        done = true;
+        continue;
+      }
+      const held = lines.slice(0, fit);
+      const bottom = held.at(-1);
+      boxes.set(item.block.id, {
+        ...box,
+        lines: held,
+        height: bottom ? bottom.y + bottom.height : 0,
+        breaks: [],
+      });
+      from = (lines[fit] as (typeof lines)[number]).start;
+    }
+  }
+  return boxes;
+}
+
+/** A frame of a chain that the text does not reach. */
+const empty = (id: string, width: number): LayoutBox => ({
+  id,
+  type: 'paragraph',
+  kind: 'block',
+  x: 0,
+  y: 0,
+  width,
+  height: 0,
+  lines: [],
+  children: [],
+  breaks: [],
+  keep: {},
+  source: { blockId: id, path: id },
+});
+
 export function layout(block: CanvasBlock, ctx: LayoutContext, width: number): LayoutBox {
   const height = block.height === 'page' ? ctx.pageRoom : block.height;
   if (height === undefined) {
@@ -59,11 +126,12 @@ export function layout(block: CanvasBlock, ctx: LayoutContext, width: number): L
     const detail = 'The header and footer leave the page no room.';
     throw renderError('render.block_too_tall', block.id, detail);
   }
+  const flowed = chains(block.children, ctx);
   const made = block.children.map((item) => {
     const { frame, block: held, pushDown } = item;
     const beside = besideOf(item, block.children);
-    const [box] = ctx.layoutChildren([held], frame.w, frame.h, beside);
-    const content = box as LayoutBox;
+    const content =
+      flowed.get(held.id) ?? (ctx.layoutChildren([held], frame.w, frame.h, beside)[0] as LayoutBox);
     // Content shorter than its frame stays at the top; taller content runs on below.
     const growth = Math.max(0, content.height - frame.h);
     return { frame, pushDown: pushDown === true, growth, box: content };

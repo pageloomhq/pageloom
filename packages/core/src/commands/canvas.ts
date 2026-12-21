@@ -23,9 +23,15 @@ function itemSlot(template: TemplateDocument, id: string): Slot {
 const sameList = (a: Trail, b: Trail) =>
   a.length === b.length && a.every((step, i) => step === b[i]);
 
-export type CanvasItemSettings = { pushDown?: boolean; locked?: boolean; textWrap?: boolean };
+export type CanvasItemSettings = {
+  pushDown?: boolean;
+  locked?: boolean;
+  textWrap?: boolean;
+  /** The block ID of the item its text continues in; `null` ends the chain there (adr/0225). */
+  flowInto?: string | null;
+};
 
-/** Sets an item's push-down, lock and text wrap; `false` removes them (all default to off). */
+/** Sets an item's push-down, lock, text wrap and linked frame; `false` or `null` removes them. */
 export function setCanvasItem(
   template: TemplateDocument,
   args: { id: string } & CanvasItemSettings,
@@ -52,8 +58,41 @@ export function setCanvasItem(
       if (args.textWrap) next.textWrap = next.textWrap ?? {};
       else delete next.textWrap;
     }
+    if (args.flowInto !== undefined) {
+      if (args.flowInto === null) delete next.flowInto;
+      else {
+        const items = getAt(template, list) as CanvasItem[];
+        checkFlow(items, index, args.flowInto, list.at(-1));
+        next.flowInto = args.flowInto;
+      }
+    }
     return next;
   });
+}
+
+/**
+ * A linked frame (adr/0225): the item `into` names is another item of the same canvas, holding an
+ * empty paragraph that no other item flows into, and the chain does not come back round.
+ */
+function checkFlow(items: CanvasItem[], index: number, into: string, area: unknown) {
+  const self = items[index] as CanvasItem;
+  const target = items.find((item) => item.block.id === into);
+  const refuse = () => {
+    throw new CommandError('command.invalid_value', { flowInto: into });
+  };
+  if (typeof into !== 'string' || area === 'underlay' || area === 'overlay') refuse();
+  if (self.block.t !== 'paragraph' && self.block.t !== 'heading') refuse();
+  if (!target || target === self) refuse();
+  const block = (target as CanvasItem).block;
+  if (block.t !== 'paragraph' || (block.runs ?? []).length > 0) refuse();
+  if (items.some((item, i) => i !== index && item.flowInto === into)) refuse();
+  // Following the chain from the target must not reach this item.
+  const seen = new Set<string>([self.block.id]);
+  for (let at: string | undefined = into; at; ) {
+    if (seen.has(at)) refuse();
+    seen.add(at);
+    at = items.find((item) => item.block.id === at)?.flowInto;
+  }
 }
 
 export type LayerMove = 'front' | 'back' | 'forward' | 'backward';

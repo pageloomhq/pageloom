@@ -97,13 +97,16 @@ export interface LayoutContext extends MeasureContext {
   frameHeight?: number;
   /**
    * Lays out blocks held inside this one, each in a frame of that height if one is given. Text of
-   * paragraphs and headings among them wraps around what `beside` describes (adr/0220).
+   * paragraphs and headings among them wraps around what `beside` describes (adr/0220). With
+   * `from`, a paragraph or heading sets only its text from that UTF-16 offset on, as the part of it
+   * continued in a linked frame (adr/0225).
    */
   layoutChildren(
     blocks: readonly Block[],
     width: number,
     frameHeight?: number,
     beside?: TextBeside,
+    from?: number,
   ): LayoutBox[];
   /**
    * Divides a box that `layoutChildren` made, or a part of one, at one of its opportunities, through

@@ -385,7 +385,62 @@ export function createTextService(
       return { lines, height: total, ...(scale < 1 && { scale }) };
     },
   };
-  return cache ? remembered(service, chain, cache, math) : service;
+  // A paragraph continued in a linked frame is set as its text from `from` on (adr/0225).
+  const flowing: TextService = {
+    measure: (content) => service.measure(continuation(content)),
+    layout(content, width, box) {
+      const made = service.layout(continuation(content), width, box);
+      return content.from ? { ...made, lines: shifted(made.lines, content.from) } : made;
+    },
+  };
+  return cache ? remembered(flowing, chain, cache, math) : flowing;
+}
+
+/**
+ * The part of a paragraph from UTF-16 offset `from` on, as set in a linked frame (adr/0225): it
+ * has no first-line indent, no space before and no drop cap: every line is set as a paragraph's
+ * lines after its first.
+ */
+function continuation(content: TextContent): TextContent {
+  const { from } = content;
+  if (!from) return content;
+  let left = from;
+  const runs: TextContent['runs'] = [];
+  for (const run of content.runs) {
+    if (left >= run.text.length) {
+      left -= run.text.length;
+      continue;
+    }
+    runs.push(left > 0 ? { ...run, text: run.text.slice(left) } : run);
+    left = 0;
+  }
+  const { dropCap: _cap, spaceBefore: _before, indent, ...style } = content.style;
+  const { firstLine: _first, hanging: _hanging, ...rest } = indent ?? {};
+  const { from: _from, ...kept } = content;
+  return {
+    ...kept,
+    runs,
+    style: { ...style, indent: rest },
+  };
+}
+
+/** Lines of a continuation, with offsets in the whole paragraph's text. */
+function shifted(lines: LineBox[], from: number): LineBox[] {
+  const origins = new Map<Uint32Array, Uint32Array>();
+  return lines.map((line) => {
+    if (!line.map) return { ...line, start: line.start + from, end: line.end + from };
+    let origin = origins.get(line.map.origin);
+    if (!origin) {
+      origin = line.map.origin.map((offset) => offset + from);
+      origins.set(line.map.origin, origin);
+    }
+    return {
+      ...line,
+      start: line.start + from,
+      end: line.end + from,
+      map: { ...line.map, origin },
+    };
+  });
 }
 
 /** The service, answering from `cache` what it has been asked before (adr/0058). */

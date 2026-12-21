@@ -802,11 +802,17 @@ export async function layoutDocument(
   const kept: KeepIgnored[] = [];
   // What stands beside the top of a paragraph's text, by block: a picture it wraps beside (adr/0219).
   const besides = new Map<string, TextBeside>();
+  // Besides that `layoutChildren` set, which its next call for the block without one takes away.
+  const besideByParent = new Set<string>();
+  // Where a paragraph's text continues from, by block, while it is set in a linked frame (adr/0225).
+  const flows = new Map<string, number>();
   const textFor = (blockId: string): TextService => ({
     measure: (content) => text.measure(content),
     layout(written, width, box) {
       const beside = besides.get(blockId);
-      const content = beside ? { ...written, beside } : written;
+      const from = flows.get(blockId);
+      const content =
+        beside || from ? { ...written, ...(beside && { beside }), ...(from && { from }) } : written;
       const result = text.layout(content, width, box);
       if (box && result.height > box.height + OVERFLOW) {
         overflowed.set(blockId, Math.max(overflowed.get(blockId) ?? 0, result.height - box.height));
@@ -882,10 +888,19 @@ export async function layoutDocument(
           { min: 0, max: 0 },
         );
       },
-      layoutChildren: (blocks, width, height, beside) =>
+      layoutChildren: (blocks, width, height, beside, from) =>
         blocks.map((child) => {
-          if (beside) besides.set(child.id, beside);
-          return layoutBlock(child, width, height);
+          if (beside) {
+            besides.set(child.id, beside);
+            besideByParent.add(child.id);
+          } else if (besideByParent.delete(child.id)) besides.delete(child.id);
+          if (!from) return layoutBlock(child, width, height);
+          flows.set(child.id, from);
+          try {
+            return layoutBlock(child, width, height);
+          } finally {
+            flows.delete(child.id);
+          }
         }),
       split: (box, at) => splitBox(box, at),
       ...(pageRoom !== undefined && { pageRoom }),
