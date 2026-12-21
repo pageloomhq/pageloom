@@ -1615,5 +1615,15 @@
   "embed.noToken": "Este editor precisa de um link de incorporação da página que o abriu.",
   "embed.wrongPage": "Este editor só pode abrir dentro da página para a qual foi criado.",
   "embed.expired": "Este link de edição expirou. Recarregue a página para obter um novo.",
-  "embed.poweredBy": "Feito com Pageloom"
+  "embed.poweredBy": "Feito com Pageloom",
+  "onboarding.title": "Até o seu primeiro PDF",
+  "onboarding.left": "{count, plural, one {Falta # passo} other {Faltam # passos}}, cerca de dez minutos no total.",
+  "onboarding.hide": "Ocultar a lista",
+  "onboarding.done": "Feito:",
+  "onboarding.todo": "A fazer:",
+  "onboarding.template": "Crie um modelo: escolha Novo modelo e comece de um modelo pronto.",
+  "onboarding.publish": "Adicione dados de exemplo e publique uma versão",
+  "onboarding.deploy": "Implante em produção",
+  "onboarding.key": "Crie uma chave de API de teste (grátis, as páginas saem marcadas TEST)",
+  "onboarding.pdf": "Faça seu primeiro PDF no Playground da API ou com Preencher"
 }

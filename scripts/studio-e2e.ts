@@ -220,6 +220,15 @@ try {
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.waitForURL('**/w/*/templates');
     await expectVisible(page, 'No templates yet');
+    // The first-run checklist (6.4): every step to do; hiding it lasts.
+    const onboarding = page.getByTestId('onboarding');
+    await onboarding.getByText('5 steps left, about ten minutes in all.').waitFor();
+    await onboarding.getByRole('button', { name: 'Hide the checklist' }).click();
+    await onboarding.waitFor({ state: 'detached' });
+    await page.reload();
+    await expectVisible(page, 'No templates yet');
+    await page.waitForLoadState('networkidle');
+    if (await page.getByTestId('onboarding').count()) throw new Error('the checklist came back');
   });
 
   await journey(

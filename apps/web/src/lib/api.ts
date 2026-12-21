@@ -654,6 +654,7 @@ export interface AbuseReport {
 
 export const credits = {
   get: (workspaceId: string) => api<Credits>(`${ws(workspaceId)}/credits`),
+  usage: (workspaceId: string) => api<{ pages: number }[]>(`${ws(workspaceId)}/usage`),
 };
 
 export interface ArchivedDocument {

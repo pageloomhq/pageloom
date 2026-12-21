@@ -26,6 +26,7 @@ import { ApiError, type TemplateSummary, templates } from '../lib/api';
 import { folderTree, parseTags, timeAgo } from '../lib/format';
 
 const StarterGallery = lazy(() => import('./starter-gallery'));
+const Onboarding = lazy(() => import('./onboarding'));
 
 /** Name, folder and tags of a new template or one being changed. */
 function TemplateForm({
@@ -409,6 +410,11 @@ export function TemplatesPage() {
           </Button>
           <NewTemplateDialog workspaceId={workspaceId} folder={search.folder ?? ''} />
         </div>
+        {all.data && (
+          <Suspense fallback={null}>
+            <Onboarding workspaceId={workspaceId} templates={all.data} />
+          </Suspense>
+        )}
         {filtered.isError ? (
           <Alert variant="danger">
             {t('templates.loadFailed', 'The templates could not be loaded: {message}', {
