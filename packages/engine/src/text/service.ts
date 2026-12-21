@@ -17,6 +17,8 @@ import type { LoadedFont } from './shape';
 const OVERHANG = 1 / 32;
 /** The most lines that stand beside a picture: each more is one more pass over the text. */
 const MOST_BESIDE = 200;
+/** No lines narrowed. */
+const NONE: { from: number; lines: number } = { from: 0, lines: 0 };
 
 /** Where a paragraph's lines start and end within its box, from its start side (adr/0021). */
 function indents({ indent = {} }: ResolvedStyle) {
@@ -107,8 +109,8 @@ export function createTextService(
   /** The math font, for text with formulas in it (adr/0117). */
   math?: () => MathFont,
 ): TextService {
-  /** `besideLines` lines are narrower for what stands beside the text (adr/0219). */
-  const prepare = ({ runs, style, beside: by }: TextContent, scale = 1, besideLines = 0) => {
+  /** The lines of `narrowed` are narrower for what stands beside the text (adr/0219). */
+  const prepare = ({ runs, style, beside: by }: TextContent, scale = 1, narrowed = NONE) => {
     const cap = dropCapOf(runs, style);
     if (cap && by) throw new TextError('a paragraph with a drop cap cannot wrap beside a picture');
     const written: Held[] = cap ? cap.runs : runs.filter((run) => run.text !== '');
@@ -185,7 +187,10 @@ export function createTextService(
     const drop = cap && dropCapSet(cap, style, fonts, scale, direction);
     const paragraph = createParagraph(text, {
       ...(drop && { hang: { lines: drop.lines, width: drop.width + drop.gap } }),
-      ...(by && besideLines > 0 && { hang: { lines: besideLines, width: by.width } }),
+      ...(by &&
+        narrowed.lines > 0 && {
+          hang: { from: narrowed.from, lines: narrowed.lines, width: by.width },
+        }),
       fonts,
       size,
       direction,
@@ -258,7 +263,9 @@ export function createTextService(
       const { minSize } = box ?? {};
       const scale = box && minSize !== undefined ? fitted(content, width, { ...box, minSize }) : 1;
       const { beside: by } = content;
-      if (by && box) throw new TextError('text in a box of its own cannot wrap beside a picture');
+      if (by && box && (box.minSize !== undefined || (box.valign ?? 'top') !== 'top')) {
+        throw new TextError('text that shrinks or is not at the top of its box cannot wrap');
+      }
       let prepared = prepare(content, scale);
       const { own, direction, indent, drop } = prepared;
       const inner = width - indent.start - indent.end;
@@ -273,17 +280,27 @@ export function createTextService(
         throw new TextError('a word is wider than the space for it');
       }
       const { lineHeight, align, spaceBefore = 0, spaceAfter = 0 } = content.style;
-      // Lines beside the picture are narrower, which can make more of them: more are narrowed until
-      // every line whose top is beside it is (adr/0219).
-      let besideLines = 0;
+      // Lines beside the picture are narrower, which can make more of them and move them down: the
+      // narrowed lines grow to take in every line that reaches into its band (adr/0219, adr/0220).
+      let narrowed = NONE;
       for (let pass = 0; by && pass < MOST_BESIDE; pass += 1) {
-        const tops = prepared.paragraph
-          .spans(inner)
-          .map((line) => spaceBefore + line.y * lineHeight);
-        const count = tops.filter((top) => top < by.height - ROUNDING).length;
-        if (count <= besideLines) break;
-        besideLines = count;
-        prepared = prepare(content, scale, besideLines);
+        const top = by.top ?? 0;
+        const bottom = top + by.height;
+        const reaching = prepared.paragraph.spans(inner).flatMap((line, i) => {
+          const from = spaceBefore + line.y * lineHeight;
+          const to = from + line.height * lineHeight;
+          return from < bottom - ROUNDING && to > top + ROUNDING ? [i] : [];
+        });
+        if (reaching.length === 0) break;
+        const end = narrowed.from + narrowed.lines;
+        const from =
+          narrowed.lines > 0
+            ? Math.min(narrowed.from, reaching[0] as number)
+            : (reaching[0] as number);
+        const last = Math.max(narrowed.lines > 0 ? end : 0, (reaching.at(-1) as number) + 1);
+        if (from === narrowed.from && last - from === narrowed.lines) break;
+        narrowed = { from, lines: last - from };
+        prepared = prepare(content, scale, narrowed);
       }
       const { paragraph } = prepared;
       const rtl = direction === 'rtl';
@@ -298,17 +315,17 @@ export function createTextService(
       const down = box ? verticalOffset(box, total) : 0;
       // The first lines are narrower beside a drop cap, at the start side, or beside a picture.
       const narrow = drop
-        ? { lines: drop.lines, width: hung, shift: !rtl }
+        ? { from: 0, lines: drop.lines, width: hung, shift: !rtl }
         : by
-          ? { lines: besideLines, width: by.width, shift: by.side === 'left' }
-          : { lines: 0, width: 0, shift: false };
+          ? { ...narrowed, width: by.width, shift: by.side === 'left' }
+          : { ...NONE, width: 0, shift: false };
       const lines = paragraph.spans(inner).map((line, i): LineBox => {
         const height = line.height * lineHeight;
         // Extra line height is shared above and below the text.
         const baseline = line.baseline + (height - line.height) / 2;
         // The first line's indent is on the start side.
         const first = i === 0 ? indent.first : 0;
-        const beside = i < narrow.lines ? narrow.width : 0;
+        const beside = i >= narrow.from && i < narrow.from + narrow.lines ? narrow.width : 0;
         const left = (rtl ? indent.end : indent.start + first) + (narrow.shift ? beside : 0);
         const x = left + (inner - first - beside - line.width) * share;
         const at = { x, y: baseline, color: own.color };

@@ -136,4 +136,31 @@ describe('text wrap', () => {
     const group = doc.pages[at]?.content.find(({ box }) => box.id === 'img.wrap')?.box;
     expect(group?.children.map((child) => child.source.blockId)).toEqual(['img', 'p']);
   });
+
+  test('text in a canvas frame wraps around an item marked to wrap, above, beside and below', async () => {
+    const rect = {
+      id: 'r',
+      t: 'shape',
+      kind: 'rect',
+      fill: { kind: 'solid', color: '#cccccc' },
+    } as never as Block;
+    const canvas = {
+      id: 'c',
+      t: 'canvas',
+      height: 300,
+      children: [
+        { frame: { x: 0, y: 40, w: 100, h: 60 }, block: rect, textWrap: {} },
+        { frame: { x: 0, y: 0, w: 360, h: 280 }, block: para('p') },
+      ],
+    } as never as Block;
+    const found = lines(await render([canvas]));
+    // The band is 8 points around the rectangle: from 32 to 108 below the canvas top.
+    const inBand = (y: number) => y - MARGIN > 32 + 4 && y - MARGIN < 108;
+    const beside = found.filter(([y]) => inBand(y));
+    const outside = found.filter(([y]) => y - MARGIN < 28 || y - MARGIN > 108 + 16);
+    expect(beside.length).toBeGreaterThanOrEqual(3);
+    expect(outside.length).toBeGreaterThanOrEqual(3);
+    for (const [, { left }] of beside) expect(left).toBeGreaterThanOrEqual(MARGIN + 108 - 0.5);
+    for (const [, { left }] of outside) expect(left).toBeCloseTo(MARGIN, 0);
+  });
 });

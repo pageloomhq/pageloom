@@ -1659,5 +1659,6 @@
   "ed.images.noWrap": "Sem contorno",
   "ed.images.wrapLeft": "Imagem à esquerda",
   "ed.images.wrapRight": "Imagem à direita",
-  "ed.images.wrapHelp": "Os parágrafos seguintes contornam a imagem e ficam na mesma página."
+  "ed.images.wrapHelp": "Os parágrafos seguintes contornam a imagem e ficam na mesma página.",
+  "ed.designTools.wrapTextAround": "Contornar o texto de outros quadros em volta dele"
 }

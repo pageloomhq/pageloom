@@ -882,8 +882,11 @@ export async function layoutDocument(
           { min: 0, max: 0 },
         );
       },
-      layoutChildren: (blocks, width, height) =>
-        blocks.map((child) => layoutBlock(child, width, height)),
+      layoutChildren: (blocks, width, height, beside) =>
+        blocks.map((child) => {
+          if (beside) besides.set(child.id, beside);
+          return layoutBlock(child, width, height);
+        }),
       split: (box, at) => splitBox(box, at),
       ...(pageRoom !== undefined && { pageRoom }),
       ...(frameHeight !== undefined && { frameHeight }),
