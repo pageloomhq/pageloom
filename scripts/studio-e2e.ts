@@ -4280,6 +4280,48 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     await page.waitForURL('**/w/*/templates');
   });
 
+  await journey('underlines a misspelt word and replaces it with a suggestion', page, async () => {
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+    const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+    const templateId = await page.evaluate(async (w) => {
+      const json = { 'content-type': 'application/json' };
+      const made = await fetch(`/v1/workspaces/${w}/templates`, {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ name: 'Spelling' }),
+      });
+      const detail = (await made.json()) as {
+        id: string;
+        draftRevision: number;
+        draft: { sections: { body: unknown[] }[] };
+      };
+      const draft = detail.draft;
+      (draft.sections[0] as { body: unknown[] }).body = [
+        { id: 'sp1', t: 'paragraph', runs: [{ r: 'text', text: 'Teh invoice is ready' }] },
+      ];
+      await fetch(`/v1/workspaces/${w}/templates/${detail.id}/draft`, {
+        method: 'PUT',
+        headers: json,
+        body: JSON.stringify({ template: draft, revision: detail.draftRevision }),
+      });
+      return detail.id;
+    }, workspaceId);
+    await page.goto(`${origin}/w/${workspaceId}/templates/${templateId}/edit`);
+    await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+    const mark = page.getByTestId('spell-mark');
+    await mark.first().waitFor({ timeout: 20_000 });
+    if ((await mark.count()) !== 1) throw new Error(`${await mark.count()} words underlined`);
+    const box = await mark.first().boundingBox();
+    if (!box) throw new Error('no mark box');
+    await page.mouse.click(box.x + box.width / 2, box.y - 4);
+    const bar = page.getByTestId('spell-bar');
+    await bar.getByRole('button', { name: 'The', exact: true }).click();
+    await mark.first().waitFor({ state: 'detached' });
+    await page.goto(origin);
+    await page.waitForURL('**/w/*/templates');
+  });
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

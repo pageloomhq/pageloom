@@ -1680,5 +1680,12 @@
   "ed.images.wrapHelp": "Os parágrafos seguintes contornam a imagem e ficam na mesma página.",
   "ed.editor.editingNow": "{count} pessoas editando",
   "ed.editor.you": "Você",
-  "ed.designTools.wrapTextAround": "Contornar o texto de outros quadros em volta dele"
+  "ed.designTools.wrapTextAround": "Contornar o texto de outros quadros em volta dele",
+  "ed.spell.replaced": "Substituído por {word}.",
+  "ed.spell.suggestionsFor": "Ortografia de “{word}”",
+  "ed.spell.noSuggestions": "Sem sugestões",
+  "ed.spell.addToDictionary": "Adicionar ao dicionário",
+  "ed.spell.ignore": "Ignorar",
+  "ed.spell.toggle": "Verificação ortográfica",
+  "ed.spell.unavailable": "Ainda não há dicionário ortográfico para o idioma deste modelo"
 }

@@ -30,6 +30,7 @@ import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
 import { enterRunningHere, leaveRunning, useRunning } from '../editor/running';
 import { RunningBar } from '../editor/running-bar';
+import { SpellBar, SpellToggle } from '../editor/spell-bar';
 import { type Mode, useEditor } from '../editor/store';
 import { getEngine } from '../engine/shared';
 
@@ -360,6 +361,7 @@ function Toolbar({
       <span className="flex-1" />
       <ModeSwitch mode={mode} setMode={setMode} />
       <span className="flex-1" />
+      <SpellToggle />
       <WordCount />
       <Button
         variant="ghost"
@@ -534,6 +536,7 @@ export function TemplateEditor({
           aria-label={t('ed.editor.pages', 'Pages')}
         >
           <FindBar />
+          <SpellBar />
           <Pages layout={layout} error={error} />
         </main>
         <RightPanel

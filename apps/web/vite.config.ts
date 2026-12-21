@@ -1,7 +1,8 @@
 // The studio's build (build item 4.1). The engine runs in a module worker; HarfBuzz finds its WebAssembly
 // beside itself, so it is left out of dependency pre-bundling. Fonts come from assets/fonts.
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
@@ -31,8 +32,46 @@ function studioFonts(): Plugin {
   };
 }
 
+/** Spell check dictionaries by language (adr/0197), served at /dictionaries/<lang>.{aff,dic,license}. */
+const DICTIONARIES: Record<string, string> = {
+  en: 'dictionary-en',
+  'en-GB': 'dictionary-en-gb',
+  pt: 'dictionary-pt',
+};
+
+function studioDictionaries(): Plugin {
+  const require = createRequire(import.meta.url);
+  const files = Object.entries(DICTIONARIES).flatMap(([language, name]) => {
+    const folder = dirname(require.resolve(name));
+    return [
+      ['aff', 'index.aff'],
+      ['dic', 'index.dic'],
+      ['license', 'license'],
+    ].map(([kind, file]) => ({
+      url: `dictionaries/${language}.${kind}`,
+      path: join(folder, file as string),
+    }));
+  });
+  return {
+    name: 'pageloom-studio-dictionaries',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const file = files.find((f) => request.url === `/${f.url}`);
+        if (!file) return next();
+        response.setHeader('content-type', 'text/plain; charset=utf-8');
+        response.end(readFileSync(file.path));
+      });
+    },
+    generateBundle() {
+      for (const file of files) {
+        this.emitFile({ type: 'asset', fileName: file.url, source: readFileSync(file.path) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), studioFonts()],
+  plugins: [react(), tailwindcss(), studioFonts(), studioDictionaries()],
   define: {
     __RELEASE__: JSON.stringify(process.env.PAGELOOM_RELEASE ?? 'dev'),
   },
