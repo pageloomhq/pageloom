@@ -1,3 +1,4 @@
+import type { Format } from '@pageloom/core';
 import {
   type Color,
   type GlyphRun,
@@ -33,10 +34,10 @@ export const PALETTE = [
 ];
 export const INK: Paint = { kind: 'solid', color: [0.25, 0.25, 0.25] };
 export const GRID: Paint = { kind: 'solid', color: [0.85, 0.85, 0.85] };
-/** The text at a field of an item, or nothing when the item has none. */
-export function textAt(reader: ValueReader, path: string): string {
+/** The text at a field of an item, in a format if one is given, or nothing when it has none. */
+export function textAt(reader: ValueReader, path: string, format?: Format): string {
   try {
-    return reader.text(path);
+    return reader.text(path, format);
   } catch (error) {
     if (error instanceof RenderError && error.errors[0]?.code === 'data.required') return '';
     throw error;

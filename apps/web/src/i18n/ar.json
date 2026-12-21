@@ -1854,5 +1854,13 @@
   "ed.pdf.pdfFile": "ملف PDF",
   "ed.pdf.title": "العنوان",
   "ed.pdf.accessible": "ملف PDF سهل الوصول (PDF/UA)",
-  "ed.field.kindRadio": "أزرار اختيار"
+  "ed.field.kindRadio": "أزرار اختيار",
+  "ed.chart.stacked": "تكديس أعمدة كل عنصر",
+  "ed.chart.axisFormat": "الأرقام على المحور",
+  "ed.chart.axisPlain": "كما هي",
+  "ed.chart.axisNumber": "رقم",
+  "ed.chart.axisInteger": "عدد صحيح",
+  "ed.chart.axisPercent": "نسبة مئوية (0.25 تعني 25%)",
+  "ed.chart.axisCurrency": "مبلغ مالي",
+  "ed.chart.currencyCode": "رمز العملة"
 }

@@ -90,3 +90,58 @@ describe('chart (adr/0178)', () => {
     expect(axisText(1 / 3)).toBe('0.33');
   });
 });
+
+describe('stacked bars and axis formats (adr/0232)', () => {
+  test('stacked bars stand on each other, negatives below zero, and the axis reaches the sums', async () => {
+    const result = await render(
+      [chart('bar', { label: 'month', values: ['north', 'south'], stacked: true, legend: false })],
+      { sales },
+    );
+    const bars = pathsOf(result.displayLists).filter((p) => p.fill);
+    // One bar per value: Feb's two parts share a left edge, one on top of the other.
+    expect(bars).toHaveLength(6);
+    const box = (i: number) => {
+      const [m, , l] = bars[i]?.path.segments ?? [];
+      return { x: m?.[1] as number, top: m?.[2] as number, bottom: l?.[2] as number };
+    };
+    const [febNorth, febSouth] = [box(2), box(3)];
+    expect(febSouth.x).toBeCloseTo(febNorth.x, 6);
+    expect(febSouth.bottom).toBeCloseTo(febNorth.top, 6);
+    // Feb's stack is 37: the axis goes past it.
+    const text = runsOf(result).map((r) => r.text);
+    expect(text).toContain('40');
+  });
+
+  test('the axis shows its numbers in a format, and labels in theirs', async () => {
+    const result = await render(
+      [
+        chart('bar', {
+          label: 'day',
+          values: ['share'],
+          axisFormat: 'percent',
+          labelFormat: { type: 'date', dateStyle: 'medium' },
+        }),
+      ],
+      {
+        sales: [
+          { day: '2026-12-01', share: 0.25 },
+          { day: '2026-12-02', share: 0.5 },
+        ],
+      },
+    );
+    const text = runsOf(result).map((r) => r.text);
+    expect(text).toEqual(expect.arrayContaining(['0%', '40%', 'Dec 1, 2026']));
+  });
+
+  test('refuses stacking other kinds and formats an axis cannot show', async () => {
+    await expect(render([chart('line', { stacked: true })], { sales })).rejects.toThrow(
+      'Only bar charts stack.',
+    );
+    await expect(render([chart('bar', { axisFormat: 'date' })], { sales })).rejects.toThrow(
+      'number, integer, currency or percent.',
+    );
+    await expect(
+      render([chart('bar', { axisFormat: { type: 'currency' } })], { sales }),
+    ).rejects.toThrow('currency code');
+  });
+});

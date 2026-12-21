@@ -1,7 +1,7 @@
 // Properties of a chart (adr/0178): its kind, the list it draws and the fields of each item, a title
 // and what a screen reader says of it.
 import { type Block, type JsonObject, updateBlock } from '@pageloom/core';
-import { Input, Label, NativeSelect } from '@pageloom/ui';
+import { Checkbox, Input, Label, NativeSelect } from '@pageloom/ui';
 import { useId } from 'react';
 import { t } from '../i18n';
 import { useEditor } from './store';
@@ -104,8 +104,95 @@ export function ChartProperties({ block }: { block: ChartBlock }) {
           }}
         />
       </div>
+      {block.kind === 'bar' && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={`${id}-stacked`}
+            checked={props.stacked === true}
+            onCheckedChange={(on) => setProp('stacked', on === true ? true : undefined)}
+          />
+          <Label htmlFor={`${id}-stacked`} className="font-normal">
+            {t('ed.chart.stacked', 'Stack the bars of each item')}
+          </Label>
+        </div>
+      )}
+      {(block.kind === 'bar' || block.kind === 'line') && (
+        <AxisFormat
+          id={`${id}-axis`}
+          value={props.axisFormat}
+          onChange={(format) => setProp('axisFormat', format)}
+        />
+      )}
       {textProp('title', t('ed.chart.title', 'Title'))}
       {textProp('alt', t('ed.chart.alt', 'Description for screen readers'))}
+    </div>
+  );
+}
+
+type AxisValue = JsonObject[string] | undefined;
+
+/** The value axis's format (adr/0232): plain, number, integer, percent, or currency with a code. */
+function AxisFormat({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: AxisValue;
+  onChange: (format: AxisValue) => void;
+}) {
+  const type =
+    typeof value === 'string'
+      ? value
+      : value && typeof value === 'object' && !Array.isArray(value)
+        ? String(value.type)
+        : 'plain';
+  const currency =
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    typeof value.currency === 'string'
+      ? value.currency
+      : 'EUR';
+  return (
+    <div className="grid gap-1">
+      <Label htmlFor={id}>{t('ed.chart.axisFormat', 'Numbers on the axis')}</Label>
+      <div className="flex gap-2">
+        <NativeSelect
+          id={id}
+          value={type}
+          onChange={(event) => {
+            const next = event.target.value;
+            if (next === 'plain') onChange(undefined);
+            else if (next === 'currency') onChange({ type: 'currency', currency });
+            else onChange(next);
+          }}
+        >
+          <option value="plain">{t('ed.chart.axisPlain', 'As they are')}</option>
+          <option value="number">{t('ed.chart.axisNumber', 'Number')}</option>
+          <option value="integer">{t('ed.chart.axisInteger', 'Whole number')}</option>
+          <option value="percent">{t('ed.chart.axisPercent', 'Percent (0.25 is 25%)')}</option>
+          <option value="currency">{t('ed.chart.axisCurrency', 'Money')}</option>
+        </NativeSelect>
+        {type === 'currency' && (
+          <Input
+            aria-label={t('ed.chart.currencyCode', 'Currency code')}
+            className="w-20"
+            maxLength={3}
+            defaultValue={currency}
+            onBlur={(event) => {
+              const code = event.target.value.trim().toUpperCase();
+              if (
+                code.length === 3 &&
+                [...code].every((c) => c >= 'A' && c <= 'Z') &&
+                code !== currency
+              ) {
+                onChange({ type: 'currency', currency: code });
+              }
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }

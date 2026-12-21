@@ -20,6 +20,9 @@ the template's fonts.
 | `alt` | kind and title | What a screen reader says (the chart is a `Figure`) |
 | `legend` | pie, or 2+ series | Swatches and names under the chart |
 | `min`, `max` | from the data and 0 | Ends of the value axis |
+| `stacked` | false | Bar charts: each item's bars on top of each other, negatives below zero (adr/0232) |
+| `axisFormat` | plain | Value axis numbers: `number`, `integer`, `percent` (0.25 is 25%) or `{ "type": "currency", "currency": "EUR" }` |
+| `labelFormat` | none | Each item's label through a format, such as `{ "type": "date", "dateStyle": "medium" }` |
 
 - At most 1,000 items. A missing value leaves a gap; a pie refuses negative values.
 - A missing list draws an empty chart, so a chart just added in the studio shows.
