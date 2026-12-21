@@ -35,6 +35,22 @@ function flowIssues(block: CanvasBlock, path: string) {
   });
 }
 
+/** Vertical text (adr/0227) holds a paragraph or heading, and is not part of linked frames. */
+function verticalIssues(block: CanvasBlock, path: string) {
+  const targets = new Set(block.children.flatMap((item) => item.flowInto ?? []));
+  return block.children.flatMap((item, i) => {
+    if (item.writingMode === undefined) return [];
+    const at = `${path}.children[${i}].writingMode`;
+    if (item.block.t !== 'paragraph' && item.block.t !== 'heading') {
+      return [issue('render.unsupported', at, 'Only a paragraph or heading is set vertically.')];
+    }
+    if (item.flowInto !== undefined || targets.has(item.block.id)) {
+      return [issue('render.unsupported', at, 'Vertical text does not continue in other frames.')];
+    }
+    return [];
+  });
+}
+
 export const canvas: BlockPlugin<CanvasBlock> = {
   apiVersion: 1,
   holdsChildren: 'items',
@@ -46,6 +62,7 @@ export const canvas: BlockPlugin<CanvasBlock> = {
   validate: (block, { path }) => [
     ...unsupported(block, ['style', 'styleWhen'], path),
     ...flowIssues(block, path),
+    ...verticalIssues(block, path),
   ],
   dataPaths: () => [],
   measure({ children }) {

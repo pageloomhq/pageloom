@@ -1846,5 +1846,6 @@
   "ed.popups.rubyText": "ऊपर का टेक्स्ट",
   "ed.popups.rubyHint": "टेक्स्ट के ऊपर छोटे अक्षरों में उच्चारण या टिप्पणी",
   "ed.popups.removeRuby": "रूबी हटाएँ",
-  "ed.formatBar.ruby": "रूबी (टेक्स्ट के ऊपर उच्चारण)"
+  "ed.formatBar.ruby": "रूबी (टेक्स्ट के ऊपर उच्चारण)",
+  "ed.designTools.verticalText": "खड़ा टेक्स्ट (दाईं ओर से कॉलम)"
 }

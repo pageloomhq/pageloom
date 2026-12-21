@@ -143,6 +143,11 @@ export type CanvasItem = {
    * that its frame cannot hold continues there. That item holds an empty paragraph (adr/0225).
    */
   flowInto?: string;
+  /**
+   * Vertical text (adr/0227): the item's paragraph or heading is set in columns read top to
+   * bottom, right to left. Han, kana and Hangul stand upright; other text is turned on its side.
+   */
+  writingMode?: 'vertical-rl';
   /** The studio does not move, resize or select it on the page; output ignores it (adr/0156). */
   locked?: boolean;
 };

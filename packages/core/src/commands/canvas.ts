@@ -29,6 +29,8 @@ export type CanvasItemSettings = {
   textWrap?: boolean;
   /** The block ID of the item its text continues in; `null` ends the chain there (adr/0225). */
   flowInto?: string | null;
+  /** Vertical text in the item's frame (adr/0227); `false` sets it across again. */
+  vertical?: boolean;
 };
 
 /** Sets an item's push-down, lock, text wrap and linked frame; `false` or `null` removes them. */
@@ -58,6 +60,23 @@ export function setCanvasItem(
       if (args.textWrap) next.textWrap = next.textWrap ?? {};
       else delete next.textWrap;
     }
+    if (args.vertical !== undefined) {
+      if (args.vertical) {
+        const t = next.block.t;
+        if (list.at(-1) === 'underlay' || list.at(-1) === 'overlay') {
+          throw new CommandError('command.invalid_value', { vertical: true });
+        }
+        if (t !== 'paragraph' && t !== 'heading') {
+          throw new CommandError('command.invalid_value', { vertical: true, block: t });
+        }
+        // Vertical text does not take part in linked frames.
+        const items = getAt(template, list) as CanvasItem[];
+        if (next.flowInto !== undefined || items.some((i) => i.flowInto === next.block.id)) {
+          throw new CommandError('command.invalid_value', { vertical: true, linked: true });
+        }
+        next.writingMode = 'vertical-rl';
+      } else delete next.writingMode;
+    }
     if (args.flowInto !== undefined) {
       if (args.flowInto === null) delete next.flowInto;
       else {
@@ -83,6 +102,7 @@ function checkFlow(items: CanvasItem[], index: number, into: string, area: unkno
   if (typeof into !== 'string' || area === 'underlay' || area === 'overlay') refuse();
   if (self.block.t !== 'paragraph' && self.block.t !== 'heading') refuse();
   if (!target || target === self) refuse();
+  if (self.writingMode !== undefined || (target as CanvasItem).writingMode !== undefined) refuse();
   const block = (target as CanvasItem).block;
   if (block.t !== 'paragraph' || (block.runs ?? []).length > 0) refuse();
   if (items.some((item, i) => i !== index && item.flowInto === into)) refuse();

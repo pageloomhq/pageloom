@@ -64,3 +64,18 @@ In template JSON, the canvas item takes `flowInto`, the ID of the next frame's b
 - Only a paragraph or heading continues, and only in a frame holding an empty paragraph. Two frames
   cannot continue in the same one, and a chain cannot come back round.
 - Word export keeps the whole paragraph in the first frame.
+
+## Vertical text
+
+On a canvas, a frame holding a paragraph or heading can be set vertically: columns read top to
+bottom, starting at the right. Select the frame and tick **Vertical text (columns from the right)**.
+In template JSON, the item takes `writingMode`:
+
+```json
+{ "frame": { "x": 300, "y": 40, "w": 160, "h": 400 }, "block": { "id": "poem", "t": "paragraph", "runs": [{ "r": "text", "text": "吾輩は猫である。" }] }, "writingMode": "vertical-rl" }
+```
+
+- Han, kana and Hangul stand upright; Latin words and digits lie on their side. Brackets and the
+  long vowel mark turn with the column, and the comma and full stop sit in the upper right.
+- The text must fit in the frame: more columns than the frame is wide is an error.
+- A vertical frame does not take part in linked frames.

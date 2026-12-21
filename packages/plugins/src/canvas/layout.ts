@@ -2,6 +2,7 @@
 import type { BuiltInBlock } from '@pageloom/core';
 import { type LayoutBox, type LayoutContext, renderError, type TextBeside } from '@pageloom/engine';
 import { pushes } from './push';
+import { turned } from './vertical';
 
 export type CanvasBlock = Extract<BuiltInBlock, { t: 'canvas' }>;
 
@@ -13,6 +14,16 @@ const SLACK = 0.01;
  * a shape, as a line across has none.
  */
 function reach(box: LayoutBox, top: number): number {
+  if (box.rotation) {
+    // A turned box, such as vertical text (adr/0227): the lowest of its turned corners.
+    const { degrees, centre } = box.rotation;
+    const angle = (degrees * Math.PI) / 180;
+    const corners = [0, box.width].flatMap((x) => [0, box.height].map((y) => [x, y] as const));
+    const lowest = corners.map(
+      ([x, y]) => centre.y + (x - centre.x) * Math.sin(angle) + (y - centre.y) * Math.cos(angle),
+    );
+    return top + Math.max(...lowest);
+  }
   const own = box.height > 0 || box.type === 'shape' ? top + box.height : Number.NEGATIVE_INFINITY;
   return box.children.reduce((most, child) => Math.max(most, reach(child, top + child.y)), own);
 }
@@ -129,6 +140,16 @@ export function layout(block: CanvasBlock, ctx: LayoutContext, width: number): L
   const flowed = chains(block.children, ctx);
   const made = block.children.map((item) => {
     const { frame, block: held, pushDown } = item;
+    if (item.writingMode === 'vertical-rl') {
+      // Set across at the frame's height, then turned into it (adr/0227); it never grows.
+      const [across] = ctx.layoutChildren([held], frame.h, frame.w);
+      const box = across as LayoutBox;
+      if (box.height > frame.w + SLACK) {
+        const detail = 'The vertical text needs more columns than its frame is wide.';
+        throw renderError('render.block_too_tall', held.id, detail);
+      }
+      return { frame, pushDown: false, growth: 0, box: turned(box, frame) };
+    }
     const beside = besideOf(item, block.children);
     const content =
       flowed.get(held.id) ?? (ctx.layoutChildren([held], frame.w, frame.h, beside)[0] as LayoutBox);
