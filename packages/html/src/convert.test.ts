@@ -802,3 +802,23 @@ describe('QR codes and barcodes', () => {
     expect(JSON.stringify(template)).not.toContain('"qr"');
   });
 });
+
+describe('ruby (adr/0226)', () => {
+  test('each rt puts its text over the base before it; rp is left out', () => {
+    const { template } = htmlToTemplate(
+      page('<p>Visit <ruby>東<rp>(</rp><rt>とう</rt><rp>)</rp>京<rt>きょう</rt></ruby> soon</p>'),
+    );
+    expect(validateTemplate(template).ok).toBe(true);
+    const runs = (template.sections[0]!.body[0] as Block & { runs: Run[] }).runs;
+    const rubies = runs.filter((run) => run.r === 'ruby');
+    expect(rubies.map((run) => [run.base, run.text])).toEqual([
+      ['東', 'とう'],
+      ['京', 'きょう'],
+    ]);
+    expect(text(runs)).toBe('Visit [ruby][ruby] soon');
+  });
+
+  test('a base with no annotation stays plain text', () => {
+    expect(text(first(page('<p><ruby>plain<rt></rt>tail</ruby></p>')).runs)).toBe('plaintail');
+  });
+});

@@ -49,6 +49,8 @@ export type Popup =
   | { kind: 'slash'; block: string; from: number }
   | { kind: 'field'; block: string; from: number; replace?: boolean }
   | { kind: 'link'; block: string; from: number; to: number; url: string }
+  /** Ruby over model offsets `from` to `to`; `text` is the annotation it has already (adr/0226). */
+  | { kind: 'ruby'; block: string; from: number; to: number; text: string }
   | { kind: 'formula'; block: string; at: number; latex: string; replace: boolean };
 
 export type Save =

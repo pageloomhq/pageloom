@@ -70,6 +70,11 @@ export interface TextContent {
      * size; it is never broken inside (adr/0117).
      */
     formula?: InlineFormula;
+    /**
+     * Ruby (adr/0226): this text set at half the run's size, centred above the run's text, which
+     * is never broken inside. The wider of the two sets the run's width.
+     */
+    ruby?: string;
   }[];
   /** The paragraph's settings. */
   style: ResolvedStyle;

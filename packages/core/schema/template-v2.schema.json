@@ -8999,6 +8999,36 @@
           "additionalProperties": false,
           "type": "object",
           "required": [
+            "r",
+            "base",
+            "text"
+          ],
+          "properties": {
+            "r": {
+              "const": "ruby",
+              "type": "string"
+            },
+            "base": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "text": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "marks": {
+              "$ref": "#/$defs/Marks",
+              "default": {}
+            }
+          }
+        },
+        {
+          "patternProperties": {
+            "^x-": {}
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
             "r"
           ],
           "properties": {

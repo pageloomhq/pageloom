@@ -157,6 +157,10 @@ export function createTextService(
         };
         return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
       }
+      if (run.ruby !== undefined) {
+        const inline = rubySet(run.text, run.ruby, run.style, scale);
+        return { end: text.length, fonts, size: drawn.size, color, letterSpacing: 0, inline };
+      }
       if (run.image) {
         // One character stands for the picture, which has no marks of its own.
         if (run.text !== '\uFFFC') throw new TextError('a picture stands for one character');
@@ -201,6 +205,45 @@ export function createTextService(
       ...language,
     });
     return { own, direction, paragraph, indent, drop };
+  };
+
+  /**
+   * Ruby (adr/0226): the base and the annotation, each set on one line of its own, the annotation
+   * at half the size. The run's characters share the wider one's width, as one unbreakable piece
+   * that reaches the annotation's height above the base's top.
+   */
+  const rubySet = (base: string, ruby: string, style: ResolvedStyle, scale: number) => {
+    if (base === '' || ruby === '') throw new TextError('ruby needs a base and an annotation');
+    const plain: ResolvedStyle = {
+      ...style,
+      lineHeight: 1,
+      align: 'start',
+      direction: 'auto',
+      letterSpacing: 0,
+      underline: false,
+      strike: false,
+    };
+    for (const key of ['spaceBefore', 'spaceAfter', 'indent', 'tabStops', 'dropCap'] as const) {
+      delete plain[key];
+    }
+    const small = { ...plain, size: plain.size / 2 };
+    const line = (text: string, own: ResolvedStyle) => {
+      const content: TextContent = { runs: [{ text, style: own }], style: own };
+      const width = service.measure(content).max;
+      const [set] = service.layout(content, width + 1).lines;
+      if (!set) throw new TextError('ruby needs a base and an annotation');
+      return { width, runs: set.runs, baseline: set.baseline, height: set.height };
+    };
+    const scaled = (own: ResolvedStyle) => ({ ...own, size: own.size * scale });
+    const under = line(base, scaled(plain));
+    const over = line(ruby, scaled(small));
+    const width = Math.max(under.width, over.width);
+    return {
+      // Each character of the base takes an equal share of the width.
+      width: width / base.length,
+      height: under.baseline + over.height,
+      ruby: { width, base: under, annotation: over },
+    };
   };
 
   /** The large letter, set with the fonts of the first run, its top at the first line's capitals. */

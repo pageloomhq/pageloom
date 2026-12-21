@@ -23,8 +23,8 @@ const valid = (template: TemplateDocument): TemplateDocument => {
   return template;
 };
 
-const marked = (run: Run): run is Extract<Run, { r: 'text' | 'field' }> =>
-  run.r === 'text' || run.r === 'field';
+const marked = (run: Run): run is Extract<Run, { r: 'text' | 'field' | 'ruby' }> =>
+  run.r === 'text' || run.r === 'field' || run.r === 'ruby';
 
 /**
  * The marks every text and field run between two offsets shares, with the same value. A mark that

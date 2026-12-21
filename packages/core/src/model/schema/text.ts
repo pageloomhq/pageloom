@@ -155,5 +155,9 @@ export const run = union(
     { r: literal('image'), source: imageSource, height: positivePt },
     {},
   ),
+  object<Extract<Run, { r: 'ruby' }>>()(
+    { r: literal('ruby'), base: nonEmpty, text: nonEmpty },
+    { marks: withDefault(marksRef, {}) },
+  ),
   object<Extract<Run, { r: 'break' }>>()({ r: literal('break') }, {}),
 );

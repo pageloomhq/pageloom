@@ -39,6 +39,8 @@ export function segments(runs: readonly Run[]): Segment[] | null {
     else if (run.r === 'now') length = fieldLabel('now').length;
     else if (pageAtomLabel(run)) length = (pageAtomLabel(run) as string).length;
     else if (run.r === 'break' || run.r === 'formula' || run.r === 'image') length = 1;
+    // Ruby shows as laid out, its base's characters moving as one (adr/0226).
+    else if (run.r === 'ruby') length = run.base.length;
     else return null;
     const modelLength = run.r === 'text' ? run.text.length : 1;
     out.push({
@@ -95,6 +97,7 @@ export function shownText(runs: readonly Run[]): string {
       const atom = pageAtomLabel(run);
       if (atom) return atom;
       if (run.r === 'break') return '\n';
+      if (run.r === 'ruby') return run.base;
       return '\uFFFC';
     })
     .join('');

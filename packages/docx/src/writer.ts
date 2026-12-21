@@ -221,6 +221,9 @@ const NUMBER_SWITCH: Record<string, string> = {
   A: ' \\* ALPHABETIC',
 };
 
+/** A size in run properties, which ruby text replaces with its own. */
+const SIZE = /<w:sz w:val="\d+"\/><w:szCs w:val="\d+"\/>/;
+
 /** The runs of a paragraph, after the engine filled them. */
 export function runsXml(w: Writer, runs: readonly Run[], path: string): string {
   return runs
@@ -252,6 +255,20 @@ export function runsXml(w: Writer, runs: readonly Run[], path: string): string {
       }
       if (run.r === 'runningTitle') {
         return fieldXml(`STYLEREF "heading ${run.level}"`, '', '');
+      }
+      if (run.r === 'ruby') {
+        // Word's own ruby (adr/0226); sizes are half-points, the annotation at half the base.
+        const props = runProps(w.template, run.marks);
+        const base = halfPoints(run.marks?.size ?? 11);
+        const small = Math.max(2, Math.round(base / 2));
+        const lang = run.marks?.lang ?? 'ja-JP';
+        return (
+          `<w:r><w:ruby><w:rubyPr><w:rubyAlign w:val="center"/><w:hps w:val="${small}"/>` +
+          `<w:hpsRaise w:val="${base}"/><w:hpsBaseText w:val="${base}"/>` +
+          `<w:lid w:val="${esc(lang)}"/></w:rubyPr>` +
+          `<w:rt>${textXml(run.text, `${props.replace(SIZE, '')}<w:sz w:val="${small}"/>`)}</w:rt>` +
+          `<w:rubyBase>${textXml(run.base, props)}</w:rubyBase></w:ruby></w:r>`
+        );
       }
       if (run.r === 'formula') {
         w.warn(path, 'A formula is written as its LaTeX.');

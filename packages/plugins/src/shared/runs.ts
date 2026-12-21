@@ -11,7 +11,7 @@ import {
 /** The runs of a block that show something: the engine has already turned fields into text. */
 function shownRuns(runs: readonly Run[], path: string) {
   return runs.map((run) => {
-    if (run.r !== 'text' && run.r !== 'image' && run.r !== 'formula') {
+    if (run.r !== 'text' && run.r !== 'image' && run.r !== 'formula' && run.r !== 'ruby') {
       throw renderError('render.unsupported', path, `"${run.r}" runs.`);
     }
     return run;
@@ -78,6 +78,15 @@ export function textContent(
         return { text: '\uFFFC', style, image };
       }
       const marks = parted(run.marks);
+      if (run.r === 'ruby') {
+        // Its base is the run's text, so that search and copy find it (adr/0226).
+        return {
+          text: run.base,
+          style: marks.style ? resolveStyle(marks.style, style) : style,
+          ruby: run.text,
+          ...(marks.target && { link: marks.target }),
+        };
+      }
       return {
         text: run.text,
         style: marks.style ? resolveStyle(marks.style, style) : style,
@@ -98,6 +107,7 @@ export const textRequests = (runs: readonly Run[], path: string): ResourceReques
     if (run.r === 'image') return { kind: 'image', source: run.source };
     if (run.r === 'formula') return { kind: 'math' };
     const { style } = parted(run.marks);
-    return { kind: 'text', text: run.text, ...(style && { style }) };
+    const text = run.r === 'ruby' ? run.base + run.text : run.text;
+    return { kind: 'text', text, ...(style && { style }) };
   }),
 ];
