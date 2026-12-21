@@ -1,0 +1,13 @@
+{
+  "name": "@pageloom/pricing",
+  "description": "The price list and plan limits, shared by the API, the studio and the marketing site (adr/0211)",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --pass-with-no-tests"
+  }
+}

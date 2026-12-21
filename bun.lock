@@ -22,6 +22,7 @@
         "@pageloom/net": "workspace:*",
         "@pageloom/pdf": "workspace:*",
         "@pageloom/plugins": "workspace:*",
+        "@pageloom/pricing": "workspace:*",
         "@pageloom/print": "workspace:*",
         "@pageloom/print-fonts-noto": "workspace:*",
         "@pageloom/print-images": "workspace:*",
@@ -58,6 +59,19 @@
         "@pageloom/print": "workspace:*",
         "@pageloom/print-fonts-noto": "workspace:*",
         "@pageloom/print-preview": "workspace:*",
+      },
+    },
+    "apps/site": {
+      "name": "@pageloom/site",
+      "dependencies": {
+        "@pageloom/docs": "workspace:*",
+        "@pageloom/pricing": "workspace:*",
+        "@pageloom/templates": "workspace:*",
+      },
+      "devDependencies": {
+        "@pageloom/core": "workspace:*",
+        "@pageloom/engine": "workspace:*",
+        "@pageloom/worker": "workspace:*",
       },
     },
     "apps/web": {
@@ -197,6 +211,9 @@
         "fast-check": "4.10.2",
         "zxing-wasm": "3.1.7",
       },
+    },
+    "packages/pricing": {
+      "name": "@pageloom/pricing",
     },
     "packages/print": {
       "name": "@pageloom/print",
@@ -562,6 +579,8 @@
 
     "@pageloom/plugins": ["@pageloom/plugins@workspace:packages/plugins"],
 
+    "@pageloom/pricing": ["@pageloom/pricing@workspace:packages/pricing"],
+
     "@pageloom/print": ["@pageloom/print@workspace:packages/print"],
 
     "@pageloom/print-fonts-noto": ["@pageloom/print-fonts-noto@workspace:packages/print-fonts-noto"],
@@ -571,6 +590,8 @@
     "@pageloom/print-preview": ["@pageloom/print-preview@workspace:packages/print-preview"],
 
     "@pageloom/sdk": ["@pageloom/sdk@workspace:packages/sdk"],
+
+    "@pageloom/site": ["@pageloom/site@workspace:apps/site"],
 
     "@pageloom/templates": ["@pageloom/templates@workspace:packages/templates"],
 

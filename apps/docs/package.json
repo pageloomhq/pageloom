@@ -10,5 +10,10 @@
   },
   "dependencies": {
     "@pageloom/core": "workspace:*"
+  },
+  "exports": {
+    "./markdown": "./src/markdown.ts",
+    "./site": "./src/site.ts",
+    "./pages": "./src/pages.ts"
   }
 }

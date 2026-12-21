@@ -1,0 +1,21 @@
+{
+  "name": "@pageloom/site",
+  "description": "Marketing site: home, pricing, template gallery, comparisons, trust centre; static files (adr/0211)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@pageloom/docs": "workspace:*",
+    "@pageloom/pricing": "workspace:*",
+    "@pageloom/templates": "workspace:*"
+  },
+  "devDependencies": {
+    "@pageloom/core": "workspace:*",
+    "@pageloom/engine": "workspace:*",
+    "@pageloom/worker": "workspace:*"
+  }
+}
