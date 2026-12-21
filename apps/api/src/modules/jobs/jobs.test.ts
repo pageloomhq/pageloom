@@ -184,4 +184,25 @@ describe.skipIf(!hasDatabase)('last try', () => {
     const after = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`))).balance;
     expect(after).toBe(before);
   }, 60_000);
+
+  it('fails a job the queue gave up as stalled with JOB_ABANDONED', async () => {
+    const ann = await signUp('Bea');
+    const id = await published(ann);
+    const { SQL } = await import('bun');
+    const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+    const jobId = Bun.randomUUIDv7();
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${ann.workspaceId}, true)`;
+      await tx`insert into generation_job (id, template_id, version_id, output, records, file_name, status, started_at)
+        select ${jobId}, ${id}, v.id, 'zip', 3, 'x.zip', 'running', now()
+        from template_version v where v.template_id = ${id}`;
+    });
+    await sql.close();
+    // The error @temenosjs/bullmq passes on when BullMQ gives a job up as stalled.
+    const stalled = new Error('job stalled more than allowable limit');
+    const payload = { workspaceId: ann.workspaceId, jobId };
+    expect(await runWithContext(app, () => lastTryFailed(payload, stalled))).toBe(true);
+    const job = await json(await ann.call(`${jobs(ann)}/${jobId}`));
+    expect(job).toMatchObject({ status: 'failed', error: { code: 'JOB_ABANDONED' } });
+  }, 60_000);
 });
