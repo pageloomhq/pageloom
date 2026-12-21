@@ -29,14 +29,20 @@ if (!databaseUrl) {
   process.exit(1);
 }
 
-const port = (base: number) => base + Math.floor(Math.random() * 10_000);
-const apiPort = port(41_000);
-const webPort = port(51_000);
+/** A port the OS says is free now; random ports collided with outgoing connections' ephemeral ports. */
+function freePort(): number {
+  const probe = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() });
+  const free = probe.port as number;
+  probe.stop(true);
+  return free;
+}
+const apiPort = freePort();
+const webPort = freePort();
 const origin = `http://127.0.0.1:${webPort}`;
 
 // Stands in for the Google Fonts Developer API and its file host (build item 4.8).
 const fontFile = (name: string) => readFileSync(join(root, 'assets/fonts', name));
-const fontPort = port(22_000);
+const fontPort = freePort();
 const fontLibrary = Bun.serve({
   port: fontPort,
   hostname: '127.0.0.1',
