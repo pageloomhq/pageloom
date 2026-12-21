@@ -1653,5 +1653,6 @@
   "ed.formatBar.notRedacted": "छिपाया नहीं गया",
   "fill.theWordFileIsDownloaded": "Word फ़ाइल डाउनलोड हो गई।",
   "fill.makingTheWordFile": "Word फ़ाइल बन रही है…",
-  "fill.createWordFile": "Word फ़ाइल"
+  "fill.createWordFile": "Word फ़ाइल",
+  "ed.formatBar.dropCap": "ड्रॉप कैप"
 }
