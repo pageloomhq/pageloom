@@ -4,7 +4,9 @@ import { afterAll, describe, expect, it } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
-import { sign } from './webhooks.service';
+import { runWithContext } from 'temenos';
+import { app } from '../../app';
+import { requeueLostDeliveries, sign } from './webhooks.service';
 
 interface Received {
   path: string;
@@ -91,6 +93,26 @@ describe.skipIf(!hasDatabase)('webhooks', () => {
     expect(delivery?.headers.get('pageloom-event-id')).toBe(delivery?.event.id);
     expect(signedWith(delivery as Received, made.secret)).toBe(true);
     expect(signedWith(delivery as Received, 'whsec_wrong')).toBe(false);
+  });
+
+  it('sends a delivery that never reached the queue from the sweep', async () => {
+    const ann = await signUp('Ann');
+    const url = hook();
+    await endpoint(ann, { url, events: ['template.published'] });
+    await publish(ann);
+    await until(() => at(url).length === 1);
+    // As if the process stopped between the commit and queueing: a pending delivery from long ago.
+    const { SQL } = await import('bun');
+    const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${ann.workspaceId}, true)`;
+      await tx`insert into webhook_delivery (id, endpoint_id, event_id, status, created_at)
+        select ${Bun.randomUUIDv7()}, endpoint_id, event_id, 'pending', now() - interval '10 minutes'
+        from webhook_delivery limit 1`;
+    });
+    await sql.close();
+    expect(await runWithContext(app, () => requeueLostDeliveries())).toBeGreaterThanOrEqual(1);
+    await until(() => at(url).length === 2);
   });
 
   it('sends only the event types an endpoint asked for', async () => {

@@ -26,6 +26,9 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       guard: workspaceAccess(undefined, { key: 'generate' }),
       response: Validation,
       bodyLimit: '10mb',
+      // Layout of up to GENERATE_MAX_PAGES pages, signing and archiving: past 30 s the answer would
+      // be a 408 after the credits were held.
+      timeout: '3m',
       idempotent: false,
       detail: {
         description:
@@ -44,6 +47,9 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       body: GenerateBody,
       guard: generate,
       bodyLimit: '10mb',
+      // Layout of up to GENERATE_MAX_PAGES pages, signing and archiving: past 30 s the answer would
+      // be a 408 after the credits were held.
+      timeout: '3m',
       detail: {
         description:
           'One PDF now, streamed (application/pdf). Pin an environment or a version number. Costs one credit per page, taken once per Idempotency-Key; refunded when the PDF is not finished.',
@@ -61,6 +67,9 @@ export const generateRoutes = routes('/v1/workspaces/:workspaceId/templates', {
       body: DocxBody,
       guard: generate,
       bodyLimit: '10mb',
+      // Layout of up to GENERATE_MAX_PAGES pages, signing and archiving: past 30 s the answer would
+      // be a 408 after the credits were held.
+      timeout: '3m',
       detail: {
         description:
           "The version filled with data as an editable Word file (.docx): text flows, tables stay tables, headers and footers count Word's own pages. Parts Word cannot show as the PDF does are listed in `x-pageloom-warnings`. One credit per page of the PDF the same data makes, once per Idempotency-Key; a test key is free up to 3 pages.",

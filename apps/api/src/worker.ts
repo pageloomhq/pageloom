@@ -9,11 +9,16 @@ import { db } from './database/db';
 import { archiveSweepCron } from './modules/archive/archive.service';
 import { sealAuditLog } from './modules/audit/audit.service';
 import { billingSweep } from './modules/billing/billing.service';
+import { refundJob } from './modules/credits/credits.service';
 import { deliverJob } from './modules/deliveries/deliveries.service';
 import { failStuckJobsCron, renderJob } from './modules/jobs/jobs.service';
 import { rumCleanupCron } from './modules/rum/rum.service';
 import { scheduleCron } from './modules/schedules/schedules.service';
-import { deliverWebhook, webhookListeners } from './modules/webhooks/webhooks.service';
+import {
+  deliverWebhook,
+  requeueDeliveriesCron,
+  webhookListeners,
+} from './modules/webhooks/webhooks.service';
 
 export const worker = createApp({ docs: { enabled: false }, ops: { metrics: true } })
   .use(drizzle(db, { tenant: { rls: true } }))
@@ -23,10 +28,12 @@ export const worker = createApp({ docs: { enabled: false }, ops: { metrics: true
   // Delivery mail (adr/0169): mocked until mail goes live, like the api.
   .use(mockMail())
   .use(renderJob)
+  .use(refundJob)
   .use(deliverJob)
   .use(deliverWebhook)
   // A finished job emits webhook events here, so their deliveries are queued from here too.
   .use(webhookListeners)
+  .use(requeueDeliveriesCron)
   .use(sealAuditLog)
   .use(failStuckJobsCron)
   .use(rumCleanupCron)

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type JsonValue, MOST_DATA_ERRORS, type PageloomError } from '@pageloom/core';
-import { generationJob, organization, templateVersion, workspaceSettings } from '@pageloom/db';
+import { generationJob, templateVersion, workspaceSettings } from '@pageloom/db';
 import { RenderError } from '@pageloom/engine';
 import {
   type BulkOutput,
@@ -17,6 +17,7 @@ import {
   cron,
   HttpException,
   job,
+  logger,
   NotFoundException,
   queue,
   type Static,
@@ -26,6 +27,7 @@ import {
 } from 'temenos';
 import { isTest, pinned } from '../../common/api-key';
 import { audit } from '../../common/audit';
+import { eachWorkspace } from '../../common/each-workspace';
 import { limit } from '../../common/entitlements';
 import { HtmlProblems, isHtmlDocument, prepareOne } from '../../common/html';
 import { pagesMade, refused } from '../../common/metrics';
@@ -127,12 +129,16 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
     }
     const { job: row } = started;
     let deliveries: string[] = [];
+    // Only a job still running is finished: one the stuck-job sweep or `onFailure` gave up meanwhile
+    // stays failed, and is neither charged nor reported twice. Answers whether it was finished.
     const finish = (values: Partial<Row>, also?: () => Promise<void>) =>
       transaction(async () => {
-        await db
+        const [updated] = await db
           .update(generationJob)
           .set({ ...values, finishedAt: new Date(), inputKey: null })
-          .where(eq(generationJob.id, jobId));
+          .where(and(eq(generationJob.id, jobId), eq(generationJob.status, 'running')))
+          .returning({ id: generationJob.id });
+        if (!updated) return false;
         await also?.();
         if (values.status === 'failed') {
           const failure = values.error as { code: string; record?: number };
@@ -143,6 +149,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
             ...(failure.record !== undefined && { record: failure.record }),
           });
         }
+        return true;
       });
     if (await suspensionOf(workspaceId)) {
       await finish({
@@ -242,7 +249,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           now,
         });
       }
-      await finish(
+      const finished = await finish(
         {
           status: 'succeeded',
           done: records.length,
@@ -275,6 +282,11 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
           });
         },
       );
+      if (!finished) {
+        // Given up while it ran: the file is nobody's.
+        await storage.delete(stored.key).catch(() => {});
+        return;
+      }
       // After the commit; a job delivered again (below) queues any that were missed.
       await deliveriesService.queue(workspaceId, deliveries);
     } catch (error) {
@@ -384,26 +396,52 @@ export const STUCK_AFTER_MS = 2 * 3600 * 1000;
  */
 export async function failStuckJobs(now = new Date()): Promise<number> {
   const before = new Date(now.getTime() - STUCK_AFTER_MS);
-  const workspaces = await db.select({ id: organization.id }).from(organization);
-  let failed = 0;
-  for (const { id } of workspaces) {
-    failed += await withTenant(id, async () => {
-      const stuck = await transaction(() =>
-        db
-          .select()
-          .from(generationJob)
-          .where(and(eq(generationJob.status, 'running'), lt(generationJob.startedAt, before))),
-      );
-      let count = 0;
-      for (const row of stuck) {
-        if (await giveUp(row.id, now, 'JOB_ABANDONED', 'The job stopped after its last try.')) {
-          count += 1;
-        }
+  return eachWorkspace('fail-stuck-jobs', async () => {
+    const stuck = await transaction(() =>
+      db
+        .select({ id: generationJob.id })
+        .from(generationJob)
+        .where(and(eq(generationJob.status, 'running'), lt(generationJob.startedAt, before))),
+    );
+    let count = 0;
+    for (const row of stuck) {
+      if (await giveUp(row.id, now, 'JOB_ABANDONED', 'The job stopped after its last try.')) {
+        count += 1;
       }
-      return count;
-    });
-  }
-  return failed;
+    }
+    return count;
+  });
+}
+
+/** A job still queued this long may never have reached the queue (Redis down when it was added). */
+export const WAITING_AFTER_MS = 15 * 60 * 1000;
+
+/**
+ * Adds the jobs left `queued` for a while to the queue again. The job's id is its queue key, so one
+ * that is still waiting in the queue is not added twice. A job queued past STUCK_AFTER_MS fails
+ * (`JOB_ABANDONED`), so its credit reservation is released.
+ */
+export async function requeueWaitingJobs(now = new Date()): Promise<number> {
+  const waiting = new Date(now.getTime() - WAITING_AFTER_MS);
+  const abandoned = new Date(now.getTime() - STUCK_AFTER_MS);
+  return eachWorkspace('requeue-waiting-jobs', async (workspaceId) => {
+    const rows = await transaction(() =>
+      db
+        .select({ id: generationJob.id, createdAt: generationJob.createdAt })
+        .from(generationJob)
+        .where(and(eq(generationJob.status, 'queued'), lt(generationJob.createdAt, waiting))),
+    );
+    let count = 0;
+    for (const row of rows) {
+      if (row.createdAt < abandoned) {
+        await giveUp(row.id, now, 'JOB_ABANDONED', 'The job never started.');
+      } else {
+        await queue.add(renderJob, { workspaceId, jobId: row.id }, { key: row.id });
+        count += 1;
+      }
+    }
+    return count;
+  });
 }
 
 export const failStuckJobsCron = cron(
@@ -411,6 +449,7 @@ export const failStuckJobsCron = cron(
   '*/15 * * * *',
   async function failStuck() {
     await failStuckJobs();
+    await requeueWaitingJobs();
   },
 );
 
@@ -540,8 +579,20 @@ export const jobsService = {
         },
       });
       return inserted as Row;
+    }).catch(async (error: unknown) => {
+      // Refused (402) or failed: the records stored above belong to no job.
+      await storage.delete(input.key).catch(() => {});
+      throw error;
     });
-    await queue.add(renderJob, { workspaceId, jobId: id }, { key: id });
+    try {
+      await queue.add(renderJob, { workspaceId, jobId: id }, { key: id });
+    } catch (error) {
+      // The job is saved; the queued-job sweep adds it again (requeueWaitingJobs).
+      logger.warn('render job not queued; the sweep will add it', {
+        jobId: id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
     return shape(row, version.number);
   },
 

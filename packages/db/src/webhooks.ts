@@ -71,6 +71,8 @@ export const webhookDelivery = pgTable(
   (t) => [
     index('webhook_delivery_endpoint_idx').on(t.endpointId, t.createdAt),
     index('webhook_delivery_event_idx').on(t.eventId),
+    // The sweep for lost deliveries reads pending ones by their next attempt.
+    index('webhook_delivery_pending_idx').on(t.tenantId, t.status, t.nextAttemptAt),
     tenantPolicy(),
   ],
 ).enableRLS();

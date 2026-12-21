@@ -9,7 +9,7 @@ import { runWithContext } from 'temenos';
 import { hasDatabase } from '../../../test/env';
 import { addMember, json, type Session, signUp } from '../../../test/helpers';
 import { app } from '../../app';
-import { failStuckJobs, lastTryFailed } from './jobs.service';
+import { failStuckJobs, lastTryFailed, requeueWaitingJobs } from './jobs.service';
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 const invoice: TemplateDocument = build.template(
@@ -156,6 +156,37 @@ describe.skipIf(!hasDatabase)('stuck jobs', () => {
     expect(job).toMatchObject({ status: 'failed', error: { code: 'JOB_ABANDONED' } });
     const after = (await json(await ann.call(`/v1/workspaces/${ann.workspaceId}/credits`))).balance;
     expect(after).toBe(before);
+  }, 60_000);
+});
+
+describe.skipIf(!hasDatabase)('jobs that never reached the queue', () => {
+  it('adds a waiting job to the queue again and fails one waiting for hours', async () => {
+    const ann = await signUp('Ann');
+    const id = await published(ann);
+    const { SQL } = await import('bun');
+    const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+    const waiting = Bun.randomUUIDv7();
+    const old = Bun.randomUUIDv7();
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.tenant_id', ${ann.workspaceId}, true)`;
+      for (const [jobId, age] of [
+        [waiting, '20 minutes'],
+        [old, '3 hours'],
+      ] as const) {
+        await tx`insert into generation_job (id, template_id, version_id, output, records, file_name, status, created_at)
+          select ${jobId}, ${id}, v.id, 'zip', 1, 'x.zip', 'queued', now() - ${age}::interval
+          from template_version v where v.template_id = ${id}`;
+      }
+    });
+    await sql.close();
+    expect(await runWithContext(app, () => requeueWaitingJobs())).toBeGreaterThanOrEqual(1);
+    // It ran (its records were never stored, so it fails as such rather than waiting forever).
+    expect(await finished(ann, waiting)).toMatchObject({
+      status: 'failed',
+      error: { code: 'INPUT_MISSING' },
+    });
+    const gone = await json(await ann.call(`${jobs(ann)}/${old}`));
+    expect(gone).toMatchObject({ status: 'failed', error: { code: 'JOB_ABANDONED' } });
   }, 60_000);
 });
 

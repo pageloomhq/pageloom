@@ -7,7 +7,6 @@ import {
   billingAccount,
   checkout,
   creditLedger,
-  organization,
   payment,
   subscription,
   workspaceSettings,
@@ -40,6 +39,7 @@ import {
   planPrice,
   regionOf,
 } from '../../common/billing/catalogue';
+import { eachWorkspace } from '../../common/each-workspace';
 import { type Plan, planOf } from '../../common/entitlements';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
@@ -626,44 +626,39 @@ export const billingService = {
    * grace days) or, when cancelled, ends; a plan past its grace days ends and the workspace is Free.
    */
   async sweep(now = new Date()): Promise<number> {
-    const workspaces = await db.select({ id: organization.id }).from(organization);
-    let changed = 0;
-    for (const { id } of workspaces) {
-      changed += await withTenant(id, () =>
-        transaction(async () => {
-          const current = await currentSubscription();
-          if (!current || current.currentPeriodEnd > now) return 0;
-          if (current.status === 'active' && current.cancelAtPeriodEnd) {
-            await endSubscription(id, current, now, 'cancelled');
-            return 1;
-          }
-          if (current.status === 'active') {
-            await db
-              .update(subscription)
-              .set({ status: 'past_due', updatedAt: now })
-              .where(eq(subscription.id, current.id));
-            await audit({
-              action: 'billing.renewal_due',
-              target: { type: 'subscription', id: current.id },
-              changes: { status: { before: 'active', after: 'past_due' } },
-              actor: { id: null, type: 'system' },
-            });
-            // Mailing the owners comes with a mail provider; the studio shows a banner.
-            await emitWebhook('billing.renewal_due', {
-              subscriptionId: current.id,
-              endsAt: new Date(current.currentPeriodEnd.getTime() + graceMs()).toISOString(),
-            });
-            return 1;
-          }
-          if (current.currentPeriodEnd.getTime() + graceMs() <= now.getTime()) {
-            await endSubscription(id, current, now, 'unpaid');
-            return 1;
-          }
-          return 0;
-        }),
-      );
-    }
-    return changed;
+    return eachWorkspace('billing-sweep', (id) =>
+      transaction(async () => {
+        const current = await currentSubscription();
+        if (!current || current.currentPeriodEnd > now) return 0;
+        if (current.status === 'active' && current.cancelAtPeriodEnd) {
+          await endSubscription(id, current, now, 'cancelled');
+          return 1;
+        }
+        if (current.status === 'active') {
+          await db
+            .update(subscription)
+            .set({ status: 'past_due', updatedAt: now })
+            .where(eq(subscription.id, current.id));
+          await audit({
+            action: 'billing.renewal_due',
+            target: { type: 'subscription', id: current.id },
+            changes: { status: { before: 'active', after: 'past_due' } },
+            actor: { id: null, type: 'system' },
+          });
+          // Mailing the owners comes with a mail provider; the studio shows a banner.
+          await emitWebhook('billing.renewal_due', {
+            subscriptionId: current.id,
+            endsAt: new Date(current.currentPeriodEnd.getTime() + graceMs()).toISOString(),
+          });
+          return 1;
+        }
+        if (current.currentPeriodEnd.getTime() + graceMs() <= now.getTime()) {
+          await endSubscription(id, current, now, 'unpaid');
+          return 1;
+        }
+        return 0;
+      }),
+    );
   },
 };
 

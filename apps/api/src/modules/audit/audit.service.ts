@@ -1,8 +1,9 @@
 // Reading, exporting and checking the audit log (adr/0139). Writing is `audit()` in common/audit.ts.
-import { auditEvent, auditSeal, organization } from '@pageloom/db';
+import { auditEvent, auditSeal } from '@pageloom/db';
 import { and, asc, desc, eq, gt, gte, lt, lte, type SQL } from 'drizzle-orm';
-import { cron, type Static, storage, transaction, withTenant } from 'temenos';
+import { cron, type Static, storage, transaction } from 'temenos';
 import { GENESIS, hashInput, sha256 } from '../../common/audit';
+import { eachWorkspace } from '../../common/each-workspace';
 import { db } from '../../database/db';
 import type { AuditPage, AuditQuery, Verification } from './audit.schema';
 
@@ -118,44 +119,38 @@ export function yesterday(now: Date): string {
  */
 export async function sealDay(day: string): Promise<number> {
   const end = new Date(`${day}T23:59:59.999Z`);
-  const workspaces = await db.select({ id: organization.id }).from(organization);
-  let sealed = 0;
-  for (const { id } of workspaces) {
-    sealed += await withTenant(id, async () => {
-      const [last] = await transaction(() =>
-        db
-          .select({ seq: auditEvent.seq, hash: auditEvent.hash })
-          .from(auditEvent)
-          .where(lte(auditEvent.createdAt, end))
-          .orderBy(desc(auditEvent.seq))
-          .limit(1),
-      );
-      if (!last) return 0;
-      const [done] = await transaction(() =>
-        db.select({ id: auditSeal.id }).from(auditSeal).where(eq(auditSeal.day, day)),
-      );
-      if (done) return 0;
-      const seal = { workspaceId: id, day, seq: last.seq, hash: last.hash };
-      const file = await storage.put(
-        new Blob([JSON.stringify(seal)], { type: 'application/json' }),
-        { folder: 'audit-seals' },
-      );
-      await transaction(() =>
-        db
-          .insert(auditSeal)
-          .values({
-            id: Bun.randomUUIDv7(),
-            day,
-            seq: last.seq,
-            hash: last.hash,
-            fileKey: file.key,
-          })
-          .onConflictDoNothing(),
-      );
-      return 1;
+  return eachWorkspace('seal-audit-log', async (id) => {
+    const [last] = await transaction(() =>
+      db
+        .select({ seq: auditEvent.seq, hash: auditEvent.hash })
+        .from(auditEvent)
+        .where(lte(auditEvent.createdAt, end))
+        .orderBy(desc(auditEvent.seq))
+        .limit(1),
+    );
+    if (!last) return 0;
+    const [done] = await transaction(() =>
+      db.select({ id: auditSeal.id }).from(auditSeal).where(eq(auditSeal.day, day)),
+    );
+    if (done) return 0;
+    const seal = { workspaceId: id, day, seq: last.seq, hash: last.hash };
+    const file = await storage.put(new Blob([JSON.stringify(seal)], { type: 'application/json' }), {
+      folder: 'audit-seals',
     });
-  }
-  return sealed;
+    await transaction(() =>
+      db
+        .insert(auditSeal)
+        .values({
+          id: Bun.randomUUIDv7(),
+          day,
+          seq: last.seq,
+          hash: last.hash,
+          fileKey: file.key,
+        })
+        .onConflictDoNothing(),
+    );
+    return 1;
+  });
 }
 
 /** Every day at 00:15 UTC, the day before is sealed. */
