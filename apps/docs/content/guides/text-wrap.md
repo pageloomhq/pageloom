@@ -46,3 +46,21 @@ below. In template JSON, the canvas item takes `textWrap`:
 
 The item stands at the side where its centre is. Text wraps around one item per frame, and only when
 it starts at the top of its frame and is not shrunk to fit.
+
+## Linked frames
+
+On a canvas, text that one frame cannot hold can continue in another frame. Add an empty paragraph
+where the text should continue, select the frame with the text, and choose the empty frame under
+**Text that does not fit continues in**. Link that frame to a third the same way to make a chain.
+In template JSON, the canvas item takes `flowInto`, the ID of the next frame's block:
+
+```json
+{ "frame": { "x": 0, "y": 0, "w": 250, "h": 300 }, "block": { "id": "story", "t": "paragraph", "runs": [{ "text": "..." }] }, "flowInto": "story-2" },
+{ "frame": { "x": 290, "y": 0, "w": 250, "h": 300 }, "block": { "id": "story-2", "t": "paragraph" } }
+```
+
+- The text is set again at each frame's width. The last frame holds the rest and runs on below if
+  it needs to.
+- Only a paragraph or heading continues, and only in a frame holding an empty paragraph. Two frames
+  cannot continue in the same one, and a chain cannot come back round.
+- Word export keeps the whole paragraph in the first frame.

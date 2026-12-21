@@ -79,6 +79,11 @@ export interface TextContent {
    * (adr/0219, adr/0220).
    */
   beside?: TextBeside;
+  /**
+   * Set only the text from this UTF-16 offset of the runs' text on: the rest of a paragraph that
+   * continues in a linked frame. It has no first-line indent, space before or drop cap (adr/0225).
+   */
+  from?: number;
 }
 
 export interface TextBeside {

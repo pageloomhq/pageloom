@@ -138,6 +138,11 @@ export type CanvasItem = {
    * (default 8); only paragraphs and headings that are items themselves wrap (adr/0220).
    */
   textWrap?: { gap?: number };
+  /**
+   * The ID of the block of another item of the canvas: text of this item's paragraph or heading
+   * that its frame cannot hold continues there. That item holds an empty paragraph (adr/0225).
+   */
+  flowInto?: string;
   /** The studio does not move, resize or select it on the page; output ignores it (adr/0156). */
   locked?: boolean;
 };

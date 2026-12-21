@@ -10,7 +10,7 @@ import {
   setCanvasItem,
   ungroupCanvasItems,
 } from '@pageloom/core';
-import { Button, Checkbox, Label } from '@pageloom/ui';
+import { Button, Checkbox, Label, NativeSelect } from '@pageloom/ui';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -561,14 +561,41 @@ export function ItemSettings({ id }: { id: string }) {
   const lockId = useId();
   const pushId = useId();
   const wrapId = useId();
+  const flowId = useId();
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
   const place = tree?.places.get(id);
   if (!template || place?.canvas === undefined || place.index === undefined) return null;
   const canvas = blockOf(template, place.canvas) as
-    | { children?: { locked?: boolean; pushDown?: boolean; textWrap?: object }[] }
+    | {
+        children?: {
+          locked?: boolean;
+          pushDown?: boolean;
+          textWrap?: object;
+          flowInto?: string;
+          block: { id: string; t: string };
+        }[];
+      }
     | undefined;
   const item = canvas?.children?.[place.index];
   if (!item) return null;
+  const flows =
+    place.area !== 'underlay' &&
+    place.area !== 'overlay' &&
+    (item.block.t === 'paragraph' || item.block.t === 'heading');
+  // The frames this one may continue in: the command's own checks decide (adr/0225).
+  const targets = flows
+    ? (canvas?.children ?? []).flatMap((other, index) => {
+        if (other.block.id === id) return [];
+        if (other.block.id !== item.flowInto) {
+          try {
+            setCanvasItem(template, { id, flowInto: other.block.id });
+          } catch {
+            return [];
+          }
+        }
+        return [{ value: other.block.id, number: index + 1 }];
+      })
+    : [];
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-2">
@@ -608,6 +635,28 @@ export function ItemSettings({ id }: { id: string }) {
           <Label htmlFor={wrapId}>
             {t('ed.designTools.wrapTextAround', 'Wrap text in other frames around it')}
           </Label>
+        </div>
+      )}
+      {flows && (
+        <div className="grid gap-1">
+          <Label htmlFor={flowId}>
+            {t('ed.designTools.continueTextIn', 'Text that does not fit continues in')}
+          </Label>
+          <NativeSelect
+            id={flowId}
+            value={item.flowInto ?? ''}
+            onChange={(event) => {
+              const into = event.target.value;
+              run((t) => setCanvasItem(t, { id, flowInto: into === '' ? null : into }));
+            }}
+          >
+            <option value="">{t('ed.designTools.noLinkedFrame', 'No other frame')}</option>
+            {targets.map(({ value, number }) => (
+              <option key={value} value={value}>
+                {t('ed.designTools.frameNumber', 'Frame {number} (empty paragraph)', { number })}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
       )}
     </div>
