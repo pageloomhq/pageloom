@@ -1611,5 +1611,9 @@
   "publicForm.reportFailed": "Não foi possível enviar a denúncia. Tente novamente mais tarde.",
   "import.bundle": "Pacote do Pageloom",
   "import.bundleHint": "Um .pageloom.zip exportado de um modelo, com suas imagens e fontes.",
-  "template.exportBundle": "Exportar"
+  "template.exportBundle": "Exportar",
+  "embed.noToken": "Este editor precisa de um link de incorporação da página que o abriu.",
+  "embed.wrongPage": "Este editor só pode abrir dentro da página para a qual foi criado.",
+  "embed.expired": "Este link de edição expirou. Recarregue a página para obter um novo.",
+  "embed.poweredBy": "Feito com Pageloom"
 }

@@ -1,5 +1,5 @@
 import { routes, t } from 'temenos';
-import { workspaceAccess } from '../../common/guards/workspace-access';
+import { notEmbedded, workspaceAccess } from '../../common/guards/workspace-access';
 import {
   Workspace,
   WorkspaceDetail,
@@ -13,7 +13,10 @@ import { workspacesService } from './workspaces.service';
 // Creating workspaces, invitations and member roles are Better Auth's routes under
 // /api/auth/organization; these are Pageloom's own.
 export const workspacesRoutes = routes('/v1/workspaces', { tag: 'Workspaces' })
-  .get('/', ({ user }) => workspacesService.listMine(user.id), { response: t.Array(Workspace) })
+  .get('/', ({ user }) => workspacesService.listMine(user.id), {
+    response: t.Array(Workspace),
+    guard: notEmbedded,
+  })
   .get('/:workspaceId', ({ params, user }) => workspacesService.get(params.workspaceId, user.id), {
     params: WorkspaceParams,
     guard: workspaceAccess(),

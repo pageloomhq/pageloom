@@ -61,6 +61,30 @@ export interface AssistantReply {
   steps: number;
 }
 
+/** An embed token (adr/0194): when set, calls carry it as a bearer token and never send cookies. */
+let bearer: string | null = null;
+
+export function setBearer(token: string | null): void {
+  bearer = token;
+}
+
+/** How a call proves who it is: the session cookie, or the embed token. */
+function authInit(headers: Record<string, string> = {}): RequestInit {
+  return bearer
+    ? { credentials: 'omit', headers: { ...headers, authorization: `Bearer ${bearer}` } }
+    : { credentials: 'same-origin', headers };
+}
+
+/** Whether the studio runs embedded in a partner's page with an embed token. */
+export const embedded = (): boolean => bearer !== null;
+
+/** A file from the API as a blob URL, for an embedded studio, where `src` cannot carry the token. */
+export async function blobUrlOf(url: string): Promise<string> {
+  const response = await fetch(url, authInit());
+  if (!response.ok) throw new ApiError(response.status, 'HTTP_ERROR', response.statusText);
+  return URL.createObjectURL(await response.blob());
+}
+
 export async function api<T>(
   path: string,
   init: { method?: string; body?: unknown; query?: Query } = {},
@@ -72,8 +96,7 @@ export async function api<T>(
   const url = params.size ? `${path}?${params}` : path;
   const response = await fetch(url, {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-    credentials: 'same-origin',
-    headers: init.body === undefined ? {} : { 'content-type': 'application/json' },
+    ...authInit(init.body === undefined ? {} : { 'content-type': 'application/json' }),
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   return answer<T>(response);
@@ -102,7 +125,7 @@ async function answer<T>(response: Response): Promise<T> {
 
 /** A multipart POST, as file uploads are. */
 async function upload<T>(path: string, form: FormData): Promise<T> {
-  return answer<T>(await fetch(path, { method: 'POST', credentials: 'same-origin', body: form }));
+  return answer<T>(await fetch(path, { method: 'POST', ...authInit(), body: form }));
 }
 
 export interface TemplateComment {
@@ -728,6 +751,27 @@ export const designCheck = {
 };
 
 /** The workspace's fonts (My fonts) and the Google Fonts library (fonts.md, "Font picker"). */
+export interface EmbedTheme {
+  accent?: string;
+  accentText?: string;
+  radius?: number;
+  mode?: 'light' | 'dark' | 'contrast';
+  hideBranding?: boolean;
+}
+
+export interface EmbedSession {
+  id: string;
+  templateId: string;
+  origin: string;
+  theme: EmbedTheme;
+  expiresAt: string;
+}
+
+/** The embed session of the token in use (adr/0194). */
+export const embeds = {
+  current: (workspaceId: string) => api<EmbedSession>(`${ws(workspaceId)}/embed-sessions/current`),
+};
+
 export const fonts = {
   list: (workspaceId: string) =>
     api<{ families: FontFamilyInfo[]; brand?: string[] }>(`${ws(workspaceId)}/fonts`),

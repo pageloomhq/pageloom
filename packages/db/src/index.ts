@@ -8,6 +8,7 @@ export * from './auth';
 export * from './billing';
 export * from './comments';
 export * from './deliveries';
+export * from './embeds';
 export * from './jobs';
 export * from './public-links';
 export * from './rum';

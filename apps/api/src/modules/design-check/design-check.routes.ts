@@ -3,7 +3,7 @@ import { workspaceAccess } from '../../common/guards/workspace-access';
 import { DesignSettings } from './design-check.schema';
 import { designCheckService } from './design-check.service';
 
-const read = workspaceAccess();
+const read = workspaceAccess(undefined, { embed: true });
 // The settings apply to every template of the workspace: an admin's choice, like other settings.
 const admin = workspaceAccess({ workspace: ['update'] });
 const params = t.Object({ workspaceId: t.String() });

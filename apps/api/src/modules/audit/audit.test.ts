@@ -29,6 +29,8 @@ const AUDITED: Record<string, string> = {
   'DELETE /v1/workspaces/:workspaceId/fonts/:fontId': 'font.deleted',
   'PUT /v1/workspaces/:workspaceId/fonts/brand': 'font.brand_changed',
   'PUT /v1/workspaces/:workspaceId/design-check': 'workspace.design_check_changed',
+  'POST /v1/workspaces/:workspaceId/embed-sessions': 'embed_session.created',
+  'DELETE /v1/workspaces/:workspaceId/embed-sessions/:sessionId': 'embed_session.revoked',
   // A dry run: lints and lays the draft out, changes nothing.
   'POST /v1/workspaces/:workspaceId/templates/:templateId/check': 'none: design check',
   // A dry run: lays out the sample data sets with the published version and the draft.

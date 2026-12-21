@@ -1,5 +1,5 @@
 import { routes, t } from 'temenos';
-import { workspaceAccess } from '../../common/guards/workspace-access';
+import { notEmbedded, workspaceAccess } from '../../common/guards/workspace-access';
 import { CreditsError } from '../credits/credits.schema';
 import {
   ApiKey,
@@ -63,6 +63,7 @@ export const currentKeyRoutes = routes('/v1/key', { tag: 'API keys', errors: Api
   () => apiKeysService.current(),
   {
     response: CurrentKey,
+    guard: notEmbedded,
     detail: {
       description:
         'The API key this request carries: its workspace, scopes and whether it is a test key. Integrations call it to test a connection.',

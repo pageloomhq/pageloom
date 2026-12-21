@@ -1611,5 +1611,9 @@
   "publicForm.reportFailed": "रिपोर्ट नहीं भेजी जा सकी। बाद में फिर कोशिश करें।",
   "import.bundle": "Pageloom बंडल",
   "import.bundleHint": "किसी टेम्पलेट से निर्यात की गई .pageloom.zip फ़ाइल, उसकी तस्वीरों और फ़ॉन्ट के साथ।",
-  "template.exportBundle": "निर्यात करें"
+  "template.exportBundle": "निर्यात करें",
+  "embed.noToken": "इस संपादक को खोलने वाले पेज से एक एम्बेड लिंक चाहिए।",
+  "embed.wrongPage": "यह संपादक केवल उसी पेज के अंदर खुल सकता है जिसके लिए इसे बनाया गया था।",
+  "embed.expired": "यह संपादन लिंक समाप्त हो गया है। नया लिंक पाने के लिए पेज फिर से लोड करें।",
+  "embed.poweredBy": "Pageloom से बनाया गया"
 }

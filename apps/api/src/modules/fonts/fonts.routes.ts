@@ -15,9 +15,11 @@ import {
 } from './fonts.schema';
 import { fontsService } from './fonts.service';
 
-const read = workspaceAccess();
+/** Also for the editor in a partner's iframe (adr/0194). */
+const embedRead = workspaceAccess(undefined, { embed: true });
 // Fonts go into templates, so adding or deleting one takes an editor (or a `templates` key).
 const write = workspaceAccess({ content: ['write'] }, { key: 'templates' });
+const embedWrite = workspaceAccess({ content: ['write'] }, { key: 'templates', embed: true });
 // Brand fonts apply to every template of the workspace: an admin's choice, like other settings.
 const admin = workspaceAccess({ workspace: ['update'] });
 const params = t.Object({ workspaceId: t.String() });
@@ -28,7 +30,7 @@ export const fontsRoutes = routes('/v1/workspaces/:workspaceId/fonts', {
 })
   .get('/', () => fontsService.list(), {
     params,
-    guard: read,
+    guard: embedRead,
     response: FontList,
     detail: {
       description: "The workspace's fonts (My fonts) by family: uploads and Google Fonts copies.",
@@ -37,7 +39,7 @@ export const fontsRoutes = routes('/v1/workspaces/:workspaceId/fonts', {
   .post('/', ({ body, user }) => fontsService.upload(user.id, body.file, body.family), {
     params,
     body: FontUpload,
-    guard: write,
+    guard: embedWrite,
     response: FontFace,
     bodyLimit: '31mb',
     detail: {
@@ -48,14 +50,14 @@ export const fontsRoutes = routes('/v1/workspaces/:workspaceId/fonts', {
   .get('/library', ({ query }) => fontsService.library(query), {
     params,
     query: LibraryQuery,
-    guard: read,
+    guard: embedRead,
     response: LibraryPage,
     detail: { description: 'Searches the Google Fonts library: by name, category and script.' },
   })
   .get('/library/preview', ({ query }) => fontsService.preview(query.family), {
     params,
     query: PreviewQuery,
-    guard: read,
+    guard: embedRead,
     detail: {
       description:
         "A small font file with the letters of a library family's name, drawn in that family (only when the library entry has `preview`).",
@@ -74,7 +76,7 @@ export const fontsRoutes = routes('/v1/workspaces/:workspaceId/fonts', {
   .post('/library', ({ body, user }) => fontsService.add(user.id, body.family, body.styles), {
     params,
     body: AddFamily,
-    guard: write,
+    guard: embedWrite,
     response: FontFamily,
     detail: {
       description:
@@ -83,7 +85,7 @@ export const fontsRoutes = routes('/v1/workspaces/:workspaceId/fonts', {
   })
   .get('/:fontId/content', ({ params }) => fontsService.content(params.fontId), {
     params: FontParams,
-    guard: read,
+    guard: embedRead,
     detail: { description: 'The font file, for the editor.' },
   })
   .delete(

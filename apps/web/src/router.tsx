@@ -191,6 +191,12 @@ const publicFormRoute = createRoute({ getParentRoute: () => rootRoute, path: '/f
   () => import('./routes/public-form').then((module) => module.Route),
 );
 
+/** The designer in a partner's iframe with an embed token: no session, no frame (adr/0194). */
+const embedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/embed/$workspaceId/$templateId',
+}).lazy(() => import('./routes/embed').then((module) => module.Route));
+
 const previewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/preview' }).lazy(() =>
   import('./routes/preview').then((module) => module.Route),
 );
@@ -220,6 +226,7 @@ const routeTree = rootRoute.addChildren([
   mockCheckoutRoute,
   unsubscribeRoute,
   previewRoute,
+  embedRoute,
 ]);
 
 export function createStudioRouter(queryClient: QueryClient) {

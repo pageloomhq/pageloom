@@ -183,6 +183,13 @@
       "when": 1797795298415,
       "tag": "0025_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797812806083,
+      "tag": "0026_embeds",
+      "breakpoints": true
     }
   ]
 }
