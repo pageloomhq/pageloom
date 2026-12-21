@@ -1677,5 +1677,6 @@
   "ed.images.noWrap": "بلا التفاف",
   "ed.images.wrapLeft": "الصورة على اليسار",
   "ed.images.wrapRight": "الصورة على اليمين",
-  "ed.images.wrapHelp": "تلتف الفقرات التالية بجانبها، وتبقى في صفحتها."
+  "ed.images.wrapHelp": "تلتف الفقرات التالية بجانبها، وتبقى في صفحتها.",
+  "ed.designTools.wrapTextAround": "لف نص الإطارات الأخرى حوله"
 }

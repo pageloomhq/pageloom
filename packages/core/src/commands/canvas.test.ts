@@ -39,6 +39,18 @@ describe('canvas items', () => {
     expect(validateTemplate(t).ok).toBe(true);
   });
 
+  test('text wrap is set and removed, and refused on an underlay item', () => {
+    let t = setCanvasItem(doc([item('a', 0, 0)]), { id: 'a', textWrap: true });
+    expect(items(t)[0]?.textWrap).toEqual({});
+    expect(validateTemplate(t).ok).toBe(true);
+    t = setCanvasItem(t, { id: 'a', textWrap: false });
+    expect('textWrap' in (items(t)[0] as object)).toBe(false);
+    const layered = doc([]);
+    const section = layered.sections[0] as unknown as { underlay: CanvasItem[] };
+    section.underlay = [item('u', 0, 0)];
+    expect(() => setCanvasItem(layered, { id: 'u', textWrap: true })).toThrow();
+  });
+
   test('layers: to front, back, one step', () => {
     const t = doc([item('a', 0, 0), item('b', 0, 0), item('c2', 0, 0)]);
     expect(ids(reorderCanvasItem(t, { id: 'a', to: 'front' }))).toEqual(['b', 'c2', 'a']);

@@ -43,8 +43,11 @@ export interface ParagraphStyle {
   firstIndent?: number;
   /** By default no stops are given and the lines start where the box does. */
   tabs?: TabSettings;
-  /** The first `lines` lines are `width` narrower, for a drop cap beside them (adr/0218). */
-  hang?: { lines: number; width: number };
+  /**
+   * `lines` lines from line `from` (default 0) are `width` narrower, for a drop cap or a picture
+   * beside them (adr/0218, adr/0219).
+   */
+  hang?: { from?: number; lines: number; width: number };
   /**
    * Parts of the text with their own settings, in order, each from the end of the one before. The
    * settings above are those of the paragraph: its first font counts for the height of every line.
@@ -1050,7 +1053,9 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       // The width of the line that comes next.
       const room = () =>
         (found.length === 0 ? width - firstIndent : width) -
-        (hang && found.length < hang.lines ? hang.width : 0);
+        (hang && found.length >= (hang.from ?? 0) && found.length < (hang.from ?? 0) + hang.lines
+          ? hang.width
+          : 0);
       const add = (from: number, to: number, full: boolean) => {
         const { origin } = segment;
         const size = lineSize(segment, from, to);

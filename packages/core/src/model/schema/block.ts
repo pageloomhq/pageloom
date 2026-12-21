@@ -119,7 +119,11 @@ const frame = object<Frame>()(
 
 export const canvasItem = object<CanvasItem>()(
   { frame, block: blockRef },
-  { pushDown: withDefault(boolean, false), locked: withDefault(boolean, false) },
+  {
+    pushDown: withDefault(boolean, false),
+    locked: withDefault(boolean, false),
+    textWrap: object<{ gap?: number }>()({}, { gap: pt }),
+  },
 );
 
 export const pageItem = object<PageItem>()(

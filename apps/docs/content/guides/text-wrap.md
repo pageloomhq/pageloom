@@ -29,7 +29,20 @@ the right**. A picture without a width gets 150 points; change it with **Width**
   other block stands under the picture.
 - The picture and the lines beside it stay on one page. If they would not fit on any page together,
   the picture and the text stand one under another instead.
-- Wrap works for blocks directly in a section's body, header or footer. Inside columns, tables,
-  stacks or canvases the picture stands on its own line.
+- Wrap works for blocks directly in a section's body, header or footer. Inside columns, tables or
+  stacks the picture stands on its own line. On a canvas, use frames (below).
 - A picture with a caption does not wrap yet.
 - Word export puts the text under the picture and lists a warning.
+
+## On a canvas
+
+In design mode, select a picture or shape on a canvas and tick **Wrap text in other frames around
+it**. Text in a paragraph or heading frame that it overlaps then flows around it: above, beside and
+below. In template JSON, the canvas item takes `textWrap`:
+
+```json
+{ "frame": { "x": 0, "y": 60, "w": 130, "h": 90 }, "block": { "id": "photo", "t": "image", "source": { "kind": "asset", "assetId": "team" } }, "textWrap": { "gap": 8 } }
+```
+
+The item stands at the side where its centre is. Text wraps around one item per frame, and only when
+it starts at the top of its frame and is not shrunk to fit.

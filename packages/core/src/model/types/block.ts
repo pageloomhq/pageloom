@@ -133,6 +133,11 @@ export type CanvasItem = {
   frame: Frame;
   block: Block;
   pushDown?: boolean;
+  /**
+   * Text in other items of the canvas whose frames it overlaps wraps around it, `gap` points away
+   * (default 8); only paragraphs and headings that are items themselves wrap (adr/0220).
+   */
+  textWrap?: { gap?: number };
   /** The studio does not move, resize or select it on the page; output ignores it (adr/0156). */
   locked?: boolean;
 };
