@@ -1847,5 +1847,11 @@
   "ed.popups.rubyHint": "قراءة أو ملاحظة بخط صغير فوق النص",
   "ed.popups.removeRuby": "إزالة روبي",
   "ed.formatBar.ruby": "روبي (القراءة فوق النص)",
-  "ed.designTools.verticalText": "نص عمودي (أعمدة تبدأ من اليمين)"
+  "ed.designTools.verticalText": "نص عمودي (أعمدة تبدأ من اليمين)",
+  "ed.pdf.needsTitle": "أعطِ الملف عنوانًا لجعله سهل الوصول.",
+  "ed.pdf.needsLanguage": "اختر لغة القالب في تبويب اللغات، وإلا فسيُرفض كل ملف PDF.",
+  "ed.pdf.accessibleHint": "كل ملف PDF موسوم وفق PDF/UA-1 لتتمكن قارئات الشاشة من قراءته.",
+  "ed.pdf.pdfFile": "ملف PDF",
+  "ed.pdf.title": "العنوان",
+  "ed.pdf.accessible": "ملف PDF سهل الوصول (PDF/UA)"
 }

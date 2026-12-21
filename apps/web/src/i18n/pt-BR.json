@@ -1847,5 +1847,11 @@
   "ed.popups.rubyHint": "Leitura ou nota em letra pequena acima do texto",
   "ed.popups.removeRuby": "Remover ruby",
   "ed.formatBar.ruby": "Ruby (leitura acima do texto)",
-  "ed.designTools.verticalText": "Texto vertical (colunas a partir da direita)"
+  "ed.designTools.verticalText": "Texto vertical (colunas a partir da direita)",
+  "ed.pdf.needsTitle": "Dê um título ao arquivo para torná-lo acessível.",
+  "ed.pdf.needsLanguage": "Escolha o idioma do modelo na aba Idiomas, ou todo PDF será recusado.",
+  "ed.pdf.accessibleHint": "Todo PDF é marcado como PDF/UA-1, para que leitores de tela possam lê-lo.",
+  "ed.pdf.pdfFile": "Arquivo PDF",
+  "ed.pdf.title": "Título",
+  "ed.pdf.accessible": "PDF acessível (PDF/UA)"
 }

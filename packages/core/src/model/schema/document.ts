@@ -170,6 +170,8 @@ const document = object<TemplateDocument>()(
     language: nonEmpty,
     translations: withDefault(record(record(runs)), {}),
     languageFrom: nonEmpty,
+    title: nonEmpty,
+    pdfUA: literal('1'),
     meta: withDefault(jsonObject, {}),
   },
 );

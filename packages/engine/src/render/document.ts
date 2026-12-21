@@ -1480,6 +1480,16 @@ export interface WrittenDocument extends LaidOutDocument {
   copied: { before: number; after: number };
 }
 
+/** The template's own PDF title and PDF/UA switch (adr/0228); the template was checked by layout. */
+function templateOutput(template: unknown): { title?: string; pdfUA?: '1' } {
+  if (typeof template !== 'object' || template === null) return {};
+  const { title, pdfUA } = template as { title?: unknown; pdfUA?: unknown };
+  return {
+    ...(typeof title === 'string' && title !== '' && { title }),
+    ...(pdfUA === '1' && { pdfUA }),
+  };
+}
+
 /** Writes the document to `sink` as it goes. */
 export async function writeDocument(
   sink: PdfSink,
@@ -1489,21 +1499,28 @@ export async function writeDocument(
 ): Promise<WrittenDocument> {
   const document = await layoutDocument(template, data, options);
   const copied = copiedPages(options.copied ?? {}, new Set(document.pdfPages.map(({ id }) => id)));
+  // The template's own title and PDF/UA switch are the defaults a request can override (adr/0228).
+  const own = templateOutput(template);
+  const pdfUA = options.pdfUA ?? (options.tagged === false ? undefined : own.pdfUA);
+  const metadata = {
+    ...(own.title !== undefined && { title: own.title }),
+    ...options.metadata,
+  };
   // PDF/UA says what the file is called and its language: a missing one is refused before any byte.
-  if (options.pdfUA !== undefined) {
+  if (pdfUA !== undefined) {
     if (options.tagged === false)
       throw renderError('render.accessible_pdf', undefined, 'Missing: tagged output.');
-    if (options.metadata?.title === undefined) {
+    if (metadata.title === undefined) {
       throw renderError('render.accessible_pdf', undefined, 'Missing: title.');
     }
-    if ((options.metadata?.language ?? document.report.language) === undefined) {
+    if ((metadata.language ?? document.report.language) === undefined) {
       throw renderError('render.accessible_pdf', undefined, 'Missing: language.');
     }
   }
   // PDF/A and PDF/UA forbid what makes a layer print-only or screen-only (adr/0180): refused before
   // any byte.
   if (
-    (options.pdfA !== undefined || options.pdfUA !== undefined) &&
+    (options.pdfA !== undefined || pdfUA !== undefined) &&
     document.displayLists.some((list) => list.commands.some((c) => c.op === 'beginLayer'))
   ) {
     throw renderError('render.layers_conformance', undefined);
@@ -1511,7 +1528,7 @@ export async function writeDocument(
   await options.beforeWrite?.(document, copied.before.length + copied.after.length);
   const writeStart = options.clock?.() ?? 0;
   const { fonts, images } = document;
-  const { now, metadata } = options;
+  const { now } = options;
   const dates = now ? { created: now, modified: now } : {};
   // The pages of other files are copied here, before anything is written.
   let writer: ReturnType<typeof createPdfWriter>;
@@ -1535,7 +1552,7 @@ export async function writeDocument(
       ...(options.attachments && { attachments: options.attachments }),
       ...(options.encryption && { encryption: options.encryption }),
       ...(options.pdfA && { pdfA: options.pdfA }),
-      ...(options.pdfUA && { pdfUA: options.pdfUA }),
+      ...(pdfUA && { pdfUA }),
       ...(options.invoice && { invoice: options.invoice }),
       ...(options.color && { color: options.color }),
       ...(document.outline.length > 0 && {

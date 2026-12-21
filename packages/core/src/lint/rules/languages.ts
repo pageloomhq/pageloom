@@ -7,6 +7,9 @@ export function languages(template: TemplateDocument): LintIssue[] {
   const issues: LintIssue[] = [];
   if (template.language !== undefined && !isLanguageTag(template.language))
     issues.push(lintError('lint.language', 'language'));
+  // An accessible PDF names its language (adr/0228): without one every render is refused.
+  if (template.pdfUA !== undefined && template.language === undefined && !template.languageFrom)
+    issues.push(lintWarning('lint.accessible_pdf', 'pdfUA'));
   const translations = template.translations ?? {};
   if (Object.keys(translations).length === 0) return issues;
   const ids = translatableIds(template);

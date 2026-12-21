@@ -127,6 +127,13 @@ export type TemplateDocument = {
   translations?: Record<string, Record<string, Run[]>>;
   /** The data path whose value picks the language when the request names none, such as `customer.language`. */
   languageFrom?: string;
+  /** The title a PDF reader shows; a request's own title wins (adr/0228). */
+  title?: string;
+  /**
+   * Every PDF of the template is an accessible PDF/UA-1 file unless a request says otherwise
+   * (adr/0228): it needs `title` and a language (`language` or `languageFrom`).
+   */
+  pdfUA?: '1';
   meta?: JsonObject;
 };
 

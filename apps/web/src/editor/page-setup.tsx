@@ -4,10 +4,11 @@ import {
   type Box,
   type PageSetup,
   setLineNumbers,
+  setPdfOutput,
   type TemplateDocument,
   updatePageSetup,
 } from '@pageloom/core';
-import { Label, NativeSelect } from '@pageloom/ui';
+import { Input, Label, NativeSelect, Switch } from '@pageloom/ui';
 import { useEffect, useId, useState } from 'react';
 import { t } from '../i18n';
 import { useEditor } from './store';
@@ -254,6 +255,71 @@ export function PageSetupPanel({
           {problem}
         </p>
       )}
+      <PdfOutput template={template} />
     </section>
+  );
+}
+
+/** The template's PDF title and its accessible PDF/UA switch (adr/0228). */
+function PdfOutput({ template }: { template: TemplateDocument }) {
+  const run = useEditor((state) => state.run);
+  const titleId = useId();
+  const switchId = useId();
+  const hintId = useId();
+  const [title, setTitle] = useState(template.title ?? '');
+  useEffect(() => setTitle(template.title ?? ''), [template.title]);
+  const on = template.pdfUA !== undefined;
+  const commit = () => {
+    const next = title.trim();
+    if (next === (template.title ?? '')) return;
+    // An accessible file keeps its title: an emptied field goes back to the one it has.
+    if (next === '' && on) return setTitle(template.title ?? '');
+    run((tpl) => setPdfOutput(tpl, { title: next === '' ? null : next }));
+  };
+  const hint =
+    title.trim() === ''
+      ? t('ed.pdf.needsTitle', 'Give the file a title to make it accessible.')
+      : on && template.language === undefined && !template.languageFrom
+        ? t(
+            'ed.pdf.needsLanguage',
+            'Choose the template language in the Languages tab, or every PDF is refused.',
+          )
+        : t(
+            'ed.pdf.accessibleHint',
+            'Every PDF is tagged PDF/UA-1, so screen readers can read it.',
+          );
+  return (
+    <fieldset className="grid gap-3 border-t border-border pt-3">
+      <legend className="mb-1 text-sm font-medium">{t('ed.pdf.pdfFile', 'PDF file')}</legend>
+      <div className="grid gap-1">
+        <Label htmlFor={titleId}>{t('ed.pdf.title', 'Title')}</Label>
+        <Input
+          id={titleId}
+          value={title}
+          maxLength={500}
+          onChange={(event) => setTitle(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit();
+            if (event.key === 'Escape') setTitle(template.title ?? '');
+          }}
+        />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={switchId}>{t('ed.pdf.accessible', 'Accessible PDF (PDF/UA)')}</Label>
+        <Switch
+          id={switchId}
+          checked={on}
+          disabled={!on && title.trim() === ''}
+          aria-describedby={hintId}
+          onCheckedChange={(checked) =>
+            run((tpl) => setPdfOutput(tpl, { title: title.trim() || null, pdfUA: checked }))
+          }
+        />
+      </div>
+      <p id={hintId} className="text-xs text-fg-muted">
+        {hint}
+      </p>
+    </fieldset>
   );
 }
