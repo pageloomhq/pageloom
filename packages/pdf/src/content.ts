@@ -389,7 +389,13 @@ export function pageContent(
       anchors.push({ name: nameHex(command.blockId), x: command.x, y: height - command.y });
     } else if (command.op === 'field') {
       const { x, y, width: wide, height: high } = command.rect;
-      tags?.field(annotations.length);
+      // A radio button is read as its group's label and the choice it stands for (adr/0231).
+      const { field } = command;
+      const choice = field.kind === 'radio' ? field.options?.[field.option ?? 0] : undefined;
+      tags?.field(
+        annotations.length,
+        choice === undefined ? undefined : field.label ? `${field.label}: ${choice}` : choice,
+      );
       // The starting value as the engine set it, drawn into the field's appearance, not the page.
       const page = content;
       content = '';

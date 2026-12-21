@@ -207,13 +207,16 @@ export type BlockContent =
     }
   | {
       t: 'signature' | 'formField';
-      /** A form field's kind: text (the default), multiline, checkbox or choice (adr/0176). */
+      /**
+       * A form field's kind: text (the default), multiline, checkbox, choice (adr/0176) or radio: a
+       * button per choice, the data's value picking one (adr/0231).
+       */
       kind?: string;
       /** The data path the field starts from, which also names it in the PDF form. */
       field: string;
       /** What a screen reader and a tooltip say of the field; else its data path. */
       label?: string;
-      /** The choices of a choice field. */
+      /** The choices of a choice field or a radio group; a lone radio button has one. */
       options?: string[];
       /** In points; else the width it is given, and a height for its kind. */
       width?: number;

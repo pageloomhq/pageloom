@@ -90,4 +90,33 @@ describe('form field (adr/0176)', () => {
     await expect(render([field({ kind: 'choice' })])).rejects.toThrow('render.form_field');
     await expect(render([field({ options: ['a'] })])).rejects.toThrow('render.form_field');
   });
+
+  test('a radio group is a button per choice, its label beside it, the data picking one (adr/0231)', async () => {
+    const result = await render(
+      [field({ kind: 'radio', field: 'size', label: 'Size', options: ['Small', 'Large'] })],
+      { size: 'Large' },
+    );
+    const commands = result.displayLists.flatMap((list) => list.commands);
+    const buttons = commands.flatMap((c) => (c.op === 'field' ? [c] : []));
+    expect(buttons.map((b) => [b.field.kind, b.field.option, b.field.value])).toEqual([
+      ['radio', 0, 'Large'],
+      ['radio', 1, 'Large'],
+    ]);
+    expect(buttons[0]?.field.options).toEqual(['Small', 'Large']);
+    // Square buttons, one under the other.
+    const [a, b] = buttons.map((button) => button.rect);
+    expect(a?.width).toBe(a?.height);
+    expect(b?.y).toBeGreaterThan((a?.y ?? 0) + (a?.height ?? 0));
+    const labels = commands.flatMap((c) => (c.op === 'text' ? [c.run.text] : []));
+    expect(labels).toEqual(['Small', 'Large']);
+  });
+
+  test('a radio button with one choice is a lone square, and a group needs choices', async () => {
+    const [lone] = await fieldsOf([field({ kind: 'radio', field: 'pick', options: ['yes'] })]);
+    expect(lone?.rect.width).toBe(lone?.rect.height);
+    expect(lone?.field.option).toBe(0);
+    await expect(render([field({ kind: 'radio', field: 'pick' })])).rejects.toThrow(
+      'Radio buttons need choices.',
+    );
+  });
 });

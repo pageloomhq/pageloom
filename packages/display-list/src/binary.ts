@@ -40,7 +40,7 @@ import {
   type Stroke,
 } from './types';
 
-export const FORMAT_VERSION = 8;
+export const FORMAT_VERSION = 9;
 // "PLDL"
 const MAGIC = [0x50, 0x4c, 0x44, 0x4c];
 
@@ -235,6 +235,8 @@ const formField = struct<FormFieldSpec>({
   maxLength: optional(number(1)),
   fontSize: optional(number(0)),
   lines: optional(list(glyphRun)),
+  // Version 9: the choice a radio button stands for (adr/0231).
+  option: optional(number(0)),
 });
 
 type Op = DisplayCommand['op'];

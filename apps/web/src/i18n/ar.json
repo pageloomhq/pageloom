@@ -1853,5 +1853,6 @@
   "ed.pdf.accessibleHint": "كل ملف PDF موسوم وفق PDF/UA-1 لتتمكن قارئات الشاشة من قراءته.",
   "ed.pdf.pdfFile": "ملف PDF",
   "ed.pdf.title": "العنوان",
-  "ed.pdf.accessible": "ملف PDF سهل الوصول (PDF/UA)"
+  "ed.pdf.accessible": "ملف PDF سهل الوصول (PDF/UA)",
+  "ed.field.kindRadio": "أزرار اختيار"
 }

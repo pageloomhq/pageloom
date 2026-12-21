@@ -5,6 +5,7 @@ import { DisplayListError } from './error';
 import {
   type DisplayCommand,
   type DisplayList,
+  FORM_FIELD_KINDS,
   type GlyphRun,
   type Paint,
   type PathData,
@@ -243,6 +244,7 @@ const everything: DisplayList = {
         readOnly: false,
         maxLength: 5,
         fontSize: 9,
+        option: 1,
       },
     },
     { op: 'beginLayer', layer: 'print' },
@@ -294,6 +296,11 @@ const everything: DisplayList = {
       op: 'text' as const,
       run: { ...sampleRun, direction },
     })),
+    ...FORM_FIELD_KINDS.map((kind) => ({
+      op: 'field' as const,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      field: { name: kind, kind },
+    })),
     { op: 'restore' },
   ],
 };
@@ -344,9 +351,9 @@ describe('binary form', () => {
   });
 
   test('has a fixed header', () => {
-    // "PLDL", version 8, then the page width and height as 64-bit floats.
+    // "PLDL", version 9, then the page width and height as 64-bit floats.
     expect(hex(encodeDisplayList(page()).subarray(0, 21))).toBe(
-      '504c444c0800000000000059400000000000004940',
+      '504c444c0900000000000059400000000000004940',
     );
   });
 
@@ -356,7 +363,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(everything);
     expect(decodeDisplayList(bytes)).toStrictEqual(everything);
     expect(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')).toBe(
-      '5681ecfeebefa968843b06c9f8a15d25a3279f63deece0ce94bf88844504d0ca',
+      'ab47c784bedca9f9326c350b489945e954f9014b5b3666a502f7df968fc1b0f6',
     );
   });
 
@@ -371,7 +378,7 @@ describe('binary form', () => {
     const bytes = encodeDisplayList(sample);
     expect(() => decodeDisplayList(Uint8Array.of(...bytes, 0))).toThrow('extra data');
     expect(() => decodeDisplayList(bytes.map((b, i) => (i === 0 ? 0 : b)))).toThrow('not a');
-    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 9 : b)))).toThrow('version: 9');
+    expect(() => decodeDisplayList(bytes.map((b, i) => (i === 4 ? 10 : b)))).toThrow('version: 10');
   });
 
   test.each([

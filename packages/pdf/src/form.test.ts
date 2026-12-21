@@ -107,4 +107,39 @@ describe('form fields (adr/0176)', () => {
     ];
     await expect(write([sheet(...turned)])).rejects.toThrow('transform');
   });
+
+  test('radio buttons of one name are one group, whose value picks the button on (adr/0231)', async () => {
+    const radio = (option: number, y: number) =>
+      field(
+        {
+          name: 'size',
+          kind: 'radio',
+          options: ['Small', 'Large'],
+          option,
+          value: 'Large',
+          label: 'Size',
+        },
+        y,
+      );
+    const objects = await write([sheet(radio(0, 10), radio(1, 40))]);
+    const widgets = objects.filter(({ dict }) => dict.includes('/Subtype /Widget'));
+    expect(widgets).toHaveLength(2);
+    expect(widgets[0]?.dict).toContain('/AS /Off');
+    expect(widgets[1]?.dict).toContain('/AS /1');
+    expect(widgets[1]?.dict).toMatch(/\/AP << \/N << \/1 \d+ 0 R \/Off \d+ 0 R >> >>/);
+    const group = objects.find(({ dict }) => dict.includes('/Kids') && dict.includes('/FT /Btn'));
+    const parent = /\/Parent (\d+) 0 R/.exec(widgets[0]?.dict ?? '')?.[1];
+    expect(String(group?.id)).toBe(parent ?? '');
+    expect(group?.dict).toContain(`/FT /Btn /Ff ${(1 << 15) | (1 << 14)}`);
+    expect(group?.dict).toContain('/V /1');
+    expect(group?.dict).toContain('/TU <FEFF');
+    const catalog = objects.find(({ dict }) => dict.includes('/Type /Catalog'))?.dict ?? '';
+    expect(catalog).toContain(`/Fields [${group?.id} 0 R]`);
+  });
+
+  test('a radio button must stand for one of its choices', async () => {
+    await expect(
+      write([sheet(field({ kind: 'radio', options: ['a'], option: 1 }))]),
+    ).rejects.toThrow('a radio button stands for one of its choices');
+  });
 });
