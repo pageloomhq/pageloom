@@ -13,6 +13,9 @@ version, weight and style with what the font says of itself.
 To add or update a font, take `<Family>/hinted/ttf/<Family>-<Face>.ttf` and `OFL.txt` from a release archive
 at least 14 days old, and update the manifest. A new release can change golden snapshots.
 
+JetBrains Mono (OFL 1.1, release v2.304 from github.com/JetBrains/JetBrainsMono, four static faces) is the
+monospaced family for code blocks (adr/0230); it is no script's fallback and is used only by name.
+
 Chinese, Japanese, Korean and emoji fonts are missing: the sources have no static TrueType files, which are all
 the PDF writer embeds (item 1.8).
 

@@ -2,7 +2,7 @@
 // workspace's My fonts, with the faces the engine worker loads on first use, and the recent list.
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { BODY_FAMILY, BUILTIN_FAMILIES } from '../engine/fonts';
+import { BODY_FAMILY, BUILTIN_FAMILIES, MONO_FAMILY } from '../engine/fonts';
 import type { CatalogFace } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { blobUrlOf, embedded, type FontFamilyInfo, fonts } from '../lib/api';
@@ -24,6 +24,7 @@ const BUILTIN: MenuFamily[] = BUILTIN_FAMILIES.map((family) => ({
     { weight: 700, style: 'normal' },
   ],
   ...(family === BODY_FAMILY && { previewUrl: '/fonts/NotoSans-Regular.ttf' }),
+  ...(family === MONO_FAMILY && { previewUrl: '/fonts/JetBrainsMono-Regular.ttf' }),
 }));
 
 /** The faces of the workspace's fonts, for the engine worker. */

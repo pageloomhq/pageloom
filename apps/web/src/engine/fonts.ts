@@ -28,6 +28,10 @@ export const STUDIO_FONTS = [
   'NotoSansLao-Regular.ttf',
   'NotoSansMalayalam-Regular.ttf',
   'NotoSansMath-Regular.ttf',
+  'JetBrainsMono-Regular.ttf',
+  'JetBrainsMono-Italic.ttf',
+  'JetBrainsMono-Bold.ttf',
+  'JetBrainsMono-BoldItalic.ttf',
   'NotoSansMyanmar-Regular.ttf',
   'NotoSansOriya-Regular.ttf',
   'NotoSansSinhala-Regular.ttf',
@@ -42,5 +46,8 @@ export const STUDIO_FONTS = [
 /** The family text falls back to while its own font loads. */
 export const BODY_FAMILY = 'Noto Sans';
 
+/** The bundled monospaced family, which new code blocks are set in (adr/0230). */
+export const MONO_FAMILY = 'JetBrains Mono';
+
 /** Built-in families offered in the font menu. */
-export const BUILTIN_FAMILIES = [BODY_FAMILY];
+export const BUILTIN_FAMILIES = [BODY_FAMILY, MONO_FAMILY];

@@ -774,6 +774,22 @@ describe('font families', () => {
     expect(unsupported).toEqual(['value font-family: monospace']);
     expect(validateTemplate(template).ok).toBe(true);
   });
+
+  test('monospace, and code by default, is JetBrains Mono where it is there (adr/0230)', () => {
+    const html = page('<p style="font-family: ui-monospace, monospace">a</p><pre>b</pre>');
+    const { template, unsupported } = htmlToTemplate(html, { fonts: ['JetBrains Mono'] });
+    const [a, b] = (template.sections[0]?.body ?? []) as (Block & { runs: Run[] })[];
+    const font = (block: typeof a) =>
+      (block?.runs[0] as { marks?: { font?: string } } | undefined)?.marks?.font;
+    expect(font(a)).toBe('font-1');
+    expect(font(b)).toBe('font-1');
+    expect(template.fonts?.[1]).toEqual({
+      id: 'font-1',
+      family: 'JetBrains Mono',
+      source: 'builtin',
+    });
+    expect(unsupported).toEqual([]);
+  });
 });
 
 describe('QR codes and barcodes', () => {

@@ -34,6 +34,7 @@ import {
 import { t } from '../i18n';
 import { announce } from './a11y';
 import { BLOCK_KINDS, newId } from './catalog';
+import { withCodeFont } from './code-font';
 import type { FormulaValue } from './formula-editor';
 import { CSS_PX_PER_PT } from './geometry';
 import { enterRunningHere } from './running';
@@ -187,11 +188,13 @@ const addBefore = (kind: string) => (block: string, from: number, to: number) =>
   if (!found?.create) return;
   apply(
     (t) => {
-      const next = deleteText(t, { target: { block }, from, to });
-      return insertBlock(next, {
-        block: found.create?.(newId(next)) as Block,
-        at: { before: block },
-      });
+      const deleted = deleteText(t, { target: { block }, from, to });
+      // A code block brings the mono font with it (adr/0230).
+      const { template: next, block: made } = withCodeFont(
+        deleted,
+        found.create?.(newId(deleted)) as Block,
+      );
+      return insertBlock(next, { block: made, at: { before: block } });
     },
     { block, offset: from },
   );
