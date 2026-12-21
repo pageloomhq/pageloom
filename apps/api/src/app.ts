@@ -34,6 +34,7 @@ import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
+import { pdfToolsRoutes } from './modules/pdf-tools/pdf-tools.routes';
 import { publicFormsRoutes, publicLinksRoutes } from './modules/public-links/public-links.routes';
 import { regressionRoutes } from './modules/regression/regression.routes';
 import { rumRoutes } from './modules/rum/rum.routes';
@@ -92,6 +93,7 @@ export const app = createApp({
   .use(designCheckRoutes)
   .use(regressionRoutes)
   .use(htmlRoutes)
+  .use(pdfToolsRoutes)
   .use(importsRoutes)
   .use(bundlesRoutes)
   .use(embedsRoutes)

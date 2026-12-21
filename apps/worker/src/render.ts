@@ -9,6 +9,8 @@ import {
   createLayoutCache,
   createMemoryResources,
   type DesignCheckOptions,
+  type EditOptions,
+  editPdfFiles,
   type LaidOutDocument,
   layoutDocument,
   type MemoryImage,
@@ -208,4 +210,18 @@ export async function layoutVersion({
     ...(designCheck && { designCheck }),
     ...(language !== undefined && { language }),
   });
+}
+
+/** Picked, reordered and turned pages of uploaded PDFs as one new file, in memory (adr/0215). */
+export async function editFiles(
+  files: readonly Uint8Array[],
+  options: Omit<EditOptions, 'subsetter'>,
+): Promise<{ pages: number; bytes: Uint8Array }> {
+  const { subsetter } = await renderResources();
+  const chunks: Uint8Array[] = [];
+  const { pages } = await editPdfFiles((chunk) => void chunks.push(chunk.slice()), files, {
+    ...options,
+    subsetter,
+  });
+  return { pages, bytes: new Uint8Array(await new Blob(chunks).arrayBuffer()) };
 }

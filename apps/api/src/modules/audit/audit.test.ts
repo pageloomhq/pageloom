@@ -90,6 +90,7 @@ const AUDITED: Record<string, string> = {
   'POST /v1/workspaces/:workspaceId/webhooks/:endpointId/test': 'none: test event',
   // Like generating from a template: usage and ledger; a dry run changes nothing.
   'POST /v1/workspaces/:workspaceId/html/render': 'none: usage and ledger',
+  'POST /v1/workspaces/:workspaceId/pdf/edit': 'none: usage and ledger',
   'POST /v1/workspaces/:workspaceId/html/validate': 'none: dry run',
   'POST /v1/workspaces/:workspaceId/spreadsheets/read': 'none: dry run',
   'POST /v1/workspaces/:workspaceId/schedules': 'schedule.created',

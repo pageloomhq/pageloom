@@ -3,7 +3,7 @@
 import { metrics } from 'temenos';
 
 export const pagesMade = metrics.counter('pageloom_pages_total', {
-  help: 'Pages of finished PDFs, by kind (generate, html, form, job) and mode (test, live)',
+  help: 'Pages of finished PDFs, by kind (generate, html, form, job, pdf-edit) and mode (test, live)',
   labels: ['kind', 'mode'],
 });
 
