@@ -1,11 +1,11 @@
 // Image assets (build item 3.8a, adr/0142): uploaded or imported once, cleaned, deduplicated by the
 // SHA-256 of the normalized file, stored as original, normalized and thumbnail. Bytes are never
 // logged.
-import { asset, templateVersion } from '@pageloom/db';
+import { asset, template, templateVersion } from '@pageloom/db';
 import { SafeFetchError, safeFetch } from '@pageloom/net';
 import { PdfParseError, parsePdf } from '@pageloom/pdf';
 import { AssetError as CleanError, cleanInThread } from '@pageloom/worker/assets';
-import { and, desc, eq, ilike, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import { NotFoundException, type Static, storage, transaction } from 'temenos';
 import { audit } from '../../common/audit';
 import { fetchImage } from '../../common/prepare';
@@ -65,6 +65,50 @@ async function activeRow(assetId: string): Promise<Row> {
     );
   if (!row) throw new NotFoundException('Asset not found');
   return row;
+}
+
+/** Who is asking: an embed token's template, or nobody in particular (the whole library). */
+export type AssetScope = { embedTemplate?: string | undefined };
+
+/** The asset ids the template's draft uses. */
+async function usedByDraft(templateId: string): Promise<string[]> {
+  const [row] = await db
+    .select({ draft: template.draft })
+    .from(template)
+    .where(eq(template.id, templateId));
+  if (!row) return [];
+  try {
+    return assetIdsOf(JSON.parse(row.draft));
+  } catch {
+    return [];
+  }
+}
+
+/** An embed sees what it uploaded or imported and what its template uses (adr/0194). */
+async function embedFilter(templateId: string): Promise<SQL> {
+  const used = await usedByDraft(templateId);
+  const mine = sql`${templateId} = any(${asset.embedTemplates})`;
+  return used.length > 0 ? (or(mine, inArray(asset.id, used)) as SQL) : mine;
+}
+
+/** 404 for an asset outside an embed's reach, as for one of another workspace. */
+async function checkScope(row: Row, scope: AssetScope): Promise<void> {
+  const templateId = scope.embedTemplate;
+  if (templateId === undefined || row.embedTemplates.includes(templateId)) return;
+  if (!(await usedByDraft(templateId)).includes(row.id)) {
+    throw new NotFoundException('Asset not found');
+  }
+}
+
+/** Lets the embed of `templateId` see an asset it stored (a file the workspace had already too). */
+async function grantEmbed(assetId: string, templateId: string | undefined): Promise<void> {
+  if (templateId === undefined) return;
+  await transaction(() =>
+    db
+      .update(asset)
+      .set({ embedTemplates: sql`array_append(${asset.embedTemplates}, ${templateId})` })
+      .where(and(eq(asset.id, assetId), sql`not (${templateId} = any(${asset.embedTemplates}))`)),
+  );
 }
 
 /** The bytes of a PDF file start so (after at most 1 KB of anything, as readers allow). */
@@ -294,13 +338,34 @@ export const assetsService = {
     return { name: row.name, data: new Uint8Array(await file.arrayBuffer()) };
   },
 
-  async upload(userId: string, file: File, name?: string): Promise<Static<typeof Asset>> {
+  async upload(
+    userId: string,
+    file: File,
+    name?: string,
+    scope: AssetScope = {},
+  ): Promise<Static<typeof Asset>> {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return store(userId, bytes, { name: name ?? (file.name || 'image'), source: 'upload' });
+    const stored = await store(userId, bytes, {
+      name: name ?? (file.name || 'image'),
+      source: 'upload',
+    });
+    await grantEmbed(stored.id, scope.embedTemplate);
+    return stored;
   },
 
   /** "Save a copy" of an image link: fetched once through the SSRF-safe fetcher. */
-  async import(userId: string, url: string, name?: string): Promise<Static<typeof Asset>> {
+  async import(
+    userId: string,
+    url: string,
+    name?: string,
+    scope: AssetScope = {},
+  ): Promise<Static<typeof Asset>> {
+    const stored = await this.importUrl(userId, url, name);
+    await grantEmbed(stored.id, scope.embedTemplate);
+    return stored;
+  },
+
+  async importUrl(userId: string, url: string, name?: string): Promise<Static<typeof Asset>> {
     let body: Uint8Array;
     try {
       const response = await safeFetch(url, {
@@ -340,13 +405,17 @@ export const assetsService = {
     });
   },
 
-  list(query: Static<typeof AssetQuery>): Promise<Static<typeof AssetPage>> {
+  list(
+    query: Static<typeof AssetQuery>,
+    scope: AssetScope = {},
+  ): Promise<Static<typeof AssetPage>> {
     const limit = query.limit ?? 50;
     return transaction(async () => {
-      const filters = [
+      const filters: SQL[] = [
         inArray(asset.kind, query.kind ? [query.kind] : ['image', 'pdf']),
         isNull(asset.deletedAt),
       ];
+      if (scope.embedTemplate !== undefined) filters.push(await embedFilter(scope.embedTemplate));
       if (query.q) filters.push(ilike(asset.name, `%${query.q.replace(/[\\%_]/g, '\\$&')}%`));
       if (query.before) filters.push(lt(asset.id, query.before));
       // Ids are UUIDv7, so they sort by creation time.
@@ -364,12 +433,24 @@ export const assetsService = {
     });
   },
 
-  get(assetId: string): Promise<Static<typeof Asset>> {
-    return transaction(async () => shape(await activeRow(assetId)));
+  get(assetId: string, scope: AssetScope = {}): Promise<Static<typeof Asset>> {
+    return transaction(async () => {
+      const row = await activeRow(assetId);
+      await checkScope(row, scope);
+      return shape(row);
+    });
   },
 
-  async content(assetId: string, variant: 'original' | 'normalized' | 'thumb' = 'normalized') {
-    const row = await transaction(() => activeRow(assetId));
+  async content(
+    assetId: string,
+    variant: 'original' | 'normalized' | 'thumb' = 'normalized',
+    scope: AssetScope = {},
+  ) {
+    const row = await transaction(async () => {
+      const found = await activeRow(assetId);
+      await checkScope(found, scope);
+      return found;
+    });
     const key =
       variant === 'original'
         ? row.originalKey

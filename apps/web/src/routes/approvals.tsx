@@ -197,21 +197,24 @@ function RuleForm({
           <legend className="text-sm font-medium">
             {t('approvals.whoApproves', 'Who may approve (none ticked: anyone who may edit)')}
           </legend>
-          {(members.data ?? []).map((member) => (
-            <label key={member.userId} className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={approvers.has(member.userId)}
-                onChange={(event) => {
-                  const next = new Set(approvers);
-                  if (event.target.checked) next.add(member.userId);
-                  else next.delete(member.userId);
-                  setApprovers(next);
-                }}
-              />
-              {member.name} <span className="text-fg-muted">({member.role})</span>
-            </label>
-          ))}
+          {(members.data ?? [])
+            // Approving is for roles that edit templates; viewers comment and suggest.
+            .filter((member) => member.role !== 'viewer')
+            .map((member) => (
+              <label key={member.userId} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={approvers.has(member.userId)}
+                  onChange={(event) => {
+                    const next = new Set(approvers);
+                    if (event.target.checked) next.add(member.userId);
+                    else next.delete(member.userId);
+                    setApprovers(next);
+                  }}
+                />
+                {member.name} <span className="text-fg-muted">({member.role})</span>
+              </label>
+            ))}
         </fieldset>
       )}
       <div className="flex justify-end gap-2">

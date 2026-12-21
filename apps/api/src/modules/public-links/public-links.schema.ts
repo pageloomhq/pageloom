@@ -77,4 +77,6 @@ export const PublicLinkError = errors({
   LINK_INVALID: [400, 'The link settings are not valid.'],
   /** The workspace is out of credits; the public never sees its balance. */
   FORM_UNAVAILABLE: [503, 'This form cannot make PDFs right now. Try again later.'],
+  /** The link's or the workspace's daily number of form PDFs is reached. */
+  FORM_BUSY: [429, 'This form has made as many PDFs as it may today. Try again tomorrow.'],
 });

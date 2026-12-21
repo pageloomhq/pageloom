@@ -5,9 +5,11 @@
 import { abuseReport, publicLink } from '@pageloom/db';
 import { and, desc, eq, gt, isNull, lt, or, sql } from 'drizzle-orm';
 import {
+  cache,
   currentTenant,
   ForbiddenException,
   HttpException,
+  logger,
   NotFoundException,
   type Static,
   transaction,
@@ -18,6 +20,7 @@ import { audit } from '../../common/audit';
 import { memberRole } from '../../common/guards/workspace-access';
 import { refused } from '../../common/metrics';
 import { suspensionOf } from '../../common/suspension';
+import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { GenerateError } from '../generate/generate.schema';
 import { dataErrors, generateService, ready } from '../generate/generate.service';
@@ -246,6 +249,7 @@ export const publicLinksService = {
         templatesService.get(row.templateId),
         ready(version.template, data ?? null),
       ]);
+      await withinDailyCaps(row.tenantId, row.id);
       const taken = await transaction(() =>
         db
           .update(publicLink)
@@ -283,3 +287,29 @@ export const publicLinksService = {
     });
   },
 };
+
+/**
+ * Counts one form PDF against the link's and the workspace's caps for the UTC day (shared cache,
+ * so across instances). Over either: 429 FORM_BUSY, before anything is rendered or charged. A cache
+ * that is down counts nothing; the per-address limit on the route still holds.
+ */
+async function withinDailyCaps(workspaceId: string, linkId: string): Promise<void> {
+  const day = new Date().toISOString().slice(0, 10);
+  const ttl = 86_400 + 3_600;
+  try {
+    const link = await cache.increment(`form-pdfs:link:${linkId}:${day}`, { ttl });
+    const workspace = await cache.increment(`form-pdfs:ws:${workspaceId}:${day}`, { ttl });
+    if (
+      link > env.PUBLIC_FORM_PDFS_PER_LINK_PER_DAY ||
+      workspace > env.PUBLIC_FORM_PDFS_PER_WORKSPACE_PER_DAY
+    ) {
+      refused.inc({ code: 'FORM_BUSY' });
+      throw PublicLinkError.FORM_BUSY();
+    }
+  } catch (error) {
+    if (error instanceof HttpException) throw error;
+    logger.warn('form PDF caps not counted', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}

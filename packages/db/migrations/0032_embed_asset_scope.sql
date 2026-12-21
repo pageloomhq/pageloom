@@ -1,0 +1,1 @@
+ALTER TABLE "asset" ADD COLUMN "embed_templates" text[] DEFAULT '{}'::text[] NOT NULL;

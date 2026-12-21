@@ -1,6 +1,8 @@
 // Assets (build item 3.8, adr/0142): cleaned images of a workspace, deduplicated by the SHA-256 of
 // the normalized file. The bytes are in storage; deleting is soft while a template version uses it.
+
 import { tenantId, tenantPolicy } from '@temenosjs/drizzle/columns';
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -44,6 +46,11 @@ export const asset = pgTable(
     /** For URL imports; never shown to other workspaces. */
     sourceUrl: text('source_url'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Templates whose embedded editor (adr/0194) uploaded or imported this file. An embed token sees
+     * only these assets and those its template uses, never the rest of the workspace's library.
+     */
+    embedTemplates: text('embed_templates').array().notNull().default(sql`'{}'::text[]`),
     createdAt: time('created_at').notNull().defaultNow(),
     deletedAt: time('deleted_at'),
   },

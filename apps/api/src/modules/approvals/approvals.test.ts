@@ -43,6 +43,13 @@ describe.skipIf(!hasDatabase)('approvals', () => {
         })
       ).status,
     ).toBe(400);
+    // A viewer cannot be an approver.
+    const viewerRule = await ann.call(`${tpl}/approvals`, {
+      method: 'PUT',
+      body: { required: 1, approvers: [vic.userId] },
+    });
+    expect(viewerRule.status).toBe(400);
+    expect((await json(viewerRule)).code).toBe('APPROVER_CANNOT_EDIT');
     const rule = await ann.call(`${tpl}/approvals`, {
       method: 'PUT',
       body: { required: 1, approvers: [bea.userId] },

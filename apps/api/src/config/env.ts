@@ -74,6 +74,12 @@ export const env = defineEnv({
   BILLING_GRACE_DAYS: t.Numeric({ default: 7, minimum: 0 }),
   GENERATE_MAX_PAGES: t.Numeric({ default: 1000, minimum: 1 }),
   /**
+   * PDFs a public form link may make in a UTC day, and all of a workspace's links together: anyone
+   * holding a link spends the workspace's credits, from as many addresses as they like.
+   */
+  PUBLIC_FORM_PDFS_PER_LINK_PER_DAY: t.Numeric({ default: 500, minimum: 1 }),
+  PUBLIC_FORM_PDFS_PER_WORKSPACE_PER_DAY: t.Numeric({ default: 2000, minimum: 1 }),
+  /**
    * The mail provider (adr/0169). Only `mock` until mail goes live (mocked until the product is
    * complete); `@temenosjs/resend` or `@temenosjs/smtp` replace it then.
    */

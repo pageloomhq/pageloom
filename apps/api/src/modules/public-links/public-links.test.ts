@@ -168,6 +168,26 @@ describe.skipIf(!hasDatabase)('public form links', () => {
     ).toBe(404);
   });
 
+  it('stops a link at its daily number of PDFs, whatever address asks', async () => {
+    const ann = await signUp('Ann');
+    const templateId = await deployed(ann);
+    const link = await json(
+      await makeLink(ann, templateId, { name: 'Busy', mode: 'test', environment: 'production' }),
+    );
+    for (let i = 0; i < 3; i += 1) {
+      const pdf = await anyone(`/v1/public/forms/${link.token}/pdf`, { data: { name: 'Ada' } });
+      expect(pdf.status).toBe(200);
+      await pdf.arrayBuffer();
+    }
+    const busy = await anyone(`/v1/public/forms/${link.token}/pdf`, { data: { name: 'Ada' } });
+    expect(busy.status).toBe(429);
+    expect((await json(busy)).code).toBe('FORM_BUSY');
+    // Refused data is checked first and never counted.
+    expect(
+      (await anyone(`/v1/public/forms/${link.token}/pdf`, { data: { name: '' } })).status,
+    ).toBe(422);
+  });
+
   it('answers 404 alike for unknown tokens, undeployed templates and other workspaces', async () => {
     const ann = await signUp('Ann');
     const cy = await signUp('Cy');

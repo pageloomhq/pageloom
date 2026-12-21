@@ -50480,6 +50480,43 @@
               }
             }
           },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 429,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FORM_BUSY",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
             "content": {
@@ -50938,6 +50975,43 @@
                         "TEMPLATE_INVALID",
                         "TEMPLATE_NOT_PUBLISHABLE"
                       ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 429,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FORM_BUSY",
+                      "type": "string"
                     },
                     "requestId": {
                       "type": "string"
@@ -51416,6 +51490,43 @@
               }
             }
           },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 429,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FORM_BUSY",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Unexpected error; the message is generic, find the cause by requestId in the logs",
             "content": {
@@ -51768,6 +51879,43 @@
                         "OUTPUT_INVALID",
                         "IDEMPOTENCY_KEY_REUSED"
                       ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 429,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FORM_BUSY",
+                      "type": "string"
                     },
                     "requestId": {
                       "type": "string"
@@ -52238,6 +52386,43 @@
               }
             }
           },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 429,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FORM_BUSY",
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
           "500": {
             "description": "Response for status 500",
             "content": {
@@ -52640,6 +52825,43 @@
                         "OUTPUT_INVALID",
                         "IDEMPOTENCY_KEY_REUSED"
                       ]
+                    },
+                    "requestId": {
+                      "type": "string"
+                    },
+                    "details": {}
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Response for status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "statusCode",
+                    "error",
+                    "message",
+                    "code",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "statusCode": {
+                      "const": 429,
+                      "type": "number"
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "const": "FORM_BUSY",
+                      "type": "string"
                     },
                     "requestId": {
                       "type": "string"
@@ -63620,6 +63842,7 @@
                       "enum": [
                         "APPROVALS_OFF",
                         "APPROVER_NOT_MEMBER",
+                        "APPROVER_CANNOT_EDIT",
                         "PIN_ONE",
                         "ONE_SOURCE"
                       ]
@@ -64040,6 +64263,7 @@
                       "enum": [
                         "APPROVALS_OFF",
                         "APPROVER_NOT_MEMBER",
+                        "APPROVER_CANNOT_EDIT",
                         "PIN_ONE",
                         "ONE_SOURCE"
                       ]
@@ -64511,6 +64735,7 @@
                       "enum": [
                         "APPROVALS_OFF",
                         "APPROVER_NOT_MEMBER",
+                        "APPROVER_CANNOT_EDIT",
                         "PIN_ONE",
                         "ONE_SOURCE"
                       ]
@@ -65016,6 +65241,7 @@
                       "enum": [
                         "APPROVALS_OFF",
                         "APPROVER_NOT_MEMBER",
+                        "APPROVER_CANNOT_EDIT",
                         "PIN_ONE",
                         "ONE_SOURCE"
                       ]
@@ -65553,6 +65779,7 @@
                       "enum": [
                         "APPROVALS_OFF",
                         "APPROVER_NOT_MEMBER",
+                        "APPROVER_CANNOT_EDIT",
                         "PIN_ONE",
                         "ONE_SOURCE"
                       ]
@@ -66021,6 +66248,7 @@
                       "enum": [
                         "APPROVALS_OFF",
                         "APPROVER_NOT_MEMBER",
+                        "APPROVER_CANNOT_EDIT",
                         "PIN_ONE",
                         "ONE_SOURCE"
                       ]
