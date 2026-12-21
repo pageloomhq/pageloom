@@ -193,9 +193,9 @@ export function drawPage(page: Page, sources: DrawSources): DisplayList {
         emit({ op: 'image', assetId, x: top.x + x, y: top.y + y, width, height });
         if (tagged) emit({ op: 'endTag' });
       }
-      for (const { rect, target: to } of turned > 0 ? [] : (line.links ?? [])) {
+      for (const { rect, target: to, text } of turned > 0 ? [] : (line.links ?? [])) {
         const placedAt = { ...rect, x: top.x + rect.x, y: top.y + rect.y };
-        emit({ op: 'link', rect: placedAt, target: to });
+        emit({ op: 'link', rect: placedAt, target: to, ...(text !== undefined && { text }) });
       }
     }
     for (const child of target.children) {

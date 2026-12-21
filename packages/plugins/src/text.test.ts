@@ -95,10 +95,26 @@ describe('paragraph and heading', () => {
       expect(rect.width).toBeGreaterThan(0);
       expect(rect.x + rect.width).toBeLessThanOrEqual(210.001);
     }
+    // Every stretch says the whole link's visible text (adr/0233).
+    for (const { text: said } of found.links) {
+      expect(said).toBe('the long page that tells you all about every part of it');
+    }
     // A link changes nothing that is seen.
     const places = (all: typeof found.runs) =>
       all.flatMap((run) => [...run.x].map((x, i) => [x, run.y[i]]));
     expect(places(found.runs)).toEqual(places((await lay(plain)).runs));
+  });
+
+  test('a link says the text of its parts with other marks (adr/0233)', async () => {
+    const link = 'https://example.com/';
+    const result = await render([
+      paragraph([text('Read '), text('the', { link }), text(' guide', { link, bold: true })], {
+        id: 'p',
+      }),
+    ]);
+    const said = result.displayLists[0]?.commands.flatMap((c) => (c.op === 'link' ? [c.text] : []));
+    expect(said?.length).toBeGreaterThan(0);
+    for (const text of said ?? []) expect(text).toBe('the guide');
   });
 
   test('refuse links they cannot write', async () => {

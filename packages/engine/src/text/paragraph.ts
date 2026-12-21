@@ -114,6 +114,8 @@ export interface LinkSpan {
   x: number;
   width: number;
   target: LinkTarget;
+  /** The link's whole visible text, which screen readers say (adr/0233); none where it is redacted. */
+  text?: string;
 }
 
 export interface TextLine {
@@ -508,6 +510,38 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
     if (new Set(chain.map((font) => font.id)).size !== chain.length) {
       throw new TextError('two fonts have the same ID');
     }
+  }
+  // Each link's whole visible text (adr/0233): the text of neighbouring spans that lead to the same
+  // place, as one, whichever lines it falls on. Redacted text is never part of it.
+  const linkTexts = new Map<ParagraphSpan, string>();
+  {
+    let start = 0;
+    let group: ParagraphSpan[] = [];
+    let said = '';
+    const close = () => {
+      // Line breaks, tabs and runs of spaces read as one space.
+      let text = '';
+      for (const c of said) {
+        const blank = c === ' ' || c === '\n' || c === '\t' || c === '\u00a0' || c === '\u2028';
+        if (!blank) text += c;
+        else if (text !== '' && !text.endsWith(' ')) text += ' ';
+      }
+      text = text.trimEnd();
+      if (text) for (const span of group) linkTexts.set(span, text);
+      group = [];
+      said = '';
+    };
+    for (const span of styles) {
+      const previous = group[0]?.link;
+      if (!span.link || !previous || JSON.stringify(previous) !== JSON.stringify(span.link))
+        close();
+      if (span.link) {
+        group.push(span);
+        if (!span.redacted && !span.inline) said += text.slice(start, span.end);
+      }
+      start = span.end;
+    }
+    close();
   }
   const styleAt = (offset: number) =>
     Math.min(
@@ -1181,7 +1215,8 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
       { x, y, color, decorations = [], highlights = [], links = [], images = [], map, shapes = [] },
     ) {
       /** Notes the stretch of a link, which may continue the one before. */
-      const linked = ({ link }: ParagraphSpan, from: number, width: number) => {
+      const linked = (span: ParagraphSpan, from: number, width: number) => {
+        const { link } = span;
         if (!link || width <= 0) return;
         const last = links.at(-1);
         const continues =
@@ -1189,7 +1224,10 @@ export function createParagraph(text: string, settings: ParagraphStyle): Paragra
           Math.abs(last.x + last.width - from) < 1e-3 &&
           JSON.stringify(last.target) === JSON.stringify(link);
         if (continues) last.width = from + width - last.x;
-        else links.push({ x: from, width, target: link });
+        else {
+          const text = linkTexts.get(span);
+          links.push({ x: from, width, target: link, ...(text !== undefined && { text }) });
+        }
       };
       const { segment, room, fields } = sourceOf(line);
       if (map) map.origin = originOf(segment);

@@ -277,6 +277,7 @@ export function checkDisplayList({ pageSize, commands }: DisplayList): void {
         checkNumbers(x, y, x + width, y + height);
         if ('url' in command.target) checkAddress(command.target.url);
         else checkName(command.target.blockId);
+        if (command.text !== undefined) checkText(command.text, 'a link text');
         break;
       }
       case 'field': {

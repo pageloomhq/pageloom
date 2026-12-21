@@ -91,7 +91,7 @@ export interface LineBox {
   /** Pictures set in the line: x from the left of the box, y from the top of the line (adr/0047). */
   images?: { assetId: string; x: number; y: number; width: number; height: number }[];
   /** Clickable areas: x from the left of the box, y from the top of the line. */
-  links?: { rect: Rect; target: LinkTarget }[];
+  links?: { rect: Rect; target: LinkTarget; text?: string }[];
 }
 
 /**
