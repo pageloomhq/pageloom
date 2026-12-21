@@ -137,6 +137,25 @@ public sealed class PageloomClient
         return answer.Status == 204 || answer.Body.Length == 0 ? null : JsonNode.Parse(answer.Body);
     }
 
+    /// <summary>Every page of a list that pages with X-Next-Cursor, as one JSON array.</summary>
+    public async Task<JsonNode> CallAllAsync(string path, IDictionary<string, object?>? query = null, CancellationToken cancel = default)
+    {
+        var all = new JsonArray();
+        string? cursor = null;
+        do
+        {
+            var page = new Dictionary<string, object?>(query ?? new Dictionary<string, object?>());
+            if (cursor is not null) page["cursor"] = cursor;
+            var answer = await SendAsync(HttpMethod.Get, path, null, page, null, null, cancel).ConfigureAwait(false);
+            if (JsonNode.Parse(answer.Body) is JsonArray items)
+            {
+                foreach (var item in items.ToList()) all.Add(item?.DeepClone());
+            }
+            cursor = answer.Headers.TryGetValues("x-next-cursor", out var values) ? values.FirstOrDefault() : null;
+        } while (!string.IsNullOrEmpty(cursor));
+        return all;
+    }
+
     internal async Task<JsonNode> CallNodeAsync(HttpMethod method, string path, JsonNode? json = null, IDictionary<string, object?>? query = null, CancellationToken cancel = default) =>
         await CallAsync(method, path, json, query, cancel).ConfigureAwait(false) ?? throw new PageloomConnectionException($"{method} {path} answered nothing");
 
@@ -171,7 +190,7 @@ public sealed class TemplatesApi(PageloomClient client)
     private string P(string id, string rest = "") => client.WorkspacePath($"/templates/{PageloomClient.Enc(id)}{rest}");
 
     /// <summary>The workspace's templates, newest first.</summary>
-    public Task<JsonNode> ListAsync(CancellationToken cancel = default) => client.CallNodeAsync(HttpMethod.Get, client.WorkspacePath("/templates"), cancel: cancel);
+    public Task<JsonNode> ListAsync(CancellationToken cancel = default) => client.CallAllAsync(client.WorkspacePath("/templates"), cancel: cancel);
     /// <summary>One template with its draft.</summary>
     public Task<JsonNode> GetAsync(string templateId, CancellationToken cancel = default) => client.CallNodeAsync(HttpMethod.Get, P(templateId), cancel: cancel);
 

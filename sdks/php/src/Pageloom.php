@@ -137,6 +137,26 @@ final class Pageloom
         return $status === 204 || $body === '' ? null : json_decode($body, true, 512, JSON_THROW_ON_ERROR);
     }
 
+    /**
+     * Every page of a list that pages with X-Next-Cursor, as one list.
+     *
+     * @param array<string, mixed> $query
+     * @return list<mixed>
+     */
+    public function callAll(string $path, array $query = []): array
+    {
+        $out = [];
+        $cursor = null;
+        do {
+            [, $headers, $body] = $this->send('GET', $path, null, [...$query, 'cursor' => $cursor]);
+            foreach (json_decode($body, true, 512, JSON_THROW_ON_ERROR) as $item) {
+                $out[] = $item;
+            }
+            $cursor = $headers['x-next-cursor'] ?? null;
+        } while ($cursor !== null && $cursor !== '');
+        return $out;
+    }
+
     /** @param array{0: int, 1: array<string, string>, 2: string} $answer */
     public function pdf(array $answer): Pdf
     {
@@ -204,7 +224,7 @@ final class Templates extends Part
 {
     public function list(?string $q = null, ?string $folder = null, ?string $tag = null): array
     {
-        return $this->client->call('GET', $this->path('/templates'), query: ['q' => $q, 'folder' => $folder, 'tag' => $tag]);
+        return $this->client->callAll($this->path('/templates'), ['q' => $q, 'folder' => $folder, 'tag' => $tag]);
     }
 
     public function get(string $templateId): array
