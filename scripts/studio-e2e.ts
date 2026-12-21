@@ -4386,6 +4386,71 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     },
   );
 
+  await journey(
+    'reads records through a data connector and tries it on a template',
+    page,
+    async () => {
+      const port = freePort();
+      const sheet = Bun.serve({
+        port,
+        hostname: '127.0.0.1',
+        fetch: () =>
+          new Response('name,city\nAda,London\nBo,Oslo\n', {
+            headers: { 'content-type': 'text/csv' },
+          }),
+      });
+      try {
+        await page.goto(origin);
+        await page.waitForURL('**/w/*/templates');
+        const workspaceId = new URL(page.url()).pathname.match(/^\/w\/([^/]+)/)?.[1] as string;
+        const letter = {
+          ...build.template(
+            [build.section([build.heading(1, [build.text('Dear '), build.field('name')])])],
+            { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] },
+          ),
+          dataSchema: {
+            type: 'object',
+            required: ['name'],
+            properties: { name: { type: 'string' }, city: { type: 'string' } },
+          },
+        };
+        const api = `${origin}/v1/workspaces/${workspaceId}/templates`;
+        const created = (await (
+          await page.request.post(api, { data: { name: 'Mailmerge letter', template: letter } })
+        ).json()) as { id: string };
+        await page.request.post(`${api}/${created.id}/publish`);
+        await page.request.put(`${api}/${created.id}/environments/production`, {
+          data: { version: 1 },
+        });
+
+        await page.getByRole('link', { name: 'Data connectors' }).click();
+        await page.getByRole('heading', { name: 'Data connectors' }).waitFor();
+        await page.getByRole('button', { name: 'New connector' }).click();
+        const dialog = page.getByRole('dialog', { name: 'New data connector' });
+        await dialog.getByLabel('Kind').selectOption('link');
+        await dialog.getByLabel('Name', { exact: true }).fill('Letters sheet');
+        await dialog
+          .getByLabel('Link', { exact: true })
+          .fill(`http://127.0.0.1:${port}/people.csv`);
+        await axeOn(page, '[role="dialog"]', 'new data connector dialog');
+        await dialog.getByRole('button', { name: 'Create connector' }).click();
+        await dialog.waitFor({ state: 'detached' });
+        await page.getByRole('button', { name: 'Try it' }).click();
+        const tryIt = page.getByRole('dialog', { name: 'Try Letters sheet' });
+        await tryIt.getByLabel('Template').selectOption({ label: 'Mailmerge letter' });
+        await tryIt.getByRole('button', { name: 'Read', exact: true }).click();
+        await tryIt.getByText('2 records read.').waitFor();
+        await tryIt.getByText('city → city').waitFor();
+        await tryIt.getByRole('button', { name: 'Close' }).first().click();
+        await expectVisible(page, 'Web link');
+      } finally {
+        sheet.stop(true);
+      }
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+    },
+  );
+
   await journey('signs out and back in', page, async () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();

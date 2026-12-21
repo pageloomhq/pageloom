@@ -1220,6 +1220,47 @@ export const deliveryTargets = {
     }>(`${ws(workspaceId)}/delivery-targets/${encodeURIComponent(id)}/test`, { method: 'POST' }),
 };
 
+export type ConnectorKind = 'link' | 'airtable' | 'google-sheets';
+
+export interface ConnectorInfo {
+  id: string;
+  name: string;
+  kind: ConnectorKind;
+  /** The settings, without the secret. */
+  settings: Record<string, unknown>;
+  hasSecret: boolean;
+  lastError: { code: string; message: string } | null;
+  lastReadAt: string | null;
+  createdAt: string;
+}
+
+export type ConnectorSettings =
+  | { kind: 'link'; url: string; header?: string | null; secret?: string }
+  | { kind: 'airtable'; base: string; table: string; view?: string | null; token: string }
+  | { kind: 'google-sheets'; url: string };
+
+export interface ConnectorPreview {
+  columns: string[] | null;
+  mapping: (string | null)[] | null;
+  count: number;
+  records: unknown[];
+}
+
+/** Data connectors (adr/0223): where jobs and schedules read their records. */
+export const dataConnectors = {
+  list: (workspaceId: string) => api<ConnectorInfo[]>(`${ws(workspaceId)}/data-connectors`),
+  create: (workspaceId: string, body: { name: string; settings: ConnectorSettings }) =>
+    api<ConnectorInfo>(`${ws(workspaceId)}/data-connectors`, { body }),
+  remove: (workspaceId: string, id: string) =>
+    api<void>(`${ws(workspaceId)}/data-connectors/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  preview: (workspaceId: string, id: string, templateId: string) =>
+    api<ConnectorPreview>(`${ws(workspaceId)}/data-connectors/${encodeURIComponent(id)}/preview`, {
+      body: { templateId, environment: 'production' },
+    }),
+};
+
 /** A mail recipient's unsubscribe link (no session). */
 export const unsubscribe = {
   get: (token: string) =>
@@ -1243,8 +1284,9 @@ export interface ScheduleInfo {
   environment: string;
   cron: string;
   timeZone: string;
-  source: 'records' | 'url';
+  source: 'records' | 'url' | 'connector';
   url: string | null;
+  connectorId: string | null;
   records: number | null;
   output: string;
   enabled: boolean;
@@ -1265,6 +1307,7 @@ export interface NewScheduleInput {
   output: 'zip' | 'merged';
   url?: string;
   records?: unknown[];
+  connectorId?: string;
   groupBy?: number;
   deliverTo?: string[];
 }
