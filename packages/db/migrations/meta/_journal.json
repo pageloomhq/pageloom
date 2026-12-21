@@ -225,6 +225,13 @@
       "when": 1797846895975,
       "tag": "0031_production_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797848740007,
+      "tag": "0032_embed_asset_scope",
+      "breakpoints": true
     }
   ]
 }

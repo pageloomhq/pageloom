@@ -121,8 +121,13 @@ export const approvalsService = {
     const approvers = [...new Set(body.approvers)].sort();
     const workspaceId = currentTenant() as string;
     for (const approver of approvers) {
-      if ((await memberRole(workspaceId, approver)) === null) {
+      const role = await memberRole(workspaceId, approver);
+      if (role === null) {
         throw ApprovalError.APPROVER_NOT_MEMBER(undefined, { details: { userId: approver } });
+      }
+      // Approving a publish is a content decision: viewers may comment and suggest, not approve.
+      if (!allows(role, { content: ['write'] })) {
+        throw ApprovalError.APPROVER_CANNOT_EDIT(undefined, { details: { userId: approver } });
       }
     }
     return transaction(async () => {
@@ -210,7 +215,8 @@ export const approvalsService = {
         throw new ForbiddenException('The person who asked for review cannot approve it.');
       }
       const rule = await ruleOf(row.templateId);
-      const allowed = rule.approvers.length > 0 ? rule.approvers.includes(userId) : writer;
+      // A named approver must still edit templates now (a role may have changed since the rule).
+      const allowed = writer && (rule.approvers.length === 0 || rule.approvers.includes(userId));
       if (!allowed) throw new ForbiddenException('You are not an approver of this template.');
       const [inserted] = await db
         .insert(publishReview)

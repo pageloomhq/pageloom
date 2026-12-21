@@ -116,6 +116,52 @@ describe.skipIf(!hasDatabase)('embed sessions', () => {
     );
   });
 
+  it("shows an embed only its template's own assets, not the workspace library", async () => {
+    const { ann, key, template } = await setUp();
+    const corpus = new URL('../../../../worker/test-files/assets/', import.meta.url);
+    const upload = async (headers: Record<string, string>, name: string) => {
+      const form = new FormData();
+      form.append('file', new File([await Bun.file(new URL(name, corpus)).arrayBuffer()], name));
+      const response = await fetch(`${startApp()}${ws(ann)}/assets`, {
+        method: 'POST',
+        headers,
+        body: form,
+      });
+      expect(response.status).toBe(201);
+      return (await response.json()) as { id: string };
+    };
+    const member = { cookie: ann.cookie, origin: startApp() };
+    const library = await upload(member, 'palette.png');
+    const shared = await upload(member, 'plain.jpg');
+    const session = await json(
+      await withToken(key, `${ws(ann)}/embed-sessions`, {
+        body: { templateId: template.id, origin: 'https://app.partner.example' },
+      }),
+    );
+    const token = session.token as string;
+    const listed = async () =>
+      ((await json(await withToken(token, `${ws(ann)}/assets`))).assets as { id: string }[]).map(
+        (a) => a.id,
+      );
+    expect(await listed()).toEqual([]);
+    for (const path of [
+      `/assets/${library.id}`,
+      `/assets/${library.id}/content`,
+      `/assets/${library.id}/content?variant=original`,
+    ]) {
+      expect([path, (await withToken(token, `${ws(ann)}${path}`)).status]).toEqual([path, 404]);
+    }
+    // Uploading through the embed: its own file, and a file the workspace already had (same bytes).
+    const own = await upload({ authorization: `Bearer ${token}` }, 'progressive.jpg');
+    const again = await upload({ authorization: `Bearer ${token}` }, 'plain.jpg');
+    expect(again.id).toBe(shared.id);
+    expect((await listed()).sort()).toEqual([own.id, shared.id].sort());
+    expect((await withToken(token, `${ws(ann)}/assets/${own.id}/content`)).status).toBe(200);
+    // Members still see the whole library.
+    const all = (await json(await ann.call(`${ws(ann)}/assets`))).assets as { id: string }[];
+    expect(all.map((a) => a.id)).toEqual(expect.arrayContaining([library.id, own.id, shared.id]));
+  });
+
   it('refuses origins that are not a bare https origin, and templates of other workspaces', async () => {
     const { ann, template } = await setUp();
     for (const origin of [

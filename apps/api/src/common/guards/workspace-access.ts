@@ -91,3 +91,11 @@ export async function memberRole(workspaceId: string, userId: string): Promise<s
 export const notEmbedded: RouteGuard = ({ user }: GuardContext) => {
   if (apiKeyOf<KeyData>(user)?.data?.embed) throw new NotFoundException('Not found');
 };
+
+/**
+ * The template an embed token (adr/0194) is limited to, or undefined for anyone else. Routes the
+ * editor shares with the workspace (assets) use it to show an embed only what is its template's.
+ */
+export function embedTemplateOf(user: unknown): string | undefined {
+  return apiKeyOf<KeyData>(user as never)?.data?.embed?.templateId;
+}

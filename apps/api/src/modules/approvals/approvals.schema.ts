@@ -60,6 +60,7 @@ export const ApprovalError = errors({
   REQUEST_NOT_FOUND: [404, 'Publish request not found'],
   APPROVALS_OFF: [400, 'This template does not need approval; publish it directly.'],
   APPROVER_NOT_MEMBER: [400, 'Every approver must be a member of the workspace.'],
+  APPROVER_CANNOT_EDIT: [400, 'Every approver must be a member whose role edits templates.'],
   REQUEST_EXISTS: [409, 'The draft as it is already has a request.'],
   REQUEST_CLOSED: [409, 'This request is no longer open.'],
   REQUEST_STALE: [409, 'The draft changed since this request; ask for review again.'],
