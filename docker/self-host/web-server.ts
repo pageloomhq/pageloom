@@ -7,10 +7,21 @@ const api = new URL(process.env.API_URL ?? 'http://api:3000');
 const port = Number(process.env.PORT ?? 8080);
 const API_PATHS = ['/v1/', '/api/', '/docs'];
 
-async function passOn(request: Request, url: URL): Promise<Response> {
+/**
+ * X-Forwarded-For with the address this server saw appended (adr/0198). The api counts proxies from
+ * the right (TRUST_PROXY), so whatever a client typed to the left of it is never taken as its address.
+ */
+function forwardedFor(request: Request, client: string | undefined): string {
+  const earlier = request.headers.get('x-forwarded-for');
+  const own = client ?? 'unknown';
+  return earlier ? `${earlier}, ${own}` : own;
+}
+
+async function passOn(request: Request, url: URL, client: string | undefined): Promise<Response> {
   const target = new URL(url.pathname + url.search, api);
   // The browser's Host goes on unchanged: the api's cross-site check compares it with Origin.
   const headers = new Headers(request.headers);
+  headers.set('x-forwarded-for', forwardedFor(request, client));
   const hasBody = request.method !== 'GET' && request.method !== 'HEAD';
   return fetch(target, {
     method: request.method,
@@ -60,6 +71,7 @@ Bun.serve<Relay, never>({
   },
   async fetch(request, server) {
     const url = new URL(request.url);
+    const client = server.requestIP(request)?.address;
     if (url.pathname === '/healthz') return new Response('ok');
     if (url.pathname.startsWith('/v1/') && request.headers.get('upgrade') === 'websocket') {
       const target = new URL(url.pathname + url.search, api);
@@ -70,13 +82,15 @@ Bun.serve<Relay, never>({
           cookie: request.headers.get('cookie') ?? '',
           origin: request.headers.get('origin') ?? '',
           host: request.headers.get('host') ?? '',
+          'x-forwarded-for': forwardedFor(request, client),
         },
       } as never);
       if (server.upgrade(request, { data: { upstream, queue: [] } })) return undefined;
       upstream.close();
       return new Response('Upgrade failed', { status: 400 });
     }
-    if (API_PATHS.some((prefix) => url.pathname.startsWith(prefix))) return passOn(request, url);
+    if (API_PATHS.some((prefix) => url.pathname.startsWith(prefix)))
+      return passOn(request, url, client);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method not allowed', { status: 405 });
     }

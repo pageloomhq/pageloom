@@ -4,6 +4,7 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, openAPI, organization, twoFactor } from 'better-auth/plugins';
 import { decrypt, encrypt } from 'temenos/crypto';
+import { scopeSsoFetches } from '../common/sso-fetch';
 import { env } from '../config/env';
 import { db } from '../database/db';
 import * as schema from '../database/schema';
@@ -31,6 +32,10 @@ declare module 'temenos' {
   }
 }
 
+const ssoTrustedOrigins = env.SSO_TRUSTED_ORIGINS.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // Better Auth, configured the way its own documentation describes. app.ts hands it to temenos.
 export const auth = betterAuth({
   appName: 'Pageloom',
@@ -39,9 +44,7 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   emailAndPassword: { enabled: true },
   // Internal identity providers SSO may reach (adr/0195); the studio's own origin is always trusted.
-  trustedOrigins: env.SSO_TRUSTED_ORIGINS.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  trustedOrigins: ssoTrustedOrigins,
   // UUIDv7 ids everywhere: time-ordered, and valid temenos tenant ids for workspaces.
   advanced: { database: { generateId: () => Bun.randomUUIDv7() } },
   databaseHooks: { user: { create: { after: (user) => createPersonalWorkspace(user) } } },
@@ -79,3 +82,6 @@ export const auth = betterAuth({
     openAPI({ disableDefaultReference: true }),
   ],
 });
+
+// The SSO plugin's requests to identity providers go through the SSRF-safe fetcher (adr/0198).
+scopeSsoFetches(auth, ssoTrustedOrigins);

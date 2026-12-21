@@ -35,6 +35,7 @@ identity providers, registered per organization (our workspace), with domain ver
   DNS resolution) and redirects, unless the origin is in `trustedOrigins`; we set those from
   `SSO_TRUSTED_ORIGINS` (empty by default) for internal IdPs on self-hosted installs. This is an
   accepted exception to "every URL fetch goes through the SSRF-safe fetcher", for review.
+  Superseded by adr/0198: these fetches now go through `safeFetch`.
 - Studio: Single sign-on page (`/w/:w/sso`: add an OIDC provider, DNS record, check, remove) and
   "Sign in with single sign-on" on the sign-in page.
 

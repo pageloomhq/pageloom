@@ -87,12 +87,33 @@ The Secret holds `DATABASE_URL` (the `pageloom_app` role), `MIGRATE_DATABASE_URL
 access. Without `storage.s3.bucket`, every api and worker pod mounts one `ReadWriteMany` volume.
 Redis must use `maxmemory-policy noeviction`.
 
+## Client addresses behind proxies
+
+Rate limits and the audit log use each client's address (adr/0198). The api reads it from
+`X-Forwarded-For` only when `TRUST_PROXY` says how many proxies in front of it append that header;
+at `0` (the api's own default) the header is ignored, because a client can type anything into it.
+The studio server always appends the address it sees, so:
+
+| Setup | Setting |
+|---|---|
+| Docker Compose, browsers reach `PAGELOOM_PORT` directly | `PAGELOOM_TRUST_PROXY=1` (the default) |
+| Docker Compose behind Caddy, nginx or a load balancer that appends `X-Forwarded-For` | `PAGELOOM_TRUST_PROXY=2` |
+| Helm without the chart's ingress | `trustProxy` empty (1) |
+| Helm with `ingress.enabled=true` | `trustProxy` empty (2) |
+| Helm with a cloud load balancer in front of the ingress | `--set trustProxy=3` |
+
+Never set more than the real number of proxies: the extra entries come from the client, who could
+then choose an address and dodge the rate limit. Too few is safe but makes everyone behind the
+outer proxy share one limit. Keep the api itself unreachable except through the studio server
+(Compose does not publish its port; the chart's api Service is cluster-internal).
+
 ## Single sign-on
 
 Business and Enterprise licences include SSO (adr/0195): owners and admins add an OIDC identity
 provider under Single sign-on. An identity provider on a private network must be listed in
 `SSO_TRUSTED_ORIGINS` (comma-separated origins, such as `https://idp.corp.internal`); public ones
-need nothing. The provider's settings are encrypted with `ENCRYPTION_KEY`: keep old keys in
+need nothing. Requests to identity providers go through the same SSRF-safe fetcher as webhooks
+(https only, public addresses only, no redirects), except for the origins listed there. The provider's settings are encrypted with `ENCRYPTION_KEY`: keep old keys in
 `ENCRYPTION_KEYS_PREVIOUS` when you rotate it.
 
 ## Upgrading
@@ -142,6 +163,4 @@ rules (`node_modules/temenos/ops/prometheus/temenos-alerts.yml`); each alert lin
 
 ## Known gaps
 
-- Every request reaches the api through the studio's proxy, so the per-address rate limit counts
-  everyone as one address. Raise `RATE_LIMIT_PER_MINUTE` until trusted proxy headers are set up.
 - No private registry or per-customer pull tokens yet; images are built from source.
