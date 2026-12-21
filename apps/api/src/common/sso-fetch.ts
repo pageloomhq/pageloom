@@ -65,7 +65,7 @@ export async function ssoFetch(
       ...(options.resolve && { resolve: options.resolve }),
     }),
   );
-  return new Response(method === 'HEAD' ? null : (answer.body), {
+  return new Response(method === 'HEAD' ? null : answer.body, {
     status: answer.status,
     headers: answer.headers,
   });
