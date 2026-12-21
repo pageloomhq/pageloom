@@ -561,6 +561,78 @@ export const publicForms = {
   },
 };
 
+export type SignerStatus = 'waiting' | 'asked' | 'signed' | 'declined';
+export type SigningStatus = 'pending' | 'completed' | 'declined' | 'canceled' | 'expired';
+
+export interface SigningPageInfo {
+  name: string;
+  signer: { name: string; fields: string[]; status: SignerStatus };
+  status: SigningStatus;
+  order: 'sequential' | 'parallel';
+  signers: { name: string; status: SignerStatus }[];
+  test: boolean;
+  expiresAt: string;
+}
+
+export interface SigningRequestInfo {
+  id: string;
+  templateId: string;
+  name: string;
+  status: SigningStatus;
+  order: 'sequential' | 'parallel';
+  pages: number;
+  createdAt: string;
+  expiresAt: string;
+  signers: { id: string; name: string; email: string; fields: string[]; status: SignerStatus }[];
+}
+
+export interface NewSigning {
+  name: string;
+  data: unknown;
+  version?: number;
+  order: 'sequential' | 'parallel';
+  signers: { name: string; email: string; fields: string[] }[];
+}
+
+const signingPath = (token: string) => `/v1/public/signing/${encodeURIComponent(token)}`;
+
+/** A signer's page, for anyone with their link: no session (adr/0222). */
+export const signing = {
+  get: (token: string) => api<SigningPageInfo>(signingPath(token)),
+  pdf: async (token: string): Promise<Blob> => {
+    const response = await fetch(`${signingPath(token)}/pdf`, { credentials: 'omit' });
+    if (!response.ok) return answer<never>(response);
+    return response.blob();
+  },
+  sign: (token: string, signature: { typed: string } | { strokes: number[][] }) =>
+    api<SigningPageInfo>(`${signingPath(token)}/sign`, { body: { ...signature, consent: true } }),
+  decline: (token: string, reason: string) =>
+    api<SigningPageInfo>(`${signingPath(token)}/decline`, { body: reason ? { reason } : {} }),
+};
+
+/** A workspace's signing requests (adr/0222). */
+export const signingRequests = {
+  list: (workspaceId: string) => api<SigningRequestInfo[]>(`${ws(workspaceId)}/signing-requests`),
+  create: (workspaceId: string, templateId: string, body: NewSigning) =>
+    api<SigningRequestInfo & { links: { signerId: string; token: string; path: string }[] }>(
+      `${ws(workspaceId)}/templates/${encodeURIComponent(templateId)}/signing-requests`,
+      { body },
+    ),
+  cancel: (workspaceId: string, requestId: string) =>
+    api<SigningRequestInfo>(
+      `${ws(workspaceId)}/signing-requests/${encodeURIComponent(requestId)}/cancel`,
+      { method: 'POST' },
+    ),
+  pdf: async (workspaceId: string, requestId: string): Promise<Blob> => {
+    const response = await fetch(
+      `${ws(workspaceId)}/signing-requests/${encodeURIComponent(requestId)}/pdf`,
+      authInit(),
+    );
+    if (!response.ok) return answer<never>(response);
+    return response.blob();
+  },
+};
+
 /** Saves a PDF the browser was given as a download. */
 export function download(blob: Blob, fileName: string, extension: 'pdf' | 'docx' = 'pdf') {
   const url = URL.createObjectURL(blob);

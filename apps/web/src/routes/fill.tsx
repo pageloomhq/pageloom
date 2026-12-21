@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFontFamilies } from '../editor/font-catalog';
 import { getEngine } from '../engine/shared';
 import { FormFill, formProblems } from '../fill/form-fill';
+import { SendForSigning, signatureFields } from '../fill/send-for-signing';
 import { t } from '../i18n';
 import { ApiError, assets, download, templates, type VersionDetail } from '../lib/api';
 
@@ -124,6 +125,7 @@ function FillForm({
   const [data, setData] = useState<JsonValue>(() => emptyRecord(form));
   const [touched, setTouched] = useState(false);
   const problems = useMemo(() => formProblems(schema, data), [schema, data]);
+  const signers = useMemo(() => signatureFields(version.template), [version.template]);
   const sample = version.template.sampleData as JsonValue | undefined;
   const make = useMutation({
     mutationFn: () =>
@@ -147,85 +149,100 @@ function FillForm({
   };
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
-      <form
-        className="grid content-start gap-4"
-        aria-label={t('fill.dataFor', 'Data for {name}', { name })}
-        onSubmit={(event) => {
-          event.preventDefault();
-          setTouched(true);
-          if (problems.length === 0) make.mutate();
-        }}
-      >
-        <div className="flex flex-wrap gap-2">
-          {sample !== undefined && (
+      <div className="grid content-start gap-6">
+        <form
+          className="grid content-start gap-4"
+          aria-label={t('fill.dataFor', 'Data for {name}', { name })}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setTouched(true);
+            if (problems.length === 0) make.mutate();
+          }}
+        >
+          <div className="flex flex-wrap gap-2">
+            {sample !== undefined && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => change(structuredClone(sample))}
+              >
+                <Sparkles /> {t('fill.fillWithSampleData', 'Fill with sample data')}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setTouched(false);
+                setData(emptyRecord(form));
+                make.reset();
+              }}
+            >
+              <Eraser /> {t('fill.clear', 'Clear')}
+            </Button>
+          </div>
+          <FormFill form={form} value={data} onChange={change} problems={touched ? problems : []} />
+          {touched && problems.length > 0 && (
+            <p className="text-sm text-danger" role="status">
+              {t(
+                'fill.problems',
+                '{count, plural, one {# problem to fix.} other {# problems to fix.}}',
+                { count: problems.length },
+              )}
+            </p>
+          )}
+          {make.isError && <Alert variant="danger">{failure(make.error)}</Alert>}
+          {word.isError && <Alert variant="danger">{failure(word.error)}</Alert>}
+          {word.isSuccess && (
+            <Alert variant="success">
+              {t('fill.theWordFileIsDownloaded', 'The Word file is downloaded.')}
+            </Alert>
+          )}
+          {make.isSuccess && (
+            <Alert variant="success">
+              {t('fill.thePdfIsDownloaded', 'The PDF is downloaded.')}
+            </Alert>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={make.isPending}>
+              <Download />{' '}
+              {make.isPending
+                ? t('fill.makingThePdf', 'Making the PDF…')
+                : t('fill.createPdf', 'Create PDF')}
+            </Button>
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              onClick={() => change(structuredClone(sample))}
+              disabled={word.isPending}
+              onClick={() => {
+                setTouched(true);
+                if (problems.length === 0) word.mutate();
+              }}
             >
-              <Sparkles /> {t('fill.fillWithSampleData', 'Fill with sample data')}
+              <FileText />{' '}
+              {word.isPending
+                ? t('fill.makingTheWordFile', 'Making the Word file…')
+                : t('fill.createWordFile', 'Word file')}
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setTouched(false);
-              setData(emptyRecord(form));
-              make.reset();
-            }}
-          >
-            <Eraser /> {t('fill.clear', 'Clear')}
-          </Button>
-        </div>
-        <FormFill form={form} value={data} onChange={change} problems={touched ? problems : []} />
-        {touched && problems.length > 0 && (
-          <p className="text-sm text-danger" role="status">
-            {t(
-              'fill.problems',
-              '{count, plural, one {# problem to fix.} other {# problems to fix.}}',
-              { count: problems.length },
-            )}
+          </div>
+          <p className="text-xs text-fg-muted">
+            {t('fill.costsOneCreditPer', 'Costs one credit per page.')}
           </p>
+        </form>
+        {signers.length > 0 && (
+          <SendForSigning
+            workspaceId={workspaceId}
+            templateId={templateId}
+            version={version.number}
+            name={name}
+            fields={signers}
+            data={data}
+            valid={problems.length === 0}
+          />
         )}
-        {make.isError && <Alert variant="danger">{failure(make.error)}</Alert>}
-        {word.isError && <Alert variant="danger">{failure(word.error)}</Alert>}
-        {word.isSuccess && (
-          <Alert variant="success">
-            {t('fill.theWordFileIsDownloaded', 'The Word file is downloaded.')}
-          </Alert>
-        )}
-        {make.isSuccess && (
-          <Alert variant="success">{t('fill.thePdfIsDownloaded', 'The PDF is downloaded.')}</Alert>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={make.isPending}>
-            <Download />{' '}
-            {make.isPending
-              ? t('fill.makingThePdf', 'Making the PDF…')
-              : t('fill.createPdf', 'Create PDF')}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={word.isPending}
-            onClick={() => {
-              setTouched(true);
-              if (problems.length === 0) word.mutate();
-            }}
-          >
-            <FileText />{' '}
-            {word.isPending
-              ? t('fill.makingTheWordFile', 'Making the Word file…')
-              : t('fill.createWordFile', 'Word file')}
-          </Button>
-        </div>
-        <p className="text-xs text-fg-muted">
-          {t('fill.costsOneCreditPer', 'Costs one credit per page.')}
-        </p>
-      </form>
+      </div>
       <Preview version={version} data={data} valid={problems.length === 0} />
     </div>
   );
