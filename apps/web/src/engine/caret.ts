@@ -20,7 +20,32 @@ export interface LineGeometry {
   alt?: number[];
 }
 
+/**
+ * A line's geometry, kept while the engine gives the same line again: with its layout cache the lines a
+ * change left alone share their runs and map with the layout before (adr/0058).
+ */
 export function lineGeometry(line: Line): LineGeometry {
+  if (!line.map) return measureLine(line);
+  const known = measured.get(line.map);
+  if (
+    known &&
+    known.start === line.start &&
+    known.end === line.end &&
+    known.runs.length === line.runs.length &&
+    known.runs.every((run, i) => run === line.runs[i])
+  )
+    return known.geometry;
+  const geometry = measureLine(line);
+  measured.set(line.map, { start: line.start, end: line.end, runs: [...line.runs], geometry });
+  return geometry;
+}
+
+const measured = new WeakMap<
+  NonNullable<Line['map']>,
+  { start: number; end: number; runs: Line['runs']; geometry: LineGeometry }
+>();
+
+function measureLine(line: Line): LineGeometry {
   const count = line.end - line.start;
   const slices = lineSlices(line as LineBox);
   const xs: number[] = new Array(count + 1).fill(Number.NaN);

@@ -4,7 +4,6 @@
 // is a pure command from @pageloom/core, one undo step.
 import {
   type Block,
-  cellOfBlock,
   clearTableCells,
   deleteTableColumn,
   deleteTableRow,
@@ -25,6 +24,7 @@ import {
 import type { PageBox } from '../engine/protocol';
 import { newId } from './catalog';
 import { type Pos, type TextSelection, useEditor } from './store';
+import { cellPlace } from './template-index';
 import { TEXT_TYPES } from './text-view';
 import { blockOf, collapsed, runsOf } from './typing';
 
@@ -55,7 +55,7 @@ export function tableOf(template: TemplateDocument, id: string): TableBlock | un
 
 /** The static table cell a text block is in, if any. */
 export function cellAt(template: TemplateDocument, block: string): CellPlace | undefined {
-  const place = cellOfBlock(template, block);
+  const place = cellPlace(template, block);
   if (!place || !tableOf(template, place.table)) return undefined;
   const owner = tableCellAt(tableOf(template, place.table) as TableBlock, place.row, place.col);
   return owner ? { table: place.table, row: owner.row, col: owner.col } : undefined;

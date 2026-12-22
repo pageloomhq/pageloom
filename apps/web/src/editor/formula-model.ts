@@ -1,14 +1,6 @@
 // The formula editor's view of the math tree (4.9; docs/specs/math-chem-design.md, section 7): row keys
 // shared with the engine worker, which marks caret places under them, and hit testing on those marks.
-import {
-  type Block,
-  type MathCursor,
-  type MathPath,
-  type MathRow,
-  mathSlots,
-  type TemplateDocument,
-  walkTemplate,
-} from '@pageloom/core';
+import { type MathCursor, type MathPath, type MathRow, mathSlots } from '@pageloom/core';
 
 /** A row's key: its path as `node.slot` steps joined by `/`; the root is ''. */
 export const pathKey = (path: MathPath) => path.map(([node, slot]) => `${node}.${slot}`).join('/');
@@ -91,14 +83,6 @@ export function hitFormula(marks: readonly FormulaMark[], x: number, y: number):
     }
   }
   return { path: keyPath(row), index };
-}
-
-export function blockById(template: TemplateDocument, id: string): Block | undefined {
-  let found: Block | undefined;
-  walkTemplate(template, (node) => {
-    if (!found && node.kind === 'Block' && node.value.id === id) found = node.value;
-  });
-  return found;
 }
 
 // ---- Chemistry (4.9d): the caret steps over the source by formatted token, as in the prototype.

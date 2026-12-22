@@ -5,7 +5,9 @@
 import { CommandError, type MarksPatch, type TemplateDocument } from '@pageloom/core';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import type { PageInfo } from '../engine/protocol';
 import { t } from '../i18n';
+import { blocksById } from './template-index';
 import type { Unit } from './units';
 
 export type Mode = 'document' | 'design';
@@ -180,7 +182,7 @@ function explain(error: unknown): string {
 
 /** Whether a block or section ID is still in the template, after undo or a removal. */
 function stillThere(template: TemplateDocument, id: string): boolean {
-  return JSON.stringify(template).includes(`"id":${JSON.stringify(id)}`);
+  return blocksById(template).has(id) || template.sections.some((section) => section.id === id);
 }
 
 export const useEditor = create<EditorState>()(
@@ -431,3 +433,6 @@ export const useEditor = create<EditorState>()(
       }),
   })),
 );
+
+/** The latest layout's pages, for the panels that show or use their sizes and boxes. */
+export const useLaidOut = create<{ pages: PageInfo[] }>(() => ({ pages: [] }));

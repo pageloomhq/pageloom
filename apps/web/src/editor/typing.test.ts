@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { Run } from '@pageloom/core';
-import { step } from './typing';
+import type { Run, TemplateDocument } from '@pageloom/core';
+import { useEditor } from './store';
+import { askedNow, clearEcho, getEcho, pageArrived, step, typeText } from './typing';
 
 const runs: Run[] = [
   { r: 'text', text: 'Hi 👍🏽 there' },
@@ -22,5 +23,36 @@ describe('caret steps', () => {
   test('move by word', () => {
     expect(step(runs, 0, 1, true)).toBe(2);
     expect(step(runs, 13, -1, true)).toBe(8);
+  });
+});
+
+describe('typed text shown before its page', () => {
+  test('a page takes away only the letters its layout knew of', () => {
+    globalThis.requestAnimationFrame ??= (() => 0) as never;
+    const template = {
+      formatVersion: 2,
+      sections: [
+        {
+          id: 's1',
+          page: { size: 'A4', margins: { top: 50, right: 50, bottom: 50, left: 50 } },
+          body: [{ id: 'p', t: 'paragraph', runs: [{ r: 'text', text: 'Hi' }] }],
+        },
+      ],
+    } as unknown as TemplateDocument;
+    useEditor.getState().load(template, 1);
+    const end = { block: 'p', offset: 2 };
+    useEditor.getState().setText({ anchor: end, focus: end });
+    typeText('a');
+    const asked = askedNow();
+    typeText('b');
+    typeText('c');
+    expect(getEcho()).toEqual({ block: 'p', display: 2, text: 'abc' });
+    pageArrived(asked);
+    expect(getEcho()).toEqual({ block: 'p', display: 3, text: 'bc' });
+    pageArrived(asked);
+    expect(getEcho()?.text).toBe('bc');
+    pageArrived(askedNow());
+    expect(getEcho()).toBeNull();
+    clearEcho();
   });
 });

@@ -201,9 +201,13 @@ export function selectionRects(
   const first = index.blocks.indexOf(from.block);
   const last = index.blocks.indexOf(to.block);
   if (first < 0 || last < 0) return rects;
-  for (const line of index.lines) {
-    const order = index.blocks.indexOf(line.block);
-    if (order < first || order > last) continue;
+  // Only the selected blocks' lines are read: long documents have thousands.
+  const lines = index.blocks
+    .slice(first, last + 1)
+    .flatMap((block, i) =>
+      (index.byBlock.get(block) ?? []).map((line) => ({ line, order: first + i })),
+    );
+  for (const { line, order } of lines) {
     const start = order === first ? Math.max(line.start, from.offset) : line.start;
     const end = order === last ? Math.min(line.end, to.offset) : line.end;
     if (start > end || (start === end && !(order < last && end === line.end))) continue;

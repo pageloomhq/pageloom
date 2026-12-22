@@ -4,7 +4,7 @@ import type { TemplateDocument } from '@pageloom/core';
 import { Button } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLazyRoute, useParams } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   Announcer,
   announce,
@@ -23,7 +23,7 @@ import { formatShortcut } from '../editor/format';
 import { FormatBar } from '../editor/format-bar';
 import { LeftPanel } from '../editor/left-panel';
 import { LinkPasteDialog } from '../editor/link-paste';
-import { Pages, useLayout } from '../editor/pages';
+import { Pages } from '../editor/pages';
 import { Popups } from '../editor/popups';
 import { RightPanel, removeSelected } from '../editor/right-panel';
 import { enterRunningHere, leaveRunning, useRunning } from '../editor/running';
@@ -44,7 +44,8 @@ import { sessionQuery, workspacesQuery } from '../lib/queries';
 /** Saves this long after the last change. */
 const SAVE_AFTER = 800;
 
-function useAutosave(workspaceId: string, templateId: string) {
+/** Draws nothing: on its own, so that following every change does not draw the whole editor again. */
+function Autosave({ workspaceId, templateId }: { workspaceId: string; templateId: string }) {
   const version = useEditor((state) => state.version);
   const save = useEditor((state) => state.save);
   const suggesting = useEditor((state) => state.suggesting);
@@ -101,6 +102,7 @@ function useAutosave(workspaceId: string, templateId: string) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
+  return null;
 }
 
 /** Editing live with everyone else who has the template open (adr/0196); not when embedded. */
@@ -263,27 +265,21 @@ export function TemplateEditor({
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnWindowFocus: false,
   });
-  const loadedFor = useRef<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   useEffect(() => {
-    if (!detail.data || loadedFor.current === templateId) return;
-    loadedFor.current = templateId;
+    if (!detail.data || loaded === templateId) return;
+    setLoaded(templateId);
     useRunning.setState({ running: null });
     useEditor.getState().load(detail.data.draft as TemplateDocument, detail.data.draftRevision);
-  }, [detail.data, templateId]);
-  const ready = useEditor((state) => state.template !== null) && loadedFor.current === templateId;
-  const section = useEditor((state) => state.section);
+  }, [detail.data, templateId, loaded]);
+  const ready = useEditor((state) => state.template !== null) && loaded === templateId;
   const formulaBlock = useEditor((state) => state.formulaBlock);
-  const sectionIndex = useEditor((state) =>
-    Math.max(0, state.template?.sections.findIndex((s) => s.id === section) ?? 0),
-  );
   // Pictures in the template load from the workspace's assets.
   useEffect(() => {
     getEngine().setAssets(assets.base(workspaceId));
     setPasteWorkspace(workspaceId);
     return () => setPasteWorkspace(null);
   }, [workspaceId]);
-  const { layout, error } = useLayout();
-  useAutosave(workspaceId, templateId);
   useLive(workspaceId, templateId, ready);
   useDesignCheck(workspaceId);
   useShortcuts();
@@ -302,9 +298,9 @@ export function TemplateEditor({
         {t('ed.editor.openingTheTemplate', 'Opening the template…')}
       </p>
     );
-  const page = layout?.pages.find((p) => p.section === sectionIndex) ?? null;
   return (
     <div className="flex h-dvh flex-col">
+      <Autosave workspaceId={workspaceId} templateId={templateId} />
       <TopBar name={detail.data.name} workspaceId={workspaceId} templateId={templateId} />
       <div className="flex items-center border-b bg-panel px-4 py-1.5">
         <HistoryTools />
@@ -330,17 +326,12 @@ export function TemplateEditor({
         >
           <FindBar />
           <SpellBar />
-          <Pages layout={layout} error={error} />
+          <Pages />
           <div className="absolute start-8 bottom-3">
             <WordCount />
           </div>
         </main>
-        <RightPanel
-          pageSize={page ? { width: page.width, height: page.height } : null}
-          pages={layout?.pages ?? []}
-          workspaceId={workspaceId}
-          templateId={templateId}
-        />
+        <RightPanel workspaceId={workspaceId} templateId={templateId} />
       </div>
     </div>
   );

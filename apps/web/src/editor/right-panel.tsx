@@ -5,7 +5,6 @@ import {
   removeBlock,
   type TemplateDocument,
   updateBlock,
-  walkTemplate,
 } from '@pageloom/core';
 import {
   Button,
@@ -41,6 +40,7 @@ import { type RightTab, useEditor } from './store';
 import { BoundTableProperties, RowsFromData } from './table-data';
 import { TableProperties } from './table-props';
 import { cellAt, tableOf } from './tables';
+import { blockById } from './template-index';
 import { buildTree, typeLabel } from './tree';
 
 // Loaded when the tab first opens (adr/0171).
@@ -49,16 +49,8 @@ const CommentsPanel = lazy(() => import('./comments-panel'));
 
 type Frame = { x: number; y: number; w: number; h: number; rotation?: number };
 
-function findBlock(template: TemplateDocument, id: string): Block | undefined {
-  let found: Block | undefined;
-  walkTemplate(template, (node) => {
-    if (!found && node.kind === 'Block' && node.value.id === id) found = node.value;
-  });
-  return found;
-}
-
 function canvasFrame(template: TemplateDocument, canvas: string, index: number): Frame | undefined {
-  const block = findBlock(template, canvas) as { children?: { frame: Frame }[] } | undefined;
+  const block = blockById(template, canvas) as { children?: { frame: Frame }[] } | undefined;
   return block?.children?.[index]?.frame;
 }
 
@@ -69,7 +61,7 @@ export function removeSelected() {
   if (run((t) => ids.reduce((next, id) => removeBlock(next, { id }), t))) select(null);
 }
 
-function Properties({ pages }: { pages: PageInfo[] }) {
+function Properties() {
   const template = useEditor((state) => state.template);
   const selection = useEditor((state) => state.selection);
   const unit = useEditor((state) => state.unit);
@@ -87,7 +79,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
       </p>
     );
   }
-  const block = findBlock(template, selection);
+  const block = blockById(template, selection);
   const place = tree.places.get(selection);
   if (!block || !place) return null;
   const cellTable = cellAt(template, selection)?.table;
@@ -225,7 +217,7 @@ function Properties({ pages }: { pages: PageInfo[] }) {
         </fieldset>
       )}
       {frame && <ItemSettings id={selection} />}
-      {frame && <ArrangeSection pages={pages} />}
+      {frame && <ArrangeSection />}
       <Button variant="outline" onClick={removeSelected} className="w-fit">
         <Trash2 aria-hidden /> {t('ed.rightPanel.deleteBlock', 'Delete block')}
       </Button>
@@ -261,13 +253,9 @@ function Tab({
 }
 
 export function RightPanel({
-  pageSize,
-  pages,
   workspaceId,
   templateId,
 }: {
-  pageSize: { width: number; height: number } | null;
-  pages: PageInfo[];
   workspaceId: string;
   templateId: string;
 }) {
@@ -307,10 +295,10 @@ export function RightPanel({
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
         <TabsContent value="properties" className="pt-0">
-          <Properties pages={pages} />
+          <Properties />
         </TabsContent>
         <TabsContent value="page" className="pt-0">
-          <PageSetupPanel pageSize={pageSize} />
+          <PageSetupPanel />
         </TabsContent>
         <TabsContent value="check" className="pt-0">
           <CheckPanel workspaceId={workspaceId} />
