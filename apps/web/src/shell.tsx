@@ -26,6 +26,7 @@ import {
   SquareTerminal,
   Store,
   UserRound,
+  Users,
 } from 'lucide-react';
 import { FeedbackButton } from './feedback-button';
 import { t } from './i18n';
@@ -49,6 +50,7 @@ const nav = () =>
     },
     { to: '/w/$workspaceId/delivery', label: t('nav.delivery', 'Delivery'), icon: Send },
     { to: '/w/$workspaceId/data', label: t('nav.data', 'Data connectors'), icon: Database },
+    { to: '/w/$workspaceId/members', label: t('nav.members', 'Members'), icon: Users },
     { to: '/w/$workspaceId/usage', label: t('nav.usage', 'Usage'), icon: BarChart3 },
     { to: '/w/$workspaceId/billing', label: t('nav.billing', 'Billing'), icon: CreditCard },
     { to: '/w/$workspaceId/archive', label: t('nav.archive', 'Archive'), icon: Archive },

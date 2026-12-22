@@ -3744,6 +3744,77 @@ try {
     },
   );
 
+  // Teammates (adr/0237): invited by mail, address confirmed, role changed, removed.
+  await journey('invites a teammate, who confirms their address and joins', page, async () => {
+    const mate = `mate-${Date.now()}@example.com`;
+    const linkIn = async (subject: string) => {
+      const mails = (await (
+        await fetch(`${origin}/v1/dev/mail?to=${encodeURIComponent(mate)}`)
+      ).json()) as { subject: string; text: string }[];
+      const link = mails
+        .find((m) => m.subject.includes(subject))
+        ?.text.match(/https?:\/\/\S+/)?.[0];
+      if (!link) throw new Error(`no link in the mail "${subject}"`);
+      return link;
+    };
+    const other = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      const workspaceId = new URL(page.url()).pathname.split('/')[2];
+      await page.getByRole('link', { name: 'Members' }).click();
+      await page.getByLabel('Email', { exact: true }).fill(mate);
+      await page.getByLabel('Role', { exact: true }).selectOption('viewer');
+      await page.getByRole('button', { name: 'Invite', exact: true }).click();
+      await page.getByText(`Invitation sent to ${mate}.`).waitFor();
+      await page.getByTestId('invitations').getByText(mate).waitFor();
+      await axeOn(page, 'main', 'members');
+      if (process.env.STUDIO_SHOTS) {
+        await page.screenshot({ path: join(process.env.STUDIO_SHOTS, 'members.png') });
+      }
+
+      // The mail's link survives signing up, and nobody joins before the address is confirmed.
+      const desk = await other.newPage();
+      await desk.goto(await linkIn('Join '));
+      await desk.waitForURL('**/sign-in?*');
+      await desk.getByRole('link', { name: 'Create an account' }).click();
+      await desk.getByLabel('Name', { exact: true }).fill('Mo Mate');
+      await desk.getByLabel('Email', { exact: true }).fill(mate);
+      await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await desk.getByRole('button', { name: 'Create account' }).click();
+      await desk.waitForURL('**/join/*');
+      await desk.getByRole('button', { name: 'Send the link' }).click();
+      await desk.getByText('Sent. Check your mailbox.').waitFor();
+      await desk.goto(await linkIn('Confirm your email'));
+      await desk.waitForURL('**/join/*');
+      await desk.getByText('Your role: Viewer.').waitFor();
+      await axeOn(desk, 'main', 'join');
+      await desk.getByRole('button', { name: 'Join the workspace' }).click();
+      await desk.waitForURL(`**/w/${workspaceId}/templates`);
+      // A viewer sees the members and changes nobody.
+      await desk.getByRole('link', { name: 'Members' }).click();
+      await desk.getByRole('cell', { name: mate, exact: true }).waitFor();
+      if (await desk.getByRole('button', { name: 'Invite', exact: true }).count())
+        throw new Error('a viewer can invite');
+
+      await page.reload();
+      const role = page.getByLabel('Role of Mo Mate');
+      await role.selectOption('editor');
+      await page.waitForFunction(
+        async ([w, address]) => {
+          const list = await (await fetch(`/v1/workspaces/${w}/members`)).json();
+          return list.find((m: { email: string }) => m.email === address)?.role === 'editor';
+        },
+        [workspaceId, mate] as const,
+      );
+      await page.getByRole('button', { name: 'Remove Mo Mate', exact: true }).click();
+      await page.getByRole('button', { name: 'Yes, remove Mo Mate' }).click();
+      await role.waitFor({ state: 'detached' });
+    } finally {
+      await other.close();
+    }
+  });
+
   // Feedback (adr/0235): sent from a workspace screen and the editor, read by staff.
   await journey('sends feedback, which staff read and mark done', page, async () => {
     const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });

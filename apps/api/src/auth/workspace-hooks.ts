@@ -1,4 +1,4 @@
-import { member, organization, workspaceSettings } from '@pageloom/db';
+import { invitation, member, organization, workspaceSettings } from '@pageloom/db';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { eq } from 'drizzle-orm';
 import { transaction, withTenant } from 'temenos';
@@ -67,15 +67,28 @@ const CHANGES_A_WORKSPACE = new Set([
   '/organization/leave',
 ]);
 
+async function workspaceOfInvitation(id: unknown): Promise<string | null> {
+  if (typeof id !== 'string') return null;
+  const [row] = await db
+    .select({ workspaceId: invitation.organizationId })
+    .from(invitation)
+    .where(eq(invitation.id, id));
+  return row?.workspaceId ?? null;
+}
+
 export const guardWorkspaceAuthRoute = createAuthMiddleware(async (ctx) => {
   // SSO provider changes (adr/0195) say their workspace themselves.
   const ssoWorkspace = ctx.path.startsWith('/sso/') ? await guardSsoRoute(ctx) : null;
   if (!ssoWorkspace && !CHANGES_A_WORKSPACE.has(ctx.path)) return;
   const session = await getSessionFromCtx(ctx);
   if (!session) return; // Better Auth answers 401 itself
-  const body = (ctx.body ?? {}) as { organizationId?: unknown };
+  const body = (ctx.body ?? {}) as { organizationId?: unknown; invitationId?: unknown };
   const workspaceId =
     ssoWorkspace ??
+    // Names only the invitation, whose workspace need not be the active one.
+    (ctx.path === '/organization/cancel-invitation'
+      ? await workspaceOfInvitation(body.invitationId)
+      : null) ??
     (typeof body.organizationId === 'string'
       ? body.organizationId
       : (session.session as { activeOrganizationId?: string | null }).activeOrganizationId);

@@ -2,7 +2,8 @@
 // `SIGN_UP=invite` an account is only made with that link and that address.
 import { betaInvite, user } from '@pageloom/db';
 import { and, desc, eq, gt, inArray, isNull } from 'drizzle-orm';
-import { currentUser, Mail, provider, type Static } from 'temenos';
+import { currentUser, type Static } from 'temenos';
+import { sendLetter } from '../../common/delivery/letter';
 import { env } from '../../config/env';
 import { db } from '../../database/db';
 import { type BetaInvite, InviteError, type InvitesMade, type SentInvite } from './invites.schema';
@@ -46,24 +47,15 @@ const shown = (row: Row): Static<typeof BetaInvite> => ({
 /** Mails the link (mail is mocked until the product is complete); answers whether it was taken. */
 async function send(row: Row, token: string): Promise<Static<typeof SentInvite>> {
   const link = `${env.STUDIO_URL.replace(/\/$/, '')}/sign-up?invite=${token}`;
-  const lead = 'You are invited to the Pageloom private beta.';
-  const rest = `The link is personal: it works for ${row.email} only, until ${row.expiresAt.toISOString().slice(0, 10)}.`;
-  const escaped = Bun.escapeHTML(rest);
-  let mailed = true;
-  try {
-    await provider(Mail).send({
-      to: row.email,
-      subject: 'Your invitation to the Pageloom beta',
-      text: `Hello,\n\n${lead} Create your account here:\n\n${link}\n\n${rest}`,
-      html: `<!doctype html><html><body><p>Hello,</p><p>${lead}</p><p><a href="${Bun.escapeHTML(link)}">Create your account</a></p><p>${escaped}</p></body></html>`,
-      from: `"Pageloom" <${env.MAIL_FROM}>`,
-      idempotencyKey: `beta-invite:${row.hash}`,
-    });
-  } catch (error) {
-    // Staff can still pass the link on; the address is never logged.
-    console.error('invites: mail not accepted', error instanceof Error ? error.name : 'error');
-    mailed = false;
-  }
+  const mailed = await sendLetter({
+    to: row.email,
+    subject: 'Your invitation to the Pageloom beta',
+    lead: 'You are invited to the Pageloom private beta.',
+    link,
+    action: 'Create your account',
+    closing: `The link is personal: it works for ${row.email} only, until ${row.expiresAt.toISOString().slice(0, 10)}.`,
+    idempotencyKey: `beta-invite:${row.hash}`,
+  });
   return { invite: shown(row), link, mailed };
 }
 

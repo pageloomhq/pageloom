@@ -55,8 +55,12 @@ const signUpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-up',
   // A beta invite's link carries its token (adr/0234).
-  validateSearch: (search: Record<string, unknown>): { invite?: string | undefined } =>
-    typeof search.invite === 'string' ? { invite: search.invite } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { invite?: string | undefined; next?: string | undefined } => ({
+    ...(typeof search.invite === 'string' && { invite: search.invite }),
+    ...(typeof search.next === 'string' && isLocalPath(search.next) && { next: search.next }),
+  }),
 }).lazy(() => import('./routes/sign-up').then((module) => module.Route));
 
 /** `/` opens the first workspace, or signing in. */
@@ -179,6 +183,22 @@ const ssoRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/sso
   import('./routes/sso').then((module) => module.Route),
 );
 
+const membersRoute = createRoute({
+  getParentRoute: () => workspaceRoute,
+  path: '/members',
+}).lazy(() => import('./routes/members').then((module) => module.Route));
+
+/** An invitation to a workspace, from its mail (adr/0237). */
+const joinRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/join/$invitationId',
+  beforeLoad: async ({ context, location }) => {
+    const session = await context.queryClient.fetchQuery(sessionQuery);
+    if (!session) throw redirect({ to: '/sign-in', search: { next: location.href } });
+    return { session };
+  },
+}).lazy(() => import('./routes/join').then((module) => module.Route));
+
 const auditRoute = createRoute({ getParentRoute: () => workspaceRoute, path: '/audit' }).lazy(() =>
   import('./routes/audit').then((module) => module.Route),
 );
@@ -243,10 +263,12 @@ const routeTree = rootRoute.addChildren([
     archiveRoute,
     auditRoute,
     ssoRoute,
+    membersRoute,
     playgroundRoute,
   ]),
   editorRoute,
   adminRoute,
+  joinRoute,
   publicFormRoute,
   signingRoute,
   mockCheckoutRoute,

@@ -75,7 +75,11 @@ export function SignInPage() {
         </Button>
         <p className="text-sm text-fg-muted">
           {t('auth.newHere', 'New here?')}{' '}
-          <Link to="/sign-up" className="text-primary underline underline-offset-4">
+          <Link
+            to="/sign-up"
+            search={search.next ? { next: search.next } : {}}
+            className="text-primary underline underline-offset-4"
+          >
             {t('auth.createAccountLink', 'Create an account')}
           </Link>
         </p>
