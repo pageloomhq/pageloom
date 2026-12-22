@@ -8,11 +8,15 @@ import { t } from '../i18n';
 import { auth } from '../lib/api';
 import { AuthFrame, message } from './auth-frame';
 
-function SignInLink() {
+function SignInLink({ next }: { next: string | undefined }) {
   return (
     <p className="text-sm text-fg-muted">
       {t('auth.haveAccount', 'Have an account?')}{' '}
-      <Link to="/sign-in" className="text-primary underline underline-offset-4">
+      <Link
+        to="/sign-in"
+        search={next ? { next } : {}}
+        className="text-primary underline underline-offset-4"
+      >
         {t('auth.signIn', 'Sign in')}
       </Link>
     </p>
@@ -20,7 +24,7 @@ function SignInLink() {
 }
 
 function SignUpPage() {
-  const { invite } = useSearch({ from: '/sign-up' });
+  const { invite, next } = useSearch({ from: '/sign-up' });
   const rule = useQuery({ queryKey: ['sign-up'], queryFn: auth.signUpMode, enabled: !invite });
   const invited = useQuery({
     queryKey: ['sign-up', invite],
@@ -38,7 +42,7 @@ function SignUpPage() {
     mutationFn: () => auth.signUp(name, email, password, invite),
     onSuccess: async () => {
       await queryClient.invalidateQueries();
-      await navigate({ to: '/' });
+      await navigate({ to: next ?? '/' });
     },
   });
   const submit = (event: FormEvent) => {
@@ -56,7 +60,7 @@ function SignUpPage() {
       >
         <div className="grid gap-3">
           {invited.isError && <Alert variant="danger">{message(invited.error)}</Alert>}
-          <SignInLink />
+          <SignInLink next={next} />
         </div>
       </AuthFrame>
     );
@@ -113,7 +117,7 @@ function SignUpPage() {
             ? t('auth.creating', 'Creating…')
             : t('auth.createAccount', 'Create account')}
         </Button>
-        <SignInLink />
+        <SignInLink next={next} />
       </form>
     </AuthFrame>
   );

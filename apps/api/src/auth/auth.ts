@@ -11,6 +11,7 @@ import * as schema from '../database/schema';
 import { invitesService } from '../modules/invites/invites.service';
 import { ac, roles } from './access';
 import { requireInvite } from './invite-gate';
+import { mailInvitation, mailVerification } from './letters';
 import { CLIENT_IP_HEADER, passClientIp, rateLimitStorage } from './rate-limit';
 import { ssoMemberJoined } from './sso-hooks';
 import {
@@ -46,6 +47,8 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   emailAndPassword: { enabled: true },
+  // Asked for when it is needed: joining a workspace wants a proven address (adr/0237).
+  emailVerification: { sendVerificationEmail: mailVerification },
   // Internal identity providers SSO may reach (adr/0195); the studio's own origin is always trusted.
   trustedOrigins: ssoTrustedOrigins,
   // UUIDv7 ids everywhere: time-ordered, and valid temenos tenant ids for workspaces.
@@ -74,7 +77,7 @@ export const auth = betterAuth({
       roles,
       creatorRole: 'owner',
       teams: { enabled: false },
-      // Invitation emails are sent once a mail provider is added; until then the link is logged.
+      sendInvitationEmail: mailInvitation,
       organizationHooks: {
         afterCreateOrganization: async ({ organization }) =>
           createWorkspaceSettings(organization.id),

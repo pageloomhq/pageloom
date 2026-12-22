@@ -805,6 +805,46 @@ export const admin = {
     }),
 };
 
+export interface Invitation {
+  id: string;
+  email: string;
+  role: string;
+  status: string;
+  expiresAt: string;
+}
+
+/** A workspace's people, through Better Auth's organization routes (adr/0237). */
+export const team = {
+  invitations: async (organizationId: string) =>
+    (
+      await api<Invitation[]>('/api/auth/organization/list-invitations', {
+        query: { organizationId },
+      })
+    ).filter((i) => i.status === 'pending' && new Date(i.expiresAt) > new Date()),
+  invite: (organizationId: string, email: string, role: string, resend = false) =>
+    api<Invitation>('/api/auth/organization/invite-member', {
+      body: { organizationId, email, role, ...(resend && { resend }) },
+    }),
+  cancel: (invitationId: string) =>
+    api('/api/auth/organization/cancel-invitation', { body: { invitationId } }),
+  setRole: (organizationId: string, memberId: string, role: string) =>
+    api('/api/auth/organization/update-member-role', { body: { organizationId, memberId, role } }),
+  remove: (organizationId: string, memberIdOrEmail: string) =>
+    api('/api/auth/organization/remove-member', { body: { organizationId, memberIdOrEmail } }),
+  leave: (organizationId: string) =>
+    api('/api/auth/organization/leave', { body: { organizationId } }),
+  /** An invitation as the person invited sees it; 403 until their address is confirmed. */
+  invitation: (id: string) =>
+    api<Invitation & { organizationId: string; organizationName: string; inviterEmail: string }>(
+      '/api/auth/organization/get-invitation',
+      { query: { id } },
+    ),
+  accept: (invitationId: string) =>
+    api('/api/auth/organization/accept-invitation', { body: { invitationId } }),
+  sendVerification: (email: string, callbackURL: string) =>
+    api('/api/auth/send-verification-email', { body: { email, callbackURL } }),
+};
+
 export interface BetaInvite {
   id: string;
   email: string;
