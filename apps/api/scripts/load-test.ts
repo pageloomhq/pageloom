@@ -1,7 +1,7 @@
 // Load test (build item 3.14, adr/0150): drives a running api over HTTP and checks that it holds
 // under concurrency, with no 5xx answer and every credit taken exactly once.
 //
-//   NODE_ENV=production RATE_LIMIT_PER_MINUTE=1000000 BETTER_AUTH_URL=http://localhost:3000 bun src/main.ts
+//   NODE_ENV=production RATE_LIMIT_PER_MINUTE=1000000 AUTH_RATE_LIMIT_PER_MINUTE=1000000 BETTER_AUTH_URL=http://localhost:3000 bun src/main.ts
 //   LOAD_BASE_URL=http://localhost:3000 DATABASE_URL=postgres://pageloom:...@localhost/pageloom \
 //     bun scripts/load-test.ts [--scale 1]
 //

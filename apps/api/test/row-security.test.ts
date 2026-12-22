@@ -28,13 +28,14 @@ describe.skipIf(!hasDatabase)('row-level security', () => {
     expect(owned).toEqual([]);
   });
 
-  it('is on, and forced, for every table with a tenant_id', async () => {
+  // The outbox is temenos's own: its relay reads every workspace's rows, which hold only ids (adr/0238).
+  it('is on, and forced, for every table with a tenant_id but the outbox', async () => {
     const tables = await sql`
       select c.relname as table, c.relrowsecurity as enabled, c.relforcerowsecurity as forced
       from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
       join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
-      where n.nspname = 'public' and c.relkind = 'r'
+      where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'outbox_events'
       order by c.relname`;
     expect(tables.length).toBeGreaterThan(0);
     for (const row of tables)

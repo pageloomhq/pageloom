@@ -23,6 +23,8 @@ x-app: &app
     # The studio server in front of the api is one proxy; add one for each proxy in front of it that
     # appends X-Forwarded-For (adr/0198). The api port is not published, so nothing else reaches it.
     TRUST_PROXY: ${PAGELOOM_TRUST_PROXY:-1}
+    # Sign-in and sign-up requests a minute from one address (adr/0238).
+    AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-10}
     RUN_JOBS: "false"
     # production refuses the mock mail, AI and payment providers (none are live yet, adr/0191);
     # PAGELOOM_NODE_ENV=development tries the stack out with them.

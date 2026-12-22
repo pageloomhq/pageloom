@@ -17,7 +17,6 @@ import {
   cron,
   HttpException,
   job,
-  logger,
   NotFoundException,
   queue,
   type Static,
@@ -91,7 +90,6 @@ const renderPool = () =>
 /** Runs one job: renders every record, stores the file, and records the outcome. */
 async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string }) {
   await withTenant(workspaceId, async () => {
-    let resend: string[] = [];
     const started = await transaction(async () => {
       const [found] = await db
         .select({
@@ -105,13 +103,8 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         .innerJoin(templateVersion, eq(templateVersion.id, generationJob.versionId))
         .where(eq(generationJob.id, jobId))
         .for('update', { of: generationJob });
-      // Delivery is at least once: a job that already finished is left as it is (its deliveries
-      // still waiting are queued again, in case the last run stopped before queueing them).
-      if (found?.job.status === 'succeeded') {
-        resend = await deliveriesService.waiting(jobId);
-        return;
-      }
-      if (!found || found.job.status === 'failed') return;
+      // Delivery is at least once: a job that already finished is left as it is.
+      if (!found || found.job.status === 'succeeded' || found.job.status === 'failed') return;
       const [settings] = await db.select().from(workspaceSettings);
       await db
         .update(generationJob)
@@ -123,12 +116,9 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         archiveDays: settings?.archiveDays ?? null,
       };
     });
-    if (!started) {
-      await deliveriesService.queue(workspaceId, resend);
-      return;
-    }
+    if (!started) return;
     const { job: row } = started;
-    let deliveries: string[] = [];
+    const deliveries: string[] = [];
     // Only a job still running is finished: one the stuck-job sweep or `onFailure` gave up meanwhile
     // stays failed, and is neither charged nor reported twice. Answers whether it was finished.
     const finish = (values: Partial<Row>, also?: () => Promise<void>) =>
@@ -260,7 +250,7 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         },
         // Charged in the same transaction that marks it succeeded, once per job (adr/0138).
         async () => {
-          deliveries = await deliveriesService.record(jobId, row.deliverTo);
+          await deliveriesService.record(workspaceId, jobId, row.deliverTo);
           await creditsService.record(
             {
               source: `job:${jobId}`,
@@ -287,8 +277,6 @@ async function run({ workspaceId, jobId }: { workspaceId: string; jobId: string 
         await storage.delete(stored.key).catch(() => {});
         return;
       }
-      // After the commit; a job delivered again (below) queues any that were missed.
-      await deliveriesService.queue(workspaceId, deliveries);
     } catch (error) {
       // An image that cannot be used fails the job for good, with its data path (adr/0143).
       if (error instanceof HttpException && error.code === 'IMAGE_REJECTED') {
@@ -413,11 +401,12 @@ export async function failStuckJobs(now = new Date()): Promise<number> {
   });
 }
 
-/** A job still queued this long may never have reached the queue (Redis down when it was added). */
+/** A job still queued this long may have been lost by the queue itself (Redis emptied or restored). */
 export const WAITING_AFTER_MS = 15 * 60 * 1000;
 
 /**
- * Adds the jobs left `queued` for a while to the queue again. The job's id is its queue key, so one
+ * Adds the jobs left `queued` for a while to the queue again: the backstop behind the outbox
+ * (adr/0238). The job's id is its queue key, so one
  * that is still waiting in the queue is not added twice. A job queued past STUCK_AFTER_MS fails
  * (`JOB_ABANDONED`), so its credit reservation is released.
  */
@@ -578,21 +567,14 @@ export const jobsService = {
           ...(deliverTo.length > 0 && { deliverTo: { after: deliverTo } }),
         },
       });
+      // Part of the transaction: a job that is saved always reaches the queue (adr/0238).
+      await queue.add(renderJob, { workspaceId, jobId: id }, { key: id });
       return inserted as Row;
     }).catch(async (error: unknown) => {
       // Refused (402) or failed: the records stored above belong to no job.
       await storage.delete(input.key).catch(() => {});
       throw error;
     });
-    try {
-      await queue.add(renderJob, { workspaceId, jobId: id }, { key: id });
-    } catch (error) {
-      // The job is saved; the queued-job sweep adds it again (requeueWaitingJobs).
-      logger.warn('render job not queued; the sweep will add it', {
-        jobId: id,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
     return shape(row, version.number);
   },
 

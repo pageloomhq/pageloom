@@ -1,3 +1,10 @@
 {
-  "codemods": ["mongodb-database-rename"]
+  "codemods": [
+    "current-request",
+    "env-boolean-number",
+    "job-on-failure",
+    "mongodb-database-rename",
+    "openapi-file",
+    "status-wins"
+  ]
 }
