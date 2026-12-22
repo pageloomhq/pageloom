@@ -11,6 +11,13 @@ import { STUDIO_FONTS } from './src/engine/fonts.ts';
 
 const root = join(import.meta.dirname, '../..');
 const api = process.env.PAGELOOM_API_URL ?? 'http://localhost:3000';
+// Objects, not plain addresses: Vite rewrites Host for those, and the api then refuses signed-in
+// auth requests (sign out, workspace changes) as cross-site.
+const proxy = {
+  '/v1': { target: api, ws: true },
+  '/api/auth': { target: api },
+  '/docs': { target: api },
+};
 
 /** Serves the preview's fonts at /fonts/<file> in development and writes them into the build. */
 function studioFonts(): Plugin {
@@ -103,10 +110,10 @@ export default defineConfig({
     port: 5173,
     // Same origin as the studio, so Better Auth's session cookie works as it will in production.
     // `ws`: live editing sockets (adr/0196) too.
-    proxy: { '/v1': { target: api, ws: true }, '/api/auth': api, '/docs': api },
+    proxy,
   },
   preview: {
     port: 4173,
-    proxy: { '/v1': { target: api, ws: true }, '/api/auth': api, '/docs': api },
+    proxy,
   },
 });

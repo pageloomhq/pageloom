@@ -17,7 +17,7 @@ import { quietLuxury } from './styles/quiet-luxury';
 import { swiss } from './styles/swiss';
 
 export type { Category, Kit, Layout, Samples, TemplateStyle } from './kit';
-export { kit } from './kit';
+export { f, kit, money, p, t } from './kit';
 
 /** The default style first. */
 export const STYLES: readonly TemplateStyle[] = [classic, swiss, quietLuxury];
