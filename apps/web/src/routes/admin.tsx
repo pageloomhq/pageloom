@@ -39,6 +39,7 @@ import {
 import { timeAgo } from '../lib/format';
 import { sessionQuery } from '../lib/queries';
 import { ProductAnalytics } from './admin-analytics';
+import { BetaInvites } from './admin-invites';
 
 const failure = (error: unknown) =>
   error instanceof ApiError
@@ -618,6 +619,7 @@ function AdminPage() {
           {(found.isError || people.isError) && (
             <Alert variant="danger">{failure(found.error ?? people.error)}</Alert>
           )}
+          {!q && <BetaInvites />}
           {!q && <Reports onOpen={setOpen} />}
           {!q && <ProductAnalytics />}
           {q && (

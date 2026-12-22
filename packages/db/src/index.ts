@@ -10,6 +10,7 @@ export * from './comments';
 export * from './connectors';
 export * from './deliveries';
 export * from './embeds';
+export * from './invites';
 export * from './jobs';
 export * from './marketplace';
 export * from './public-links';

@@ -3744,6 +3744,70 @@ try {
     },
   );
 
+  // Beta invites (adr/0234): staff invite an address, its mail's link makes that address's account.
+  await journey('staff invite a beta user, who joins with the mailed link', page, async () => {
+    const guest = `beta-${Date.now()}@example.com`;
+    const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const desk = await staff.newPage();
+      const staffEmail = `inviter-${Date.now()}@example.com`;
+      await desk.goto(`${origin}/sign-up`);
+      await desk.getByLabel('Name', { exact: true }).fill('Ines Inviter');
+      await desk.getByLabel('Email', { exact: true }).fill(staffEmail);
+      await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await desk.getByRole('button', { name: 'Create account' }).click();
+      await desk.waitForURL('**/w/*/templates');
+      const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+      await sql`update "user" set role = 'admin' where email = ${staffEmail}`;
+      await sql.close();
+      await desk.goto(`${origin}/admin`);
+      const invites = desk.getByTestId('beta-invites');
+      await invites.getByLabel('Emails, separated by commas or lines').fill(`Bea <${guest}>`);
+      await invites.getByLabel('Note for staff (optional)').fill('Met at a meetup');
+      await invites.getByRole('button', { name: 'Send invites' }).click();
+      await invites.getByText(`Sent to ${guest}.`).waitFor();
+      const row = invites.getByRole('row', { name: guest });
+      await row.getByText('Waiting').waitFor();
+      await axeOn(desk, '[data-testid="beta-invites"]', 'beta invites');
+      if (process.env.STUDIO_SHOTS) {
+        await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'invites.png') });
+      }
+
+      const mails = (await (
+        await fetch(`${origin}/v1/dev/mail?to=${encodeURIComponent(guest)}`)
+      ).json()) as { text: string }[];
+      const link = mails[0]?.text.match(/https?:\/\/\S+/)?.[0];
+      if (!link) throw new Error('the invite mail has no link');
+      const door = await visitor.newPage();
+      // Without a link, an invite-only studio says so and shows no form.
+      await door.route('**/v1/public/sign-up', (route) =>
+        route.fulfill({ json: { mode: 'invite' } }),
+      );
+      await door.goto(`${origin}/sign-up`);
+      await door.getByText('Pageloom is in private beta').waitFor();
+      if (await door.getByLabel('Password').count()) throw new Error('the form shows uninvited');
+      await axeOn(door, 'main', 'private beta notice');
+      await door.goto(link);
+      const address = door.getByLabel('Email', { exact: true });
+      await address.waitFor();
+      if ((await address.inputValue()) !== guest) throw new Error('the address is not filled in');
+      if (await address.isEditable()) throw new Error('the invited address can be changed');
+      await door.getByLabel('Name', { exact: true }).fill('Bea Beta');
+      await door.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await door.getByRole('button', { name: 'Create account' }).click();
+      await door.waitForURL('**/w/*/templates');
+      await door.goto(link);
+      await door.getByText('This invite link does not work.').waitFor();
+
+      await desk.reload();
+      await row.getByText('Joined').waitFor();
+    } finally {
+      await staff.close();
+      await visitor.close();
+    }
+  });
+
   // Phase 4 gate: every screen, in every theme, passes axe (the journeys above check single panels).
   await journey(
     'every screen passes axe in the light, dark and high-contrast themes',

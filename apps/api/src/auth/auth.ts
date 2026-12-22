@@ -8,7 +8,9 @@ import { scopeSsoFetches } from '../common/sso-fetch';
 import { env } from '../config/env';
 import { db } from '../database/db';
 import * as schema from '../database/schema';
+import { invitesService } from '../modules/invites/invites.service';
 import { ac, roles } from './access';
+import { requireInvite } from './invite-gate';
 import { CLIENT_IP_HEADER, passClientIp, rateLimitStorage } from './rate-limit';
 import { ssoMemberJoined } from './sso-hooks';
 import {
@@ -54,7 +56,17 @@ export const auth = betterAuth({
   },
   // Better Auth's limits on sign-in, sign-up and codes, shared across instances (auth/rate-limit.ts).
   rateLimit: { customStorage: rateLimitStorage },
-  databaseHooks: { user: { create: { after: (user) => createPersonalWorkspace(user) } } },
+  databaseHooks: {
+    user: {
+      create: {
+        before: (user, ctx) => requireInvite(user, ctx),
+        after: async (user) => {
+          await createPersonalWorkspace(user);
+          await invitesService.accept(user);
+        },
+      },
+    },
+  },
   hooks: { before: guardWorkspaceAuthRoute, after: auditSecurityRoute },
   plugins: [
     organization({

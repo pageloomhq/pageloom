@@ -7,6 +7,11 @@ export const env = defineEnv({
   DATABASE_URL: t.String({ secret: true }),
   BETTER_AUTH_SECRET: t.String({ minLength: 32, secret: true }),
   BETTER_AUTH_URL: t.String({ default: 'http://localhost:3000' }),
+  /**
+   * `invite`: an account is only made with a beta invite's link, for the address it was sent to
+   * (adr/0234). `open`: anyone may sign up.
+   */
+  SIGN_UP: t.Union([t.Literal('open'), t.Literal('invite')], { default: 'open' }),
   /** Redis for the render queue (BullMQ). Without it, jobs run in this process from memory: tests only. */
   REDIS_URL: t.Optional(t.String({ secret: true })),
   /** The bucket for job inputs and finished files; without it, files go to local disk (`STORAGE_DIR`). */

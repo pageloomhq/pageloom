@@ -34,6 +34,7 @@ import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
 import { importsRoutes } from './modules/imports/imports.routes';
+import { invitesAdminRoutes, signUpRoutes } from './modules/invites/invites.routes';
 import { jobsRoutes } from './modules/jobs/jobs.routes';
 import { liveSocket } from './modules/live/live.routes';
 import {
@@ -120,6 +121,8 @@ export const app = createApp({
   .use(signingRoutes)
   .use(signingPublicRoutes)
   .use(adminRoutes)
+  .use(invitesAdminRoutes)
+  .use(signUpRoutes)
   .use(analyticsRoutes)
   .use(assistantRoutes)
   .use(commentsRoutes)
