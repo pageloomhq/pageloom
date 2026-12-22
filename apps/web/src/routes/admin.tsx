@@ -39,6 +39,7 @@ import {
 import { timeAgo } from '../lib/format';
 import { sessionQuery } from '../lib/queries';
 import { ProductAnalytics } from './admin-analytics';
+import { FeedbackInbox } from './admin-feedback';
 import { BetaInvites } from './admin-invites';
 
 const failure = (error: unknown) =>
@@ -620,6 +621,7 @@ function AdminPage() {
             <Alert variant="danger">{failure(found.error ?? people.error)}</Alert>
           )}
           {!q && <BetaInvites />}
+          {!q && <FeedbackInbox onOpen={setOpen} />}
           {!q && <Reports onOpen={setOpen} />}
           {!q && <ProductAnalytics />}
           {q && (

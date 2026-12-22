@@ -836,6 +836,38 @@ export const invites = {
     api<BetaInvite>(`/v1/admin/invites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
+export type FeedbackKind = 'problem' | 'idea' | 'other';
+
+export interface FeedbackEntry {
+  id: string;
+  kind: FeedbackKind;
+  message: string;
+  route: string;
+  release: string;
+  browser: string;
+  status: 'open' | 'done';
+  createdAt: string;
+  workspaceId: string;
+  workspaceName: string;
+  userName: string | null;
+  userEmail: string | null;
+}
+
+/** Feedback to the Pageloom team (adr/0235): members send it, platform staff read it. */
+export const feedback = {
+  send: (
+    workspaceId: string,
+    body: { kind: FeedbackKind; message: string; route: string; release: string },
+  ) => api<{ id: string }>(`${ws(workspaceId)}/feedback`, { body }),
+  list: (status: FeedbackEntry['status']) =>
+    api<FeedbackEntry[]>('/v1/admin/feedback', { query: { status } }),
+  setStatus: (id: string, status: FeedbackEntry['status']) =>
+    api<FeedbackEntry>(`/v1/admin/feedback/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { status },
+    }),
+};
+
 export interface AbuseReport {
   id: string;
   workspaceId: string;

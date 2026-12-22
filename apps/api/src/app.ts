@@ -30,6 +30,7 @@ import {
 } from './modules/deliveries/deliveries.routes';
 import { designCheckRoutes } from './modules/design-check/design-check.routes';
 import { embedsRoutes } from './modules/embeds/embeds.routes';
+import { feedbackAdminRoutes, feedbackRoutes } from './modules/feedback/feedback.routes';
 import { fontsRoutes } from './modules/fonts/fonts.routes';
 import { generateRoutes } from './modules/generate/generate.routes';
 import { htmlRoutes } from './modules/html/html.routes';
@@ -122,6 +123,8 @@ export const app = createApp({
   .use(signingPublicRoutes)
   .use(adminRoutes)
   .use(invitesAdminRoutes)
+  .use(feedbackRoutes)
+  .use(feedbackAdminRoutes)
   .use(signUpRoutes)
   .use(analyticsRoutes)
   .use(assistantRoutes)

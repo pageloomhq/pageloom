@@ -3744,6 +3744,77 @@ try {
     },
   );
 
+  // Feedback (adr/0235): sent from a workspace screen and the editor, read by staff.
+  await journey('sends feedback, which staff read and mark done', page, async () => {
+    const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const stamp = `The ruler jumps ${Date.now()}`;
+    try {
+      const desk = await staff.newPage();
+      const staffEmail = `reader-${Date.now()}@example.com`;
+      await desk.goto(`${origin}/sign-up`);
+      await desk.getByLabel('Name', { exact: true }).fill('Rae Reader');
+      await desk.getByLabel('Email', { exact: true }).fill(staffEmail);
+      await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await desk.getByRole('button', { name: 'Create account' }).click();
+      await desk.waitForURL('**/w/*/templates');
+      const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+      await sql`update "user" set role = 'admin' where email = ${staffEmail}`;
+      await sql.close();
+      // From the editor: typing goes to the message, not the page behind it.
+      const made = await desk.evaluate(async () => {
+        const [workspace] = await (await fetch('/v1/workspaces')).json();
+        const response = await fetch(`/v1/workspaces/${workspace.id}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'For feedback', starter: 'invoice' }),
+        });
+        return { workspaceId: workspace.id, templateId: (await response.json()).id };
+      });
+      await desk.goto(`${origin}/w/${made.workspaceId}/templates/${made.templateId}/edit`);
+      await desk.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await desk.getByRole('button', { name: 'Send feedback' }).click();
+      const dialog = desk.getByRole('dialog', { name: 'Send feedback' });
+      await dialog.getByLabel('What is it?').selectOption('idea');
+      await dialog.getByLabel('Your message').click();
+      await desk.keyboard.type(`${stamp} editor`);
+      await axeOn(desk, '[role="dialog"]', 'feedback dialog');
+      if (process.env.STUDIO_SHOTS) {
+        await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'feedback.png') });
+      }
+      await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+      await dialog.getByText('Thank you.').waitFor();
+
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      await page.getByRole('button', { name: 'Send feedback' }).click();
+      const mine = page.getByRole('dialog', { name: 'Send feedback' });
+      await mine.getByLabel('Your message').fill(`${stamp} list`);
+      await mine.getByRole('button', { name: 'Send', exact: true }).click();
+      await mine.getByText('Thank you.').waitFor();
+      await mine.getByText('Close', { exact: true }).first().click();
+
+      await desk.goto(`${origin}/admin`);
+      const inbox = desk.getByTestId('feedback-inbox');
+      const fromEditor = inbox.getByRole('listitem').filter({ hasText: `${stamp} editor` });
+      await fromEditor.getByText('/w/$workspaceId/templates/$templateId/edit').waitFor();
+      const fromList = inbox.getByRole('listitem').filter({ hasText: `${stamp} list` });
+      await fromList.getByText(email).waitFor();
+      await axeOn(desk, '[data-testid="feedback-inbox"]', 'feedback inbox');
+      if (process.env.STUDIO_SHOTS) {
+        await desk.screenshot({
+          path: join(process.env.STUDIO_SHOTS, 'inbox.png'),
+          fullPage: true,
+        });
+      }
+      await fromList.getByRole('button', { name: 'Mark done' }).click();
+      await fromList.waitFor({ state: 'detached' });
+      await inbox.getByLabel('Show feedback that is').selectOption('done');
+      await fromList.waitFor();
+    } finally {
+      await staff.close();
+    }
+  });
+
   // Beta invites (adr/0234): staff invite an address, its mail's link makes that address's account.
   await journey('staff invite a beta user, who joins with the mailed link', page, async () => {
     const guest = `beta-${Date.now()}@example.com`;
