@@ -14,6 +14,7 @@ export * from './feedback';
 export * from './invites';
 export * from './jobs';
 export * from './marketplace';
+export * from './outbox';
 export * from './public-links';
 export * from './rum';
 export * from './safety';

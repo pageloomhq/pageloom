@@ -4,8 +4,10 @@ import { drizzle } from '@temenosjs/drizzle';
 import { createApp, logger } from 'temenos';
 import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
+import { outboxCleanupCron } from './common/outbox';
 import { env } from './config/env';
 import { db } from './database/db';
+import { outboxEvents } from './database/schema';
 import { archiveSweepCron } from './modules/archive/archive.service';
 import { sealAuditLog } from './modules/audit/audit.service';
 import { billingSweep } from './modules/billing/billing.service';
@@ -14,25 +16,20 @@ import { deliverJob } from './modules/deliveries/deliveries.service';
 import { failStuckJobsCron, renderJob } from './modules/jobs/jobs.service';
 import { rumCleanupCron } from './modules/rum/rum.service';
 import { scheduleCron } from './modules/schedules/schedules.service';
-import {
-  deliverWebhook,
-  requeueDeliveriesCron,
-  webhookListeners,
-} from './modules/webhooks/webhooks.service';
+import { deliverWebhook, requeueDeliveriesCron } from './modules/webhooks/webhooks.service';
 
 export const worker = createApp({ docs: { enabled: false }, ops: { metrics: true } })
-  .use(drizzle(db, { tenant: { rls: true } }))
+  .use(drizzle(db, { tenant: { rls: true }, outbox: outboxEvents }))
   .use(cache)
   .use(queue({ process: true }))
   .use(files)
+  .use(outboxCleanupCron)
   // Delivery mail (adr/0169): mocked until mail goes live, like the api.
   .use(mockMail())
   .use(renderJob)
   .use(refundJob)
   .use(deliverJob)
   .use(deliverWebhook)
-  // A finished job emits webhook events here, so their deliveries are queued from here too.
-  .use(webhookListeners)
   .use(requeueDeliveriesCron)
   .use(sealAuditLog)
   .use(failStuckJobsCron)

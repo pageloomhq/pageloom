@@ -7,11 +7,8 @@ import { and, desc, eq, isNull, lt, or } from 'drizzle-orm';
 import {
   cron,
   currentTenant,
-  emit,
-  event,
   job,
   NotFoundException,
-  on,
   queue,
   type Static,
   t,
@@ -81,15 +78,9 @@ async function endpointRow(endpointId: string): Promise<EndpointRow> {
   return row;
 }
 
-/** Deliveries were written: queue them once the transaction has committed. */
-const DeliveriesQueued = event(
-  'webhooks.deliveries-queued',
-  t.Object({ workspaceId: t.String(), deliveryIds: t.Array(t.String()) }),
-);
-
 /**
  * Records an event and a delivery to each active endpoint that wants it, in the caller's
- * transaction; the deliveries start after it commits. `only` sends to that endpoint alone.
+ * transaction; the deliveries are queued with it and start after it commits (adr/0238). `only` sends to that endpoint alone.
  */
 export async function emitWebhook(
   type: EventType,
@@ -124,7 +115,9 @@ export async function emitWebhook(
         eventId,
       })),
     );
-    emit(DeliveriesQueued, { workspaceId, deliveryIds });
+    for (const deliveryId of deliveryIds) {
+      await queue.add(deliverWebhook, { workspaceId, deliveryId });
+    }
     return eventId;
   });
 }
@@ -209,8 +202,8 @@ async function deliver({ workspaceId, deliveryId }: { workspaceId: string; deliv
     }
     const wait = delays[attempts - 1];
     if (wait !== undefined) {
-      await transaction(() =>
-        db
+      await transaction(async () => {
+        await db
           .update(webhookDelivery)
           .set({
             attempts,
@@ -218,14 +211,14 @@ async function deliver({ workspaceId, deliveryId }: { workspaceId: string; deliv
             lastError: error,
             nextAttemptAt: new Date(Date.now() + wait),
           })
-          .where(eq(webhookDelivery.id, deliveryId)),
-      );
-      // A bare number is read as seconds, so the unit is spelled out.
-      await queue.add(
-        deliverWebhook,
-        { workspaceId, deliveryId },
-        { delay: `${Math.round(wait)}ms` },
-      );
+          .where(eq(webhookDelivery.id, deliveryId));
+        // A bare number is read as seconds, so the unit is spelled out.
+        await queue.add(
+          deliverWebhook,
+          { workspaceId, deliveryId },
+          { delay: `${Math.round(wait)}ms` },
+        );
+      });
       return;
     }
     // Out of tries: the delivery fails and the endpoint is paused until someone resumes it.
@@ -262,12 +255,13 @@ async function deliver({ workspaceId, deliveryId }: { workspaceId: string; deliv
 /** One attempt of a delivery; its own schedule handles retries, so the queue does not retry it. */
 export const deliverWebhook = job('deliver-webhook', deliver, { retry: { attempts: 1 } });
 
-/** A pending delivery this late was lost on its way to the queue (a restart, Redis away). */
+/** A pending delivery this late was lost by the queue itself (Redis emptied or restored). */
 export const LOST_AFTER_MS = 5 * 60 * 1000;
 
 /**
- * Adds the deliveries that should have been tried by now back to the queue: never started (the
- * process stopped between commit and queueing) or a retry whose delayed job is gone. Keyed by the
+ * Adds the deliveries that should have been tried by now back to the queue: never started, or a
+ * retry whose delayed job is gone. The outbox gets every one to the queue (adr/0238); this is the
+ * backstop for a queue that lost them. Keyed by the
  * delivery and its attempt, so a sweep while one is still queued adds nothing.
  */
 export async function requeueLostDeliveries(now = new Date()): Promise<number> {
@@ -306,17 +300,6 @@ export const requeueDeliveriesCron = cron(
     await requeueLostDeliveries();
   },
 );
-
-/** Starts the deliveries an `emitWebhook` wrote, after their transaction committed. */
-export const webhookListeners = on(DeliveriesQueued, async function queueDeliveries(payload) {
-  for (const deliveryId of payload.deliveryIds) {
-    await queue.add(deliverWebhook, { workspaceId: payload.workspaceId, deliveryId });
-  }
-});
-
-async function startDelivery(workspaceId: string, deliveryId: string) {
-  await queue.add(deliverWebhook, { workspaceId, deliveryId });
-}
 
 export const webhooksService = {
   async create(
@@ -471,7 +454,7 @@ export const webhooksService = {
     endpointId: string,
     deliveryId: string,
   ): Promise<{ deliveryId: string; eventId: string }> {
-    const created = await transaction(async () => {
+    return transaction(async () => {
       const endpoint = await endpointRow(endpointId);
       if (endpoint.status !== 'active') throw WebhookError.ENDPOINT_PAUSED();
       const [original] = await db
@@ -488,9 +471,8 @@ export const webhooksService = {
         target: { type: 'webhook', id: endpointId },
         changes: { event: { after: original.eventId } },
       });
+      await queue.add(deliverWebhook, { workspaceId, deliveryId: id });
       return { deliveryId: id, eventId: original.eventId };
     });
-    await startDelivery(workspaceId, created.deliveryId);
-    return created;
   },
 };

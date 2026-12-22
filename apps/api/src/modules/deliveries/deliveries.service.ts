@@ -649,16 +649,16 @@ export const deliveriesService = {
   },
 
   /**
-   * Records one delivery per target of a job that just succeeded; call inside the transaction that
-   * marks it succeeded. Answers the delivery ids to queue once it has committed.
+   * Records and queues one delivery per target of a job that just succeeded; call inside the
+   * transaction that marks it succeeded, so they are queued exactly when it commits (adr/0238).
    */
-  async record(jobId: string, targetIds: readonly string[]): Promise<string[]> {
-    if (targetIds.length === 0) return [];
+  async record(workspaceId: string, jobId: string, targetIds: readonly string[]): Promise<void> {
+    if (targetIds.length === 0) return;
     const targets = await db
       .select()
       .from(deliveryTarget)
       .where(inArray(deliveryTarget.id, [...targetIds]));
-    if (targets.length === 0) return [];
+    if (targets.length === 0) return;
     const rows = await db
       .insert(delivery)
       .values(
@@ -672,24 +672,8 @@ export const deliveriesService = {
       )
       .onConflictDoNothing()
       .returning({ id: delivery.id });
-    return rows.map((r) => r.id);
-  },
-
-  /** A job's deliveries not yet tried; call inside a transaction. */
-  async waiting(jobId: string): Promise<string[]> {
-    const rows = await db
-      .select({ id: delivery.id })
-      .from(delivery)
-      .where(
-        and(eq(delivery.jobId, jobId), eq(delivery.status, 'queued'), eq(delivery.attempts, 0)),
-      );
-    return rows.map((r) => r.id);
-  },
-
-  /** Queues recorded deliveries (each once: the job key is the delivery's id). */
-  async queue(workspaceId: string, deliveryIds: readonly string[]) {
-    for (const deliveryId of deliveryIds) {
-      await queue.add(deliverJob, { workspaceId, deliveryId }, { key: deliveryId });
+    for (const { id } of rows) {
+      await queue.add(deliverJob, { workspaceId, deliveryId: id }, { key: id });
     }
   },
 

@@ -8,8 +8,10 @@ import { mockAi } from './common/ai/mock-ai';
 import { mockPayments } from './common/billing/mock-payments';
 import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
+import { outboxCleanupCron } from './common/outbox';
 import { env } from './config/env';
 import { db } from './database/db';
+import { outboxEvents } from './database/schema';
 import { adminRoutes } from './modules/admin/admin.routes';
 import { analyticsRoutes } from './modules/analytics/analytics.routes';
 import { apiKeysRoutes, currentKeyRoutes } from './modules/api-keys/api-keys.routes';
@@ -71,8 +73,14 @@ export const app = createApp({
   // Prometheus figures (adr/0213); scrapers send METRICS_TOKEN as a bearer token.
   ops: { metrics: true },
 })
-  .use(drizzle(db, { tenant: { rls: true } }))
-  .use(betterAuth(auth))
+  // With the outbox, a job added inside `transaction()` commits with the data and reaches the queue
+  // even when Redis is down at that moment (adr/0238).
+  .use(drizzle(db, { tenant: { rls: true }, outbox: outboxEvents }))
+  .use(
+    betterAuth(auth, {
+      rateLimit: { perAddress: { max: env.AUTH_RATE_LIMIT_PER_MINUTE, per: '1m' } },
+    }),
+  )
   // Scripts and servers sign in with keys; a request with a key is answered by this plugin alone (adr/0141).
   // `pl_embed_` tokens open one template in a partner's iframe (adr/0194).
   .use(apiKeys({ find: findApiKey, prefix: ['sk_live', 'sk_test', 'pl_embed'] }))
@@ -80,6 +88,7 @@ export const app = createApp({
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
   .use(queue({ process: env.RUN_JOBS }))
   .use(files)
+  .use(outboxCleanupCron)
   // Payments stay mocked until the product is complete (adr/0167).
   .use(mockPayments({ checkoutUrl: `${env.STUDIO_URL}/billing/mock-checkout` }))
   .use(mockMail())

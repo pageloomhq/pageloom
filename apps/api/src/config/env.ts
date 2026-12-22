@@ -33,6 +33,11 @@ export const env = defineEnv({
   /** Requests per minute from one address (temenos default 300); the tests, all from one address, raise it. */
   RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 300, minimum: 1 }),
   /**
+   * Sign-in, sign-up, password and code requests per minute from one address (temenos default 10; an
+   * account has its own limit of 5 in 10 minutes besides). The tests, all from one address, raise it.
+   */
+  AUTH_RATE_LIMIT_PER_MINUTE: t.Numeric({ default: 10, minimum: 1 }),
+  /**
    * Proxies in front of the api that append the client's address to X-Forwarded-For (adr/0198).
    * 0 (the default) ignores the header, since clients can type it; the self-hosted studio server is
    * one proxy, and an ingress or load balancer in front of it is another. Never more than there are.

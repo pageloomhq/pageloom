@@ -107,6 +107,10 @@ then choose an address and dodge the rate limit. Too few is safe but makes every
 outer proxy share one limit. Keep the api itself unreachable except through the studio server
 (Compose does not publish its port; the chart's api Service is cluster-internal).
 
+Sign-in, sign-up, password and code requests are limited to 10 a minute per address and 5 in 10 minutes
+per account (adr/0238). `AUTH_RATE_LIMIT_PER_MINUTE` on the api raises the first, for example for a large
+office behind one address.
+
 ## Single sign-on
 
 Business and Enterprise licences include SSO (adr/0195): owners and admins add an OIDC identity

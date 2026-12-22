@@ -1,5 +1,6 @@
 import { sso } from '@better-auth/sso';
 import { useSecretCodec } from '@pageloom/db';
+import { rateLimitStorage } from '@temenosjs/better-auth';
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { admin, openAPI, organization, twoFactor } from 'better-auth/plugins';
@@ -12,7 +13,6 @@ import { invitesService } from '../modules/invites/invites.service';
 import { ac, roles } from './access';
 import { requireInvite } from './invite-gate';
 import { mailInvitation, mailVerification } from './letters';
-import { CLIENT_IP_HEADER, passClientIp, rateLimitStorage } from './rate-limit';
 import { ssoMemberJoined } from './sso-hooks';
 import {
   auditSecurityRoute,
@@ -52,13 +52,10 @@ export const auth = betterAuth({
   // Internal identity providers SSO may reach (adr/0195); the studio's own origin is always trusted.
   trustedOrigins: ssoTrustedOrigins,
   // UUIDv7 ids everywhere: time-ordered, and valid temenos tenant ids for workspaces.
-  advanced: {
-    database: { generateId: () => Bun.randomUUIDv7() },
-    // Set from temenos's view of the client (TRUST_PROXY), never the client's own headers.
-    ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
-  },
-  // Better Auth's limits on sign-in, sign-up and codes, shared across instances (auth/rate-limit.ts).
-  rateLimit: { customStorage: rateLimitStorage },
+  advanced: { database: { generateId: () => Bun.randomUUIDv7() } },
+  // Better Auth's own limits, counted in the app's cache so every instance shares them. The address
+  // they count is the one temenos worked out (TRUST_PROXY), never a header the client typed.
+  rateLimit: { customStorage: rateLimitStorage({ prefix: 'auth-rate:' }) },
   databaseHooks: {
     user: {
       create: {
@@ -107,4 +104,3 @@ export const auth = betterAuth({
 
 // The SSO plugin's requests to identity providers go through the SSRF-safe fetcher (adr/0198).
 scopeSsoFetches(auth, ssoTrustedOrigins);
-passClientIp(auth);

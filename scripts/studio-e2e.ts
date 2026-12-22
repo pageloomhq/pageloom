@@ -100,6 +100,7 @@ const api = Bun.spawn(['bun', 'src/main.ts'], {
     STORAGE_DIR: join(tmpdir(), 'pageloom-e2e-storage'),
     STORAGE_SECRET: 'e2e-storage-secret-e2e-storage-secret',
     RATE_LIMIT_PER_MINUTE: '100000',
+    AUTH_RATE_LIMIT_PER_MINUTE: '100000',
     STARTING_CREDITS: '100',
     LOG_LEVEL: 'warn',
     GOOGLE_FONTS_API_KEY: 'e2e-fonts-key',
