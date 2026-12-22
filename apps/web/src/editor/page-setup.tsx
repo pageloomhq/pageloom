@@ -11,7 +11,7 @@ import {
 import { Input, Label, NativeSelect, Switch } from '@pageloom/ui';
 import { useEffect, useId, useState } from 'react';
 import { t } from '../i18n';
-import { useEditor } from './store';
+import { useEditor, useLaidOut } from './store';
 import { MIN_CONTENT, MIN_SIDE, PRESETS, showIn, toPoints, type Unit } from './units';
 
 export function pageMarginsOf(template: TemplateDocument, section: number): Box {
@@ -70,11 +70,14 @@ export function UnitField({
 
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
-export function PageSetupPanel({
-  pageSize,
-}: {
-  pageSize: { width: number; height: number } | null;
-}) {
+/** The size a section's pages were laid out at. */
+function useLaidOutSize(section: number): { width: number; height: number } | null {
+  const width = useLaidOut(({ pages }) => pages.find((p) => p.section === section)?.width);
+  const height = useLaidOut(({ pages }) => pages.find((p) => p.section === section)?.height);
+  return width === undefined || height === undefined ? null : { width, height };
+}
+
+export function PageSetupPanel() {
   const template = useEditor((state) => state.template);
   const sectionId = useEditor((state) => state.section);
   const unit = useEditor((state) => state.unit);
@@ -86,11 +89,9 @@ export function PageSetupPanel({
   const orientationId = useId();
   const unitId = useId();
   const sectionFieldId = useId();
+  const index = Math.max(0, template?.sections.findIndex((s) => s.id === sectionId) ?? 0);
+  const pageSize = useLaidOutSize(index);
   if (!template) return null;
-  const index = Math.max(
-    0,
-    template.sections.findIndex((s) => s.id === sectionId),
-  );
   const section = template.sections[index];
   if (!section) return null;
   const page = section.page;

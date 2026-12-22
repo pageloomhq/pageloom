@@ -43,6 +43,7 @@ import type {
   PageText,
   TextLine,
 } from './protocol';
+import { changedPages } from './same-pages';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (reply: EngineReply, transfer: Transferable[] = []) =>
@@ -510,6 +511,9 @@ function pagesOf(
   });
 }
 
+/** The pages of the layout sent last, as the page side holds them. */
+let sentPages: PageInfo[] = [];
+
 async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   latest = request.id;
   const started = performance.now();
@@ -539,10 +543,13 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   const images = await decodeImages(laidOut.images);
   if (request.id !== latest) return post({ kind: 'stale', id: request.id });
   current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loaded), images };
+  const pages = pagesOf(request.template, laidOut, view.lengths);
+  const changed = changedPages(pages, sentPages);
+  sentPages = pages;
   post({
     kind: 'laid-out',
     id: request.id,
-    pages: pagesOf(request.template, laidOut, view.lengths),
+    pages: changed,
     ms: performance.now() - started,
   });
   // The pages the editor shows are drawn right away, saving a round trip per keystroke.

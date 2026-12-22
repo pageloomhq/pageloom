@@ -149,15 +149,12 @@ function addCanvas() {
 
 function AddPanel() {
   const mode = useEditor((state) => state.mode);
-  const template = useEditor((state) => state.template);
-  const section = useEditor((state) => state.section);
-  const index = template
-    ? Math.max(
-        0,
-        template.sections.findIndex((s) => s.id === section),
-      )
-    : 0;
-  const needsCanvas = mode === 'design' && template && !sectionCanvas(template, index);
+  // Only the answer is followed, not the template: the panel stays as it is while people type.
+  const needsCanvas = useEditor(({ mode, template, section }) => {
+    if (mode !== 'design' || !template) return false;
+    const index = template.sections.findIndex((s) => s.id === section);
+    return !sectionCanvas(template, Math.max(0, index));
+  });
   return (
     <div className="grid gap-3 p-3">
       <p className="text-sm text-fg-muted">

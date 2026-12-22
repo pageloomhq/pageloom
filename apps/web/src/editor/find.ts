@@ -112,15 +112,32 @@ export interface Counts {
 
 /** Words, characters and paragraphs of texts (a field or formula counts as one word). */
 export function countText(texts: readonly string[]): Counts {
-  const counts: Counts = { words: 0, characters: 0, charactersNoSpaces: 0, paragraphs: 0 };
+  const total: Counts = { words: 0, characters: 0, charactersNoSpaces: 0, paragraphs: 0 };
+  // Most texts are the same as at the last count: only changed ones are read again.
+  const kept = new Map<string, Counts>();
   for (const text of texts) {
-    const shown = text.replaceAll('\uFFFC', ' x ');
-    if (shown.trim()) counts.paragraphs += 1;
-    for (const part of words.segment(shown)) if (part.isWordLike) counts.words += 1;
-    for (const { segment } of graphemes.segment(text.replaceAll('\uFFFC', ''))) {
-      counts.characters += 1;
-      if (!/^\s+$/u.test(segment)) counts.charactersNoSpaces += 1;
-    }
+    const counts = counted.get(text) ?? kept.get(text) ?? countOne(text);
+    kept.set(text, counts);
+    total.words += counts.words;
+    total.characters += counts.characters;
+    total.charactersNoSpaces += counts.charactersNoSpaces;
+    total.paragraphs += counts.paragraphs;
+  }
+  counted = kept;
+  return total;
+}
+
+/** The texts of the last count, with their counts. */
+let counted: ReadonlyMap<string, Counts> = new Map();
+
+function countOne(text: string): Counts {
+  const counts: Counts = { words: 0, characters: 0, charactersNoSpaces: 0, paragraphs: 0 };
+  const shown = text.replaceAll('\uFFFC', ' x ');
+  if (shown.trim()) counts.paragraphs = 1;
+  for (const part of words.segment(shown)) if (part.isWordLike) counts.words += 1;
+  for (const { segment } of graphemes.segment(text.replaceAll('\uFFFC', ''))) {
+    counts.characters += 1;
+    if (!/^\s+$/u.test(segment)) counts.charactersNoSpaces += 1;
   }
   return counts;
 }

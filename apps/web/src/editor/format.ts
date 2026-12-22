@@ -22,13 +22,13 @@ import {
   toggleList,
   toggleMark,
   updateStyleToMatch,
-  walkTemplate,
 } from '@pageloom/core';
 import { t } from '../i18n';
 import { announce } from './a11y';
 import { useEditor } from './store';
 import { styleName } from './style-name';
 import { cellRange, rangeBlocks } from './tables';
+import { blockById } from './template-index';
 import { TEXT_TYPES } from './text-view';
 import { collapsed, ordered, runsOf, textIndex, typingMarks } from './typing';
 
@@ -43,14 +43,6 @@ export interface Range {
 
 const lengthOf = (template: TemplateDocument, id: string) =>
   (runsOf(template, id) ?? []).reduce((n, run) => n + (run.r === 'text' ? run.text.length : 1), 0);
-
-function blockById(template: TemplateDocument, id: string): Block | undefined {
-  let found: Block | undefined;
-  walkTemplate(template, (node) => {
-    if (!found && node.kind === 'Block' && node.value.id === id) found = node.value as Block;
-  });
-  return found;
-}
 
 /**
  * The text formatting applies to, block by block: the selected text, or with a caret nothing (marks go

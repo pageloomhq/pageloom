@@ -19,12 +19,12 @@ import {
   splitRuns,
   type TemplateDocument,
   toggleList,
-  walkTemplate,
 } from '@pageloom/core';
 import { measureStage } from '../rum/rum';
 import { newId } from './catalog';
 import { type Pos, type TextSelection, useEditor } from './store';
 import { cellAt, cellRange, clearCellRange, rangeBlocks, tabInTable } from './tables';
+import { blockById } from './template-index';
 import {
   caretBox,
   EMPTY_INDEX,
@@ -56,11 +56,8 @@ export function subscribeIndex(listener: () => void) {
 }
 export const textIndex = () => current;
 
-/** When the last edit was asked for, for the page-drawn measure. */
-export let pendingKeystroke: number | null = null;
-export const clearKeystroke = () => {
-  pendingKeystroke = null;
-};
+/** When each edit not on the page yet was made, for the page-drawn measure. */
+let pendingEdits: number[] = [];
 
 /**
  * Optimistic echo (spec section 2): text typed since the last page drawn, shown at the caret in the
@@ -105,30 +102,50 @@ export function setComposition(next: Composition | null) {
   for (const listener of compositionListeners) listener();
 }
 
-/** The engine's page has arrived: the real text replaces the echo. */
+/** The text on screen changed another way: the echo goes. */
 export const clearEcho = () => {
   if (echo) setEcho(null);
 };
 
-export function blockOf(template: TemplateDocument, id: string): Block | undefined {
-  let found: Block | undefined;
-  walkTemplate(template, (node) => {
-    if (!found && node.kind === 'Block' && node.value.id === id) found = node.value as Block;
+/** Characters echoed since the editor opened: a layout is asked for with what was typed by then. */
+let typed = 0;
+
+/** What a layout was asked for with, to know what its pages show once they arrive. */
+export interface Asked {
+  typed: number;
+  at: number;
+}
+export const askedNow = (): Asked => ({ typed, at: performance.now() });
+
+/**
+ * A page of the engine's has arrived: its real text replaces the echo, except what was typed after
+ * its layout was asked for.
+ */
+export function pageArrived(asked: Asked) {
+  if (echo) {
+    const keep = Math.min(echo.text.length, typed - asked.typed);
+    const gone = echo.text.length - keep;
+    if (keep <= 0) setEcho(null);
+    else if (gone > 0)
+      setEcho({ ...echo, display: echo.display + gone, text: echo.text.slice(gone) });
+  }
+  const now = performance.now();
+  pendingEdits = pendingEdits.filter((at) => {
+    if (at > asked.at) return true;
+    performance.mark('pageloom:editor.page', { detail: { ms: now - at } });
+    return false;
   });
-  return found;
+}
+
+export function blockOf(template: TemplateDocument, id: string): Block | undefined {
+  return blockById(template, id);
 }
 
 const listOf = (block: Block | undefined) =>
   (block as { paragraph?: { list?: { level: number } } } | undefined)?.paragraph?.list;
 
 export function runsOf(template: TemplateDocument, id: string): Run[] | undefined {
-  let found: Run[] | undefined;
-  walkTemplate(template, (node) => {
-    if (!found && node.kind === 'Block' && node.value.id === id) {
-      found = (node.value as Block & { runs?: Run[] }).runs;
-    }
-  });
-  return found;
+  return (blockById(template, id) as { runs?: Run[] } | undefined)?.runs;
 }
 
 /** The model as one string, a run that is not text standing as one character: for grapheme steps. */
@@ -223,7 +240,7 @@ function edit(
   caret: Pos | (() => Pos),
   group?: string,
 ) {
-  pendingKeystroke = performance.now();
+  pendingEdits.push(performance.now());
   if (useEditor.getState().run(change, group)) {
     const pos = typeof caret === 'function' ? caret() : caret;
     useEditor.getState().setText({ anchor: pos, focus: pos }, false, true);
@@ -281,6 +298,7 @@ export function typeText(value: string) {
         ? { ...echo, text: echo.text + value }
         : { block: state.text.focus.block, display, text: value },
     );
+    typed += value.length;
     const asked = performance.now();
     // The echo is on screen at the next frame.
     requestAnimationFrame(() => measureStage('editor.keystroke', performance.now() - asked));
@@ -331,6 +349,7 @@ export function typeText(value: string) {
 }
 
 export function enter(lineBreak = false) {
+  clearEcho();
   const state = useEditor.getState();
   // In a table cell, Enter is a line break (tables-lists.md), except in a list item.
   if (state.template && state.text && cellAt(state.template, state.text.focus.block)) {
@@ -374,6 +393,7 @@ export function enter(lineBreak = false) {
 
 /** Backspace (-1) or Delete (1), by grapheme or by word. */
 export function erase(direction: -1 | 1, word = false) {
+  clearEcho();
   const { text, template } = useEditor.getState();
   if (!text || !template) return;
   if (!collapsed(text)) {
@@ -628,7 +648,7 @@ export function tab(outdent: boolean): boolean {
   const ids = touchedBlocks();
   if (ids.some((id) => listOf(blockOf(template, id)))) {
     const keep = text;
-    pendingKeystroke = performance.now();
+    pendingEdits.push(performance.now());
     if (useEditor.getState().run((t) => indentList(t, { ids, by: outdent ? -1 : 1 }))) {
       useEditor.getState().setText(keep, false, true);
     }

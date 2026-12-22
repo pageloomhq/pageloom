@@ -1,8 +1,9 @@
 // Spell check in the editor (build item 5.9, adr/0197): wavy underlines under unknown words, a bar
 // with suggestions while the caret is in one, and the on/off button in the top bar.
+import type { TemplateDocument } from '@pageloom/core';
 import { Button } from '@pageloom/ui';
 import { SpellCheck } from 'lucide-react';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
 import { announce, focusText } from './a11y';
 import { replaceMatches } from './find';
@@ -16,6 +17,7 @@ import {
   wordsOf,
 } from './spell';
 import { useEditor } from './store';
+import { lastOf } from './template-index';
 import { selectionRects, type TextIndex } from './text-index';
 import { collapsed, displayOf, subscribeIndex, textIndex } from './typing';
 
@@ -37,10 +39,8 @@ function useWrongWords(): { language: string | null; words: SpellWord[] } {
   const checked = useSpell((state) => state.checked);
   const added = useSpell((state) => state.added);
   const ignored = useSpell((state) => state.ignored);
-  const words = useMemo(
-    () => (language && template ? wordsOf(template, index.blocks, language) : []),
-    [language, template, index],
-  );
+  // Every page's marks and the bar ask for the same words: they are found once.
+  const words = language && template ? sharedWords(template, index, language) : NO_WORDS;
   useEffect(() => {
     if (!language || words.length === 0) return;
     const timer = setTimeout(
@@ -53,13 +53,19 @@ function useWrongWords(): { language: string | null; words: SpellWord[] } {
     );
     return () => clearTimeout(timer);
   }, [language, words]);
-  // Worked out on every draw: `checked`, `added` and `ignored` above change what isWrong answers.
-  void checked;
-  void added;
-  void ignored;
-  const wrong = language ? words.filter((w) => isWrong(language, w.word)) : [];
+  const wrong = language ? sharedWrong(words, language, checked, added, ignored) : NO_WORDS;
   return { language, words: wrong };
 }
+
+const NO_WORDS: SpellWord[] = [];
+const sharedWords = lastOf((template: TemplateDocument, index: TextIndex, language: string) =>
+  wordsOf(template, index.blocks, language),
+);
+/** `checked`, `added` and `ignored` change what isWrong answers. */
+const sharedWrong = lastOf(
+  (words: SpellWord[], language: string, _checked: number, _added: unknown, _ignored: unknown) =>
+    words.filter((word) => isWrong(language, word.word)),
+);
 
 /** Wavy underlines under the unknown words on a page. */
 export function SpellMarks({
@@ -74,7 +80,10 @@ export function SpellMarks({
   const { words } = useWrongWords();
   const template = useEditor((state) => state.template);
   if (!template || words.length === 0) return null;
+  // Only the words on this page need their places worked out.
+  const here = new Set(index.pages.get(page)?.map((text) => text.id));
   const rects = words.flatMap((word) => {
+    if (!here.has(word.block)) return [];
     const from = displayOf(template, { block: word.block, offset: word.from });
     const to = displayOf(template, { block: word.block, offset: word.to });
     return (
