@@ -3654,7 +3654,7 @@ try {
         .getByRole('heading', { name: 'GET /v1/workspaces/{workspaceId}/templates' })
         .waitFor();
       await page.getByLabel('q (query, optional)').fill('Harbour');
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       const answer = page.getByTestId('playground-answer');
       await answer.getByText('200', { exact: true }).waitFor();
       await answer.getByText(/"name": "Harbour billing"/).waitFor();
@@ -3663,7 +3663,7 @@ try {
       const body = page.getByLabel('Body (JSON)');
       if (!(await body.inputValue()).includes('"name": ""')) throw new Error('no starting body');
       await body.fill('{ not json');
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await page.getByText('The body is not valid JSON.').waitFor();
       await page.getByRole('button', { name: 'Copy as curl' }).click();
       const curl = await page.evaluate(() => navigator.clipboard.readText());
@@ -3991,7 +3991,7 @@ try {
       await page.getByRole('button', { name: 'Heading: Overview' }).waitFor({ state: 'detached' });
       await page.getByRole('tab', { name: 'Assistant' }).click();
       await message.fill('remove block nowhere');
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expectVisible(page, /I could not make that change/);
       await page.goto(origin);
       await page.waitForURL('**/w/*/templates');
