@@ -23,8 +23,9 @@ had an `outbox-cleanup` cron, and a request that added a job did not answer whil
 ## Consequences
 
 - With Redis stopped, adding a job answers `201` in about 1 second; with Redis hanging, in 2 to 3 seconds.
-- `refundSoon` adds its job outside a transaction, because it runs when the database just failed. If Redis is
-  down too, the add now fails after 2 seconds and is logged; before, it waited in memory for Redis.
+- `refundSoon` adds its job outside a transaction, because it runs when the database just failed. With Redis
+  down too, `queue.add` now fails after 2 seconds where it used to wait, so `refundSoon` tries again from
+  memory for 2 hours, then logs an error. As before, an api restart in that time loses the refund.
 - A cron run that fails is tried again, 3 tries in all. Every cron here is safe to repeat.
 - The api and the worker each open one more Redis connection.
 - Redis keeps one unused `outbox-cleanup` schedule from before the upgrade. Nothing runs it.

@@ -1,11 +1,14 @@
 // Credits, usage and plans (build item 3.5, adr/0138): billing exactly once under retries and
 // failures. On a real port against PostgreSQL as the app role.
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, spyOn } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
 import { SQL } from 'bun';
+import { queue, runWithContext } from 'temenos';
 import { hasDatabase } from '../../../test/env';
 import { json, type Session, signUp } from '../../../test/helpers';
+import { app } from '../../app';
 import { generateSource } from '../generate/generate.service';
+import { creditsService, refundSoon } from './credits.service';
 
 const fonts = { fonts: [{ id: 'body', family: 'Noto Sans', source: 'builtin' as const }] };
 const invoice: TemplateDocument = build.template(
@@ -110,6 +113,30 @@ describe.skipIf(!hasDatabase)('credits', () => {
     });
     expect(job.status).toBe(402);
     expect(await balance(ann)).toBe(0);
+  });
+
+  it('keeps trying a refund that neither the database nor the queue would take', async () => {
+    const ann = await signUp('Ann');
+    const source = `test:${Bun.randomUUIDv7()}`;
+    await asWorkspace(
+      ann.workspaceId,
+      (sql) =>
+        sql`insert into credit_ledger (id, amount, kind, source) values (${Bun.randomUUIDv7()}, -1, 'debit', ${source})`,
+    );
+    const database = spyOn(creditsService, 'refund').mockRejectedValueOnce(new Error('database'));
+    const redis = spyOn(queue, 'add').mockRejectedValueOnce(new Error('redis'));
+    try {
+      await runWithContext(app, { tenantId: ann.workspaceId }, () => refundSoon(source, [50]));
+      expect(redis).toHaveBeenCalledTimes(1);
+      expect(await balance(ann)).toBe(STARTING - 1);
+      const end = Date.now() + 3_000;
+      while ((await balance(ann)) !== STARTING && Date.now() < end) await Bun.sleep(50);
+      expect(await balance(ann)).toBe(STARTING);
+      expect(database).toHaveBeenCalledTimes(2);
+    } finally {
+      database.mockRestore();
+      redis.mockRestore();
+    }
   });
 
   it('charges a retry after a refund anew, then replays it free', async () => {

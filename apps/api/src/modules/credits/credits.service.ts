@@ -305,22 +305,41 @@ export const refundJob = job(
   { retry: { attempts: 10, backoff: 'exponential', delay: 30 } },
 );
 
-/**
- * Refunds now, or, when that fails, from `refundJob`. Call inside the workspace. Never throws: the
- * caller is already answering with the original failure.
- */
-export async function refundSoon(source: string): Promise<void> {
+/** Waits between tries of a refund that neither the database nor the queue would take: 2 hours in all. */
+const REFUND_WAITS_MS = [5_000, 30_000, 60_000, ...Array<number>(12).fill(600_000)];
+
+/** Refunds now, or hands the refund to `refundJob`. False when the database and the queue both failed. */
+async function refundOrQueue(source: string): Promise<boolean> {
   try {
     await creditsService.refund(source);
-    return;
+    return true;
   } catch (error) {
-    logger.warn('refund failed; queued to try again', { source, error: messageOf(error) });
+    logger.warn('refund failed; adding it to the queue', { source, error: messageOf(error) });
   }
   try {
+    // Not in a transaction, which would need the database that just failed.
     await queue.add(refundJob, { source }, { key: `refund:${source}` });
+    return true;
   } catch (error) {
-    logger.error('refund could not be queued', { source, error: messageOf(error) });
+    logger.warn('refund could not be queued', { source, error: messageOf(error) });
+    return false;
   }
+}
+
+/**
+ * Refunds now, or, when that fails, from `refundJob`. With Redis down too, it keeps trying from
+ * memory in the background (adr/0239). Call inside the workspace. Never throws: the caller is
+ * already answering with the original failure.
+ */
+export async function refundSoon(source: string, waits = REFUND_WAITS_MS): Promise<void> {
+  if (await refundOrQueue(source)) return;
+  const [wait, ...rest] = waits;
+  if (wait === undefined) {
+    logger.error('refund given up', { source });
+    return;
+  }
+  // The timer keeps the workspace it was set in, and does not hold up a stopping process.
+  setTimeout(() => void refundSoon(source, rest), wait).unref();
 }
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
