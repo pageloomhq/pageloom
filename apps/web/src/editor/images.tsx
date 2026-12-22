@@ -154,6 +154,7 @@ export function InsertPicture({
       <Button
         variant="ghost"
         size="icon"
+        className="size-7"
         aria-label={t('ed.images.insertPicture', 'Insert picture')}
         title={t('ed.images.insertPicture', 'Insert picture')}
         disabled={disabled || busy}

@@ -30,8 +30,9 @@ function draw(
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   const styles = getComputedStyle(canvas);
   const fg = styles.getPropertyValue('--pl-color-text-muted') || '#666';
+  const line = styles.getPropertyValue('--pl-color-border') || '#ccc';
   const surface = styles.getPropertyValue('--pl-color-surface') || '#fff';
-  const muted = styles.getPropertyValue('--pl-color-surface-muted') || '#eee';
+  const muted = styles.getPropertyValue('--pl-color-canvas') || '#eee';
   g.fillStyle = muted;
   g.fillRect(0, 0, width, height);
   if (!frame) return;
@@ -42,7 +43,7 @@ function draw(
   g.fillStyle = surface;
   if (vertical) g.fillRect(0, along(start), width, along(end) - along(start));
   else g.fillRect(along(start), 0, along(end) - along(start), height);
-  g.strokeStyle = fg;
+  g.strokeStyle = line;
   g.fillStyle = fg;
   g.lineWidth = 1;
   g.font = '10px system-ui, sans-serif';
@@ -51,7 +52,7 @@ function draw(
   g.beginPath();
   for (const tick of rulerTicks(frame.length, unit, scale)) {
     const at = Math.round(along(tick.at)) + 0.5;
-    const tickLength = tick.major ? size * 0.6 : size * 0.25;
+    const tickLength = tick.major ? size * 0.4 : size * 0.2;
     if (vertical) {
       g.moveTo(size, at);
       g.lineTo(size - tickLength, at);

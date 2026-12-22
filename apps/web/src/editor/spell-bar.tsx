@@ -1,6 +1,6 @@
 // Spell check in the editor (build item 5.9, adr/0197): wavy underlines under unknown words, a bar
 // with suggestions while the caret is in one, and the on/off button in the top bar.
-import { Button } from '@pageloom/ui';
+import { Button, cn } from '@pageloom/ui';
 import { SpellCheck } from 'lucide-react';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { t } from '../i18n';
@@ -166,7 +166,7 @@ export function SpellBar() {
 }
 
 /** Spell check on or off (kept in this browser). */
-export function SpellToggle() {
+export function SpellToggle({ className }: { className?: string }) {
   const on = useSpell((state) => state.on);
   const language = useEditor((state) => state.template?.language);
   const available = dictionaryFor(language) !== null;
@@ -183,7 +183,7 @@ export function SpellToggle() {
           : t('ed.spell.unavailable', 'No spelling dictionary for this template’s language yet')
       }
       onClick={() => useSpell.getState().toggle()}
-      className={on && available ? 'text-primary' : undefined}
+      className={cn(className, on && available && 'text-primary')}
     >
       <SpellCheck />
     </Button>

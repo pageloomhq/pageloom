@@ -368,6 +368,21 @@ try {
       }
       await saved();
 
+      // The menus: a block from Insert, taken back from Edit; the left panel hides and comes back.
+      await page.getByRole('menuitem', { name: 'Insert' }).click();
+      await page.getByRole('menuitem', { name: 'QR code' }).click();
+      await page.locator('[data-selected]').first().waitFor();
+      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      await page.getByRole('menuitem', { name: 'Undo' }).click();
+      await page.locator('[data-selected]').first().waitFor({ state: 'detached' });
+      await page.getByRole('button', { name: 'Hide the panel' }).click();
+      await page.getByRole('button', { name: 'Add Heading' }).waitFor({ state: 'detached' });
+      await page.getByRole('menuitem', { name: 'View' }).click();
+      await page.getByRole('menuitemcheckbox', { name: 'Left panel' }).click();
+      await page.getByRole('button', { name: 'Add Heading' }).waitFor();
+      for (const region of ['editor-top', 'Left panel', 'Right panel'])
+        await axeOn(page, `[data-region="${region}"]`, region);
+
       // Add blocks in document mode, select one from the outline, delete it with the keyboard.
       await page.getByRole('tab', { name: 'Add' }).click();
       await page.getByRole('button', { name: 'Add Heading' }).click();

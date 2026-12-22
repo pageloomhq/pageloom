@@ -12,6 +12,11 @@ Canvas with drag, resize, rotate, snapping to guides, margins and items; multi-s
 
 ## Panels and tools
 
+The top bar holds the name, save state, menus (File, Edit, View, Insert, Format, Tools; every item also exists
+elsewhere), the Document/Design switch and Publish. Undo, redo and zoom start the format bar's row. The left
+panel's tabs are a column of icons with names; the panel beside them can be hidden. The right panel's tabs show
+their icon, and the name of the one on show. Colours, radii and shadows are tokens (`packages/ui/src/tokens.css`).
+
 | Tool | Does |
 |---|---|
 | Add | Text, table, image, formula, QR, barcode, shape, chart, signature, form field, key-value list, address, component |

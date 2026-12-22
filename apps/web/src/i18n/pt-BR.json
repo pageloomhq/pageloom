@@ -1930,5 +1930,20 @@
   "members.invited": "Convite enviado para {email}.",
   "members.waiting": "Convidados",
   "members.you": "Você",
-  "members.roleOf": "Papel de {name}"
+  "members.roleOf": "Papel de {name}",
+  "ed.menu.find": "Localizar",
+  "ed.menu.actualSize": "Tamanho real",
+  "ed.menu.link": "Link",
+  "ed.menu.menus": "Menus",
+  "ed.menu.file": "Arquivo",
+  "ed.menu.edit": "Editar",
+  "ed.menu.view": "Exibir",
+  "ed.menu.insert": "Inserir",
+  "ed.menu.format": "Formatar",
+  "ed.menu.tools": "Ferramentas",
+  "ed.menu.zoom": "Zoom:",
+  "ed.leftPanel.partsOf": "Partes de {heading}",
+  "ed.leftPanel.hide": "Ocultar o painel",
+  "ed.findBar.wordsInAll": "{count, plural, one {# palavra} other {# palavras}}",
+  "ed.findBar.wordsSelected": "{count, plural, one {# palavra selecionada} other {# palavras selecionadas}}"
 }

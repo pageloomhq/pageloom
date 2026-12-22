@@ -1930,5 +1930,20 @@
   "members.invited": "أُرسلت الدعوة إلى {email}.",
   "members.waiting": "المدعوون",
   "members.you": "أنت",
-  "members.roleOf": "دور {name}"
+  "members.roleOf": "دور {name}",
+  "ed.menu.find": "بحث",
+  "ed.menu.actualSize": "الحجم الفعلي",
+  "ed.menu.link": "رابط",
+  "ed.menu.menus": "القوائم",
+  "ed.menu.file": "ملف",
+  "ed.menu.edit": "تحرير",
+  "ed.menu.view": "عرض",
+  "ed.menu.insert": "إدراج",
+  "ed.menu.format": "تنسيق",
+  "ed.menu.tools": "أدوات",
+  "ed.menu.zoom": "التكبير:",
+  "ed.leftPanel.partsOf": "أجزاء {heading}",
+  "ed.leftPanel.hide": "إخفاء اللوحة",
+  "ed.findBar.wordsInAll": "{count, plural, zero {لا كلمات} one {كلمة واحدة} two {كلمتان} few {# كلمات} many {# كلمة} other {# كلمة}}",
+  "ed.findBar.wordsSelected": "{count, plural, zero {لا كلمات محددة} one {كلمة واحدة محددة} two {كلمتان محددتان} few {# كلمات محددة} many {# كلمة محددة} other {# كلمة محددة}}"
 }

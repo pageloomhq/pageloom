@@ -120,12 +120,14 @@ function Tool({
   pressed,
   onPress,
   disabled,
+  className,
   children,
 }: {
   label: string;
   pressed?: boolean;
   onPress(): void;
   disabled?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -135,7 +137,7 @@ function Tool({
       aria-label={label}
       title={label}
       {...(pressed !== undefined && { 'aria-pressed': pressed })}
-      className={cn(pressed && 'bg-surface-muted text-primary')}
+      className={cn('size-7', pressed && 'bg-primary/10 text-primary', className)}
       onMouseDown={keepFocus}
       onClick={onPress}
       disabled={disabled}
@@ -165,7 +167,7 @@ function StyleMenu({ template, disabled }: { template: TemplateDocument; disable
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild disabled={disabled}>
-        <Button variant="ghost" size="sm" className="w-32 justify-between">
+        <Button variant="outline" size="sm" className="w-28 justify-between rounded-full px-3">
           {/* The name includes what the button shows (WCAG 2.5.3). */}
           <span className="sr-only">{t('ed.formatBar.textStyle', 'Text style:')} </span>
           <span className="truncate">{style ? styleName(style) : ' '}</span>
@@ -230,7 +232,11 @@ function FontMenu({
       {/* Fonts uploaded elsewhere since the list was read show up when the menu opens. */}
       <DropdownMenu modal={false} onOpenChange={(open) => open && void query.refetch()}>
         <DropdownMenuTrigger asChild disabled={disabled}>
-          <Button variant="ghost" size="sm" className="w-36 justify-between">
+          <Button
+            variant="outline"
+            size="sm"
+            className="mx-1 w-32 justify-between rounded-full px-3"
+          >
             <span className="sr-only">{t('ed.formatBar.font', 'Font:')} </span>
             <span
               className="truncate"
@@ -304,11 +310,12 @@ function SizeControl({ template, disabled }: { template: TemplateDocument; disab
   };
   return (
     <fieldset
-      className="m-0 flex items-center border-0 p-0"
+      className="m-0 flex h-7 items-center rounded-full border bg-surface p-0"
       aria-label={t('ed.formatBar.fontSize', 'Font size')}
     >
       <Tool
         label={t('ed.formatBar.decreaseFontSize', 'Decrease font size')}
+        className="size-6 rounded-full"
         disabled={disabled || (size ?? MIN_SIZE + 1) <= MIN_SIZE}
         onPress={() => apply(stepSize(size ?? 11, -1))}
       >
@@ -317,7 +324,7 @@ function SizeControl({ template, disabled }: { template: TemplateDocument; disab
       <Input
         aria-label={t('ed.formatBar.size', 'Size')}
         inputMode="decimal"
-        className="h-7 w-11 px-1 text-center"
+        className="h-6 w-9 rounded-sm border-0 bg-transparent px-0 text-center text-sm"
         disabled={disabled}
         value={shown}
         onChange={(event) => setDraft(event.target.value)}
@@ -326,6 +333,7 @@ function SizeControl({ template, disabled }: { template: TemplateDocument; disab
       />
       <Tool
         label={t('ed.formatBar.increaseFontSize', 'Increase font size')}
+        className="size-6 rounded-full"
         disabled={disabled || (size ?? 0) >= MAX_SIZE}
         onPress={() => apply(stepSize(size ?? 11, 1))}
       >
@@ -385,7 +393,7 @@ function ColourMenu({
           size="icon"
           aria-label={label}
           title={label}
-          className="flex-col gap-0"
+          className="size-7 flex-col gap-0"
         >
           {children}
           <span className="h-0.5 w-4 rounded" style={{ background: value ?? 'transparent' }} />
@@ -446,13 +454,13 @@ function RedactMenu({
             value ? t('ed.formatBar.redactedAs', 'Redacted as “{label}”', { label: value }) : label
           }
           aria-pressed={value !== undefined}
-          className={cn(value !== undefined && 'bg-muted')}
+          className={cn('size-7', value !== undefined && 'bg-primary/10 text-primary')}
         >
           <EyeOff />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent onCloseAutoFocus={returnFocus} className="w-64">
-        <DropdownMenuLabel className="font-normal text-muted-foreground text-xs">
+        <DropdownMenuLabel className="font-normal text-xs">
           {t(
             'ed.formatBar.redactionHelp',
             'A PDF made with this label shows a black bar here, and none of the text.',
@@ -492,7 +500,7 @@ function NumberedList({ pressed, disabled }: { pressed: boolean; disabled: boole
           <Button
             variant="ghost"
             size="icon"
-            className="w-4"
+            className="h-7 w-4"
             aria-label={t('ed.formatBar.numberingOptions', 'Numbering options')}
           >
             <ChevronDown aria-hidden />
@@ -529,6 +537,7 @@ function SpacingMenu({
         <Button
           variant="ghost"
           size="icon"
+          className="size-7"
           aria-label={t('ed.formatBar.lineAndParagraphSpacing', 'Line and paragraph spacing')}
           title={t('ed.formatBar.lineAndParagraphSpacing', 'Line and paragraph spacing')}
         >
@@ -573,6 +582,7 @@ const ALIGNS = [
   { value: 'justify', label: t('ed.formatBar.justify', 'Justify'), icon: AlignJustify },
 ] as const;
 
+/** The rarer tools leave a narrow bar; the Format menu always has them. */
 export function FormatBar({ workspaceId }: { workspaceId: string }) {
   const template = useFormatState();
   const fontProblem = useEditor((state) => state.fontProblem);
@@ -590,12 +600,10 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       data-region="Formatting"
       aria-label={t('ed.formatBar.formatting', 'Formatting')}
       onKeyDown={toolbarKey}
-      className="flex flex-wrap items-center gap-0.5 border-b bg-surface px-3 py-1"
+      className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5"
     >
       <StyleMenu template={template} disabled={disabled} />
-      <Divider />
       <FontMenu template={template} workspaceId={workspaceId} disabled={disabled} />
-      <Divider />
       <SizeControl template={template} disabled={disabled} />
       <Divider />
       <Tool
@@ -631,6 +639,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Strikethrough />
       </Tool>
       <Tool
+        className="max-[1439px]:hidden"
         label={t('ed.formatBar.superscript', 'Superscript')}
         pressed={marks.script === 'super'}
         onPress={() => toggleScript('super')}
@@ -639,6 +648,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Superscript />
       </Tool>
       <Tool
+        className="max-[1439px]:hidden"
         label={t('ed.formatBar.subscript', 'Subscript')}
         pressed={marks.script === 'sub'}
         onPress={() => toggleScript('sub')}
@@ -679,6 +689,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       ))}
       <SpacingMenu paragraph={paragraph} disabled={disabled} />
       <Tool
+        className="max-[1439px]:hidden"
         label={t('ed.formatBar.dropCap', 'Drop cap')}
         pressed={paragraph.dropCap !== undefined}
         onPress={() =>
@@ -729,6 +740,7 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
         <Link2 />
       </Tool>
       <Tool
+        className="max-[1439px]:hidden"
         label={t('ed.formatBar.ruby', 'Ruby (reading above the text)')}
         onPress={openRubyEditor}
         disabled={!text}

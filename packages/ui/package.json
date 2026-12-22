@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./menubar": "./src/components/menubar.tsx",
     "./styles.css": "./src/styles.css",
     "./tokens.css": "./src/tokens.css"
   },

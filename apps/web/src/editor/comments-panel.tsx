@@ -1,12 +1,13 @@
 // The comments tab (build item 5.9a, adr/0183): threads on the template, a block or a range of its
 // text. Any member comments; only the author edits or deletes; a thread's author or an editor
 // resolves it. Picking a thread selects its block.
-import { Button } from '@pageloom/ui';
+import { Button, cn } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, MessageSquare, RotateCcw, Trash2 } from 'lucide-react';
+import { CircleCheck, MessageSquare, PencilLine, RotateCcw, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { t } from '../i18n';
 import { type NewComment, type TemplateComment, templates } from '../lib/api';
+import { dateTime, timeAgo } from '../lib/format';
 import { sessionQuery, workspacesQuery } from '../lib/queries';
 import { useEditor } from './store';
 import { SuggestionsSection } from './suggestions-panel';
@@ -72,8 +73,11 @@ export function CommentsPanel({
   return (
     <>
       <SuggestionsSection workspaceId={workspaceId} templateId={templateId} />
-      <section aria-label={t('ed.comments.comments', 'Comments')} className="grid gap-3 p-3">
-        <h3 className="text-sm font-medium">{t('ed.comments.comments', 'Comments')}</h3>
+      <section
+        aria-label={t('ed.comments.comments', 'Comments')}
+        className="grid grid-cols-1 gap-3 p-3"
+      >
+        <h3 className="font-semibold">{t('ed.comments.comments', 'Comments')}</h3>
         <form onSubmit={submit} className="grid gap-1.5">
           <textarea
             aria-label={t('ed.comments.newComment', 'New comment')}
@@ -101,7 +105,7 @@ export function CommentsPanel({
             {t('ed.comments.noComments', 'No open comments.')}
           </p>
         )}
-        <ol className="grid gap-2" data-testid="comment-threads">
+        <ol className="grid grid-cols-1 gap-3" data-testid="comment-threads">
           {shown.map((thread) => (
             <Thread
               key={thread.id}
@@ -161,12 +165,15 @@ function Thread({
 
   return (
     <li
-      className={`grid gap-1.5 rounded-md border p-2 text-sm ${thread.resolvedAt ? 'opacity-70' : ''}`}
+      className={cn(
+        'grid grid-cols-1 gap-2 rounded-lg border bg-surface p-3 text-sm shadow-sm',
+        thread.resolvedAt && 'opacity-70',
+      )}
     >
       {thread.blockId && (
         <button
           type="button"
-          className="truncate text-start text-xs text-fg-muted underline-offset-2 hover:underline"
+          className="truncate border-s-2 border-primary/40 ps-2 text-start text-xs text-fg-muted underline-offset-2 hover:underline"
           onClick={() => useEditor.getState().select(thread.blockId)}
         >
           {thread.quote
@@ -182,7 +189,7 @@ function Thread({
       ))}
       {!thread.resolvedAt && (
         <form
-          className="flex gap-1.5"
+          className="flex items-center gap-1"
           onSubmit={(event) => {
             event.preventDefault();
             if (reply.trim()) answer.mutate(reply.trim());
@@ -191,7 +198,7 @@ function Thread({
           <input
             aria-label={t('ed.comments.reply', 'Reply')}
             placeholder={t('ed.comments.reply', 'Reply')}
-            className="h-8 min-w-0 flex-1 rounded-md border bg-surface px-2 text-sm"
+            className="h-8 min-w-0 flex-1 rounded-full border bg-surface px-3 text-sm"
             maxLength={MOST_TEXT}
             value={reply}
             onChange={(event) => setReply(event.target.value)}
@@ -199,25 +206,30 @@ function Thread({
           <Button type="submit" size="sm" variant="outline" disabled={!reply.trim()}>
             {t('ed.comments.send', 'Send')}
           </Button>
+          {canResolve && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 rounded-full"
+              aria-label={t('ed.comments.resolve', 'Resolve')}
+              title={t('ed.comments.resolve', 'Resolve')}
+              disabled={resolve.isPending}
+              onClick={() => resolve.mutate(true)}
+            >
+              <CircleCheck />
+            </Button>
+          )}
         </form>
       )}
-      {canResolve && (
+      {canResolve && thread.resolvedAt && (
         <div className="flex justify-end">
           <Button
             size="sm"
             variant="ghost"
             disabled={resolve.isPending}
-            onClick={() => resolve.mutate(!thread.resolvedAt)}
+            onClick={() => resolve.mutate(false)}
           >
-            {thread.resolvedAt ? (
-              <>
-                <RotateCcw aria-hidden /> {t('ed.comments.reopen', 'Reopen')}
-              </>
-            ) : (
-              <>
-                <Check aria-hidden /> {t('ed.comments.resolve', 'Resolve')}
-              </>
-            )}
+            <RotateCcw aria-hidden /> {t('ed.comments.reopen', 'Reopen')}
           </Button>
         </div>
       )}
@@ -249,18 +261,55 @@ function Entry({
     onSuccess: onChange,
   });
   const mine = comment.authorId === me && !comment.deletedAt;
+  const author = comment.authorName ?? t('ed.comments.someone', 'Someone');
 
   if (comment.deletedAt) {
     return <p className="text-fg-muted italic">{t('ed.comments.deleted', 'Comment deleted')}</p>;
   }
   return (
-    <div className="grid gap-1">
-      <p className="text-xs text-fg-muted">
-        <span className="font-medium text-fg">
-          {comment.authorName ?? t('ed.comments.someone', 'Someone')}
+    <div className="grid gap-1.5">
+      <div className="flex items-center gap-2">
+        <span
+          aria-hidden
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+        >
+          {author.slice(0, 1).toUpperCase()}
         </span>
-        {comment.editedAt && ` · ${t('ed.comments.edited', 'edited')}`}
-      </p>
+        <div className="min-w-0">
+          <p className="truncate font-semibold leading-tight">{author}</p>
+          <p className="text-xs text-fg-muted">
+            <time dateTime={comment.createdAt} title={dateTime(comment.createdAt)}>
+              {timeAgo(comment.createdAt)}
+            </time>
+            {comment.editedAt && ` · ${t('ed.comments.edited', 'edited')}`}
+          </p>
+        </div>
+        {mine && editing === null && (
+          <div className="ms-auto flex">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-full"
+              aria-label={t('ed.comments.edit', 'Edit')}
+              title={t('ed.comments.edit', 'Edit')}
+              onClick={() => setEditing(comment.body)}
+            >
+              <PencilLine />
+            </Button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-7 rounded-full text-danger"
+              aria-label={t('ed.comments.deleteComment', 'Delete comment')}
+              title={t('ed.comments.deleteComment', 'Delete comment')}
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+        )}
+      </div>
       {editing === null ? (
         <p className="whitespace-pre-wrap break-words">{comment.body}</p>
       ) : (
@@ -287,22 +336,6 @@ function Entry({
             </Button>
           </div>
         </form>
-      )}
-      {mine && editing === null && (
-        <div className="flex gap-1">
-          <Button size="sm" variant="ghost" onClick={() => setEditing(comment.body)}>
-            {t('ed.comments.edit', 'Edit')}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={t('ed.comments.deleteComment', 'Delete comment')}
-            disabled={remove.isPending}
-            onClick={() => remove.mutate()}
-          >
-            <Trash2 aria-hidden />
-          </Button>
-        </div>
       )}
     </div>
   );
