@@ -1,7 +1,13 @@
 // The format bar (docs/design/editor.md, "Rich text"; fonts.md, "Font picker"): style, font, size, marks,
 // colours, alignment and spacing for the text selection, or for the next typed text at a caret.
 
-import { redactionLabels, TEXT_STYLES, type TemplateDocument } from '@pageloom/core';
+import {
+  type ListStyle,
+  type Marks,
+  redactionLabels,
+  TEXT_STYLES,
+  type TemplateDocument,
+} from '@pageloom/core';
 import {
   Button,
   Checkbox,
@@ -53,7 +59,16 @@ import {
   Superscript,
   Underline,
 } from 'lucide-react';
-import { type KeyboardEvent, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
+import {
+  type KeyboardEvent,
+  lazy,
+  memo,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useState,
+} from 'react';
+import { sameValue } from '../engine/same-pages';
 import { ApiError, fonts } from '../lib/api';
 import { toolbarKey } from './a11y';
 
@@ -573,31 +588,16 @@ const ALIGNS = [
   { value: 'justify', label: t('ed.formatBar.justify', 'Justify'), icon: AlignJustify },
 ] as const;
 
-export function FormatBar({ workspaceId }: { workspaceId: string }) {
-  const template = useFormatState();
-  const fontProblem = useEditor((state) => state.fontProblem);
-  if (!template) return null;
-  const { text, selection } = useEditor.getState();
-  const disabled = !text && !selection;
-  const marks = currentMarks(template);
-  const paragraph = currentParagraph(template);
-  const align = (paragraph.align as string | undefined) ?? 'start';
-  const list = currentList(template);
+// The buttons are drawn again only when what they show changes, not for every typed character.
+const MarkTools = memo(function MarkTools({
+  marks,
+  disabled,
+}: {
+  marks: Marks;
+  disabled: boolean;
+}) {
   return (
-    <div
-      role="toolbar"
-      data-format-bar
-      data-region="Formatting"
-      aria-label={t('ed.formatBar.formatting', 'Formatting')}
-      onKeyDown={toolbarKey}
-      className="flex flex-wrap items-center gap-0.5 border-b bg-surface px-3 py-1"
-    >
-      <StyleMenu template={template} disabled={disabled} />
-      <Divider />
-      <FontMenu template={template} workspaceId={workspaceId} disabled={disabled} />
-      <Divider />
-      <SizeControl template={template} disabled={disabled} />
-      <Divider />
+    <>
       <Tool
         label={t('ed.formatBar.bold', 'Bold')}
         pressed={marks.bold === true}
@@ -664,7 +664,26 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       >
         <Highlighter />
       </ColourMenu>
-      <RedactMenu template={template} value={marks.redact} disabled={disabled} />
+    </>
+  );
+}, sameValue);
+
+const BlockTools = memo(function BlockTools({
+  paragraph,
+  list,
+  inText,
+  disabled,
+  workspaceId,
+}: {
+  paragraph: Record<string, unknown>;
+  list: ListStyle | undefined;
+  inText: boolean;
+  disabled: boolean;
+  workspaceId: string;
+}) {
+  const align = (paragraph.align as string | undefined) ?? 'start';
+  return (
+    <>
       <Divider />
       {ALIGNS.map(({ value, label, icon: Icon }) => (
         <Tool
@@ -724,19 +743,19 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       <Tool
         label={t('ed.formatBar.insertLink', 'Insert link')}
         onPress={openLinkEditor}
-        disabled={!text}
+        disabled={!inText}
       >
         <Link2 />
       </Tool>
       <Tool
         label={t('ed.formatBar.ruby', 'Ruby (reading above the text)')}
         onPress={openRubyEditor}
-        disabled={!text}
+        disabled={!inText}
       >
         <Languages />
       </Tool>
-      <TableMenu disabled={!text} />
-      <InsertPicture workspaceId={workspaceId} disabled={!text} />
+      <TableMenu disabled={!inText} />
+      <InsertPicture workspaceId={workspaceId} disabled={!inText} />
       <Divider />
       <Tool
         label={t('ed.formatBar.clearFormatting', 'Clear formatting')}
@@ -745,6 +764,43 @@ export function FormatBar({ workspaceId }: { workspaceId: string }) {
       >
         <RemoveFormatting />
       </Tool>
+    </>
+  );
+}, sameValue);
+
+export function FormatBar({ workspaceId }: { workspaceId: string }) {
+  const template = useFormatState();
+  const fontProblem = useEditor((state) => state.fontProblem);
+  if (!template) return null;
+  const { text, selection } = useEditor.getState();
+  const disabled = !text && !selection;
+  const marks = currentMarks(template);
+  const paragraph = currentParagraph(template);
+  const list = currentList(template);
+  return (
+    <div
+      role="toolbar"
+      data-format-bar
+      data-region="Formatting"
+      aria-label={t('ed.formatBar.formatting', 'Formatting')}
+      onKeyDown={toolbarKey}
+      className="flex flex-wrap items-center gap-0.5 border-b bg-surface px-3 py-1"
+    >
+      <StyleMenu template={template} disabled={disabled} />
+      <Divider />
+      <FontMenu template={template} workspaceId={workspaceId} disabled={disabled} />
+      <Divider />
+      <SizeControl template={template} disabled={disabled} />
+      <Divider />
+      <MarkTools marks={marks} disabled={disabled} />
+      <RedactMenu template={template} value={marks.redact} disabled={disabled} />
+      <BlockTools
+        paragraph={paragraph}
+        list={list}
+        inText={text !== null}
+        disabled={disabled}
+        workspaceId={workspaceId}
+      />
       {fontProblem.length > 0 && (
         <span role="status" className="ms-2 text-sm text-fg-muted">
           {t(

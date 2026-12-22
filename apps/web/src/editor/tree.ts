@@ -1,6 +1,7 @@
 // The template as the Outline panel shows it, and where blocks stand: in which section, on which canvas.
 import { type Block, type TemplateDocument, walkTemplate } from '@pageloom/core';
 import { t } from '../i18n';
+import { perTemplate } from './template-index';
 
 export interface OutlineNode {
   id: string;
@@ -77,7 +78,9 @@ function snippet(block: Block): string {
   return text.length > 40 ? `${text.slice(0, 39)}…` : text;
 }
 
-export function buildTree(template: TemplateDocument): Tree {
+export const buildTree = perTemplate(readTree);
+
+function readTree(template: TemplateDocument): Tree {
   const places = new Map<string, Place>();
   const canvasItems = new Set<string>();
   const grouped = new Set<string>();

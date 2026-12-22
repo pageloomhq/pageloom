@@ -64,4 +64,17 @@ describe('caret stops', () => {
     expect(geometry.alt).toEqual([3, 16, 7, 16]);
     expect(lineGeometry({ ...mixed, end: 3, runs: mixed.runs.slice(0, 1) }).spans).toBeUndefined();
   });
+
+  test('a line given again keeps its geometry, unless its runs moved', () => {
+    const line = {
+      start: 0,
+      end: 3,
+      runs: [run('abc', [0, 10, 20], [0, 1, 2])],
+      map: { origin: new Uint32Array([0, 1, 2, 3]), runs: [0], ends: [30] },
+    };
+    const first = lineGeometry(line);
+    expect(lineGeometry({ ...line, runs: [...line.runs] })).toBe(first);
+    const moved = { ...line, runs: [run('abc', [5, 15, 25], [0, 1, 2])] };
+    expect(lineGeometry(moved).xs.slice(0, 3)).toEqual([5, 15, 25]);
+  });
 });

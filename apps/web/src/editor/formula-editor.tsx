@@ -39,7 +39,6 @@ import {
 import { getEngine } from '../engine/shared';
 import { t } from '../i18n';
 import {
-  blockById,
   caretMark,
   chemStep,
   ELEMENTS,
@@ -54,6 +53,7 @@ import {
 import { CHEM_PALETTE, MATH_PALETTE, MATRIX_STYLES, type PaletteAction } from './formula-palette';
 import { CSS_PX_PER_PT } from './geometry';
 import { useEditor } from './store';
+import { blockById } from './template-index';
 
 /** Points the formula is drawn at in the editor. */
 const SIZE = 18;

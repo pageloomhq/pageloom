@@ -1,7 +1,7 @@
 // Spell check (build item 5.9, adr/0197): the words of the template's text are checked in the
 // spell worker against the template language's dictionary; the editor underlines the ones it does
 // not know. Words people add are kept in this browser; a word is never sent anywhere.
-import type { TemplateDocument } from '@pageloom/core';
+import type { Run, TemplateDocument } from '@pageloom/core';
 import { create } from 'zustand';
 import { modelText } from './find';
 import type { SpellReply, SpellRequest } from './spell-worker';
@@ -102,23 +102,37 @@ export function wordsOf(
   blocks: readonly string[],
   language: string,
 ): SpellWord[] {
+  let known = blockWords.get(language);
+  if (!known) {
+    known = new WeakMap();
+    blockWords.set(language, known);
+  }
   const words: SpellWord[] = [];
   for (const block of blocks) {
     const runs = runsOf(template, block);
     if (!runs) continue;
-    const text = modelText(runs);
-    for (const part of segmenter(language).segment(text)) {
-      if (part.isWordLike && checkable(part.segment))
-        words.push({
-          block,
-          from: part.index,
-          to: part.index + part.segment.length,
-          word: part.segment,
-        });
+    let own = known.get(runs);
+    // Blocks may share runs, so the ID is checked too.
+    if (!own || (own[0] && own[0].block !== block)) {
+      own = [];
+      for (const part of segmenter(language).segment(modelText(runs))) {
+        if (part.isWordLike && checkable(part.segment))
+          own.push({
+            block,
+            from: part.index,
+            to: part.index + part.segment.length,
+            word: part.segment,
+          });
+      }
+      known.set(runs, own);
     }
+    for (const word of own) words.push(word);
   }
   return words;
 }
+
+/** Each block's words, by language and its runs: a change to one block leaves the others' as they are. */
+const blockWords = new Map<string, WeakMap<readonly Run[], SpellWord[]>>();
 
 // ── The worker ──────────────────────────────────────────────────────────────
 

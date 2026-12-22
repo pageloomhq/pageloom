@@ -10,6 +10,7 @@ import type {
   EngineRequest,
   PageInfo,
 } from './protocol';
+import { allPages } from './same-pages';
 
 export class StaleLayout extends Error {
   override name = 'StaleLayout';
@@ -126,12 +127,18 @@ export function createEngineClient(
       }
     });
   });
+  let lastPages: PageInfo[] = [];
   let fontsHandler: ((failed: string[]) => void) | null = null;
   worker.addEventListener('message', ({ data }: MessageEvent<EngineReply>) => {
     if (data.kind === 'ready') return;
     if (data.kind === 'fonts-loaded') {
       fontsHandler?.(data.failed);
       return;
+    }
+    // Every layout sent is kept, also one nobody waits for: the next is sent as what changed since.
+    if (data.kind === 'laid-out') {
+      lastPages = allPages(data.pages, lastPages);
+      data.pages = lastPages;
     }
     const waiting = pending.get(data.id);
     if (data.kind === 'drawn' && !waiting) {
@@ -200,7 +207,7 @@ export function createEngineClient(
           early.delete(key);
         }
       }
-      return { id: reply.id, pages: reply.pages, ms: reply.ms };
+      return { id: reply.id, pages: reply.pages as PageInfo[], ms: reply.ms };
     },
     async check(template, data, settings) {
       const reply = await send<'checked'>({ kind: 'check', template, data, settings } as never);

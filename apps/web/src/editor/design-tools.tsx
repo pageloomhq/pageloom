@@ -48,7 +48,7 @@ import {
   snapMove,
 } from './design';
 import { pageMargins } from './geometry';
-import { useEditor } from './store';
+import { useEditor, useLaidOut } from './store';
 import { buildTree, type Tree } from './tree';
 import { blockOf } from './typing';
 
@@ -218,12 +218,10 @@ export function cancelDrag() {
 
 export const dragging = () => session !== null;
 
-let treeCache: { template: unknown; tree: Tree } | null = null;
 function currentTree(): Tree | null {
   const template = useEditor.getState().template;
   if (!template) return null;
-  if (treeCache?.template !== template) treeCache = { template, tree: buildTree(template) };
-  return treeCache.tree;
+  return buildTree(template);
 }
 
 function applyChanges(changes: ReadonlyMap<string, Change>, said: string, group?: string) {
@@ -398,7 +396,8 @@ const ALIGN: { how: AlignTo; label: string; Icon: typeof AlignStartVertical }[] 
  * Align and distribute the selected canvas items. One item aligns to the page's content area;
  * several align to their bounds; three or more can be spaced evenly.
  */
-export function ArrangeSection({ pages }: { pages: PageInfo[] }) {
+export function ArrangeSection() {
+  const pages = useLaidOut((state) => state.pages);
   const template = useEditor((state) => state.template);
   useEditor((state) => state.selection);
   useEditor((state) => state.also);

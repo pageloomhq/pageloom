@@ -141,7 +141,8 @@ export interface EngineFailure {
 
 export type EngineReply =
   | { kind: 'ready' }
-  | { kind: 'laid-out'; id: number; pages: PageInfo[]; ms: number }
+  /** `pages` holds null for a page that is the same as in the layout sent before (same-pages.ts). */
+  | { kind: 'laid-out'; id: number; pages: (PageInfo | null)[]; ms: number }
   | { kind: 'drawn'; id: number; page: number; bitmap: ImageBitmap; ms: number }
   | { kind: 'checked'; id: number; design: DesignIssue[]; ms: number }
   | { kind: 'stale'; id: number }

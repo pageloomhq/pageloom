@@ -23,6 +23,8 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** Where each grapheme cluster begins in `text`, and then where it ends. */
 function graphemeEdges(text: string): number[] {
+  // Nearly every cluster is one character, and starting the segmenter for each is slow.
+  if (text.length === 1) return [0, 1];
   const edges: number[] = [];
   for (const { index } of segmenter.segment(text)) edges.push(index);
   edges.push(text.length);

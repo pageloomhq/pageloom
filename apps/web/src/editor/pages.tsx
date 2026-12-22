@@ -1,7 +1,7 @@
 // The page area: pages laid out by the engine worker, drawn visible page first (docs/design/editor.md,
 // "Never blocking"), with a light DOM layer for margin guides, design-mode frames and the selection.
 // React never draws the page itself: bitmaps from the worker go straight onto each page's canvas.
-import type { JsonValue, TemplateDocument } from '@pageloom/core';
+import type { TemplateDocument } from '@pageloom/core';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Layout, StaleLayout } from '../engine/client';
 import type { PageInfo } from '../engine/protocol';
@@ -25,27 +25,21 @@ import {
   selectedItems,
 } from './design-tools';
 import { FindHighlights } from './find-bar';
-import { blockById } from './formula-model';
 import { CSS_PX_PER_PT, hitBlock, pageMargins } from './geometry';
 import { ImageHandles } from './images';
+import { oneAtATime } from './one-at-a-time';
 import { openObjectAt } from './popups';
 import { Ruler, type RulerFrame } from './rulers';
 import { enterRunning, leaveRunning, runningBlocks, setRunningPages, useRunning } from './running';
 import { RunningFrame, runningZone } from './running-bar';
 import { SpellMarks } from './spell-bar';
-import { useEditor } from './store';
+import { useEditor, useLaidOut } from './store';
 import { CellSelection, ColumnHandles } from './table-menu';
+import { blockById } from './template-index';
 import { buildIndex } from './text-index';
 import { TextInput, TextOverlay } from './text-input';
 import { buildTree } from './tree';
-import {
-  clearEcho,
-  clearKeystroke,
-  pendingKeystroke,
-  placeAt,
-  selectUnit,
-  setTextIndex,
-} from './typing';
+import { type Asked, askedNow, pageArrived, placeAt, selectUnit, setTextIndex } from './typing';
 
 const NO_ITEMS: ReadonlySet<string> = new Set();
 
@@ -55,67 +49,74 @@ const GAP = 24;
 /** The pages on screen and their scale, drawn together with the next layout. */
 const onScreen = { pages: [0] as number[], scale: 0 };
 
+/** What the latest layout was asked for with. */
+let askedFor: { layout: number; asked: Asked } | null = null;
 let relayout: (() => void) | null = null;
 /** Lays the preview out again: after other layouts took the shared worker's place (sample set checks). */
 export const relayoutPreview = () => relayout?.();
 
-/** Lays out the template whenever it changes; the newest layout wins (older ones come back stale). */
-export function useLayout(): { layout: Layout | null; error: string | null } {
+/**
+ * Lays out the template whenever it changes, one layout at a time: changes made meanwhile are laid out
+ * together once it is done. Asking for each would queue them up in the worker, and in a long document
+ * the pages would fall further behind with every key.
+ */
+function useLayout(): { layout: Layout | null; error: string | null } {
   const [layout, setLayout] = useState<Layout | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Straight from the store, not from an effect: an effect would wait for the next paint, a frame
   // later than the keystroke that changed the template.
   useEffect(() => {
-    let newest = 0;
-    const request = (template: TemplateDocument | null) => {
-      if (!template) return;
-      const ask = ++newest;
-      const data = previewData(template, useEditor.getState().dataSet);
-      // While a component is edited, its blocks alone (adr/0163); gone after an undo, the document.
-      const editing = useComponentEdit.getState().editing;
-      if (editing && !template.components?.[editing]) useComponentEdit.setState({ editing: null });
-      const view =
-        editing && template.components?.[editing] ? componentView(template, editing) : template;
-      getEngine()
-        .layout(
+    let gone = false;
+    const request = oneAtATime(async (newer) => {
+      const { template, dataSet } = useEditor.getState();
+      if (!template || gone) return;
+      const asked = askedNow();
+      try {
+        const data = previewData(template, dataSet);
+        // While a component is edited, its blocks alone (adr/0163); gone after an undo, the document.
+        const editing = useComponentEdit.getState().editing;
+        if (editing && !template.components?.[editing])
+          useComponentEdit.setState({ editing: null });
+        const view =
+          editing && template.components?.[editing] ? componentView(template, editing) : template;
+        const next = await getEngine().layout(
           view,
           data,
           useRunning.getState().running ? 'running' : true,
           onScreen.scale > 0 ? { pages: onScreen.pages, scale: onScreen.scale } : undefined,
-        )
-        .then((next) => {
-          if (ask !== newest) return;
-          // For the developer overlay and benchmarks; not sent as a real-user sample.
-          performance.mark('pageloom:editor.layout', { detail: { ms: next.ms } });
-          setLayout(next);
-          setError(null);
-        })
-        .catch((caught: Error) => {
-          if (ask === newest && !(caught instanceof StaleLayout)) setError(caught.message);
-        });
-    };
-    request(useEditor.getState().template);
-    const stop = useEditor.subscribe((state, previous) => {
-      if (state.template !== previous.template || state.dataSet !== previous.dataSet)
-        request(state.template);
+        );
+        if (gone) return;
+        askedFor = { layout: next.id, asked };
+        // For the developer overlay and benchmarks; not sent as a real-user sample.
+        performance.mark('pageloom:editor.layout', { detail: { ms: next.ms } });
+        setLayout(next);
+        useLaidOut.setState({ pages: next.pages });
+        setError(null);
+      } catch (caught) {
+        if (!gone && !newer() && !(caught instanceof StaleLayout))
+          setError((caught as Error).message);
+      }
     });
-    relayout = () => request(useEditor.getState().template);
+    request();
+    const stop = useEditor.subscribe((state, previous) => {
+      if (state.template !== previous.template || state.dataSet !== previous.dataSet) request();
+    });
+    relayout = request;
     const stopComponent = useComponentEdit.subscribe((state, previous) => {
-      if (state.editing !== previous.editing) request(useEditor.getState().template);
+      if (state.editing !== previous.editing) request();
     });
     // Page numbers in headers and footers show as chips only while those are edited.
     const stopRunning = useRunning.subscribe((state, previous) => {
-      if (Boolean(state.running) !== Boolean(previous.running)) {
-        request(useEditor.getState().template);
-      }
+      if (Boolean(state.running) !== Boolean(previous.running)) request();
     });
     // Fonts load on first use without holding typing up: once they arrive, the pages are set again.
     getEngine().onFontsLoaded((failed) => {
       useEditor.getState().setFontProblem(failed);
-      request(useEditor.getState().template);
+      request();
     });
     return () => {
-      newest = -1;
+      gone = true;
+      useLaidOut.setState({ pages: [] });
       stop();
       stopRunning();
       stopComponent();
@@ -193,7 +194,9 @@ function Overlay({
   );
 }
 
-export function Pages({ layout, error }: { layout: Layout | null; error: string | null }) {
+/** The page area. It alone follows every layout, so the panels around it are left as they are. */
+export function Pages() {
+  const { layout, error } = useLayout();
   const template = useEditor((state) => state.template);
   const zoom = useEditor((state) => state.zoom);
   const mode = useEditor((state) => state.mode);
@@ -231,9 +234,10 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
   const clicks = useRef({ count: 0, at: 0, x: 0, y: 0 });
 
   // Which pages are on screen.
+  const pageCount = layout && template ? layout.pages.length : 0;
   useEffect(() => {
     const root = scroller.current;
-    if (!root || !layout) return;
+    if (!root || pageCount === 0) return;
     const shown = new Set<number>();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -242,13 +246,25 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
           if (entry.isIntersecting) shown.add(index);
           else shown.delete(index);
         }
-        setVisible([...shown].sort((a, b) => a - b));
+        const next = [...shown].sort((a, b) => a - b);
+        setVisible((now) => (now.join(',') === next.join(',') ? now : next));
       },
       { root },
     );
     for (const element of root.querySelectorAll('[data-page]')) observer.observe(element);
     return () => observer.disconnect();
-  }, [layout]);
+  }, [pageCount]);
+
+  /** A page is on its canvas. */
+  const shown = useCallback((layoutId: number) => {
+    if (askedFor?.layout === layoutId) pageArrived(askedFor.asked);
+    if (opened.current === null) return;
+    measureStage('preview.first-page', performance.now() - opened.current);
+    opened.current = null;
+    document.documentElement.dataset.editorReady = 'true';
+  }, []);
+  // The next editor opened is not ready because this one was.
+  useEffect(() => () => void delete document.documentElement.dataset.editorReady, []);
 
   // A page drawn together with a new layout goes on screen at once, before React renders that layout.
   useEffect(() => {
@@ -262,17 +278,21 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
       target.getContext('bitmaprenderer')?.transferFromImageBitmap(bitmap);
       drawn.current.set(index, `${layoutId}@${scale * ratio}`);
       measureStage('preview.page-render', ms);
-      clearEcho();
-      if (pendingKeystroke !== null) {
-        performance.mark('pageloom:editor.page', {
-          detail: { ms: performance.now() - pendingKeystroke },
-        });
-        clearKeystroke();
-      }
+      shown(layoutId);
       return true;
     });
     return () => engine.onEarlyPage(null);
-  }, [scale]);
+  }, [scale, shown]);
+
+  // The pages on screen are drawn together with the next layout, without another round trip.
+  const drawScale = scale * (window.devicePixelRatio || 1);
+  useLayoutEffect(() => {
+    onScreen.pages = visible;
+    onScreen.scale = drawScale;
+  }, [visible, drawScale]);
+
+  // Carets, frames and marks are only put on the pages drawn: the ones on screen and beside them.
+  const near = useMemo(() => new Set(drawOrder(visible, pageCount)), [visible, pageCount]);
 
   // Draw visible pages first, then their neighbours; let go of the bitmaps of pages further away.
   const visibleKey = visible.join(',');
@@ -306,18 +326,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
         target.getContext('bitmaprenderer')?.transferFromImageBitmap(result.bitmap);
         drawn.current.set(index, key);
         measureStage('preview.page-render', result.ms);
-        clearEcho();
-        if (pendingKeystroke !== null) {
-          performance.mark('pageloom:editor.page', {
-            detail: { ms: performance.now() - pendingKeystroke },
-          });
-          clearKeystroke();
-        }
-        if (opened.current !== null) {
-          measureStage('preview.first-page', performance.now() - opened.current);
-          opened.current = null;
-          document.documentElement.dataset.editorReady = 'true';
-        }
+        shown(layout.id);
       }
       for (const index of [...drawn.current.keys()]) {
         if (order.includes(index)) continue;
@@ -332,7 +341,7 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
     return () => {
       cancelled = true;
     };
-  }, [layout, scale, visibleKey]);
+  }, [layout, scale, visibleKey, shown]);
 
   // Rulers follow the page under the middle of the view.
   const measure = useCallback(() => {
@@ -617,36 +626,40 @@ export function Pages({ layout, error }: { layout: Layout | null; error: string 
                   }}
                   className="absolute inset-0 size-full"
                 />
-                <Overlay
-                  page={page}
-                  index={index}
-                  margins={pageMargins(template, layout.pages, index)}
-                  scale={scale}
-                  canvasItems={tree?.canvasItems ?? NO_ITEMS}
-                />
-                {running && (
-                  <RunningFrame page={page} index={index} running={running} scale={scale} />
+                {near.has(index) && (
+                  <>
+                    <Overlay
+                      page={page}
+                      index={index}
+                      margins={pageMargins(template, layout.pages, index)}
+                      scale={scale}
+                      canvasItems={tree?.canvasItems ?? NO_ITEMS}
+                    />
+                    {running && (
+                      <RunningFrame page={page} index={index} running={running} scale={scale} />
+                    )}
+                    <div className="pointer-events-none absolute inset-0">
+                      <FindHighlights page={index} scale={scale} index={textIndex} />
+                      <SpellMarks page={index} scale={scale} index={textIndex} />
+                      <TextOverlay page={index} scale={scale} index={textIndex} />
+                      <CellSelection page={page} scale={scale} />
+                      {mode === 'document' && <ColumnHandles page={page} scale={scale} />}
+                      <DesignOverlay
+                        frame={{
+                          page,
+                          index,
+                          content: contentArea(page, pageMargins(template, layout.pages, index)),
+                          scale,
+                        }}
+                      />
+                      <ImageHandles
+                        page={page}
+                        scale={scale}
+                        canvasItems={tree?.canvasItems ?? NO_ITEMS}
+                      />
+                    </div>
+                  </>
                 )}
-                <div className="pointer-events-none absolute inset-0">
-                  <FindHighlights page={index} scale={scale} index={textIndex} />
-                  <SpellMarks page={index} scale={scale} index={textIndex} />
-                  <TextOverlay page={index} scale={scale} index={textIndex} />
-                  <CellSelection page={page} scale={scale} />
-                  {mode === 'document' && <ColumnHandles page={page} scale={scale} />}
-                  <DesignOverlay
-                    frame={{
-                      page,
-                      index,
-                      content: contentArea(page, pageMargins(template, layout.pages, index)),
-                      scale,
-                    }}
-                  />
-                  <ImageHandles
-                    page={page}
-                    scale={scale}
-                    canvasItems={tree?.canvasItems ?? NO_ITEMS}
-                  />
-                </div>
               </div>
             ))}
           </div>
