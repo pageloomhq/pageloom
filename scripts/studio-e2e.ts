@@ -3654,7 +3654,7 @@ try {
         .getByRole('heading', { name: 'GET /v1/workspaces/{workspaceId}/templates' })
         .waitFor();
       await page.getByLabel('q (query, optional)').fill('Harbour');
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       const answer = page.getByTestId('playground-answer');
       await answer.getByText('200', { exact: true }).waitFor();
       await answer.getByText(/"name": "Harbour billing"/).waitFor();
@@ -3663,7 +3663,7 @@ try {
       const body = page.getByLabel('Body (JSON)');
       if (!(await body.inputValue()).includes('"name": ""')) throw new Error('no starting body');
       await body.fill('{ not json');
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await page.getByText('The body is not valid JSON.').waitFor();
       await page.getByRole('button', { name: 'Copy as curl' }).click();
       const curl = await page.evaluate(() => navigator.clipboard.readText());
@@ -3743,6 +3743,141 @@ try {
       await page.getByRole('cell', { name: 'admin.workspace_viewed' }).first().waitFor();
     },
   );
+
+  // Feedback (adr/0235): sent from a workspace screen and the editor, read by staff.
+  await journey('sends feedback, which staff read and mark done', page, async () => {
+    const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const stamp = `The ruler jumps ${Date.now()}`;
+    try {
+      const desk = await staff.newPage();
+      const staffEmail = `reader-${Date.now()}@example.com`;
+      await desk.goto(`${origin}/sign-up`);
+      await desk.getByLabel('Name', { exact: true }).fill('Rae Reader');
+      await desk.getByLabel('Email', { exact: true }).fill(staffEmail);
+      await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await desk.getByRole('button', { name: 'Create account' }).click();
+      await desk.waitForURL('**/w/*/templates');
+      const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+      await sql`update "user" set role = 'admin' where email = ${staffEmail}`;
+      await sql.close();
+      // From the editor: typing goes to the message, not the page behind it.
+      const made = await desk.evaluate(async () => {
+        const [workspace] = await (await fetch('/v1/workspaces')).json();
+        const response = await fetch(`/v1/workspaces/${workspace.id}/templates`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'For feedback', starter: 'invoice' }),
+        });
+        return { workspaceId: workspace.id, templateId: (await response.json()).id };
+      });
+      await desk.goto(`${origin}/w/${made.workspaceId}/templates/${made.templateId}/edit`);
+      await desk.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
+      await desk.getByRole('button', { name: 'Send feedback' }).click();
+      const dialog = desk.getByRole('dialog', { name: 'Send feedback' });
+      await dialog.getByLabel('What is it?').selectOption('idea');
+      await dialog.getByLabel('Your message').click();
+      await desk.keyboard.type(`${stamp} editor`);
+      await axeOn(desk, '[role="dialog"]', 'feedback dialog');
+      if (process.env.STUDIO_SHOTS) {
+        await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'feedback.png') });
+      }
+      await dialog.getByRole('button', { name: 'Send', exact: true }).click();
+      await dialog.getByText('Thank you.').waitFor();
+
+      await page.goto(origin);
+      await page.waitForURL('**/w/*/templates');
+      await page.getByRole('button', { name: 'Send feedback' }).click();
+      const mine = page.getByRole('dialog', { name: 'Send feedback' });
+      await mine.getByLabel('Your message').fill(`${stamp} list`);
+      await mine.getByRole('button', { name: 'Send', exact: true }).click();
+      await mine.getByText('Thank you.').waitFor();
+      await mine.getByText('Close', { exact: true }).first().click();
+
+      await desk.goto(`${origin}/admin`);
+      const inbox = desk.getByTestId('feedback-inbox');
+      const fromEditor = inbox.getByRole('listitem').filter({ hasText: `${stamp} editor` });
+      await fromEditor.getByText('/w/$workspaceId/templates/$templateId/edit').waitFor();
+      const fromList = inbox.getByRole('listitem').filter({ hasText: `${stamp} list` });
+      await fromList.getByText(email).waitFor();
+      await axeOn(desk, '[data-testid="feedback-inbox"]', 'feedback inbox');
+      if (process.env.STUDIO_SHOTS) {
+        await desk.screenshot({
+          path: join(process.env.STUDIO_SHOTS, 'inbox.png'),
+          fullPage: true,
+        });
+      }
+      await fromList.getByRole('button', { name: 'Mark done' }).click();
+      await fromList.waitFor({ state: 'detached' });
+      await inbox.getByLabel('Show feedback that is').selectOption('done');
+      await fromList.waitFor();
+    } finally {
+      await staff.close();
+    }
+  });
+
+  // Beta invites (adr/0234): staff invite an address, its mail's link makes that address's account.
+  await journey('staff invite a beta user, who joins with the mailed link', page, async () => {
+    const guest = `beta-${Date.now()}@example.com`;
+    const staff = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const visitor = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    try {
+      const desk = await staff.newPage();
+      const staffEmail = `inviter-${Date.now()}@example.com`;
+      await desk.goto(`${origin}/sign-up`);
+      await desk.getByLabel('Name', { exact: true }).fill('Ines Inviter');
+      await desk.getByLabel('Email', { exact: true }).fill(staffEmail);
+      await desk.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await desk.getByRole('button', { name: 'Create account' }).click();
+      await desk.waitForURL('**/w/*/templates');
+      const sql = new SQL(process.env.DATABASE_URL as string, { max: 1 });
+      await sql`update "user" set role = 'admin' where email = ${staffEmail}`;
+      await sql.close();
+      await desk.goto(`${origin}/admin`);
+      const invites = desk.getByTestId('beta-invites');
+      await invites.getByLabel('Emails, separated by commas or lines').fill(`Bea <${guest}>`);
+      await invites.getByLabel('Note for staff (optional)').fill('Met at a meetup');
+      await invites.getByRole('button', { name: 'Send invites' }).click();
+      await invites.getByText(`Sent to ${guest}.`).waitFor();
+      const row = invites.getByRole('row', { name: guest });
+      await row.getByText('Waiting').waitFor();
+      await axeOn(desk, '[data-testid="beta-invites"]', 'beta invites');
+      if (process.env.STUDIO_SHOTS) {
+        await desk.screenshot({ path: join(process.env.STUDIO_SHOTS, 'invites.png') });
+      }
+
+      const mails = (await (
+        await fetch(`${origin}/v1/dev/mail?to=${encodeURIComponent(guest)}`)
+      ).json()) as { text: string }[];
+      const link = mails[0]?.text.match(/https?:\/\/\S+/)?.[0];
+      if (!link) throw new Error('the invite mail has no link');
+      const door = await visitor.newPage();
+      // Without a link, an invite-only studio says so and shows no form.
+      await door.route('**/v1/public/sign-up', (route) =>
+        route.fulfill({ json: { mode: 'invite' } }),
+      );
+      await door.goto(`${origin}/sign-up`);
+      await door.getByText('Pageloom is in private beta').waitFor();
+      if (await door.getByLabel('Password').count()) throw new Error('the form shows uninvited');
+      await axeOn(door, 'main', 'private beta notice');
+      await door.goto(link);
+      const address = door.getByLabel('Email', { exact: true });
+      await address.waitFor();
+      if ((await address.inputValue()) !== guest) throw new Error('the address is not filled in');
+      if (await address.isEditable()) throw new Error('the invited address can be changed');
+      await door.getByLabel('Name', { exact: true }).fill('Bea Beta');
+      await door.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
+      await door.getByRole('button', { name: 'Create account' }).click();
+      await door.waitForURL('**/w/*/templates');
+      await door.goto(link);
+      await door.getByText('This invite link does not work.').waitFor();
+
+      await desk.reload();
+      await row.getByText('Joined').waitFor();
+    } finally {
+      await staff.close();
+      await visitor.close();
+    }
+  });
 
   // Phase 4 gate: every screen, in every theme, passes axe (the journeys above check single panels).
   await journey(
@@ -3856,7 +3991,7 @@ try {
       await page.getByRole('button', { name: 'Heading: Overview' }).waitFor({ state: 'detached' });
       await page.getByRole('tab', { name: 'Assistant' }).click();
       await message.fill('remove block nowhere');
-      await page.getByRole('button', { name: 'Send' }).click();
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
       await expectVisible(page, /I could not make that change/);
       await page.goto(origin);
       await page.waitForURL('**/w/*/templates');

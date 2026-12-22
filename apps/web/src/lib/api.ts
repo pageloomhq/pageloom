@@ -87,7 +87,7 @@ export async function blobUrlOf(url: string): Promise<string> {
 
 export async function api<T>(
   path: string,
-  init: { method?: string; body?: unknown; query?: Query } = {},
+  init: { method?: string; body?: unknown; query?: Query; headers?: Record<string, string> } = {},
 ): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(init.query ?? {})) {
@@ -96,7 +96,10 @@ export async function api<T>(
   const url = params.size ? `${path}?${params}` : path;
   const response = await fetch(url, {
     method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
-    ...authInit(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+    ...authInit({
+      ...(init.body !== undefined && { 'content-type': 'application/json' }),
+      ...init.headers,
+    }),
     ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   return answer<T>(response);
@@ -254,8 +257,15 @@ export const auth = {
   session: () => api<SessionInfo | null>('/api/auth/get-session'),
   signIn: (email: string, password: string) =>
     api('/api/auth/sign-in/email', { body: { email, password } }),
-  signUp: (name: string, email: string, password: string) =>
-    api('/api/auth/sign-up/email', { body: { name, email, password } }),
+  signUp: (name: string, email: string, password: string, invite?: string) =>
+    api('/api/auth/sign-up/email', {
+      body: { name, email, password },
+      ...(invite && { headers: { 'x-pageloom-invite': invite } }),
+    }),
+  /** Whether anyone may sign up, or only people with a beta invite (adr/0234). */
+  signUpMode: () => api<{ mode: 'open' | 'invite' }>('/v1/public/sign-up'),
+  invite: (token: string) =>
+    api<{ email: string }>(`/v1/public/sign-up/invites/${encodeURIComponent(token)}`),
   signOut: () => api('/api/auth/sign-out', { body: {} }),
   /** Starts single sign-on for the address's domain (adr/0195); answers the identity provider's page. */
   signInSso: (email: string, callbackURL: string) =>
@@ -792,6 +802,69 @@ export const admin = {
   decideReport: (reportId: string, status: 'dismissed' | 'actioned', note: string) =>
     api<AbuseReport>(`/v1/admin/reports/${encodeURIComponent(reportId)}`, {
       body: { status, note },
+    }),
+};
+
+export interface BetaInvite {
+  id: string;
+  email: string;
+  note: string;
+  status: 'pending' | 'accepted' | 'expired' | 'revoked';
+  sentAt: string;
+  expiresAt: string;
+  acceptedAt: string | null;
+}
+
+export interface SentInvite {
+  invite: BetaInvite;
+  /** Shown once: only its hash is kept. */
+  link: string;
+  mailed: boolean;
+}
+
+/** Beta invites (adr/0234): platform staff. */
+export const invites = {
+  list: () => api<BetaInvite[]>('/v1/admin/invites'),
+  create: (emails: string[], note: string) =>
+    api<{
+      sent: SentInvite[];
+      skipped: { email: string; reason: 'has_account' | 'already_invited' }[];
+    }>('/v1/admin/invites', { body: { emails, ...(note && { note }) } }),
+  resend: (id: string) =>
+    api<SentInvite>(`/v1/admin/invites/${encodeURIComponent(id)}/resend`, { body: {} }),
+  revoke: (id: string) =>
+    api<BetaInvite>(`/v1/admin/invites/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+};
+
+export type FeedbackKind = 'problem' | 'idea' | 'other';
+
+export interface FeedbackEntry {
+  id: string;
+  kind: FeedbackKind;
+  message: string;
+  route: string;
+  release: string;
+  browser: string;
+  status: 'open' | 'done';
+  createdAt: string;
+  workspaceId: string;
+  workspaceName: string;
+  userName: string | null;
+  userEmail: string | null;
+}
+
+/** Feedback to the Pageloom team (adr/0235): members send it, platform staff read it. */
+export const feedback = {
+  send: (
+    workspaceId: string,
+    body: { kind: FeedbackKind; message: string; route: string; release: string },
+  ) => api<{ id: string }>(`${ws(workspaceId)}/feedback`, { body }),
+  list: (status: FeedbackEntry['status']) =>
+    api<FeedbackEntry[]>('/v1/admin/feedback', { query: { status } }),
+  setStatus: (id: string, status: FeedbackEntry['status']) =>
+    api<FeedbackEntry>(`/v1/admin/feedback/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { status },
     }),
 };
 

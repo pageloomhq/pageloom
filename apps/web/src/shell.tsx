@@ -27,6 +27,7 @@ import {
   Store,
   UserRound,
 } from 'lucide-react';
+import { FeedbackButton } from './feedback-button';
 import { t } from './i18n';
 import { LanguageMenu, StudioThemeMenu } from './i18n/language-menu';
 import { auth } from './lib/api';
@@ -107,6 +108,7 @@ export function WorkspaceShell() {
           ))}
         </NativeSelect>
         <span className="ms-auto" />
+        <FeedbackButton workspaceId={workspaceId} />
         <LanguageMenu />
         <StudioThemeMenu />
         <DropdownMenu>

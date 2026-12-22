@@ -62,6 +62,13 @@ const AUDITED: Record<string, string> = {
   'PUT /v1/admin/workspaces/:workspaceId/suspension': 'workspace.suspended',
   'DELETE /v1/admin/workspaces/:workspaceId/suspension': 'workspace.unsuspended',
   'POST /v1/admin/reports/:reportId': 'abuse_report.decided',
+  // To the Pageloom team, about the studio (adr/0235): a platform table, not workspace data.
+  'POST /v1/workspaces/:workspaceId/feedback': 'none: feedback for staff',
+  'PATCH /v1/admin/feedback/:feedbackId': 'none: feedback for staff',
+  // Beta invites (adr/0234) come before any workspace exists; the invite row keeps who and when.
+  'POST /v1/admin/invites': 'none: platform invite',
+  'POST /v1/admin/invites/:inviteId/resend': 'none: platform invite',
+  'DELETE /v1/admin/invites/:inviteId': 'none: platform invite',
   'POST /v1/workspaces/:workspaceId/api-keys': 'api_key.created',
   'POST /v1/workspaces/:workspaceId/api-keys/:keyId/renew': 'api_key.renewed',
   'DELETE /v1/workspaces/:workspaceId/api-keys/:keyId': 'api_key.revoked',

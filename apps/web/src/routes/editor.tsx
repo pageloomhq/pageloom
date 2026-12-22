@@ -39,6 +39,7 @@ const FormulaBlockDialog = lazy(() =>
   import('../editor/formula-editor').then((module) => ({ default: module.FormulaBlockDialog })),
 );
 
+import { FeedbackButton } from '../feedback-button';
 import { t } from '../i18n';
 import { ApiError, assets, templates } from '../lib/api';
 import { sessionQuery, workspacesQuery } from '../lib/queries';
@@ -382,6 +383,7 @@ function Toolbar({
       >
         <ZoomIn />
       </Button>
+      {!embedded && <FeedbackButton workspaceId={workspaceId} />}
       <span className="mx-1 h-5 w-px bg-border" />
       {published !== null && (
         <span className="text-sm text-fg-muted" data-testid="published-version">

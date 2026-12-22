@@ -12,7 +12,7 @@ import {
 import { useEffect } from 'react';
 import { isLocalPath } from './lib/local-path';
 import { sessionQuery, workspacesQuery } from './lib/queries';
-import { SignInPage, SignUpPage } from './routes/auth';
+import { SignInPage } from './routes/auth';
 import { TemplatesPage } from './routes/templates';
 import { RumOverlay } from './rum/overlay';
 import { setRumRoute } from './rum/rum';
@@ -54,8 +54,10 @@ const signInRoute = createRoute({
 const signUpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-up',
-  component: SignUpPage,
-});
+  // A beta invite's link carries its token (adr/0234).
+  validateSearch: (search: Record<string, unknown>): { invite?: string | undefined } =>
+    typeof search.invite === 'string' ? { invite: search.invite } : {},
+}).lazy(() => import('./routes/sign-up').then((module) => module.Route));
 
 /** `/` opens the first workspace, or signing in. */
 const indexRoute = createRoute({
