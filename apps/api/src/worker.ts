@@ -4,7 +4,6 @@ import { drizzle } from '@temenosjs/drizzle';
 import { createApp, logger } from 'temenos';
 import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
-import { outboxCleanupCron } from './common/outbox';
 import { env } from './config/env';
 import { db } from './database/db';
 import { outboxEvents } from './database/schema';
@@ -23,7 +22,6 @@ export const worker = createApp({ docs: { enabled: false }, ops: { metrics: true
   .use(cache)
   .use(queue({ process: true }))
   .use(files)
-  .use(outboxCleanupCron)
   // Delivery mail (adr/0169): mocked until mail goes live, like the api.
   .use(mockMail())
   .use(renderJob)
