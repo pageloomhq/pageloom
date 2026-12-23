@@ -192,8 +192,18 @@ const results: { name: string; ok: boolean; error?: string | undefined }[] = [];
  */
 const only = process.env.STUDIO_JOURNEYS?.split('|');
 
+/** Waits until what is fading or moving in has arrived: half faded text has half the contrast. */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
+    await Promise.allSettled(running.map((animation) => animation.finished));
+  });
+
 /** Runs axe (WCAG 2.1 A and AA) on one part of the page; throws with the rules it breaks. */
 async function axeOn(page: Page, selector: string, what: string) {
+  await settled(page);
   await page.addScriptTag({ path: axePath });
   const violations = await page.evaluate(async (selector) => {
     const axe = (
@@ -325,7 +335,18 @@ try {
       await page.getByRole('link', { name: 'Open editor' }).click();
       await page.waitForURL('**/edit');
       await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
-      await page.getByTestId('ruler-horizontal').waitFor();
+      // The rulers are out of the way until View brings them.
+      const ruler = page.getByTestId('ruler-horizontal');
+      const toggleRulers = async () => {
+        await page.getByRole('menuitem', { name: 'View' }).click();
+        await page.getByRole('menuitemcheckbox', { name: 'Rulers' }).click();
+      };
+      await page.locator('[data-page="0"]').waitFor();
+      if (await ruler.isVisible()) throw new Error('rulers in document mode');
+      await toggleRulers();
+      await ruler.waitFor();
+      await toggleRulers();
+      await ruler.waitFor({ state: 'detached' });
       const [, workspaceId, templateId] =
         new URL(page.url()).pathname.match(/^\/w\/([^/]+)\/templates\/([^/]+)\/edit$/) ?? [];
       const draft = () =>
@@ -890,7 +911,8 @@ try {
       await input.press('Enter');
       await page.keyboard.type('Tokyo');
       for (let i = 0; i < 5; i++) await input.press('Shift+ArrowLeft');
-      await page.getByRole('button', { name: 'Ruby (reading above the text)' }).click();
+      await page.getByRole('menuitem', { name: 'Format' }).click();
+      await page.getByRole('menuitem', { name: 'Ruby (reading above the text)' }).click();
       await page.getByRole('dialog', { name: 'Ruby' }).getByLabel('Text above').fill('to-kyo');
       await page.getByRole('dialog', { name: 'Ruby' }).getByLabel('Text above').press('Enter');
       await saved();
@@ -900,7 +922,8 @@ try {
         | undefined;
       if (ruby?.base !== 'Tokyo' || ruby.text !== 'to-kyo')
         throw new Error(`ruby: ${JSON.stringify(now[5]?.runs)}`);
-      await page.getByRole('button', { name: 'Ruby (reading above the text)' }).click();
+      await page.getByRole('menuitem', { name: 'Format' }).click();
+      await page.getByRole('menuitem', { name: 'Ruby (reading above the text)' }).click();
       await page
         .getByRole('dialog', { name: 'Ruby' })
         .getByRole('button', { name: 'Remove ruby' })
@@ -2079,6 +2102,9 @@ try {
         if (!found) throw new Error(`no item ${id}`);
         return found.frame;
       };
+      // The page opens fitted to the window; at 100 % a pixel of the pointer is 0.75 points.
+      await page.getByRole('menuitem', { name: 'View' }).click();
+      await page.getByRole('menuitem', { name: 'Actual size' }).click();
       await page.getByRole('radio', { name: 'Design' }).click();
       const before = (await items()).map((item) => item.block.id);
       await page.getByRole('tab', { name: 'Add' }).click();
@@ -2909,7 +2935,7 @@ try {
     await page.getByRole('button', { name: 'Create' }).click();
     await page.waitForURL('**/templates/*');
     await page.getByRole('link', { name: 'Templates' }).first().click();
-    const rows = page.locator('tbody tr');
+    const rows = page.getByRole('list', { name: 'Templates' }).getByRole('listitem');
     await rows.nth(1).waitFor();
     await page.getByRole('button', { name: 'Invoices' }).click();
     await page.waitForURL(/folder=Finance%2FInvoices/);
@@ -2924,6 +2950,11 @@ try {
     await page.getByLabel('Name', { exact: true }).fill('Offer letter 2027');
     await page.getByRole('button', { name: 'Save' }).click();
     await expectVisible(page, 'Offer letter 2027');
+    // Each card draws its template's first page; the same templates also show as a list.
+    await page.locator('canvas[data-ready]').first().waitFor();
+    await page.getByRole('button', { name: 'Show as a list' }).click();
+    await page.locator('tbody tr', { hasText: 'Offer letter 2027' }).waitFor();
+    await page.getByRole('button', { name: 'Show as cards' }).click();
   });
 
   await journey('makes a test key, sees its secret once, and revokes it', page, async () => {
@@ -4406,7 +4437,7 @@ try {
     await page.getByRole('link', { name: 'القوالب' }).first().waitFor();
     await axeOn(page, 'body', 'templates in Arabic');
     // The editor in Arabic: panels mirrored, texts translated, F6 still finds its regions.
-    await page.getByRole('link', { name: 'Offer letter 2027' }).first().click();
+    await page.getByRole('link', { name: 'Offer letter 2027', exact: true }).first().click();
     await page.getByRole('link', { name: 'افتح المحرر' }).click();
     await page.waitForFunction(() => document.documentElement.dataset.editorReady === 'true');
     await page.getByRole('toolbar', { name: 'التنسيق' }).waitFor();
