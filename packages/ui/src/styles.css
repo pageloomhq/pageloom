@@ -9,6 +9,7 @@
   --color-bg: var(--pl-color-bg);
   --color-surface: var(--pl-color-surface);
   --color-surface-muted: var(--pl-color-surface-muted);
+  --color-panel: var(--pl-color-panel);
   --color-canvas: var(--pl-color-canvas);
   --color-fg: var(--pl-color-text);
   --color-fg-muted: var(--pl-color-text-muted);

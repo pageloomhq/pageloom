@@ -1930,5 +1930,20 @@
   "members.invited": "{email} को आमंत्रण भेजा गया।",
   "members.waiting": "आमंत्रित",
   "members.you": "आप",
-  "members.roleOf": "{name} की भूमिका"
+  "members.roleOf": "{name} की भूमिका",
+  "ed.menu.find": "खोजें",
+  "ed.menu.actualSize": "वास्तविक आकार",
+  "ed.menu.link": "लिंक",
+  "ed.menu.menus": "मेनू",
+  "ed.menu.file": "फ़ाइल",
+  "ed.menu.edit": "संपादन",
+  "ed.menu.view": "दृश्य",
+  "ed.menu.insert": "डालें",
+  "ed.menu.format": "फ़ॉर्मैट",
+  "ed.menu.tools": "टूल",
+  "ed.menu.zoom": "ज़ूम:",
+  "ed.leftPanel.partsOf": "{heading} के भाग",
+  "ed.leftPanel.hide": "पैनल छिपाएँ",
+  "ed.findBar.wordsInAll": "{count, plural, one {# शब्द} other {# शब्द}}",
+  "ed.findBar.wordsSelected": "{count, plural, one {# शब्द चुना गया} other {# शब्द चुने गए}}"
 }

@@ -350,13 +350,20 @@ export function WordCount() {
     <>
       <button
         type="button"
-        className="rounded-sm px-2 py-1 text-xs tabular-nums text-fg-muted hover:bg-surface-muted"
+        className="rounded-full border bg-surface px-3 py-1 text-xs tabular-nums text-fg-muted shadow-sm transition-colors duration-(--pl-duration-fast) hover:text-fg"
         onClick={() => setOpen(true)}
         data-testid="word-count"
         aria-keyshortcuts="Control+Shift+C"
       >
-        {counts.words} {counts.words === 1 ? 'word' : 'words'}
-        {selection ? ' selected' : ''}
+        {selection
+          ? t(
+              'ed.findBar.wordsSelected',
+              '{count, plural, one {# word selected} other {# words selected}}',
+              { count: counts.words },
+            )
+          : t('ed.findBar.wordsInAll', '{count, plural, one {# word} other {# words}}', {
+              count: counts.words,
+            })}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

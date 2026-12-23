@@ -8,6 +8,7 @@ const COLOURS = [
   ['bg', 'fg'],
   ['surface', 'fg'],
   ['surface-muted', 'fg'],
+  ['panel', 'fg'],
   ['canvas', 'fg'],
   ['primary', 'primary-fg'],
   ['secondary', 'secondary-fg'],

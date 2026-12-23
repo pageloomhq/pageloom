@@ -3,19 +3,21 @@
    light is the default, `data-theme="dark"` and `data-theme="contrast"` on <html> switch. */
 :root {
   /* Colour: surfaces, text and borders. */
-  --pl-color-bg: oklch(0.99 0 0);
+  --pl-color-bg: oklch(0.99 0.002 275);
   --pl-color-surface: oklch(1 0 0);
-  --pl-color-surface-muted: oklch(0.965 0.003 265);
-  --pl-color-canvas: oklch(0.93 0.005 265);
-  --pl-color-text: oklch(0.21 0.02 265);
-  --pl-color-text-muted: oklch(0.47 0.02 265);
-  --pl-color-border: oklch(0.89 0.006 265);
-  --pl-color-ring: oklch(0.55 0.19 262);
+  --pl-color-surface-muted: oklch(0.962 0.008 275);
+  /* The editor's toolbar and side panels: a tint of the surface, under white cards. */
+  --pl-color-panel: oklch(0.984 0.005 265);
+  --pl-color-canvas: oklch(0.955 0.009 275);
+  --pl-color-text: oklch(0.24 0.045 272);
+  --pl-color-text-muted: oklch(0.48 0.03 272);
+  --pl-color-border: oklch(0.905 0.012 272);
+  --pl-color-ring: oklch(0.55 0.22 277);
   /* Colour: roles. Each has a foreground that passes WCAG AA on it. */
-  --pl-color-primary: oklch(0.5 0.2 262);
+  --pl-color-primary: oklch(0.49 0.24 277);
   --pl-color-primary-text: oklch(0.99 0 0);
-  --pl-color-secondary: oklch(0.94 0.01 265);
-  --pl-color-secondary-text: oklch(0.25 0.02 265);
+  --pl-color-secondary: oklch(0.94 0.018 277);
+  --pl-color-secondary-text: oklch(0.28 0.06 275);
   --pl-color-danger: oklch(0.52 0.2 25);
   --pl-color-danger-text: oklch(0.99 0 0);
   --pl-color-success: oklch(0.5 0.13 150);
@@ -35,12 +37,12 @@
 
   /* Space, radius, shadow and motion. */
   --pl-space-unit: 0.25rem;
-  --pl-radius-sm: 0.25rem;
-  --pl-radius-md: 0.375rem;
-  --pl-radius-lg: 0.5rem;
-  --pl-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.06);
-  --pl-shadow-md: 0 4px 12px oklch(0 0 0 / 0.1);
-  --pl-shadow-page: 0 1px 3px oklch(0 0 0 / 0.12), 0 8px 24px oklch(0 0 0 / 0.08);
+  --pl-radius-sm: 0.375rem;
+  --pl-radius-md: 0.5rem;
+  --pl-radius-lg: 0.875rem;
+  --pl-shadow-sm: 0 1px 3px oklch(0.3 0.06 275 / 0.08);
+  --pl-shadow-md: 0 8px 28px oklch(0.3 0.06 275 / 0.14);
+  --pl-shadow-page: 0 1px 3px oklch(0.3 0.06 275 / 0.08), 0 12px 32px oklch(0.3 0.06 275 / 0.07);
   --pl-duration-fast: 120ms;
   --pl-duration-normal: 200ms;
   --pl-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -52,12 +54,13 @@
   --pl-color-bg: oklch(0.17 0.01 265);
   --pl-color-surface: oklch(0.21 0.012 265);
   --pl-color-surface-muted: oklch(0.25 0.012 265);
+  --pl-color-panel: oklch(0.19 0.012 270);
   --pl-color-canvas: oklch(0.14 0.008 265);
   --pl-color-text: oklch(0.95 0.005 265);
   --pl-color-text-muted: oklch(0.72 0.015 265);
   --pl-color-border: oklch(0.33 0.012 265);
-  --pl-color-ring: oklch(0.7 0.15 262);
-  --pl-color-primary: oklch(0.68 0.16 262);
+  --pl-color-ring: oklch(0.72 0.15 280);
+  --pl-color-primary: oklch(0.71 0.15 280);
   --pl-color-primary-text: oklch(0.15 0.02 265);
   --pl-color-secondary: oklch(0.3 0.015 265);
   --pl-color-secondary-text: oklch(0.95 0.005 265);
@@ -77,12 +80,13 @@
   --pl-color-bg: oklch(1 0 0);
   --pl-color-surface: oklch(1 0 0);
   --pl-color-surface-muted: oklch(1 0 0);
+  --pl-color-panel: oklch(1 0 0);
   --pl-color-canvas: oklch(0.9 0 0);
   --pl-color-text: oklch(0 0 0);
   --pl-color-text-muted: oklch(0.2 0 0);
   --pl-color-border: oklch(0 0 0);
-  --pl-color-ring: oklch(0.35 0.25 262);
-  --pl-color-primary: oklch(0.3 0.2 262);
+  --pl-color-ring: oklch(0.35 0.25 277);
+  --pl-color-primary: oklch(0.3 0.2 277);
   --pl-color-primary-text: oklch(1 0 0);
   --pl-color-secondary: oklch(1 0 0);
   --pl-color-secondary-text: oklch(0 0 0);

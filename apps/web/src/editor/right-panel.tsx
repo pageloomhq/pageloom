@@ -15,10 +15,18 @@ import {
   TabsList,
   TabsTrigger,
 } from '@pageloom/ui';
-import { Trash2 } from 'lucide-react';
-import { lazy, Suspense, useId, useMemo } from 'react';
+import {
+  FileCog,
+  type LucideIcon,
+  MessagesSquare,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useId, useMemo } from 'react';
 import type { PageInfo } from '../engine/protocol';
-import { t } from '../i18n';
+import { isRtl, t } from '../i18n';
 import { ChartProperties } from './chart-props';
 import { CheckCount, CheckPanel } from './check-panel';
 import { CodeProperties } from './code-props';
@@ -217,6 +225,33 @@ function Properties() {
   );
 }
 
+/** A tab as its icon; the one on show has its name beside it, so all five fit the panel. */
+function Tab({
+  value,
+  on,
+  icon: Icon,
+  more,
+  children,
+}: {
+  value: RightTab;
+  on: RightTab;
+  icon: LucideIcon;
+  more?: ReactNode;
+  children: string;
+}) {
+  return (
+    <TabsTrigger
+      value={value}
+      title={children}
+      className="h-7 gap-1.5 rounded-full px-2.5 transition-colors duration-(--pl-duration-fast) hover:text-fg data-[state=active]:text-primary"
+    >
+      <Icon className="size-4 shrink-0" aria-hidden />
+      <span className={value === on ? undefined : 'sr-only'}>{children}</span>
+      {more}
+    </TabsTrigger>
+  );
+}
+
 export function RightPanel({
   workspaceId,
   templateId,
@@ -232,35 +267,43 @@ export function RightPanel({
     <Tabs
       value={tab}
       onValueChange={(value) => setTab(value as RightTab)}
-      className="flex min-h-0 flex-col border-l bg-surface"
+      dir={isRtl() ? 'rtl' : 'ltr'}
+      className="flex min-h-0 flex-col border-s bg-panel"
       data-region="Right panel"
       aria-label={t('ed.rightPanel.rightPanel', 'Right panel')}
     >
-      <TabsList className="m-2">
-        <TabsTrigger value="properties">{t('ed.rightPanel.properties', 'Properties')}</TabsTrigger>
-        <TabsTrigger value="page">{t('ed.rightPanel.page', 'Page')}</TabsTrigger>
-        <TabsTrigger value="check">
+      <TabsList className="m-2 h-9 justify-between rounded-full">
+        <Tab value="properties" on={tab} icon={SlidersHorizontal}>
+          {t('ed.rightPanel.properties', 'Properties')}
+        </Tab>
+        <Tab value="page" on={tab} icon={FileCog}>
+          {t('ed.rightPanel.page', 'Page')}
+        </Tab>
+        <Tab value="check" on={tab} icon={ShieldCheck} more={<CheckCount />}>
           {t('ed.rightPanel.check', 'Check')}
-          <CheckCount />
-        </TabsTrigger>
+        </Tab>
         {!embedded && (
           <>
-            <TabsTrigger value="assistant">{t('ed.rightPanel.assistant', 'Assistant')}</TabsTrigger>
-            <TabsTrigger value="comments">{t('ed.rightPanel.review', 'Review')}</TabsTrigger>
+            <Tab value="assistant" on={tab} icon={Sparkles}>
+              {t('ed.rightPanel.assistant', 'Assistant')}
+            </Tab>
+            <Tab value="comments" on={tab} icon={MessagesSquare}>
+              {t('ed.rightPanel.review', 'Review')}
+            </Tab>
           </>
         )}
       </TabsList>
       <div className="min-h-0 flex-1 overflow-auto">
-        <TabsContent value="properties">
+        <TabsContent value="properties" className="pt-0">
           <Properties />
         </TabsContent>
-        <TabsContent value="page">
+        <TabsContent value="page" className="pt-0">
           <PageSetupPanel />
         </TabsContent>
-        <TabsContent value="check">
+        <TabsContent value="check" className="pt-0">
           <CheckPanel workspaceId={workspaceId} />
         </TabsContent>
-        <TabsContent value="assistant">
+        <TabsContent value="assistant" className="pt-0">
           <Suspense
             fallback={
               <p className="p-3 text-sm text-fg-muted">
@@ -271,7 +314,7 @@ export function RightPanel({
             <AssistantPanel workspaceId={workspaceId} templateId={templateId} />
           </Suspense>
         </TabsContent>
-        <TabsContent value="comments">
+        <TabsContent value="comments" className="pt-0">
           <Suspense
             fallback={
               <p className="p-3 text-sm text-fg-muted">

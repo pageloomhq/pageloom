@@ -11,6 +11,16 @@ import {
   DialogTitle,
   DialogTrigger,
 } from './dialog';
+import {
+  Menubar,
+  MenubarCheckboxItem,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarSeparator,
+  MenubarShortcut,
+  MenubarTrigger,
+} from './menubar';
 import { ThemeMenu } from './theme-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';
 
@@ -71,5 +81,40 @@ export const ThemeChooser: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /^Theme:/ }));
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Dark' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+  },
+};
+
+export const Menus: Story = {
+  render: () => (
+    <Menubar aria-label="Menus">
+      <MenubarMenu>
+        <MenubarTrigger>Edit</MenubarTrigger>
+        <MenubarContent>
+          <MenubarItem>
+            Undo<MenubarShortcut>Ctrl+Z</MenubarShortcut>
+          </MenubarItem>
+          <MenubarItem disabled>Redo</MenubarItem>
+        </MenubarContent>
+      </MenubarMenu>
+      <MenubarMenu>
+        <MenubarTrigger>View</MenubarTrigger>
+        <MenubarContent>
+          <MenubarCheckboxItem checked>Document</MenubarCheckboxItem>
+          <MenubarSeparator />
+          <MenubarItem>Zoom in</MenubarItem>
+        </MenubarContent>
+      </MenubarMenu>
+    </Menubar>
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('menuitem', { name: 'Edit' }));
+    await expect(await screen.findByRole('menuitem', { name: 'Undo' })).toBeVisible();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(await screen.findByRole('menuitemcheckbox', { name: 'Document' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   },
 };

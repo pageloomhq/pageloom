@@ -85,6 +85,8 @@ export interface EditorState {
   /** The section the page setup panel edits. */
   section: string | null;
   leftTab: LeftTab;
+  /** The left panel beside its tabs; closed, the pages have its room. */
+  leftOpen: boolean;
   rightTab: RightTab;
   /** Why the last command was refused. */
   problem: string | null;
@@ -137,7 +139,9 @@ export interface EditorState {
   setFontProblem(families: string[]): void;
   setPopup(popup: Popup | null): void;
   setSection(id: string): void;
+  /** Shows a tab of the left panel, opening it. */
   setLeftTab(tab: LeftTab): void;
+  setLeftOpen(open: boolean): void;
   setRightTab(tab: RightTab): void;
 }
 
@@ -199,6 +203,7 @@ export const useEditor = create<EditorState>()(
     formulaBlock: null,
     section: null,
     leftTab: 'add',
+    leftOpen: true,
     rightTab: 'page',
     problem: null,
     text: null,
@@ -416,6 +421,11 @@ export const useEditor = create<EditorState>()(
     setLeftTab: (tab) =>
       set((state) => {
         state.leftTab = tab;
+        state.leftOpen = true;
+      }),
+    setLeftOpen: (open) =>
+      set((state) => {
+        state.leftOpen = open;
       }),
     setRightTab: (tab) =>
       set((state) => {

@@ -137,6 +137,7 @@ export function TableMenu({ disabled }: { disabled: boolean }) {
         <Button
           variant="ghost"
           size="icon"
+          className="size-7"
           aria-label={t('ed.tableMenu.table', 'Table')}
           title={t('ed.tableMenu.table', 'Table')}
         >
