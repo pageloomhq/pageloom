@@ -16,3 +16,8 @@ each one's full licence is served beside it at `/dictionaries/<language>.license
   Kept in `apps/web/dictionaries` (word list gzipped in the repository, served unchanged; adr/0229).
 - `ar` (Arabic): Ayaspell, from the same LibreOffice commit: used under the Mozilla Public License
   (the dictionary offers GPL-2.0+, LGPL-2.1+ or MPL-1.1+). Kept beside the Hindi files.
+
+## Interface font (studio)
+
+The studio serves the Latin and Latin Extended files of [Inter](https://github.com/rsms/inter), unchanged, from
+`@fontsource-variable/inter` 5.3.2, under the SIL Open Font License 1.1: `packages/ui/src/fonts/Inter-OFL.txt`.

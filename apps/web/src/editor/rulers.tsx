@@ -46,7 +46,7 @@ function draw(
   g.strokeStyle = line;
   g.fillStyle = fg;
   g.lineWidth = 1;
-  g.font = '10px system-ui, sans-serif';
+  g.font = '10px "Inter Variable", system-ui, sans-serif';
   g.textBaseline = 'top';
   const size = vertical ? width : height;
   g.beginPath();

@@ -1,5 +1,6 @@
 /* The studio's stylesheet: Tailwind with its theme taken from the tokens. Apps import this once. */
 @import "tailwindcss";
+@import "./fonts.css";
 @import "./tokens.css";
 
 /* Class names in the kit's own components, wherever the app's build finds this file. */
