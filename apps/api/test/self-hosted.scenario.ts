@@ -49,7 +49,13 @@ describe('self-hosted scenario', () => {
     await pdf.arrayBuffer();
     expect((await json(await ann.call(`${ws(ann)}/credits`))).balance).toBe(before);
     const month = new Date().toISOString().slice(0, 7);
-    const report = await json(await staff.call(`/v1/admin/usage-report?month=${month}`));
+    const usage = async () => json(await staff.call(`/v1/admin/usage-report?month=${month}`));
+    let report = await usage();
+    // A streamed PDF's usage is recorded as its last bytes go out, so it can follow them by a moment.
+    for (let tries = 0; report.documents === 0 && tries < 50; tries++) {
+      await Bun.sleep(20);
+      report = await usage();
+    }
     expect(report.licenceId).toBe('lic-test');
     expect(report.documents).toBeGreaterThanOrEqual(1);
     expect(report.digest).toMatch(/^[0-9a-f]{64}$/);

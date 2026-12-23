@@ -81,6 +81,8 @@ export const ThemeChooser: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /^Theme:/ }));
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Dark' }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+    // The checks that follow look at the page with the menu gone, not halfway out.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   },
 };
 
