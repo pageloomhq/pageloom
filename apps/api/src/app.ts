@@ -8,7 +8,6 @@ import { mockAi } from './common/ai/mock-ai';
 import { mockPayments } from './common/billing/mock-payments';
 import { mockMail } from './common/delivery/mock-mail';
 import { cache, files, queue } from './common/infra';
-import { outboxCleanupCron } from './common/outbox';
 import { env } from './config/env';
 import { db } from './database/db';
 import { outboxEvents } from './database/schema';
@@ -88,7 +87,6 @@ export const app = createApp({
   // With RUN_JOBS=false the api only adds jobs and `src/worker.ts` runs them (adr/0136).
   .use(queue({ process: env.RUN_JOBS }))
   .use(files)
-  .use(outboxCleanupCron)
   // Payments stay mocked until the product is complete (adr/0167).
   .use(mockPayments({ checkoutUrl: `${env.STUDIO_URL}/billing/mock-checkout` }))
   .use(mockMail())

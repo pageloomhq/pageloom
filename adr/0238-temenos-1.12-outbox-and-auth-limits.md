@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-22
+- Amended by: 0239 (the clean-up is temenos's; requests no longer wait for Redis)
 
 ## Context
 
