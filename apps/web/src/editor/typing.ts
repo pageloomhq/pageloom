@@ -5,6 +5,7 @@ import {
   type Block,
   deleteText,
   indentList,
+  insertBlock,
   insertBreak,
   insertText,
   isControl,
@@ -30,6 +31,7 @@ import {
   EMPTY_INDEX,
   hitText,
   lineAt,
+  nearestText,
   readsRightToLeft,
   type TextIndex,
   verticalMove,
@@ -549,15 +551,41 @@ function visualMove(template: TemplateDocument, focus: Pos, direction: -1 | 1): 
   return target === display ? null : modelOf(template, focus.block, target);
 }
 
-/** Places the caret at a point of a page; returns false if no text is there. */
-export function placeAt(page: number, x: number, y: number, extend: boolean): boolean {
+/**
+ * Places the caret at a point of a page; returns false if no text is there. With `nearest`, a point on
+ * no text goes to the text closest to it, and only a page without text gives false.
+ */
+export function placeAt(
+  page: number,
+  x: number,
+  y: number,
+  extend: boolean,
+  nearest = false,
+): boolean {
   const { template, text, setText } = useEditor.getState();
   if (!template) return false;
-  const hit = hitText(current, page, x, y);
+  const hit = hitText(current, page, x, y) ?? (nearest ? nearestText(current, page, x, y) : null);
   if (!hit) return false;
   const pos = modelOf(template, hit.block, hit.offset);
   setText({ anchor: extend && text ? text.anchor : pos, focus: pos });
   return true;
+}
+
+/** A click on a page of a section with nothing in it: an empty paragraph to type in. */
+export function startWriting(section: number): boolean {
+  const { template } = useEditor.getState();
+  const target = template?.sections[section];
+  if (!template || !target || target.body.length > 0) return false;
+  const id = newId(template);
+  edit(
+    (t) =>
+      insertBlock(t, {
+        block: { id, t: 'paragraph', runs: [{ r: 'text', text: '' }] },
+        at: { parent: { section: target.id } },
+      }),
+    { block: id, offset: 0 },
+  );
+  return useEditor.getState().text?.focus.block === id;
 }
 
 /** Double click: the word; triple click: the paragraph. */

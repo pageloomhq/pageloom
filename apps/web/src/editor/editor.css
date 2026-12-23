@@ -40,5 +40,6 @@
   .pl-caret {
     forced-color-adjust: none;
     background-color: CanvasText;
+    mix-blend-mode: normal;
   }
 }

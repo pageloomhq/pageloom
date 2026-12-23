@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Run, TemplateDocument } from '@pageloom/core';
 import { useEditor } from './store';
-import { askedNow, clearEcho, getEcho, pageArrived, step, typeText } from './typing';
+import { askedNow, clearEcho, getEcho, pageArrived, startWriting, step, typeText } from './typing';
 
 const runs: Run[] = [
   { r: 'text', text: 'Hi 👍🏽 there' },
@@ -54,5 +54,38 @@ describe('typed text shown before its page', () => {
     pageArrived(askedNow());
     expect(getEcho()).toBeNull();
     clearEcho();
+  });
+});
+
+describe('a click on a blank page', () => {
+  const load = (body: unknown[]) =>
+    useEditor.getState().load(
+      {
+        formatVersion: 2,
+        sections: [
+          {
+            id: 's1',
+            page: { size: 'A4', margins: { top: 50, right: 50, bottom: 50, left: 50 } },
+            body,
+          },
+        ],
+      } as unknown as TemplateDocument,
+      1,
+    );
+
+  test('starts an empty paragraph with the caret in it, as one step to undo', () => {
+    load([]);
+    expect(startWriting(0)).toBe(true);
+    const { template, text } = useEditor.getState();
+    expect(template?.sections[0]?.body).toMatchObject([{ t: 'paragraph' }]);
+    expect(text?.focus).toEqual({ block: template?.sections[0]?.body[0]?.id as string, offset: 0 });
+    useEditor.getState().undo();
+    expect(useEditor.getState().template?.sections[0]?.body).toEqual([]);
+  });
+
+  test('a page with something on it is left alone', () => {
+    load([{ id: 'p', t: 'paragraph', runs: [{ r: 'text', text: 'Hi' }] }]);
+    expect(startWriting(0)).toBe(false);
+    expect(useEditor.getState().template?.sections[0]?.body).toHaveLength(1);
   });
 });
