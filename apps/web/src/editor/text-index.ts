@@ -68,6 +68,7 @@ export function lineAt(index: TextIndex, block: string, offset: number): Indexed
 export interface CaretBox {
   page: number;
   x: number;
+  /** Top and height of the text there, not of the line: line spacing makes no taller caret. */
   y: number;
   height: number;
   /** Where the text changes direction: the second place, at the end of the text before. */
@@ -82,16 +83,22 @@ const altAt = (line: TextLine, at: number): number | undefined => {
   return undefined;
 };
 
+/** How far text reaches above and below its baseline, for a type size of 1 (Noto Sans). */
+const ABOVE = 1.069;
+const BELOW = 0.293;
+
 export function caretBox(index: TextIndex, block: string, offset: number): CaretBox | undefined {
   const line = lineAt(index, block, offset);
   if (!line) return undefined;
   const at = Math.max(0, Math.min(offset - line.start, line.xs.length - 1));
   const alt = altAt(line, at);
+  const top = line.size ? Math.max(0, line.baseline - line.size * ABOVE) : 0;
+  const bottom = line.size ? Math.min(line.height, line.baseline + line.size * BELOW) : line.height;
   return {
     page: line.page,
     x: line.xs[at] ?? 0,
-    y: line.y,
-    height: line.height,
+    y: line.y + top,
+    height: bottom - top,
     ...(alt !== undefined && { alt }),
   };
 }
@@ -173,6 +180,31 @@ export function hitText(
       Math.abs(b.y + b.height / 2 - y) < Math.abs(a.y + a.height / 2 - y) ? b : a,
     );
   return { block: text.id, offset: nearestOnLine(line, x) };
+}
+
+/**
+ * The text position nearest to a point that is on no text: beside a line, between paragraphs or below
+ * the last one, as in word processors. The lines at the point's height come first. Null on a page
+ * with no text to edit.
+ */
+export function nearestText(
+  index: TextIndex,
+  page: number,
+  x: number,
+  y: number,
+): { block: string; offset: number } | null {
+  const away = (value: number, from: number, size: number) =>
+    Math.max(from - value, value - (from + size), 0);
+  let best: { block: string; line: TextLine; dy: number; dx: number } | null = null;
+  for (const text of index.pages.get(page) ?? []) {
+    const dx = away(x, text.x, text.width);
+    for (const line of text.lines) {
+      const dy = away(y, line.y, line.height);
+      if (!best || dy < best.dy || (dy === best.dy && dx < best.dx))
+        best = { block: text.id, line, dy, dx };
+    }
+  }
+  return best && { block: best.block, offset: nearestOnLine(best.line, x) };
 }
 
 /** The position one line up or down, keeping `goalX`; null at the first or last line. */

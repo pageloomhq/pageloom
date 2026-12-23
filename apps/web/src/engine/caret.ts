@@ -102,5 +102,24 @@ function measureLine(line: Line): LineGeometry {
   return { xs, spans, ...(alt.length > 0 && { alt }) };
 }
 
+/**
+ * The caret places of a block's last line, with one more for each space the text ends with. The engine
+ * leaves those spaces out, but a caret that stays put makes the space bar look broken. Runs of spaces are
+ * drawn as one, so they count as one here too. The caret stays between `left` and `right`.
+ */
+export function afterSpaces(
+  xs: readonly number[],
+  spaces: number,
+  width: number,
+  [left, right]: readonly [number, number],
+): number[] {
+  const at = xs.at(-1) ?? left;
+  const rtl = xs.length > 1 && at < (xs.at(-2) as number);
+  const x = rtl
+    ? Math.max(Math.min(left, at), at - width)
+    : Math.min(Math.max(right, at), at + width);
+  return [...xs, ...new Array<number>(spaces).fill(x)];
+}
+
 /** Caret x for each offset of a line. */
 export const caretStops = (line: Line): number[] => lineGeometry(line).xs;

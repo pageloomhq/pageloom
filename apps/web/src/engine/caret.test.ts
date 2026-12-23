@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { caretStops, lineGeometry } from './caret';
+import { afterSpaces, caretStops, lineGeometry } from './caret';
 
 const run = (text: string, xs: number[], clusters: number[], direction: 'ltr' | 'rtl' = 'ltr') =>
   ({
@@ -76,5 +76,21 @@ describe('caret stops', () => {
     expect(lineGeometry({ ...line, runs: [...line.runs] })).toBe(first);
     const moved = { ...line, runs: [run('abc', [5, 15, 25], [0, 1, 2])] };
     expect(lineGeometry(moved).xs.slice(0, 3)).toEqual([5, 15, 25]);
+  });
+});
+
+describe('after the spaces a text ends with', () => {
+  test('the caret stands one space on, however many there are', () => {
+    expect(afterSpaces([0, 5, 9], 1, 3, [0, 100])).toEqual([0, 5, 9, 12]);
+    expect(afterSpaces([0, 5, 9], 2, 3, [0, 100])).toEqual([0, 5, 9, 12, 12]);
+  });
+
+  test('it stays inside the box, and goes left in right-to-left text', () => {
+    expect(afterSpaces([0, 5, 99], 1, 3, [0, 100])).toEqual([0, 5, 99, 100]);
+    expect(afterSpaces([100, 95, 91], 1, 3, [0, 100])).toEqual([100, 95, 91, 88]);
+  });
+
+  test('a text of spaces only', () => {
+    expect(afterSpaces([20], 1, 3, [20, 100])).toEqual([20, 23]);
   });
 });

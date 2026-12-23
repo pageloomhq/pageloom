@@ -27,7 +27,7 @@ import { NOTO_FACES } from '@pageloom/print-fonts-noto';
 import type { FormulaMark } from '../editor/formula-model';
 import { rowKeys } from '../editor/formula-model';
 import { editView, TEXT_TYPES } from '../editor/text-view';
-import { lineGeometry } from './caret';
+import { afterSpaces, lineGeometry } from './caret';
 import { createLazyFonts } from './font-provider';
 import { BODY_FAMILY, PREVIEW_FONTS, STUDIO_FONTS } from './fonts';
 import { createLazyImages } from './image-provider';
@@ -415,9 +415,19 @@ function prefixes(laidOut: LaidOutDocument, lengths: ReadonlyMap<string, number>
   return out;
 }
 
+/** What the ends of the blocks' texts need: see `afterSpaces`. */
+interface TextEnds {
+  /** Without the spaces they end with. */
+  lengths: ReadonlyMap<string, number>;
+  trailing: ReadonlyMap<string, number>;
+  /** The width of a space in a font of the layout, in points. */
+  spaceWidth(fontId: string, size: number): number;
+}
+
 function boxesOf(
   roots: Box[],
   prefix: ReadonlyMap<string, number>,
+  { trailing, lengths, spaceWidth }: TextEnds,
 ): { boxes: PageBox[]; texts: PageText[] } {
   const boxes: PageBox[] = [];
   const texts: PageText[] = [];
@@ -458,15 +468,29 @@ function boxesOf(
               const at = (geometry.alt?.[i] ?? 0) - cut;
               if (at >= 0) alt.push(at, x + (geometry.alt?.[i + 1] ?? 0));
             }
+            const last = line.runs.at(-1);
+            const end = line.end - skip;
+            const spaces =
+              line === box.lines?.at(-1) && end === lengths.get(box.id)
+                ? (trailing.get(box.id) ?? 0)
+                : 0;
+            const drawn = geometry.xs.slice(cut).map((value) => x + value);
+            const xs =
+              spaces && last
+                ? afterSpaces(drawn, spaces, spaceWidth(last.fontId, last.size), [x, x + box.width])
+                : drawn;
+            // The spaces after the text have no characters drawn, so their spans are empty.
+            const after = xs.slice(drawn.length).flatMap((value) => [value, value]);
             return {
               y: y + line.y,
               height: line.height,
               baseline: line.baseline,
+              ...(last && { size: Math.max(...line.runs.map((run) => run.size)) }),
               start: line.start + cut - skip,
-              end: line.end - skip,
-              xs: geometry.xs.slice(cut).map((value) => x + value),
+              end: line.end - skip + xs.length - drawn.length,
+              xs,
               ...(geometry.spans && {
-                spans: geometry.spans.slice(cut * 2).map((value) => x + value),
+                spans: [...geometry.spans.slice(cut * 2).map((value) => x + value), ...after],
               }),
               ...(alt.length > 0 && { alt }),
             };
@@ -480,12 +504,8 @@ function boxesOf(
 }
 
 /** Each page's section: the section of the first top-level block on it, else the page before's. */
-function pagesOf(
-  template: unknown,
-  laidOut: LaidOutDocument,
-  lengths: ReadonlyMap<string, number>,
-): PageInfo[] {
-  const prefix = prefixes(laidOut, lengths);
+function pagesOf(template: unknown, laidOut: LaidOutDocument, ends: TextEnds): PageInfo[] {
+  const prefix = prefixes(laidOut, ends.lengths);
   const sections = (template as { sections?: { body?: { id?: string }[] }[] }).sections ?? [];
   const sectionOf = new Map<string, number>();
   sections.forEach((section, index) => {
@@ -506,7 +526,7 @@ function pagesOf(
       width: page.size.width,
       height: page.size.height,
       section,
-      ...boxesOf(roots, prefix),
+      ...boxesOf(roots, prefix, ends),
     };
   });
 }
@@ -519,7 +539,7 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   const started = performance.now();
   const view = request.edit
     ? editView(request.template as TemplateDocument, request.edit === 'running')
-    : { template: request.template, lengths: new Map<string, number>() };
+    : { template: request.template, lengths: new Map(), trailing: new Map() };
   const run = async () =>
     layoutDocument(view.template, request.data, {
       plugins: builtinPlugins,
@@ -543,7 +563,18 @@ async function layout(request: Extract<EngineRequest, { kind: 'layout' }>) {
   const images = await decodeImages(laidOut.images);
   if (request.id !== latest) return post({ kind: 'stale', id: request.id });
   current = { id: request.id, layout: laidOut, fonts: laidOut.fonts.map(loaded), images };
-  const pages = pagesOf(request.template, laidOut, view.lengths);
+  const { fonts } = current;
+  const pages = pagesOf(request.template, laidOut, {
+    lengths: view.lengths,
+    trailing: view.trailing,
+    spaceWidth: (fontId, size) => {
+      const font = fonts[laidOut.fonts.findIndex((each) => each.id === fontId)];
+      const glyph = font?.font.nominalGlyph(0x20);
+      return font && glyph !== undefined
+        ? (font.font.glyphHAdvance(glyph) * size) / font.unitsPerEm
+        : size / 4;
+    },
+  });
   const changed = changedPages(pages, sentPages);
   sentPages = pages;
   post({

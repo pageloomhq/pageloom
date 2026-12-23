@@ -451,6 +451,8 @@ try {
     // Click just inside the first paragraph: the caret goes before its first letter.
     const guide = await page.locator('[data-page="0"] [data-testid="margin-guide"]').boundingBox();
     if (!guide) throw new Error('no margin guide');
+    // The keys go to the text even when a button had the focus before.
+    await page.getByRole('radio', { name: 'Document' }).focus();
     await page.mouse.click(guide.x + 1, guide.y + 6);
     await page.getByTestId('caret').waitFor();
     await page.keyboard.type('Hello ');
@@ -521,6 +523,20 @@ try {
     console.log(`layout in worker, ms: ${stages[0]}`);
     console.log(`page drawn in worker, ms: ${stages[1]}`);
     console.log(`keystroke to the engine's page, ms: ${stages[2]}`);
+    // The caret moves with a space at the end of the text, and stays there once the page is drawn.
+    const caretX = async () => {
+      await page.waitForTimeout(300);
+      return (await page.getByTestId('caret').boundingBox())?.x ?? Number.NaN;
+    };
+    const beforeSpace = await caretX();
+    await page.keyboard.press('Space');
+    const afterSpace = await caretX();
+    if (!(afterSpace > beforeSpace + 2)) throw new Error(`space: ${beforeSpace} ${afterSpace}`);
+    // A click on the empty page below the text goes to the end of the text nearest to it.
+    await page.mouse.click(guide.x + 1, guide.y + 6);
+    await page.mouse.click(guide.x + 600, guide.y + 200);
+    const below = await caretX();
+    if (Math.abs(below - afterSpace) > 0.5) throw new Error(`below: ${below} ${afterSpace}`);
     await page.getByRole('link', { name: 'Back to the template' }).click();
   });
 

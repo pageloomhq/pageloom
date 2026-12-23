@@ -57,4 +57,14 @@ describe('text view', () => {
     expect(running.editable.has('foot')).toBe(true);
     expect(running.lengths.get('foot')).toBe('Page {{page}}'.length);
   });
+
+  test('spaces at the end are counted apart, and a text of spaces only keeps a line', () => {
+    const template = build.template([
+      build.section([build.paragraph('ab  ', { id: 'a' }), build.paragraph(' ', { id: 'b' })]),
+    ]);
+    const { lengths, trailing, template: view } = editView(template);
+    expect([lengths.get('a'), trailing.get('a')]).toEqual([2, 2]);
+    expect([lengths.get('b'), trailing.get('b')]).toEqual([0, 1]);
+    expect(view.sections[0]?.body[1]).toMatchObject({ runs: [{ r: 'text', text: '\u200b' }] });
+  });
 });
