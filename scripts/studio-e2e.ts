@@ -534,7 +534,7 @@ try {
     if (!(afterSpace > beforeSpace + 2)) throw new Error(`space: ${beforeSpace} ${afterSpace}`);
     // A click on the empty page below the text goes to the end of the text nearest to it.
     await page.mouse.click(guide.x + 1, guide.y + 6);
-    await page.mouse.click(guide.x + guide.width - 20, guide.y + 200);
+    await page.mouse.click(guide.x + 600, guide.y + 200);
     const below = await caretX();
     if (Math.abs(below - afterSpace) > 0.5) throw new Error(`below: ${below} ${afterSpace}`);
     await page.getByRole('link', { name: 'Back to the template' }).click();
