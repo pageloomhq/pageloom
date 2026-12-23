@@ -6,6 +6,7 @@ import { BODY_FAMILY, BUILTIN_FAMILIES, MONO_FAMILY } from '../engine/fonts';
 import type { CatalogFace } from '../engine/protocol';
 import { getEngine } from '../engine/shared';
 import { blobUrlOf, embedded, type FontFamilyInfo, fonts } from '../lib/api';
+import { listWorkspaceFaces } from './echo-font';
 
 export interface MenuFamily {
   family: string;
@@ -53,7 +54,10 @@ export function useFontFamilies(workspaceId: string) {
   });
   const data = query.data;
   useEffect(() => {
-    if (data) getEngine().setFonts(catalogOf(workspaceId, data.families));
+    if (!data) return;
+    const faces = catalogOf(workspaceId, data.families);
+    getEngine().setFonts(faces);
+    listWorkspaceFaces(faces);
   }, [data, workspaceId]);
   const own: MenuFamily[] = (data?.families ?? []).map((family) => {
     const face = previewFace(family);

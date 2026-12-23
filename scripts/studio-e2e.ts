@@ -4583,6 +4583,10 @@ Pageloom.mount(document.getElementById('editor'), { url: ${JSON.stringify(sessio
     if (!box) throw new Error('no mark box');
     await page.mouse.click(box.x + box.width / 2, box.y - 4);
     const bar = page.getByTestId('spell-bar');
+    // The bar does not move the page away from the pointer.
+    await bar.waitFor();
+    const still = await mark.first().boundingBox();
+    if (still?.y !== box.y) throw new Error(`the page moved: ${box.y} ${still?.y}`);
     await bar.getByRole('button', { name: 'The', exact: true }).click();
     await mark.first().waitFor({ state: 'detached' });
     await page.goto(origin);
