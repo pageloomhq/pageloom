@@ -170,7 +170,7 @@ function Cards({ workspaceId, list, busy, actions }: ListProps) {
               </span>
             )}
           </Link>
-          <div className="grid flex-1 content-start gap-2 border-t p-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-2 border-t p-3">
             <div className="flex items-start gap-1">
               <div className="min-w-0 flex-1">
                 <Link
