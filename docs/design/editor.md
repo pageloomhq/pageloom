@@ -17,6 +17,11 @@ elsewhere), the Document/Design switch and Publish. Undo, redo and zoom start th
 panel's tabs are a column of icons with names; the panel beside them can be hidden. The right panel's tabs show
 their icon, and the name of the one on show. Colours, radii and shadows are tokens (`packages/ui/src/tokens.css`).
 
+Tools show where and when they are useful: a bar beside the chosen block moves, copies and deletes it; a
+light outline shows what a click would choose; text tools rest while a block without text is chosen; rulers
+show in design mode, or from View. Pinch or Ctrl+scroll zooms at the pointer, other zooms keep the middle of
+the view, and a page too wide for the window opens fitted to it. A block added out of sight is scrolled to.
+
 | Tool | Does |
 |---|---|
 | Add | Text, table, image, formula, QR, barcode, shape, chart, signature, form field, key-value list, address, component |

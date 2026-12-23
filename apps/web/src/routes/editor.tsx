@@ -299,10 +299,10 @@ export function TemplateEditor({
       </p>
     );
   return (
-    <div className="flex h-dvh flex-col">
+    <div className="flex h-dvh flex-col bg-canvas">
       <Autosave workspaceId={workspaceId} templateId={templateId} />
       <TopBar name={detail.data.name} workspaceId={workspaceId} templateId={templateId} />
-      <div className="flex items-center border-b bg-panel px-4 py-1.5">
+      <div className="mx-2 mb-2 flex items-center rounded-lg border bg-surface px-2 py-1 shadow-sm">
         <HistoryTools />
         <FormatBar workspaceId={workspaceId} />
       </div>
@@ -317,10 +317,10 @@ export function TemplateEditor({
       )}
       <Announcer />
       <TextMirror />
-      <div className="grid min-h-0 flex-1 grid-cols-[auto_1fr_17rem]">
+      <div className="grid min-h-0 flex-1 grid-cols-[auto_1fr_17rem] pb-2">
         <LeftPanel />
         <main
-          className="relative flex min-h-0 min-w-0 flex-col"
+          className="relative mx-2 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg"
           data-region="Pages"
           aria-label={t('ed.editor.pages', 'Pages')}
         >

@@ -1945,5 +1945,18 @@
   "ed.leftPanel.partsOf": "أجزاء {heading}",
   "ed.leftPanel.hide": "إخفاء اللوحة",
   "ed.findBar.wordsInAll": "{count, plural, zero {لا كلمات} one {كلمة واحدة} two {كلمتان} few {# كلمات} many {# كلمة} other {# كلمة}}",
-  "ed.findBar.wordsSelected": "{count, plural, zero {لا كلمات محددة} one {كلمة واحدة محددة} two {كلمتان محددتان} few {# كلمات محددة} many {# كلمة محددة} other {# كلمة محددة}}"
+  "ed.findBar.wordsSelected": "{count, plural, zero {لا كلمات محددة} one {كلمة واحدة محددة} two {كلمتان محددتان} few {# كلمات محددة} many {# كلمة محددة} other {# كلمة محددة}}",
+  "ed.menu.fitWidth": "ملاءمة العرض",
+  "ed.menu.rulers": "المساطر",
+  "ed.blockBar.movedDown": "نُقل إلى أسفل",
+  "ed.blockBar.movedUp": "نُقل إلى أعلى",
+  "ed.blockBar.copied": "أُضيفت نسخة",
+  "ed.blockBar.bar": "{block}: إجراءات",
+  "ed.blockBar.moveUp": "نقل إلى أعلى",
+  "ed.blockBar.moveDown": "نقل إلى أسفل",
+  "ed.blockBar.duplicate": "تكرار",
+  "ed.blockBar.delete": "حذف",
+  "templates.openInEditor": "فتح {name} في المحرر",
+  "templates.showCards": "عرض كبطاقات",
+  "templates.showRows": "عرض كقائمة"
 }

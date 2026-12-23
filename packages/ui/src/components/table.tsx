@@ -8,7 +8,7 @@ export function Table({ className, ...props }: ComponentProps<'table'>) {
     <div
       ref={box}
       tabIndex={useScrollStop(box)}
-      className="w-full overflow-x-auto rounded-lg border bg-surface"
+      className="w-full overflow-x-auto rounded-lg border bg-surface shadow-sm"
     >
       <table className={cn('w-full caption-bottom text-base', className)} {...props} />
     </div>
@@ -16,7 +16,7 @@ export function Table({ className, ...props }: ComponentProps<'table'>) {
 }
 
 export function TableHeader({ className, ...props }: ComponentProps<'thead'>) {
-  return <thead className={cn('bg-surface-muted [&_tr]:border-b', className)} {...props} />;
+  return <thead className={cn('bg-panel [&_tr]:border-b', className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
@@ -24,14 +24,22 @@ export function TableBody({ className, ...props }: ComponentProps<'tbody'>) {
 }
 
 export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
-  return <tr className={cn('border-b hover:bg-surface-muted/60', className)} {...props} />;
+  return (
+    <tr
+      className={cn(
+        'border-b transition-colors duration-(--pl-duration-fast) hover:bg-panel',
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
     <th
       className={cn(
-        'h-9 px-3 text-start align-middle text-sm font-medium text-fg-muted',
+        'h-10 px-4 text-start align-middle text-sm font-medium text-fg-muted',
         className,
       )}
       {...props}
@@ -40,7 +48,7 @@ export function TableHead({ className, ...props }: ComponentProps<'th'>) {
 }
 
 export function TableCell({ className, ...props }: ComponentProps<'td'>) {
-  return <td className={cn('px-3 py-2 align-middle', className)} {...props} />;
+  return <td className={cn('px-4 py-2.5 align-middle', className)} {...props} />;
 }
 
 export function TableCaption({ className, ...props }: ComponentProps<'caption'>) {

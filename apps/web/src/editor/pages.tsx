@@ -2,6 +2,7 @@
 // "Never blocking"), with a light DOM layer for margin guides, design-mode frames and the selection.
 // React never draws the page itself: bitmaps from the worker go straight onto each page's canvas.
 import type { TemplateDocument } from '@pageloom/core';
+import { cn } from '@pageloom/ui';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Layout, StaleLayout } from '../engine/client';
 import type { PageInfo } from '../engine/protocol';
@@ -10,6 +11,7 @@ import { measureStage } from '../rum/rum';
 import './editor.css';
 import { t } from '../i18n';
 import { focusText } from './a11y';
+import { BlockBar, HoverFrame, setHover } from './block-bar';
 import { DesignMarkers } from './check-panel';
 import { componentView, enterComponent, useComponentEdit, withInstances } from './components';
 import { ComponentBar } from './components-panel';
@@ -48,6 +50,7 @@ import {
   setTextIndex,
   startWriting,
 } from './typing';
+import { fitWidth, useZoom } from './use-zoom';
 
 const NO_ITEMS: ReadonlySet<string> = new Set();
 
@@ -198,8 +201,8 @@ function Overlay({
           // would hide a caret at the start of a line.
           className={
             box.id === writing
-              ? 'absolute outline outline-1 outline-primary/30 outline-offset-4'
-              : 'absolute outline outline-2 outline-primary'
+              ? 'absolute rounded-[2px] outline outline-1 outline-primary/30 outline-offset-4'
+              : 'absolute rounded-[2px] outline outline-2 outline-offset-2 outline-primary'
           }
           data-selected={box.id}
           style={{ left: px(box.x), top: px(box.y), width: px(box.width), height: px(box.height) }}
@@ -227,6 +230,8 @@ export function Pages() {
   const scale = CSS_PX_PER_PT * zoom;
   const tree = useMemo(() => (template ? buildTree(template) : null), [template]);
   const running = useRunning((state) => state.running);
+  const showRulers = useEditor((state) => state.rulers ?? state.mode === 'design');
+  useZoom(scroller, scale);
   setRunningPages(layout?.pages ?? []);
   const inRunning = useMemo(() => (template ? runningBlocks(template) : new Map()), [template]);
   // The body and the headers and footers are edited apart: the other's text takes no caret.
@@ -361,7 +366,7 @@ export function Pages() {
   // Rulers follow the page under the middle of the view.
   const measure = useCallback(() => {
     const root = scroller.current;
-    if (!root || !layout || !template) return;
+    if (!root || !layout || !template || !showRulers) return;
     const view = root.getBoundingClientRect();
     const middle = view.top + view.height / 2;
     let chosen: HTMLElement | null = null;
@@ -382,7 +387,7 @@ export function Pages() {
     };
     // Only a real change renders again: this runs after every render.
     setRulers((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
-  }, [layout, template]);
+  }, [layout, template, showRulers]);
 
   useEffect(() => {
     const root = scroller.current;
@@ -408,17 +413,37 @@ export function Pages() {
 
   // A block picked in the outline or added by a panel is brought into view.
   const selection = useEditor((state) => state.selection);
+  const broughtIn = useRef<string | null>(null);
   useEffect(() => {
     const root = scroller.current;
-    if (!selection || !layout || !root) return;
+    if (!selection) broughtIn.current = null;
+    // Once for each selection: later changes elsewhere must not pull the view back.
+    if (!selection || broughtIn.current === selection || !layout || !root) return;
     const index = layout.pages.findIndex((page) => page.boxes.some((box) => box.id === selection));
+    const box = layout.pages[index]?.boxes.find((found) => found.id === selection);
     const element = root.querySelector<HTMLElement>(`[data-page="${index}"]`);
-    if (!element) return;
+    if (!box || !element) return;
+    broughtIn.current = selection;
     const view = root.getBoundingClientRect();
-    const rect = element.getBoundingClientRect();
-    if (rect.bottom < view.top || rect.top > view.bottom)
-      element.scrollIntoView({ block: 'nearest' });
-  }, [selection, layout]);
+    const top = element.getBoundingClientRect().top + box.y * scale;
+    const height = box.height * scale;
+    if (top + height > view.top && top < view.bottom) return;
+    root.scrollBy({
+      top: top - view.top - Math.max(GAP * 2, (view.height - height) / 2),
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+  }, [selection, layout, scale]);
+
+  // A page wider than the room for it opens fitted to that room, not cut off.
+  const fitted = useRef(false);
+  useEffect(() => {
+    const root = scroller.current;
+    const page = layout?.pages[0];
+    if (fitted.current || !root || !page) return;
+    fitted.current = true;
+    if (page.width * CSS_PX_PER_PT > root.clientWidth && useEditor.getState().zoom === 1)
+      fitWidth(true);
+  }, [layout]);
 
   /** The keyboard goes to the text, whatever button or panel had it. */
   const takeKeys = () => {
@@ -565,7 +590,24 @@ export function Pages() {
     select(hit);
   };
 
-  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+  /** Outlines what a click would choose; over text the pointer says so instead. */
+  const hoverAt = (event: React.PointerEvent<HTMLDivElement>, index: number) => {
+    const page = layout?.pages[index];
+    if (!page || !tree || running) return setHover(null);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const hit = hitBlock(
+      withInstances(page.boxes),
+      (event.clientX - rect.left) / scale,
+      (event.clientY - rect.top) / scale,
+      tree.places,
+      mode === 'design' ? pickable(tree) : undefined,
+    );
+    const object = hit && !tree.locked.has(hit) && !textIndex.byBlock.has(hit) ? hit : null;
+    setHover(object, index);
+    if (mode === 'document') event.currentTarget.style.cursor = object ? 'default' : 'text';
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>, index: number) => {
     if (designDrag.current) {
       const rect = event.currentTarget.getBoundingClientRect();
       dragTo(
@@ -576,7 +618,10 @@ export function Pages() {
       );
       return;
     }
-    if (!dragging.current) return;
+    if (!dragging.current) {
+      if (event.buttons === 0) hoverAt(event, index);
+      return;
+    }
     const point = pointIn(event.clientX, event.clientY);
     if (point) placeAt(point.page, point.x, point.y, true, true);
   };
@@ -592,22 +637,40 @@ export function Pages() {
   };
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[20px_1fr] grid-rows-[20px_1fr] bg-canvas">
-      <div className="border-r border-b bg-surface-muted" />
-      <div className="overflow-hidden border-b">
-        <Ruler frame={rulers?.x ?? null} unit={unit} scale={scale} />
-      </div>
-      <div className="overflow-hidden border-r">
-        <Ruler vertical frame={rulers?.y ?? null} unit={unit} scale={scale} />
-      </div>
+    <div
+      className={cn(
+        'grid min-h-0 flex-1 bg-canvas',
+        showRulers && 'grid-cols-[20px_1fr] grid-rows-[20px_1fr]',
+      )}
+    >
+      {showRulers && (
+        <>
+          <div className="border-r border-b" />
+          <div className="overflow-hidden border-b">
+            <Ruler frame={rulers?.x ?? null} unit={unit} scale={scale} />
+          </div>
+          <div className="overflow-hidden border-r">
+            <Ruler vertical frame={rulers?.y ?? null} unit={unit} scale={scale} />
+          </div>
+        </>
+      )}
       <section
         ref={scroller}
-        className="relative min-h-0 overflow-auto"
+        // The chosen block has a frame of its own, so the area around it needs none.
+        className={cn(
+          'relative min-h-0 overflow-auto outline-ring -outline-offset-2',
+          selection && 'outline-none',
+        )}
         data-testid="page-area"
         // With no caret the text input takes no Tab stop: the pages themselves take it, so they can
         // be scrolled by keyboard (axe scrollable-region-focusable).
         tabIndex={hasCaret ? -1 : 0}
         aria-label={t('ed.pages.pages', 'Pages')}
+        onKeyDown={(event) => {
+          // Space scrolls a page area; with a block chosen the jump only looks like a fault.
+          if (event.key === ' ' && selection && event.target === event.currentTarget)
+            event.preventDefault();
+        }}
         onPointerDown={(event) => {
           if (event.target === event.currentTarget) {
             useEditor.getState().setText(null);
@@ -631,6 +694,7 @@ export function Pages() {
         )}
         <ComponentBar />
         <TextInput scroller={scroller} scale={scale} area={area} />
+        {layout && <BlockBar pages={layout.pages} scale={scale} scroller={scroller} />}
         {layout && template && (
           <div className="flex w-max min-w-full flex-col items-center p-6" style={{ gap: GAP }}>
             {layout.pages.map((page, index) => (
@@ -646,7 +710,8 @@ export function Pages() {
                 })}
                 className="relative shrink-0 bg-white shadow-page"
                 onPointerDown={(event) => onPointerDown(event, index)}
-                onPointerMove={onPointerMove}
+                onPointerMove={(event) => onPointerMove(event, index)}
+                onPointerLeave={() => setHover(null)}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
                 style={{
@@ -675,6 +740,7 @@ export function Pages() {
                       <RunningFrame page={page} index={index} running={running} scale={scale} />
                     )}
                     <div className="pointer-events-none absolute inset-0">
+                      <HoverFrame page={page} index={index} scale={scale} />
                       <FindHighlights page={index} scale={scale} index={textIndex} />
                       <SpellMarks page={index} scale={scale} index={textIndex} />
                       <TextOverlay page={index} scale={scale} index={textIndex} />

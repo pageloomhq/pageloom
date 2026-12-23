@@ -3,15 +3,15 @@ import type { ComponentProps } from 'react';
 import { cn } from '../lib/cn';
 
 export const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
+  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
   {
     variants: {
       variant: {
         neutral: 'bg-secondary text-secondary-fg',
         primary: 'bg-primary text-primary-fg',
-        success: 'bg-success text-success-fg',
-        warning: 'bg-warning text-warning-fg',
-        danger: 'bg-danger text-danger-fg',
+        success: 'bg-success/10 text-success',
+        warning: 'bg-warning/25 text-fg',
+        danger: 'bg-danger/10 text-danger',
         outline: 'border text-fg',
       },
     },

@@ -116,6 +116,7 @@ import { InsertPicture } from './images';
 import { openLinkEditor, openRubyEditor } from './popups';
 import { useEditor } from './store';
 import { TableMenu } from './table-menu';
+import { blockById } from './template-index';
 
 /** Puts the focus back in the page's text, after the size box. */
 const backToText = () =>
@@ -640,7 +641,7 @@ const MarkTools = memo(function MarkTools({
         <Strikethrough />
       </Tool>
       <Tool
-        className="max-[1439px]:hidden"
+        className="max-[1679px]:hidden"
         label={t('ed.formatBar.superscript', 'Superscript')}
         pressed={marks.script === 'super'}
         onPress={() => toggleScript('super')}
@@ -649,7 +650,7 @@ const MarkTools = memo(function MarkTools({
         <Superscript />
       </Tool>
       <Tool
-        className="max-[1439px]:hidden"
+        className="max-[1679px]:hidden"
         label={t('ed.formatBar.subscript', 'Subscript')}
         pressed={marks.script === 'sub'}
         onPress={() => toggleScript('sub')}
@@ -709,7 +710,7 @@ const BlockTools = memo(function BlockTools({
       ))}
       <SpacingMenu paragraph={paragraph} disabled={disabled} />
       <Tool
-        className="max-[1439px]:hidden"
+        className="max-[1679px]:hidden"
         label={t('ed.formatBar.dropCap', 'Drop cap')}
         pressed={paragraph.dropCap !== undefined}
         onPress={() =>
@@ -760,7 +761,7 @@ const BlockTools = memo(function BlockTools({
         <Link2 />
       </Tool>
       <Tool
-        className="max-[1439px]:hidden"
+        className="max-[1679px]:hidden"
         label={t('ed.formatBar.ruby', 'Ruby (reading above the text)')}
         onPress={openRubyEditor}
         disabled={!inText}
@@ -781,13 +782,29 @@ const BlockTools = memo(function BlockTools({
   );
 }, sameValue);
 
+/** Blocks the text tools do nothing for. */
+const NO_TEXT: ReadonlySet<string> = new Set([
+  'image',
+  'chart',
+  'qr',
+  'barcode',
+  'shape',
+  'horizontalRule',
+  'pageBreak',
+  'sectionBreak',
+  'formula',
+  'signature',
+]);
+
 /** The rarer tools leave a narrow bar; the Format menu always has them. */
 export function FormatBar({ workspaceId }: { workspaceId: string }) {
   const template = useFormatState();
   const fontProblem = useEditor((state) => state.fontProblem);
   if (!template) return null;
   const { text, selection } = useEditor.getState();
-  const disabled = !text && !selection;
+  // A picture or a chart has no text for these tools.
+  const chosen = selection ? blockById(template, selection)?.t : undefined;
+  const disabled = !text && (chosen === undefined || NO_TEXT.has(chosen));
   const marks = currentMarks(template);
   const paragraph = currentParagraph(template);
   const list = currentList(template);

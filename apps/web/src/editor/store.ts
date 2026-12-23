@@ -75,6 +75,8 @@ export interface EditorState {
   mode: Mode;
   zoom: number;
   unit: Unit;
+  /** Whether the rulers show; null follows the mode: only while designing. */
+  rulers: boolean | null;
   selection: string | null;
   /** More canvas items selected with the selected one (design mode, Shift+click or a marquee). */
   also: string[];
@@ -125,6 +127,7 @@ export interface EditorState {
   zoomIn(): void;
   zoomOut(): void;
   setUnit(unit: Unit): void;
+  setRulers(on: boolean): void;
   select(id: string | null): void;
   /** Selects several canvas items: the first is the selected block, the rest `also`. */
   selectMany(ids: readonly string[]): void;
@@ -197,6 +200,7 @@ export const useEditor = create<EditorState>()(
     mode: 'document',
     zoom: 1,
     unit: 'mm',
+    rulers: null,
     selection: null,
     also: [],
     dataSet: null,
@@ -361,6 +365,10 @@ export const useEditor = create<EditorState>()(
     setUnit: (unit) =>
       set((state) => {
         state.unit = unit;
+      }),
+    setRulers: (on) =>
+      set((state) => {
+        state.rulers = on;
       }),
     select: (id) =>
       set((state) => {
