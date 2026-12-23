@@ -149,7 +149,15 @@ export function SpellBar() {
     <div
       role="toolbar"
       aria-label={t('ed.spell.suggestionsFor', 'Spelling of “{word}”', { word: word.word })}
-      className="flex flex-wrap items-center gap-1 border-b bg-surface px-3 py-1 text-sm"
+      // Over the pages, not above them: taking room there would move the text away from under the
+      // pointer that just clicked it. At the end of the view the caret is not in, so as not to cover it.
+      ref={(bar) => {
+        const caret = document.querySelector('[data-editor-input]')?.getBoundingClientRect();
+        const view = bar?.parentElement?.getBoundingClientRect();
+        if (!bar || !caret || !view) return;
+        bar.dataset.at = caret.top > view.top + view.height / 2 ? 'top' : 'bottom';
+      }}
+      className="absolute inset-x-0 z-10 mx-auto flex w-fit max-w-[calc(100%-14rem)] flex-wrap items-center gap-1 rounded-lg border bg-surface px-3 py-1 text-sm shadow-md data-[at=top]:top-8 data-[at=bottom]:bottom-3"
       data-testid="spell-bar"
     >
       <span className="text-fg-muted">
@@ -163,7 +171,6 @@ export function SpellBar() {
           {suggestion}
         </Button>
       ))}
-      <span className="flex-1" />
       <Button size="sm" variant="ghost" onClick={() => useSpell.getState().add(word.word)}>
         {t('ed.spell.addToDictionary', 'Add to dictionary')}
       </Button>

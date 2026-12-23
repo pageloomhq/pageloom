@@ -14,6 +14,7 @@ import {
 import { t } from '../i18n';
 import { describeBlock } from './a11y';
 import { pastePlainNext, readClipboard, writeClipboard } from './clipboard';
+import { echoLook } from './echo-font';
 import { formatShortcut } from './format';
 import { openLinkEditor, popupKey } from './popups';
 import { leaveRunning, useRunning } from './running';
@@ -30,6 +31,7 @@ import {
   erase,
   getComposition,
   getEcho,
+  modelOf,
   move,
   ordered,
   runsOf,
@@ -66,7 +68,8 @@ function Caret({ style, faint = false }: { style: CSSProperties; faint?: boolean
 /** Typed text not yet on the engine's page, drawn at the caret (spec section 2, optimistic echo). */
 function EchoText({ page, scale, index }: { page: number; scale: number; index: TextIndex }) {
   const echo = useSyncExternalStore(subscribeEcho, getEcho);
-  if (!echo) return null;
+  const template = useEditor((state) => state.template);
+  if (!echo || !template) return null;
   const box = caretBox(index, echo.block, echo.display);
   if (!box || box.page !== page) return null;
   return (
@@ -79,7 +82,11 @@ function EchoText({ page, scale, index }: { page: number; scale: number; index: 
         height: box.height * scale,
         lineHeight: `${box.height * scale}px`,
         fontSize: (box.height / TEXT_HEIGHT) * scale,
-        fontFamily: '"Noto Sans", system-ui, sans-serif',
+        ...echoLook(
+          template,
+          modelOf(template, echo.block, echo.display + echo.text.length),
+          scale,
+        ),
       }}
     >
       {echo.text}
@@ -100,7 +107,8 @@ function CompositionText({
   index: TextIndex;
 }) {
   const composing = useSyncExternalStore(subscribeComposition, getComposition);
-  if (!composing?.text) return null;
+  const template = useEditor((state) => state.template);
+  if (!composing?.text || !template) return null;
   const box = caretBox(index, composing.block, composing.display);
   if (!box || box.page !== page) return null;
   return (
@@ -113,7 +121,7 @@ function CompositionText({
         height: box.height * scale,
         lineHeight: `${box.height * scale}px`,
         fontSize: (box.height / TEXT_HEIGHT) * scale,
-        fontFamily: '"Noto Sans", system-ui, sans-serif',
+        ...echoLook(template, modelOf(template, composing.block, composing.display), scale),
       }}
     >
       {composing.text}
