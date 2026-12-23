@@ -41,7 +41,15 @@ import { blockById } from './template-index';
 import { buildIndex } from './text-index';
 import { TextInput, TextOverlay } from './text-input';
 import { buildTree } from './tree';
-import { type Asked, askedNow, pageArrived, placeAt, selectUnit, setTextIndex } from './typing';
+import {
+  type Asked,
+  askedNow,
+  pageArrived,
+  placeAt,
+  selectUnit,
+  setTextIndex,
+  startWriting,
+} from './typing';
 import { fitWidth, useZoom } from './use-zoom';
 
 const NO_ITEMS: ReadonlySet<string> = new Set();
@@ -157,6 +165,7 @@ function Overlay({
   const mode = useEditor((state) => state.mode);
   const selection = useEditor((state) => state.selection);
   const also = useEditor((state) => state.also);
+  const writing = useEditor((state) => state.text?.focus.block);
   // A picture in the flow shows its own frame with handles instead.
   const selected = withInstances(page.boxes).filter(
     (box) =>
@@ -188,7 +197,13 @@ function Overlay({
       {selected.map((box) => (
         <div
           key={`s-${box.x}-${box.y}`}
-          className="absolute rounded-[2px] outline outline-2 outline-offset-2 outline-primary"
+          // Around the text being typed in, a faint frame off to the side: one on the text's own edge
+          // would hide a caret at the start of a line.
+          className={
+            box.id === writing
+              ? 'absolute rounded-[2px] outline outline-1 outline-primary/30 outline-offset-4'
+              : 'absolute rounded-[2px] outline outline-2 outline-offset-2 outline-primary'
+          }
           data-selected={box.id}
           style={{ left: px(box.x), top: px(box.y), width: px(box.width), height: px(box.height) }}
         />
@@ -430,6 +445,15 @@ export function Pages() {
       fitWidth(true);
   }, [layout]);
 
+  /** The keyboard goes to the text, whatever button or panel had it. */
+  const takeKeys = () => {
+    const input = area.current;
+    if (!input) return;
+    // Hidden until React draws the caret just placed, and a hidden field takes no focus.
+    input.style.display = '';
+    input.focus({ preventScroll: true });
+  };
+
   const pointIn = (clientX: number, clientY: number) => {
     const element = document
       .elementsFromPoint(clientX, clientY)
@@ -474,7 +498,7 @@ export function Pages() {
       }
       if (placeAt(index, x, y, event.shiftKey && count === 1)) {
         event.preventDefault();
-        area.current?.focus({ preventScroll: true });
+        takeKeys();
         if (count === 2) selectUnit('word');
         else if (count >= 3) selectUnit('block');
         else {
@@ -494,7 +518,7 @@ export function Pages() {
     const editing = mode === 'document' || count >= 2;
     if (editing && placeAt(index, x, y, event.shiftKey && count === 1)) {
       event.preventDefault();
-      area.current?.focus({ preventScroll: true });
+      takeKeys();
       if (count === 2) {
         if (!openObjectAt(x)) selectUnit('word');
       } else if (count >= 3) selectUnit('block');
@@ -504,7 +528,6 @@ export function Pages() {
       }
       return;
     }
-    useEditor.getState().setText(null);
     const items = pickable(tree);
     const hit = hitBlock(
       withInstances(page.boxes),
@@ -513,6 +536,19 @@ export function Pages() {
       tree.places,
       mode === 'design' ? items : undefined,
     );
+    // Beside or below the text, a click goes to the text nearest to it; on a blank page, writing starts.
+    if (
+      mode === 'document' &&
+      !hit &&
+      (placeAt(index, x, y, event.shiftKey && count === 1, true) || startWriting(page.section))
+    ) {
+      event.preventDefault();
+      takeKeys();
+      dragging.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    useEditor.getState().setText(null);
     if (mode === 'design' && hit && tree.locked.has(hit)) {
       // A locked item is chosen from the outline, never on the page.
       select(null);
@@ -587,7 +623,7 @@ export function Pages() {
       return;
     }
     const point = pointIn(event.clientX, event.clientY);
-    if (point) placeAt(point.page, point.x, point.y, true);
+    if (point) placeAt(point.page, point.x, point.y, true, true);
   };
 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {

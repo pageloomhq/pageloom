@@ -5,6 +5,7 @@ import {
   buildIndex,
   caretBox,
   hitText,
+  nearestText,
   readsRightToLeft,
   selectionRects,
   verticalMove,
@@ -52,6 +53,25 @@ describe('text index', () => {
     expect(index.lines).toHaveLength(3);
     expect(caretBox(index, 'a', 10)).toEqual({ page: 0, x: 100, y: 60, height: 10 });
     expect(caretBox(index, 'a', 14)).toEqual({ page: 0, x: 120, y: 60, height: 10 });
+  });
+
+  test('a point on no text goes to the nearest', () => {
+    // Below the last line, beside a line, and between the blocks.
+    expect(nearestText(index, 0, 300, 700)).toEqual({ block: 'b', offset: 3 });
+    expect(nearestText(index, 0, 20, 65)).toEqual({ block: 'a', offset: 10 });
+    expect(nearestText(index, 0, 112, 78)).toEqual({ block: 'b', offset: 2 });
+    expect(nearestText(index, 1, 100, 60)).toBeNull();
+  });
+
+  test('line spacing makes no taller caret', () => {
+    const spaced = { ...line(50, 0, 3), height: 40, baseline: 24, size: 10 };
+    const page = {
+      ...layout.pages[0],
+      texts: [{ id: 'a', x: 100, y: 50, width: 400, height: 40, lines: [spaced] }],
+    };
+    const box = caretBox(buildIndex({ ...layout, pages: [page] } as Layout), 'a', 1);
+    expect(box?.y).toBeCloseTo(63.31);
+    expect(box?.height).toBeCloseTo(13.62);
   });
 
   test('hits text by point and moves between lines keeping x', () => {

@@ -3,7 +3,14 @@
 // block being edited with the same selection, so input methods, autocorrect, copy and screen readers see
 // real text; every change it asks for becomes a command and the textarea is written back from the model.
 
-import { type RefObject, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import {
+  type CSSProperties,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { t } from '../i18n';
 import { describeBlock } from './a11y';
 import { pastePlainNext, readClipboard, writeClipboard } from './clipboard';
@@ -35,13 +42,33 @@ import {
   typeText,
 } from './typing';
 
+/** The height of a caret for a type size of 1: Noto Sans' own line. */
+const TEXT_HEIGHT = 1.362;
+
+/**
+ * The caret. Give it a `key` that changes as it moves: a new element starts its blink over, so that it is
+ * never away while the person types or moves it. It inverts what is under it, so it shows on any page
+ * colour and in every theme.
+ */
+function Caret({ style, faint = false }: { style: CSSProperties; faint?: boolean }) {
+  // A whole number of device pixels, or it would be thicker in some places than in others.
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round((faint ? 1 : 1.5) * ratio)) / ratio;
+  return (
+    <div
+      data-testid={faint ? 'caret-alt' : 'caret'}
+      className={`pl-caret absolute mix-blend-difference ${faint ? 'bg-white/50' : 'bg-white'}`}
+      style={{ ...style, width, marginLeft: -width / 2 }}
+    />
+  );
+}
+
 /** Typed text not yet on the engine's page, drawn at the caret (spec section 2, optimistic echo). */
 function EchoText({ page, scale, index }: { page: number; scale: number; index: TextIndex }) {
   const echo = useSyncExternalStore(subscribeEcho, getEcho);
   if (!echo) return null;
   const box = caretBox(index, echo.block, echo.display);
   if (!box || box.page !== page) return null;
-  const size = (box.height / 1.25) * scale;
   return (
     <span
       data-testid="echo"
@@ -51,11 +78,13 @@ function EchoText({ page, scale, index }: { page: number; scale: number; index: 
         top: box.y * scale,
         height: box.height * scale,
         lineHeight: `${box.height * scale}px`,
-        fontSize: size,
+        fontSize: (box.height / TEXT_HEIGHT) * scale,
         fontFamily: '"Noto Sans", system-ui, sans-serif',
       }}
     >
       {echo.text}
+      {/* The caret stands after what was typed, not where the page still ends. */}
+      <Caret key={echo.text.length} style={{ left: '100%', top: 0, height: '100%' }} />
     </span>
   );
 }
@@ -83,7 +112,7 @@ function CompositionText({
         top: box.y * scale,
         height: box.height * scale,
         lineHeight: `${box.height * scale}px`,
-        fontSize: (box.height / 1.25) * scale,
+        fontSize: (box.height / TEXT_HEIGHT) * scale,
         fontFamily: '"Noto Sans", system-ui, sans-serif',
       }}
     >
@@ -105,6 +134,7 @@ export function TextOverlay({
   const text = useEditor((state) => state.text);
   const template = useEditor((state) => state.template);
   const composing = useSyncExternalStore(subscribeComposition, getComposition);
+  const echo = useSyncExternalStore(subscribeEcho, getEcho);
   if (!text || !template) return null;
   const px = (points: number) => points * scale;
   if (collapsed(text)) {
@@ -116,23 +146,24 @@ export function TextOverlay({
       found && chosen !== undefined && Math.abs(chosen - found.x) > 0.5
         ? { ...found, x: chosen, alt: found.x }
         : found;
-    const shown = box && box.page === page && !composing?.text;
+    // Text typed but not on the page yet carries the caret at its end.
+    const echoed = echo?.block === text.focus.block && echo.display + echo.text.length === display;
+    const shown = box && box.page === page && !composing?.text && !echoed;
     return (
       <>
         <EchoText page={page} scale={scale} index={index} />
         <CompositionText page={page} scale={scale} index={index} />
         {shown && (
-          <div
-            data-testid="caret"
-            className="pl-caret absolute w-[1.5px] bg-fg"
+          <Caret
+            key={`${text.focus.block}:${text.focus.offset}`}
             style={{ left: px(box.x), top: px(box.y), height: px(box.height) }}
           />
         )}
         {/* Where the text changes direction the caret has a second place, drawn fainter. */}
         {shown && box.alt !== undefined && (
-          <div
-            data-testid="caret-alt"
-            className="pl-caret absolute w-px bg-fg/50"
+          <Caret
+            key={`alt:${text.focus.block}:${text.focus.offset}`}
+            faint
             style={{ left: px(box.alt), top: px(box.y), height: px(box.height) }}
           />
         )}

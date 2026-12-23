@@ -109,6 +109,9 @@ const asChip = (label: string, marks: Marks | undefined): Run => ({
   marks: { ...marks, highlight: marks?.highlight ?? FIELD_HIGHLIGHT },
 });
 
+/** How many spaces the text ends with: the engine sets none of them, but the caret stands after them. */
+export const trailingSpaces = (text: string) => text.length - text.replace(/ +$/, '').length;
+
 /** Block types whose text the editor edits. */
 export const TEXT_TYPES = new Set(['paragraph', 'heading']);
 
@@ -123,11 +126,14 @@ export function editView(
 ): {
   template: TemplateDocument;
   editable: Set<string>;
-  /** The length of each editable block's shown text. */
+  /** The length of each editable block's shown text, without the spaces it ends with. */
   lengths: Map<string, number>;
+  /** The spaces each editable block's text ends with, where it ends with any. */
+  trailing: Map<string, number>;
 } {
   const editable = new Set<string>();
   const lengths = new Map<string, number>();
+  const trailing = new Map<string, number>();
   const visit = (value: unknown, inRepeat: boolean): unknown => {
     if (Array.isArray(value)) return value.map((item) => visit(item, inRepeat));
     if (!value || typeof value !== 'object') return value;
@@ -141,10 +147,13 @@ export function editView(
         const hasAtoms = runs.some((run) => pageAtomLabel(run) !== null);
         if (segs && (running || !hasAtoms)) {
           editable.add(block.id);
-          lengths.set(block.id, displayLength(segs));
-          // An empty paragraph takes no room in output; here it keeps one line so the caret has a
+          const spaces = trailingSpaces(shownText(runs));
+          const length = displayLength(segs) - spaces;
+          lengths.set(block.id, length);
+          if (spaces > 0) trailing.set(block.id, spaces);
+          // An empty paragraph, or one of spaces only, takes no room in output; here it keeps one line so the caret has a
           // place (a zero-width space, after the shown text, so offsets are unchanged).
-          if (displayLength(segs) === 0) {
+          if (length === 0) {
             const first = runs[0];
             const marks = first?.r === 'text' ? first.marks : undefined;
             return { ...block, runs: [{ r: 'text', text: '\u200b', ...(marks && { marks }) }] };
@@ -175,5 +184,6 @@ export function editView(
     },
     editable,
     lengths,
+    trailing,
   };
 }

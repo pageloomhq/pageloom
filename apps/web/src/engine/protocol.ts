@@ -85,6 +85,8 @@ export interface TextLine {
   y: number;
   height: number;
   baseline: number;
+  /** The largest type size on the line: how tall the caret is, whatever the line spacing. */
+  size?: number;
   /** Display offsets of the line within its block's shown text. */
   start: number;
   end: number;
