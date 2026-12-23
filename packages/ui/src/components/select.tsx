@@ -8,7 +8,7 @@ export function NativeSelect({ className, children, ...props }: ComponentProps<'
     <div className={cn('relative', className)}>
       <select
         data-slot="select"
-        className="h-8 w-full appearance-none rounded-md border bg-surface pe-8 ps-2.5 text-base disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger"
+        className="h-8 w-full appearance-none rounded-md border bg-surface pe-8 ps-2.5 text-base transition-[border-color] duration-(--pl-duration-fast) hover:border-fg-muted/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger"
         {...props}
       >
         {children}

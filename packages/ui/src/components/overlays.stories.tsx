@@ -51,7 +51,7 @@ export const ConfirmDialog: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Delete template' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete “Invoice”?' });
-    await expect(dialog).toBeVisible();
+    await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   },
@@ -108,7 +108,8 @@ export const Menus: Story = {
   ),
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('menuitem', { name: 'Edit' }));
-    await expect(await screen.findByRole('menuitem', { name: 'Undo' })).toBeVisible();
+    const undo = await screen.findByRole('menuitem', { name: 'Undo' });
+    await waitFor(() => expect(undo).toBeVisible());
     await userEvent.keyboard('{ArrowRight}');
     await expect(await screen.findByRole('menuitemcheckbox', { name: 'Document' })).toHaveAttribute(
       'aria-checked',

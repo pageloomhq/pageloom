@@ -1,6 +1,5 @@
 import {
   Alert,
-  Badge,
   Button,
   Dialog,
   DialogContent,
@@ -10,22 +9,17 @@ import {
   DialogTitle,
   Input,
   Label,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from '@pageloom/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { FileUp, Folder, FolderOpen, Pencil, Plus, Search } from 'lucide-react';
+import { FileUp, Folder, FolderOpen, LayoutGrid, Pencil, Plus, Rows3, Search } from 'lucide-react';
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
 import { ApiError, type TemplateSummary, templates } from '../lib/api';
-import { folderTree, parseTags, timeAgo } from '../lib/format';
+import { folderTree, parseTags } from '../lib/format';
 
 const StarterGallery = lazy(() => import('./starter-gallery'));
+const TemplateList = lazy(() => import('./template-list'));
 const Onboarding = lazy(() => import('./onboarding'));
 
 /** Name, folder and tags of a new template or one being changed. */
@@ -255,6 +249,28 @@ export function EditTemplateDialog({
   );
 }
 
+/** How this browser shows the list: cards unless rows were chosen. */
+const VIEW_KEY = 'pageloom.templates';
+
+function useView() {
+  const [rows, setRows] = useState(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === 'rows';
+    } catch {
+      return false;
+    }
+  });
+  const toggle = () => {
+    try {
+      localStorage.setItem(VIEW_KEY, rows ? 'cards' : 'rows');
+    } catch {
+      // Chosen again next time.
+    }
+    setRows(!rows);
+  };
+  return { rows, toggle };
+}
+
 type Filters = { q?: string; folder?: string; tag?: string };
 
 /** The filters without empty ones, so the address stays short. */
@@ -267,37 +283,11 @@ function clean(filters: Record<string, string | undefined>): Filters {
   return out;
 }
 
-function environmentBadges(template: TemplateSummary) {
-  const { staging, production } = template.environments;
-  return (
-    <span className="flex flex-wrap gap-1">
-      {production !== null && (
-        <Badge variant="success">
-          {t('templates.productionV', 'production v{production}', { production })}
-        </Badge>
-      )}
-      {staging !== null && (
-        <Badge variant="outline">
-          {t('templates.stagingV', 'staging v{staging}', { staging })}
-        </Badge>
-      )}
-      {production === null && staging === null && (
-        <Badge>
-          {template.latestVersion === null
-            ? t('templates.draftOnly', 'Draft only')
-            : t('templates.notDeployed', 'v{version} not deployed', {
-                version: template.latestVersion,
-              })}
-        </Badge>
-      )}
-    </span>
-  );
-}
-
 export function TemplatesPage() {
   const { workspaceId } = useParams({ from: '/w/$workspaceId' });
   const search = useSearch({ from: '/w/$workspaceId/templates' });
   const navigate = useNavigate({ from: '/w/$workspaceId/templates' });
+  const { rows, toggle } = useView();
   const [text, setText] = useState(search.q ?? '');
   // Search as the person types, a moment after they stop.
   useEffect(() => {
@@ -326,7 +316,7 @@ export function TemplatesPage() {
     <div className="grid h-full grid-cols-[13rem_1fr]">
       <aside
         aria-label={t('templates.foldersAndTags', 'Folders and tags')}
-        className="border-e p-3"
+        className="border-e bg-surface p-3"
       >
         <h2 className="mb-1 px-2 text-xs font-semibold text-fg-muted uppercase">
           {t('templates.folders', 'Folders')}
@@ -336,7 +326,7 @@ export function TemplatesPage() {
             <button
               type="button"
               aria-current={search.folder === undefined ? 'true' : undefined}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-start hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start transition-colors duration-(--pl-duration-fast) hover:bg-surface-muted aria-[current]:bg-primary/10 aria-[current]:font-medium aria-[current]:text-primary"
               onClick={() => pick({ folder: undefined })}
             >
               <FolderOpen className="size-4" aria-hidden />{' '}
@@ -350,8 +340,8 @@ export function TemplatesPage() {
                 <button
                   type="button"
                   aria-current={search.folder === folder ? 'true' : undefined}
-                  className="flex w-full items-center gap-2 truncate rounded-md py-1 pe-2 text-start hover:bg-surface-muted aria-[current]:bg-surface-muted aria-[current]:font-medium"
-                  style={{ paddingLeft: `${0.5 + depth}rem` }}
+                  className="flex w-full items-center gap-2 truncate rounded-md py-1.5 pe-2 text-start transition-colors duration-(--pl-duration-fast) hover:bg-surface-muted aria-[current]:bg-primary/10 aria-[current]:font-medium aria-[current]:text-primary"
+                  style={{ paddingInlineStart: `${0.5 + depth}rem` }}
                   onClick={() => pick({ folder })}
                 >
                   <Folder className="size-4 shrink-0" aria-hidden />
@@ -372,7 +362,7 @@ export function TemplatesPage() {
                   key={tag}
                   type="button"
                   aria-pressed={search.tag === tag}
-                  className="rounded-sm border px-1.5 py-0.5 text-xs hover:bg-surface-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg"
+                  className="rounded-full border px-2 py-0.5 text-xs transition-colors duration-(--pl-duration-fast) hover:bg-surface-muted aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-fg"
                   onClick={() => pick({ tag: search.tag === tag ? undefined : tag })}
                 >
                   {tag}
@@ -403,6 +393,23 @@ export function TemplatesPage() {
               onChange={(event) => setText(event.target.value)}
             />
           </div>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={
+              rows
+                ? t('templates.showCards', 'Show as cards')
+                : t('templates.showRows', 'Show as a list')
+            }
+            title={
+              rows
+                ? t('templates.showCards', 'Show as cards')
+                : t('templates.showRows', 'Show as a list')
+            }
+            onClick={toggle}
+          >
+            {rows ? <LayoutGrid /> : <Rows3 />}
+          </Button>
           <Button asChild variant="outline">
             <Link to="/w/$workspaceId/templates/import" params={{ workspaceId }}>
               <FileUp /> {t('templates.import', 'Import')}
@@ -428,55 +435,17 @@ export function TemplatesPage() {
               : t('templates.noTemplatesYetCreate', 'No templates yet. Create the first one.')}
           </div>
         ) : (
-          <Table aria-busy={filtered.isFetching}>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('templates.name', 'Name')}</TableHead>
-                <TableHead>{t('templates.folder', 'Folder')}</TableHead>
-                <TableHead>{t('templates.tags', 'Tags')}</TableHead>
-                <TableHead>{t('templates.serving', 'Serving')}</TableHead>
-                <TableHead>{t('templates.changed', 'Changed')}</TableHead>
-                <TableHead>
-                  <span className="sr-only">{t('templates.actions', 'Actions')}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(filtered.data ?? []).map((template) => (
-                <TableRow key={template.id}>
-                  <TableCell>
-                    <Link
-                      to="/w/$workspaceId/templates/$templateId"
-                      params={{ workspaceId, templateId: template.id }}
-                      className="font-medium hover:underline"
-                    >
-                      {template.name}
-                    </Link>
-                    {template.kind === 'html' && (
-                      <Badge variant="outline" className="ms-2">
-                        HTML
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-fg-muted">{template.folder || '—'}</TableCell>
-                  <TableCell>
-                    <span className="flex flex-wrap gap-1">
-                      {template.tags.map((tag) => (
-                        <Badge key={tag}>{tag}</Badge>
-                      ))}
-                    </span>
-                  </TableCell>
-                  <TableCell>{environmentBadges(template)}</TableCell>
-                  <TableCell className="whitespace-nowrap text-fg-muted">
-                    {timeAgo(template.updatedAt)}
-                  </TableCell>
-                  <TableCell className="text-end">
-                    <EditTemplateDialog workspaceId={workspaceId} template={template} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <Suspense fallback={null}>
+            <TemplateList
+              workspaceId={workspaceId}
+              list={filtered.data ?? []}
+              rows={rows}
+              busy={filtered.isFetching}
+              actions={(template) => (
+                <EditTemplateDialog workspaceId={workspaceId} template={template} />
+              )}
+            />
+          </Suspense>
         )}
       </section>
     </div>

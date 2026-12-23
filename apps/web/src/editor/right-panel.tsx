@@ -103,9 +103,9 @@ function Properties() {
 
   return (
     <section className="grid gap-4 p-3" aria-label={t('ed.rightPanel.properties', 'Properties')}>
-      <div>
-        <h2 className="font-medium">{typeLabel(block.t)}</h2>
-        <p className="font-mono text-xs text-fg-muted">{block.id}</p>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="font-semibold">{typeLabel(block.t)}</h2>
+        <p className="truncate font-mono text-xs text-fg-muted">{block.id}</p>
       </div>
       {block.t === 'heading' && (
         <div className="grid gap-1">
@@ -243,10 +243,10 @@ function Tab({
     <TabsTrigger
       value={value}
       title={children}
-      className="h-7 gap-1.5 rounded-full px-2.5 transition-colors duration-(--pl-duration-fast) hover:text-fg data-[state=active]:text-primary"
+      className="h-7 gap-1.5 rounded-full px-2 transition-colors duration-(--pl-duration-fast) hover:text-fg data-[state=active]:text-primary"
     >
       <Icon className="size-4 shrink-0" aria-hidden />
-      <span className={value === on ? undefined : 'sr-only'}>{children}</span>
+      <span className={value === on ? 'truncate' : 'sr-only'}>{children}</span>
       {more}
     </TabsTrigger>
   );
@@ -268,11 +268,11 @@ export function RightPanel({
       value={tab}
       onValueChange={(value) => setTab(value as RightTab)}
       dir={isRtl() ? 'rtl' : 'ltr'}
-      className="flex min-h-0 flex-col border-s bg-panel"
+      className="me-2 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border bg-surface shadow-sm"
       data-region="Right panel"
       aria-label={t('ed.rightPanel.rightPanel', 'Right panel')}
     >
-      <TabsList className="m-2 h-9 justify-between rounded-full">
+      <TabsList className="m-2 h-9 justify-between gap-0 rounded-full">
         <Tab value="properties" on={tab} icon={SlidersHorizontal}>
           {t('ed.rightPanel.properties', 'Properties')}
         </Tab>

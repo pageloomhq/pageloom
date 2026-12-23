@@ -44,7 +44,8 @@
   --pl-shadow-md: 0 8px 28px oklch(0.3 0.06 275 / 0.14);
   --pl-shadow-page: 0 1px 3px oklch(0.3 0.06 275 / 0.08), 0 12px 32px oklch(0.3 0.06 275 / 0.07);
   --pl-duration-fast: 120ms;
-  --pl-duration-normal: 200ms;
+  --pl-duration-normal: 180ms;
+  --pl-duration-slow: 280ms;
   --pl-ease: cubic-bezier(0.2, 0, 0, 1);
 
   color-scheme: light;
@@ -103,5 +104,6 @@
   :root {
     --pl-duration-fast: 0ms;
     --pl-duration-normal: 0ms;
+    --pl-duration-slow: 0ms;
   }
 }

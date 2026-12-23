@@ -1945,5 +1945,18 @@
   "ed.leftPanel.partsOf": "{heading} के भाग",
   "ed.leftPanel.hide": "पैनल छिपाएँ",
   "ed.findBar.wordsInAll": "{count, plural, one {# शब्द} other {# शब्द}}",
-  "ed.findBar.wordsSelected": "{count, plural, one {# शब्द चुना गया} other {# शब्द चुने गए}}"
+  "ed.findBar.wordsSelected": "{count, plural, one {# शब्द चुना गया} other {# शब्द चुने गए}}",
+  "ed.menu.fitWidth": "चौड़ाई में फ़िट करें",
+  "ed.menu.rulers": "रूलर",
+  "ed.blockBar.movedDown": "नीचे ले जाया गया",
+  "ed.blockBar.movedUp": "ऊपर ले जाया गया",
+  "ed.blockBar.copied": "प्रतिलिपि जोड़ी गई",
+  "ed.blockBar.bar": "{block}: कार्रवाइयाँ",
+  "ed.blockBar.moveUp": "ऊपर ले जाएँ",
+  "ed.blockBar.moveDown": "नीचे ले जाएँ",
+  "ed.blockBar.duplicate": "प्रतिलिपि बनाएँ",
+  "ed.blockBar.delete": "हटाएँ",
+  "templates.openInEditor": "{name} को संपादक में खोलें",
+  "templates.showCards": "कार्ड के रूप में दिखाएँ",
+  "templates.showRows": "सूची के रूप में दिखाएँ"
 }

@@ -41,6 +41,28 @@
   --shadow-md: var(--pl-shadow-md);
   --shadow-page: var(--pl-shadow-page);
   --ease-standard: var(--pl-ease);
+  /* What opens appears softly; what closes goes at once, so the focus is back before the next key. */
+  --animate-pop: pl-pop var(--pl-duration-normal) var(--pl-ease);
+  --animate-fade: pl-fade var(--pl-duration-normal) var(--pl-ease);
+  --animate-rise: pl-rise var(--pl-duration-slow) var(--pl-ease);
+}
+
+@keyframes pl-pop {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+@keyframes pl-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pl-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 
 @layer base {

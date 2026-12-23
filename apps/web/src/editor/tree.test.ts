@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { build, type TemplateDocument } from '@pageloom/core';
-import { buildTree, sectionCanvas } from './tree';
+import { buildTree, sectionCanvas, siblings } from './tree';
 
 describe('outline tree', () => {
   test('lists sections and nested blocks, and knows canvas items', () => {
@@ -60,4 +60,22 @@ describe('outline tree', () => {
     for (const place of tree.places.values())
       expect(place).toMatchObject({ section: 0, area: 'body' });
   });
+});
+
+test('siblings are the blocks of the list a block stands in, at any depth', () => {
+  const block = (id: string, more = {}) => ({ id, t: 'paragraph', runs: [], ...more });
+  const template = {
+    formatVersion: 2,
+    sections: [
+      {
+        id: 's',
+        page: {},
+        body: [block('a'), { id: 'k', t: 'stack', children: [block('b'), block('c')] }],
+      },
+    ],
+  } as never;
+  const ids = (id: string) => siblings(template, id)?.map((found) => found.id);
+  expect(ids('a')).toEqual(['a', 'k']);
+  expect(ids('c')).toEqual(['b', 'c']);
+  expect(siblings(template, 'missing')).toBeNull();
 });

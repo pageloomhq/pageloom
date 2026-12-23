@@ -34,6 +34,7 @@ import { removeSelected } from './right-panel';
 import { enterRunningHere } from './running';
 import { useSpell } from './spell';
 import { type LeftTab, type RightTab, useEditor } from './store';
+import { fitWidth } from './use-zoom';
 
 const MAC = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 /** Shown keys: "Ctrl+Shift+X", or "⌘⇧X" on a Mac. */
@@ -92,8 +93,9 @@ function EditItems() {
 }
 
 function ViewItems() {
-  const { mode, zoom, leftOpen, setMode, zoomIn, zoomOut, setZoom, setLeftOpen } =
+  const { mode, zoom, leftOpen, setMode, zoomIn, zoomOut, setZoom, setLeftOpen, setRulers } =
     useEditor.getState();
+  const rulers = useEditor.getState().rulers ?? mode === 'design';
   return (
     <>
       <Item checked={mode === 'document'} onSelect={() => setMode('document')}>
@@ -112,9 +114,13 @@ function ViewItems() {
       <Item onSelect={() => setZoom(1)} disabled={zoom === 1}>
         {t('ed.menu.actualSize', 'Actual size')}
       </Item>
+      <Item onSelect={() => fitWidth()}>{t('ed.menu.fitWidth', 'Fit width')}</Item>
       <MenubarSeparator />
       <Item checked={leftOpen} onSelect={() => setLeftOpen(!leftOpen)}>
         {t('ed.leftPanel.leftPanel', 'Left panel')}
+      </Item>
+      <Item checked={rulers} onSelect={() => setRulers(!rulers)}>
+        {t('ed.menu.rulers', 'Rulers')}
       </Item>
     </>
   );

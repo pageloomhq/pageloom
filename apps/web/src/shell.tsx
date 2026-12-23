@@ -9,7 +9,14 @@ import {
   NativeSelect,
 } from '@pageloom/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, Outlet, useNavigate, useParams, useRouteContext } from '@tanstack/react-router';
+import {
+  Link,
+  Outlet,
+  useNavigate,
+  useParams,
+  useRouteContext,
+  useRouterState,
+} from '@tanstack/react-router';
 import {
   Archive,
   BarChart3,
@@ -70,6 +77,7 @@ export function WorkspaceShell() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const list = useQuery(workspacesQuery);
+  const screen = useRouterState({ select: (state) => state.matches.at(-1)?.routeId });
 
   const signOut = async () => {
     await auth.signOut().catch(() => {});
@@ -78,12 +86,12 @@ export function WorkspaceShell() {
   };
 
   return (
-    <div className="grid h-dvh grid-cols-[14rem_1fr] grid-rows-[3rem_1fr]">
-      <header className="col-span-2 flex items-center gap-3 border-b bg-surface px-3">
+    <div className="grid h-dvh grid-cols-[14rem_1fr] grid-rows-[3.5rem_1fr]">
+      <header className="col-span-2 flex items-center gap-3 border-b bg-surface px-4">
         <Link to="/" className="flex items-center gap-2 font-semibold">
           <span
             aria-hidden
-            className="grid size-6 place-items-center rounded-sm bg-primary text-primary-fg"
+            className="grid size-8 place-items-center rounded-md bg-primary text-primary-fg"
           >
             P
           </span>
@@ -137,14 +145,17 @@ export function WorkspaceShell() {
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      <nav aria-label={t('shell.workspace', 'Workspace')} className="border-e bg-surface p-2">
+      <nav
+        aria-label={t('shell.workspace', 'Workspace')}
+        className="overflow-y-auto border-e bg-panel p-3"
+      >
         <ul className="grid gap-0.5">
           {nav().map(({ to, label, icon: Icon }) => (
             <li key={to}>
               <Link
                 to={to}
                 params={{ workspaceId }}
-                className="flex items-center gap-2 rounded-md px-2 py-1.5 text-fg-muted hover:bg-surface-muted hover:text-fg [&.active]:bg-surface-muted [&.active]:font-medium [&.active]:text-fg"
+                className="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-fg-muted transition-colors duration-(--pl-duration-fast) hover:bg-surface-muted hover:text-fg [&.active]:bg-primary/10 [&.active]:font-medium [&.active]:text-primary"
               >
                 <Icon className="size-4" aria-hidden />
                 {label}
@@ -157,7 +168,10 @@ export function WorkspaceShell() {
         </p>
       </nav>
       <main className="min-h-0 overflow-auto">
-        <Outlet />
+        {/* Each screen rises in as it opens; the frame around it stays still. */}
+        <div key={screen} className="h-full animate-rise">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

@@ -37,7 +37,7 @@ export function MenubarContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 max-h-(--radix-menubar-content-available-height) min-w-56 overflow-auto rounded-md border bg-surface p-1 text-fg shadow-md',
+          'z-50 origin-(--radix-menubar-content-transform-origin) animate-pop max-h-(--radix-menubar-content-available-height) min-w-56 overflow-auto rounded-md border bg-surface p-1 text-fg shadow-md',
           className,
         )}
         {...props}

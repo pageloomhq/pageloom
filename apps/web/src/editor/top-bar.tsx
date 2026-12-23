@@ -6,8 +6,10 @@ import {
   cn,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@pageloom/ui';
 import { Link } from '@tanstack/react-router';
@@ -32,6 +34,7 @@ import { useEmbedding } from './embedding';
 import { useLivePeople } from './live-people';
 import { SpellToggle } from './spell-bar';
 import { type Mode, type RightTab, useEditor, ZOOMS } from './store';
+import { fitWidth } from './use-zoom';
 
 const PublishDialog = lazy(() => import('../routes/publish-dialog'));
 const MenuBar = lazy(() => import('./menu-bar'));
@@ -103,7 +106,7 @@ function ModeSwitch({ mode, setMode }: { mode: Mode; setMode: (mode: Mode) => vo
     <div
       role="radiogroup"
       aria-label={t('ed.editor.editingMode', 'Editing mode')}
-      className="inline-flex h-9 items-center gap-1 rounded-full bg-surface-muted p-1"
+      className="inline-flex h-9 items-center gap-1 rounded-full bg-fg/6 p-1"
       onKeyDown={onKey}
     >
       {MODES.map((item) => (
@@ -171,10 +174,7 @@ export function TopBar({
   // Embedded, the partner's page owns navigation and publishing (adr/0194).
   const embedded = useEmbedding() !== null;
   return (
-    <header
-      className="flex items-center gap-3 border-b bg-surface px-4 py-2"
-      data-region="editor-top"
-    >
+    <header className="flex items-center gap-3 px-4 py-2" data-region="editor-top">
       {!embedded && (
         <Link
           to="/w/$workspaceId/templates/$templateId"
@@ -316,6 +316,10 @@ export function HistoryTools() {
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => fitWidth()}>
+            {t('ed.menu.fitWidth', 'Fit width')}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="mx-1 h-5 w-px bg-border" aria-hidden />

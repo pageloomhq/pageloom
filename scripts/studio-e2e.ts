@@ -387,6 +387,32 @@ try {
       await page.getByRole('tab', { name: 'Add' }).click();
       await page.getByRole('button', { name: 'Add Heading' }).click();
       await page.getByRole('button', { name: 'Add Text' }).click();
+      // The bar beside the chosen block copies it, moves it and deletes it.
+      const bar = page.locator('[data-block-bar]');
+      const chosen = () => page.locator('[data-selected]').first().getAttribute('data-selected');
+      const original = await chosen();
+      await axeOn(page, '[data-block-bar]', 'block bar');
+      await bar.getByRole('button', { name: 'Duplicate' }).click();
+      await page.waitForFunction((id) => {
+        const now = document.querySelector<HTMLElement>('[data-selected]')?.dataset.selected;
+        return now !== undefined && now !== id;
+      }, original);
+      if (!(await bar.getByRole('button', { name: 'Move down' }).isDisabled()))
+        throw new Error('the copy is not the last block');
+      await bar.getByRole('button', { name: 'Move up' }).click();
+      await bar.locator('button[aria-label="Move down"]:enabled').waitFor();
+      await bar.getByRole('button', { name: 'Delete' }).click();
+      await bar.waitFor({ state: 'detached' });
+
+      // Ctrl+scroll zooms the pages, not the browser; View puts them back.
+      await first.hover();
+      await page.keyboard.down('Control');
+      await page.mouse.wheel(0, -100);
+      await page.keyboard.up('Control');
+      await page.getByRole('button', { name: 'Zoom: 116%' }).waitFor();
+      await page.getByRole('menuitem', { name: 'View' }).click();
+      await page.getByRole('menuitem', { name: 'Actual size' }).click();
+      await page.getByRole('button', { name: 'Zoom: 100%' }).waitFor();
       await page.getByRole('tab', { name: 'Outline' }).click();
       await page.getByRole('button', { name: 'Heading: Heading' }).click();
       await page.locator('[data-selected]').first().waitFor();
@@ -3180,7 +3206,7 @@ try {
     'fills the published invoice in a form, sees its page, and downloads the PDF',
     page,
     async () => {
-      await page.getByRole('link', { name: 'Harbour billing' }).first().click();
+      await page.getByRole('link', { name: 'Harbour billing', exact: true }).first().click();
       await page.getByRole('link', { name: 'Fill in' }).click();
       await page.getByRole('heading', { name: 'Fill Harbour billing' }).waitFor();
       const version = page.getByLabel('Version', { exact: true });
@@ -3236,7 +3262,7 @@ try {
     'shares the invoice as a public form link that a stranger fills, and turns it off',
     page,
     async () => {
-      await page.getByRole('link', { name: 'Harbour billing' }).first().click();
+      await page.getByRole('link', { name: 'Harbour billing', exact: true }).first().click();
       await page.getByRole('heading', { name: 'Form links' }).waitFor();
       // A link fills what production serves.
       await page.getByRole('button', { name: 'Deploy to production' }).click();

@@ -58,7 +58,7 @@ function saveSchema(schema: DataSchemaNode) {
 }
 
 /** The data schema as a tree of fields. */
-export function SchemaEditor() {
+function SchemaEditor() {
   const template = useEditor((state) => state.template);
   if (!template) return null;
   const schema = template.dataSchema ?? EMPTY;
@@ -341,7 +341,7 @@ function Rules({
 }
 
 /** The sample data as JSON, and the problems the API would report for it. */
-export function SampleEditor() {
+function SampleEditor() {
   const template = useEditor((state) => state.template);
   const run = useEditor((state) => state.run);
   const chosen = useEditor((state) => state.dataSet);
@@ -580,7 +580,7 @@ function CheckSets() {
 }
 
 /** Named calculations, usable in any expression, with their values on the sample data. */
-export function CalculationsEditor() {
+function CalculationsEditor() {
   const template = useEditor((state) => state.template);
   const run = useEditor((state) => state.run);
   const [name, setName] = useState('');
@@ -688,5 +688,15 @@ export function CalculationsEditor() {
         </Button>
       </div>
     </section>
+  );
+}
+
+export default function DataEditors() {
+  return (
+    <>
+      <SampleEditor />
+      <SchemaEditor />
+      <CalculationsEditor />
+    </>
   );
 }

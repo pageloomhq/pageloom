@@ -17,17 +17,17 @@ export function DialogContent({
 }: ComponentProps<typeof DialogPrimitive.Content>) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 animate-fade bg-black/40" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-surface p-5 shadow-md',
+          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-md -translate-x-1/2 -translate-y-1/2 animate-pop gap-4 rounded-lg border bg-surface p-5 shadow-md',
           className,
         )}
         {...props}
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute top-3 end-3 rounded-sm p-1 text-fg-muted hover:text-fg"
+          className="absolute top-3 end-3 rounded-sm p-1 text-fg-muted transition-colors duration-(--pl-duration-fast) hover:bg-surface-muted hover:text-fg"
           aria-label={uiText.close}
         >
           <X className="size-4" />

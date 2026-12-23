@@ -189,8 +189,9 @@ function TemplatePage() {
             <Badge key={tag}>{tag}</Badge>
           ))}
         </span>
-        <span className="ms-auto" />
-        <Button variant="outline" asChild>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button asChild>
           <Link
             to="/w/$workspaceId/templates/$templateId/edit"
             params={{ workspaceId, templateId: template.id }}
@@ -220,7 +221,9 @@ function TemplatePage() {
             <Download aria-hidden /> {t('template.exportBundle', 'Export')}
           </a>
         </Button>
+        <span className="ms-auto" />
         <Button
+          variant="outline"
           onClick={() => {
             setPublished(null);
             setPublishing(true);

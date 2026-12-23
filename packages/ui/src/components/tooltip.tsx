@@ -15,7 +15,10 @@ export function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
-        className={cn('z-50 rounded-sm bg-fg px-2 py-1 text-xs text-bg shadow-md', className)}
+        className={cn(
+          'z-50 animate-fade rounded-sm bg-fg px-2 py-1 text-xs text-bg shadow-md',
+          className,
+        )}
         {...props}
       />
     </TooltipPrimitive.Portal>

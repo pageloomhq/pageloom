@@ -150,3 +150,24 @@ function readTree(template: TemplateDocument): Tree {
 export function sectionCanvas(template: TemplateDocument, section: number): string | undefined {
   return template.sections[section]?.body.find((block) => block.t === 'canvas')?.id;
 }
+
+/** The blocks standing in the same list as `id`, in order; null for a canvas's items. */
+export function siblings(template: TemplateDocument, id: string): Block[] | null {
+  const visit = (value: unknown): Block[] | null => {
+    if (Array.isArray(value)) {
+      if (value.some((item) => item?.id === id && typeof item.t === 'string')) return value;
+      for (const item of value) {
+        const found = visit(item);
+        if (found) return found;
+      }
+      return null;
+    }
+    if (!value || typeof value !== 'object') return null;
+    for (const child of Object.values(value)) {
+      const found = child && typeof child === 'object' ? visit(child) : null;
+      if (found) return found;
+    }
+    return null;
+  };
+  return visit(template.sections) ?? visit(template.components);
+}

@@ -1945,5 +1945,18 @@
   "ed.leftPanel.partsOf": "Partes de {heading}",
   "ed.leftPanel.hide": "Ocultar o painel",
   "ed.findBar.wordsInAll": "{count, plural, one {# palavra} other {# palavras}}",
-  "ed.findBar.wordsSelected": "{count, plural, one {# palavra selecionada} other {# palavras selecionadas}}"
+  "ed.findBar.wordsSelected": "{count, plural, one {# palavra selecionada} other {# palavras selecionadas}}",
+  "ed.menu.fitWidth": "Ajustar à largura",
+  "ed.menu.rulers": "Réguas",
+  "ed.blockBar.movedDown": "Movido para baixo",
+  "ed.blockBar.movedUp": "Movido para cima",
+  "ed.blockBar.copied": "Cópia adicionada",
+  "ed.blockBar.bar": "{block}: ações",
+  "ed.blockBar.moveUp": "Mover para cima",
+  "ed.blockBar.moveDown": "Mover para baixo",
+  "ed.blockBar.duplicate": "Duplicar",
+  "ed.blockBar.delete": "Excluir",
+  "templates.openInEditor": "Abrir {name} no editor",
+  "templates.showCards": "Mostrar como cartões",
+  "templates.showRows": "Mostrar como lista"
 }

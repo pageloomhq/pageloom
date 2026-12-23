@@ -47,13 +47,14 @@ import { BLOCK_KINDS, type BlockKind, FLOW_ONLY, newId } from './catalog';
 import { withCodeFont } from './code-font';
 import { useComponentEdit } from './components';
 import { ComponentsPanel } from './components-panel';
-import { CalculationsEditor, SampleEditor, SchemaEditor } from './data-panel';
 import { modelText } from './find';
 import { pageMarginsOf } from './page-setup';
 import { fieldPaths } from './popups';
 import { enterRunningHere } from './running';
 import { type LeftTab, useEditor } from './store';
 
+// The Data tab's editors are their own chunk: they are large and most visits never open them.
+const DataEditors = lazy(() => import('./data-panel'));
 // The Languages tab is its own chunk (adr/0173).
 const LanguagesPanel = lazy(() =>
   import('./languages-panel').then((module) => ({ default: module.LanguagesPanel })),
@@ -202,7 +203,7 @@ const KIND_ICONS: Record<string, LucideIcon> = {
 
 /** A card of the Add tab: the block's picture over its name. */
 const ADD_CARD =
-  'h-auto w-full flex-col gap-1.5 whitespace-normal rounded-lg px-1 py-3 text-center text-xs leading-tight shadow-sm hover:border-primary/40 hover:bg-surface hover:text-primary [&_svg]:size-5 [&_svg]:text-fg-muted hover:[&_svg]:text-primary';
+  'h-auto w-full flex-col gap-1.5 whitespace-normal rounded-lg border-transparent bg-surface-muted/70 px-1 py-3 text-center text-xs leading-tight hover:border-primary/40 hover:bg-primary/5 hover:text-primary [&_svg]:size-5 [&_svg]:text-fg-muted hover:[&_svg]:text-primary';
 
 function AddPanel() {
   const mode = useEditor((state) => state.mode);
@@ -503,9 +504,9 @@ function DataPanel() {
         )}
       </ul>
       <div className="grid gap-4 border-t pt-3">
-        <SampleEditor />
-        <SchemaEditor />
-        <CalculationsEditor />
+        <Suspense fallback={null}>
+          <DataEditors />
+        </Suspense>
       </div>
     </div>
   );
@@ -531,7 +532,7 @@ export function LeftPanel() {
       onValueChange={(value) => setLeftTab(value as LeftTab)}
       orientation="vertical"
       dir={isRtl() ? 'rtl' : 'ltr'}
-      className="flex min-h-0 border-e bg-panel"
+      className="flex min-h-0"
       data-region="Left panel"
       aria-label={t('ed.leftPanel.leftPanel', 'Left panel')}
     >
@@ -550,7 +551,7 @@ export function LeftPanel() {
         ))}
       </TabsList>
       {open && (
-        <div className="flex w-52 min-w-0 flex-col border-s">
+        <div className="flex w-52 min-w-0 animate-fade flex-col overflow-hidden rounded-lg border bg-surface shadow-sm">
           <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
             <h2 className="truncate font-semibold">
               {all.find((item) => item.value === tab)?.label}
